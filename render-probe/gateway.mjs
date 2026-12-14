@@ -7,7 +7,7 @@ const max = 20*1024*1024
 const cooldowns=new Map()
 let minute=0, requests=0, pending=0
 
-function loadKeys(){
+export function loadKeys(){
   const result=[],seen=new Set()
   for(let n=1;n<=8;n++){
     const key=process.env['GEMINI_API_KEY_'+n]?.trim()
@@ -75,7 +75,7 @@ function retrySeconds(up, clean) {
   const all=[secs,detail].filter(x=>Number.isFinite(x)&&x>=0)
   return all.length?Math.max(1,Math.ceil(Math.max(...all))):60
 }
-function blockedBy(credential,operation) {
+export function blockedBy(credential,operation) {
   return ['global',credential.group,credential.group+':'+operation.model]
     .map(k=>cooldowns.get(k)).filter(Boolean).sort((a,b)=>b.until-a.until)[0]
 }
