@@ -418,3 +418,38 @@
   font-size: 13px;
   color: var(--muted);
 }
+
+/* Keep the language control visible without widening the header on phones. */
+.uiLanguagePicker {
+  max-width: 7.5rem;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.uiLanguagePicker:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .headerTop {
+    gap: 6px;
+  }
+  .headerTop .brandText {
+    display: none;
+  }
+  .headerTop .user,
+  .uiLanguagePicker {
+    min-width: 0;
+  }
+  .uiLanguagePicker {
+    max-width: 5.75rem;
+    font-size: 1rem;
+  }
+}

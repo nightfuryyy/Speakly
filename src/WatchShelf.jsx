@@ -1,8 +1,10 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { useContent } from './Curriculum'
 
 export function WatchShelf() {
+  const ui = useUiText()
   const { watch: watchSources } = useContent()
   const [kind, select] = useState('all')
   const filtered = kind === 'all'
@@ -11,17 +13,17 @@ export function WatchShelf() {
   const hasFilms = watchSources.some((source) => source.kind === 'film')
   return (
     <details className="card watchShelf">
-      <summary><strong>Nguồn xem thêm</strong><span>{watchSources.length} nguồn · xem ngoài Speakly</span></summary>
+      <summary><strong>{ui("Nguồn xem thêm")}</strong><span>{watchSources.length} nguồn · xem ngoài Speakly</span></summary>
       <div className="watchShelfBody">
         <p>Nghe một đoạn ngắn, ghi lại một cụm hữu ích, rồi trả lời câu luyện bên dưới bằng lời của bạn.</p>
         <label>
-          <span>Lọc nguồn xem</span>
+          <span>{ui("Lọc nguồn xem")}</span>
           <select value={kind} onChange={(event) => select(event.target.value)}>
-            <option value="all">Tất cả nguồn</option>
-            {hasFilms && <option value="film">Phim, phim ngắn và trailer</option>}
-            <option value="lesson">Video học tiếng Anh</option>
+            <option value="all">{ui("Tất cả nguồn")}</option>
+            {hasFilms && <option value="film">{ui("Phim, phim ngắn và trailer")}</option>}
+            <option value="lesson">{ui("Video học tiếng Anh")}</option>
             <option value="A1–A2">Video A1–A2</option>
-            <option value="A2–B1">Truyện phim A2–B1</option>
+            <option value="A2–B1">{ui("Truyện phim A2–B1")}</option>
             <option value="B1–B2">Video B1–B2</option>
           </select>
         </label>
@@ -34,7 +36,7 @@ export function WatchShelf() {
               <p className="watchSourceTask" lang="en">{task}</p>
               <p className="watchSourceMeta">{access}</p>
               <a href={url} target="_blank" rel="noopener noreferrer">
-                Mở <span lang="en">{title}</span> trên trang gốc <ExternalLink size={15} aria-hidden="true" />
+                {ui("Mở")} <span lang="en">{title}</span> {ui("trên trang gốc")} <ExternalLink size={15} aria-hidden="true" />
               </a>
             </li>
           ))}

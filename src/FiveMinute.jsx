@@ -1,3 +1,4 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { useState, useMemo, useEffect } from 'react'
 import { ArrowRight, CalendarCheck, Check, Clock, Pause, Play } from 'lucide-react'
 import { migrateRoutine, readRoutine, routineDay, routinePrompts, routineTomorrow, writeRoutine } from './fiveMinuteStore'
@@ -13,6 +14,7 @@ const instructions = [
 ]
 
 export function FiveMinute({ items, Practice, settings, listen, off, playing, rate, setRate, open, onRecord }) {
+  const ui = useUiText()
   const { situation: situations } = useContent()
   const prompts = useMemo(() => routinePrompts(items, situations), [items, situations])
   const [saved, setState] = useState(readRoutine)
@@ -80,19 +82,19 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
     return (
       <div className="routineChoices">
         {other && <button className="bordered" disabled={blocked} onClick={() => switchLesson(other.id)}>
-          Tiếp tục bài đang dở · {prompts.find(p => p.id === other.id).title} · Bước {other.step + 1}
+          {ui("Tiếp tục bài đang dở ·")} {prompts.find(p => p.id === other.id).title} {ui("· Bước")} {other.step + 1}
         </button>}
-        <label>Chọn tình huống khác
-          <select className="scenePicker" aria-label="Chọn bài luyện 5 phút" disabled={blocked}
+        <label>{ui("Chọn tình huống khác")}
+          <select className="scenePicker" aria-label={ui("Chọn bài luyện 5 phút")} disabled={blocked}
             value={item?.goal ? item.id : ''} onChange={e => switchLesson(e.target.value)}>
-            {regular && <option value="">{!item?.goal ? 'Bài hiện tại trong kho' : 'Bài tiếp theo trong kho'}</option>}
+            {regular && <option value="">{!item?.goal ? ui("Bài hiện tại trong kho") : ui("Bài tiếp theo trong kho")}</option>}
             {others.filter(entry => !situations.some(s => s.id === entry.id)).map(entry =>
-              <option key={entry.id} value={entry.id}>Tiếp tục · {prompts.find(p => p.id === entry.id).title}</option>)}
+              <option key={entry.id} value={entry.id}>{ui("Tiếp tục ·")} {prompts.find(p => p.id === entry.id).title}</option>)}
             {choices.map(s => <option value={s.id} key={s.id}>{s.level} · {s.title}
-              {others.some(entry => entry.id === s.id) ? ' · Đang dở' : ''}</option>)}
+              {others.some(entry => entry.id === s.id) ? ui("· Đang dở") : ''}</option>)}
           </select>
         </label>
-        {hasDraft && <small>Đổi bài sẽ giữ bước học, nhưng không giữ bản thu hay câu trả lời nháp.</small>}
+        {hasDraft && <small>{ui("Đổi bài sẽ giữ bước học, nhưng không giữ bản thu hay câu trả lời nháp.")}</small>}
       </div>
     )
   }
@@ -108,9 +110,9 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
             listen('five-minute-sample', sampleText, audio, rate, false, { voice })
           }}>
             {playing === 'five-minute-sample' ? <Pause /> : <Play />}
-            {playing === 'five-minute-sample' ? 'Dừng phát' : 'Nghe mẫu'}
+            {playing === 'five-minute-sample' ? ui("Dừng phát") : ui("Nghe mẫu")}
           </button>
-          <select className="readSpeed" aria-label="Tốc độ đọc" value={rate}
+          <select className="readSpeed" aria-label={ui("Tốc độ đọc")} value={rate}
             disabled={blocked} onChange={(e) => {
               off()
               setRate(+e.target.value)
@@ -119,66 +121,68 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
           </select>
         </div>
         {voice !== 'device' && (
-          <small>Giọng đọc {voice === 'gemini' ? 'Gemini' : 'Groq'} nhận văn bản khi bấm nghe.</small>
+          <small>{ui('{provider} nhận văn bản khi bấm nghe.', { provider: voice === 'gemini' ? 'Gemini' : 'Groq' })}</small>
         )}
       </>
     )
   }
 
-  function nextButton(label, disabled = false) {
+  function nextButton(label, disabled = false, values) {
     return <button className="primary" disabled={disabled} onClick={() => advance()}>
-      {label} <ArrowRight size={17} />
+      {ui(label, values)} <ArrowRight size={17} />
     </button>
   }
 
   const completed = !item || step === 4
   return (
-    <section className="card fiveMinute" aria-label="Buổi luyện nói 5 phút">
+    <section className="card fiveMinute" aria-label={ui("Buổi luyện nói 5 phút")}
+      data-guide-key={[prompts.indexOf(item), !!items[0]?.legacyId, hints, heard].join(':')}
+      data-guide-step={completed ? 'complete' : recall ? 'recall' : ['listen', 'record', 'respond', 'schedule'][step]}>
       <div className="fiveMinuteHeader">
         <Clock size={19} aria-hidden="true" />
-        <span>Buổi luyện nói 5 phút</span>
+        <span>{ui("Buổi luyện nói 5 phút")}</span>
       </div>
-      {temporary && <p role="status">Chỉ lưu trong phiên này. Trình duyệt không lưu được lịch ôn.</p>}
+      {temporary && <p role="status">{ui("Chỉ lưu trong phiên này. Trình duyệt không lưu được lịch ôn.")}</p>}
       {completed ? (
         <div className="fiveMinuteBody">
           <CalendarCheck className="fiveMinuteCalendar" aria-hidden="true" />
-          <h2>{item ? 'Đã hoàn thành buổi luyện' : 'Bạn đã ôn hết bài đến hạn'}</h2>
-          <p>{item ? 'Ngày ôn câu này · ' + reviews[item.id]?.split('-').reverse().join('/') : 'Hãy quay lại khi đến ngày ôn bài tiếp theo.'}</p>
+          <h2>{item ? ui("Đã hoàn thành buổi luyện") : ui("Bạn đã ôn hết bài đến hạn")}</h2>
+          <p>{item ? ui('Ngày ôn câu này · {date}', { date: reviews[item.id]?.split('-').reverse().join('/') || '' }) : ui("Hãy quay lại khi đến ngày ôn bài tiếp theo.")}</p>
           {remaining.length > 0 && picker()}
           {item && next && (
             <button className="bordered" onClick={() => save({ ...state, active: null })}>
-              Luyện bài khác <ArrowRight size={17} />
+              {ui("Luyện bài khác")} <ArrowRight size={17} />
             </button>
           )}
         </div>
       ) : (
         <>
-          <ol className="fiveMinuteSteps" aria-label="Tiến độ buổi luyện">
+          <ol className="fiveMinuteSteps" aria-label={ui("Tiến độ buổi luyện")}>
             {steps.map((label, i) => (
               <li key={label} aria-current={i === step ? 'step' : undefined} data-done={i < step}>
-                <span>{i < step ? <Check size={16} aria-label="Đã xong" /> : i + 1}</span>
-                {i === 0 && recall ? 'Tự nhớ lại' : label}
+                <span>{i < step ? <Check size={16} aria-label={ui("Đã xong")} /> : i + 1}</span>
+                {ui(i === 0 && recall ? "Tự nhớ lại" : label)}
               </li>
             ))}
           </ol>
           <div className="fiveMinuteBody">
             {(step === 0 || step === 3) && picker()}
             <p className="fiveMinuteLesson">
-              {reviews[item.id] ? 'Bài ôn' : 'Bài mới'}
+              {reviews[item.id] ? ui("Bài ôn") : ui("Bài mới")}
               {!recall && <> · {step===2 ? item.category : item.title}</>}
             </p>
-            <h2 aria-live="polite">{recall ? 'Tự nhớ lại' : steps[step]}</h2>
+            <h2 aria-live="polite">{ui(recall ? "Tự nhớ lại" : steps[step])}</h2>
             <p>{recall
-              ? 'Thử nói lại câu trả lời của bạn bằng tiếng Anh. Nếu chưa nhớ, hãy mở bài mẫu để luyện lại.'
-              : item.goal && step === 2 ? 'Nghe câu trả lời của người đối thoại rồi tự ứng biến.'
-              : instructions[step]}</p>
+              ? ui('Thử nói lại câu trả lời của bạn bằng tiếng Anh. Nếu chưa nhớ, hãy mở bài mẫu để luyện lại.')
+              : item.goal && step === 2 ? ui('Nghe câu trả lời của người đối thoại rồi tự ứng biến.')
+              : ui(instructions[step])}</p>
             {recall && (
               <>
                 <p className="studyLine" lang="en">{item.recall || item.question}</p>
                 <button className="primary" onClick={() =>
                   save({ ...state, active: { id: item.id, step: 0, revealedFor: dueDate } })
                 }>
-                  Xem bài mẫu <ArrowRight size={17} aria-hidden="true" />
+                  {ui("Xem bài mẫu")} <ArrowRight size={17} aria-hidden="true" />
                 </button>
               </>
             )}
@@ -211,7 +215,7 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
                         <p className="fiveMinuteTip">
                           {item.phrase?.trim() && item.line.toLowerCase().includes(item.phrase.trim().toLowerCase())
                             ? item.tip
-                            : 'Chọn một cụm ngắn ngay trong câu này. Nghe mẫu, đọc lại cụm đó, rồi thử cả câu.'}
+                            : ui('Chọn một cụm ngắn ngay trong câu này. Nghe mẫu, đọc lại cụm đó, rồi thử cả câu.')}
                         </p>
                         {clip && (
                           <button className="compareAB" disabled={blocked} onClick={() =>
@@ -220,7 +224,7 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
                               after: clip.url,
                             })
                           }>
-                            Nghe mẫu rồi nghe mình
+                            {ui("Nghe mẫu rồi nghe mình")}
                           </button>
                         )}
                       </>
@@ -231,11 +235,11 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
                           <div className="tools">
                             <button className="sample" disabled={blocked}
                               onClick={() => listen('scene', item.question, null, rate)}>
-                              {playing === 'scene' ? <Pause/> : <Play/>} Nghe câu hỏi
+                              {playing === 'scene' ? <Pause/> : <Play/>} {ui("Nghe câu hỏi")}
                             </button>
                             {hints < 3 && <button className="bordered" disabled={blocked}
                               onClick={() => save({...state, active:{...current, hints:hints+1}})}>
-                              {['Gợi ý bằng tiếng Việt', 'Gợi ý mở đầu', 'Xem câu trả lời mẫu'][hints]}
+                              {ui(['Gợi ý bằng tiếng Việt', 'Gợi ý mở đầu', 'Xem câu trả lời mẫu'][hints])}
                             </button>}
                           </div>
                           {hints > 0 && <p className="fiveMinuteTip" aria-live="polite">
@@ -251,10 +255,10 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
               </Practice>
             )}
             {step === 3 && <>
-              {item.goal && <p className="fiveMinuteTip">Tự đối chiếu · {item.goal}</p>}
-              {hints > 0 && <p>Bạn đã dùng gợi ý. Ngày mai hãy thử lại mà không mở gợi ý.</p>}
-              {nextButton(delay===1?'Hẹn ôn ngày mai':'Hẹn ôn sau '+delay+' ngày')}
-              {delay > 1 && <button className="bordered" onClick={() => advance(1)}>Chưa nhớ, ôn ngày mai</button>}
+              {item.goal && <p className="fiveMinuteTip">{ui("Tự đối chiếu ·")} {item.goal}</p>}
+              {hints > 0 && <p>{ui("Bạn đã dùng gợi ý. Ngày mai hãy thử lại mà không mở gợi ý.")}</p>}
+              {nextButton(delay === 1 ? 'Hẹn ôn ngày mai' : 'Hẹn ôn sau {count} ngày', false, { count: delay })}
+              {delay > 1 && <button className="bordered" onClick={() => advance(1)}>{ui("Chưa nhớ, ôn ngày mai")}</button>}
             </>}
           </div>
         </>

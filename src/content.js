@@ -51,12 +51,16 @@ export function mergePage(kind, bundled, page, previous) {
       const item = { ...exercise }
       if (kind === 'topic') {
         // Existing positions map directly to saved sentences and starter cards.
-        if (slot !== undefined && bundled[slot].lines.length !== item.lines.length) throw Error()
-        if (slot === undefined) item.progressId = id
+        const original = bundled[slot]
+        if (original && (original.lines.length !== item.lines.length ||
+            original.lines.some(([en], i) => item.lines[i][0] !== en))) throw Error()
+        if (original) delete item.progressId
+        else item.progressId = id
         if (row.preset) item.preset = row.preset
         item.examples = Object.fromEntries((row.examples || []).filter(([n, text]) =>
           Number.isInteger(n) && item.lines[n] && typeof text === 'string' && text.trim()))
       }
+      if (kind === 'film') item.catalogId = id
       if (kind === 'passage' && (slot === undefined || bundled[slot].lines.join(' ') !== item.lines.join(' ')))
         item.deviceVoiceOnly = true
       if (slot === undefined) content.push(item)
@@ -80,4 +84,18 @@ export function sentenceIndex(topics) {
       return [id, { id, slot, line, english, ipa, vietnamese, tip, topic: topic.name }]
     }),
   ))
+}
+
+// Resolve on every catalog update: a dialogue can arrive *before* its film.
+// Only the shipped film list has stable numeric slots. Never use a remote
+// sort position as a fallback for an unknown or not-yet-loaded parent ID.
+export function resolveDialogues(films, dialogues, bundledFilms, bundledDialogues) {
+  const slots = new Map(films.map((film, i) => [film.catalogId || builtinId('film', film, i), i]))
+  return dialogues.flatMap((dialogue, i) => {
+    const slot = dialogue.filmId == null
+      ? (bundledFilms[dialogue.film] ? dialogue.film : undefined)
+      : slots.get(dialogue.filmId)
+    if (slot === undefined) return bundledDialogues[i] ? [bundledDialogues[i]] : []
+    return [{ ...dialogue, film: slot }]
+  })
 }

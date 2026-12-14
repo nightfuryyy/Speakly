@@ -1,3 +1,4 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   Check,
@@ -19,6 +20,7 @@ import './songs.css'
 const modes = ['Xem lời', 'Tự nhớ', 'Điền từ']
 
 function Playlist({ song, openSong, testing }) {
+  const ui = useUiText()
   const { song: songs } = useContent()
   const label = (item) => (item === song && testing ? item.topic : item.title)
   return (
@@ -26,7 +28,7 @@ function Playlist({ song, openSong, testing }) {
       <label className="songPicker">
         <Music2 aria-hidden="true" />
         <select
-          aria-label="Chọn bài hát"
+          aria-label={ui("Chọn bài hát")}
           value={song.id}
           onChange={(e) => openSong(e.target.value)}
         >
@@ -37,8 +39,8 @@ function Playlist({ song, openSong, testing }) {
           ))}
         </select>
       </label>
-      <aside className="card songList" aria-label="Danh sách bài hát">
-        <h2>Chọn bài hát</h2>
+      <aside className="card songList" aria-label={ui("Danh sách bài hát")}>
+        <h2>{ui("Chọn bài hát")}</h2>
         {songs.map((item) => {
           const Icon = item.audio ? Headphones : Music2
           return (
@@ -53,7 +55,7 @@ function Playlist({ song, openSong, testing }) {
               <span>
                 <strong>{label(item)}</strong>
                 <small>
-                  {item.level} · {item.audio ? 'Có giọng hát' : 'Giai điệu không lời'}
+                  {item.level} · {item.audio ? ui("Có giọng hát") : ui("Giai điệu không lời")}
                 </small>
               </span>
             </button>
@@ -65,9 +67,10 @@ function Playlist({ song, openSong, testing }) {
 }
 
 function SongPhrases({ song }) {
+  const ui = useUiText()
   return (
     <section className="card songPhrases">
-      <h2>Cụm từ và cách dùng</h2>
+      <h2>{ui("Cụm từ và cách dùng")}</h2>
       {song.phrases.map(({ en, vi }) => {
         const example = song.lines.find((l) =>
           l.en.toLowerCase().includes(en.split('...')[0].toLowerCase().trim()),
@@ -81,19 +84,20 @@ function SongPhrases({ song }) {
               front={en}
               back={vi}
               example={example?.en}
-              source={'Bài hát · ' + song.title}
+              source={ui('Bài hát') + ' · ' + song.title}
             />
           </div>
         )
       })}
       <p>
-        <strong>Đến lượt bạn:</strong> {song.promptVI}
+        <strong>{ui("Đến lượt bạn:")}</strong> {song.promptVI}
       </p>
     </section>
   )
 }
 
 export function Songs({ listen, playing, off, openSong }) {
+  const ui = useUiText()
   const { song: songs } = useContent()
   const [, id, number] = location.hash.split('/')
   const song = songs.find((item) => item.id === id) || songs[0]
@@ -139,24 +143,24 @@ export function Songs({ listen, playing, off, openSong }) {
   }
 
   return (
-    <div className="grid songLayout">
+    <div className="grid songLayout" data-guide-key={[song.id, mode, line, correct].join(':')}>
       <Playlist song={song} openSong={openSong} testing={mode !== 0} />
       <div className="songMain">
-        <section className="card songLesson" aria-label="Luyện bài hát">
+        <section className="card songLesson" aria-label={ui("Luyện bài hát")}>
           <div className="songBanner">
             <span className="songRecord" aria-hidden="true" />
             <div>
               <p>
-                {song.level} · {audio ? 'Trích đoạn có giọng hát' : 'Giai điệu không lời'}
+                {song.level} · {audio ? ui("Trích đoạn có giọng hát") : ui("Giai điệu không lời")}
               </p>
               <h2 lang={mode ? 'vi' : 'en'}>{mode ? song.topic : song.title}</h2>
               <div className="songTransport">
                 <button className="primary" onClick={() => (full ? off() : play())}>
                   {full ? <Square /> : <Play />}
-                  {full ? 'Dừng phát' : audio ? 'Nghe đoạn hát' : 'Nghe giai điệu'}
+                  {full ? ui("Dừng phát") : audio ? ui("Nghe đoạn hát") : ui("Nghe giai điệu")}
                 </button>
                 <select
-                  aria-label="Tốc độ nghe"
+                  aria-label={ui("Tốc độ nghe")}
                   value={speed}
                   onChange={(e) => {
                     off()
@@ -182,23 +186,23 @@ export function Songs({ listen, playing, off, openSong }) {
                   setMode(i)
                 }}
               >
-                {label}
+                {ui(label)}
               </button>
             ))}
             <button aria-pressed={translated} onClick={() => translate(!translated)}>
               <Languages aria-hidden="true" />
-              Tiếng Việt
+              {ui("Tiếng Việt")}
             </button>
           </div>
           <p className="songHelp">
             {mode === 2
-              ? 'Nghe và chọn từ còn thiếu. '
+              ? ui("Nghe và chọn từ còn thiếu.")
               : mode === 1
-                ? 'Thử hát lại rồi mở từng dòng để kiểm tra. '
+                ? ui("Thử hát lại rồi mở từng dòng để kiểm tra.")
                 : audio
-                  ? 'Bấm nút phát ở mỗi dòng để nghe riêng câu hát. '
-                  : 'Hát theo giai điệu hoặc nghe cách đọc từng dòng. '}
-            Nút Đọc dùng giọng thiết bị.
+                  ? ui("Bấm nút phát ở mỗi dòng để nghe riêng câu hát.")
+                  : ui("Hát theo giai điệu hoặc nghe cách đọc từng dòng.")}
+            {' '}{ui("Nút Đọc dùng giọng thiết bị.")}
           </p>
           <div className="songLines">
             {lines.map(({ en, vi }, i) => {
@@ -207,7 +211,7 @@ export function Songs({ listen, playing, off, openSong }) {
               const right = question && answers[i] === question.answer
               const heard = playing === 'line-' + i
               const reading = playing === 'read-' + i
-              const playLabel = audio ? 'Nghe câu hát ' : 'Nghe giai điệu dòng '
+              const playLabel = audio ? 'Nghe câu hát {line}' : 'Nghe giai điệu dòng {line}'
               return (
                 <div
                   className="songLine"
@@ -217,7 +221,7 @@ export function Songs({ listen, playing, off, openSong }) {
                 >
                   <button
                     className="songLinePlay"
-                    aria-label={(heard ? 'Dừng dòng ' : playLabel) + (i + 1)}
+                    aria-label={ui(heard ? 'Dừng dòng {line}' : playLabel, { line: i + 1 })}
                     onClick={() => play(i)}
                   >
                     {heard ? <Square /> : <Play />}
@@ -236,26 +240,26 @@ export function Songs({ listen, playing, off, openSong }) {
                         onClick={() => reveal({ ...revealed, [i]: !revealed[i] })}
                       >
                         {revealed[i] ? <EyeOff /> : <Eye />}
-                        {revealed[i] ? 'Ẩn lời' : 'Hiện lời'}
-                        <span className="srOnly"> dòng {i + 1}</span>
+                        {revealed[i] ? ui("Ẩn lời") : ui("Hiện lời")}
+                        <span className="srOnly"> {ui('dòng {line}', { line: i + 1 })}</span>
                       </button>
                     )}
                   </div>
                   <button
                     className="songRead"
-                    aria-label={(reading ? 'Dừng đọc dòng ' : 'Đọc dòng ') + (i + 1)}
+                    aria-label={ui(reading ? 'Dừng đọc dòng {line}' : 'Đọc dòng {line}', { line: i + 1 })}
                     onClick={() => {
                       setLine(i)
                       listen('read-' + i, en, null, speed)
                     }}
                   >
-                    {reading ? <Square /> : <Volume2 />} {reading ? 'Dừng' : 'Đọc'}
+                    {reading ? <Square /> : <Volume2 />} {reading ? ui("Dừng") : ui("Đọc")}
                   </button>
                   {question && (
                     <div
                       className="songOptions"
                       role="group"
-                      aria-label={'Điền từ dòng ' + (i + 1)}
+                      aria-label={ui('Điền từ dòng {line}', { line: i + 1 })}
                     >
                       {question.choices.map((word) => (
                         <button
@@ -272,10 +276,10 @@ export function Songs({ listen, playing, off, openSong }) {
                       <span role="status">
                         {right ? (
                           <>
-                            <Check /> Đúng rồi!
+                            <Check /> {ui("Đúng rồi!")}
                           </>
                         ) : answers[i] ? (
-                          'Chưa đúng, thử lại nhé.'
+                          ui("Chưa đúng, thử lại nhé.")
                         ) : (
                           ''
                         )}
@@ -289,23 +293,23 @@ export function Songs({ listen, playing, off, openSong }) {
           {mode === 2 && (
             <div className="row songScore">
               <strong role="status">
-                Đã điền đúng {correct}/{cloze.length} từ
+                {ui('Đã điền đúng {correct}/{total} từ', { correct, total: cloze.length })}
               </strong>
               <button onClick={() => answer({})}>
-                <RotateCcw /> Làm lại
+                <RotateCcw /> {ui("Làm lại")}
               </button>
             </div>
           )}
           {audio && (
             <details className="filmCredits">
-              <summary>Nguồn và giấy phép bản thu</summary>
+              <summary>{ui("Nguồn và giấy phép bản thu")}</summary>
               <p>{audio.credit}</p>
               <a href={audio.source} target="_blank" rel="noreferrer">
-                Bản gốc trên Wikimedia Commons
+                {ui("Bản gốc trên Wikimedia Commons")}
               </a>
               {' · '}
               <a href={audio.licenseUrl} target="_blank" rel="noreferrer">
-                Quyền sử dụng
+                {ui("Quyền sử dụng")}
               </a>
             </details>
           )}

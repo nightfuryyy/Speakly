@@ -51,7 +51,7 @@ export function toExercise(item) {
         })),
       }
     case 'dialogue':
-      return { film: m.film, start: m.start, url: track('audio'), lines: lines() }
+      return { filmId: item.parent_id, start: m.start, url: track('audio'), lines: lines() }
     case 'song':
       return {
         id: slug,

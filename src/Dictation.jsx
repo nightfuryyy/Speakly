@@ -1,3 +1,4 @@
+import { useUiText } from './UiLanguage.jsx'
 import { MissedCards } from './CardButton'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import {
@@ -80,6 +81,7 @@ function missedWordIndexes(edits) {
 }
 
 function AudioExercise({ clip, movie, rate, setRate, paused }) {
+  const ui = useUiText()
   const player = useRef()
   const [sound, set] = useState(null)
   const [playing, play] = useState(false)
@@ -147,7 +149,7 @@ function AudioExercise({ clip, movie, rate, setRate, paused }) {
     return (
       <div className="preparing">
         <LoaderCircle className="spin" />
-        Đang chuẩn bị đoạn nghe…
+        {ui("Đang chuẩn bị đoạn nghe…")}
       </div>
     )
   return (
@@ -163,7 +165,7 @@ function AudioExercise({ clip, movie, rate, setRate, paused }) {
       <div className="playerRow">
         <button
           className="playRound"
-          aria-label={playing ? 'Tạm dừng' : 'Phát đoạn nghe'}
+          aria-label={playing ? ui("Tạm dừng") : ui("Phát đoạn nghe")}
           onClick={() => toggle()}
         >
           {playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
@@ -174,7 +176,7 @@ function AudioExercise({ clip, movie, rate, setRate, paused }) {
           ))}
           <input
             type="range"
-            aria-label="Vị trí phát"
+            aria-label={ui("Vị trí phát")}
             min="0"
             max={sound.length}
             step=".01"
@@ -191,15 +193,15 @@ function AudioExercise({ clip, movie, rate, setRate, paused }) {
           {clock(time, true).slice(0, -1)} / {clock(sound.length, true).slice(0, -1)}
         </time>
         <div>
-          <button onClick={() => toggle(true)} title="Phát từ đầu" aria-label="Phát từ đầu">
+          <button onClick={() => toggle(true)} title={ui("Phát từ đầu")} aria-label={ui("Phát từ đầu")}>
             <RotateCcw />
           </button>
-          <button onClick={() => repeat(!loop)} aria-pressed={loop} title="Lặp lại" aria-label="Lặp lại">
+          <button onClick={() => repeat(!loop)} aria-pressed={loop} title={ui("Lặp lại")} aria-label={ui("Lặp lại")}>
             <Repeat />
           </button>
           <label className="rate">
             {rate}x<ChevronDown size={14} />
-            <select aria-label="Tốc độ nghe" value={rate} onChange={(e) => setRate(+e.target.value)}>
+            <select aria-label={ui("Tốc độ nghe")} value={rate} onChange={(e) => setRate(+e.target.value)}>
               {[0.5, 0.75, 1, 1.25].map((v) => (
                 <option key={v} value={v}>
                   {v}x
@@ -214,6 +216,7 @@ function AudioExercise({ clip, movie, rate, setRate, paused }) {
 }
 const labels = { correct: 'Đúng', wrong: 'Sai', missing: 'Thiếu', extra: 'Thừa' }
 function Comparison({ result, lines, answer, jump }) {
+  const ui = useUiText()
   return (
     <section className="comparison" aria-live="polite">
       <div className="scoreSummary">
@@ -221,20 +224,20 @@ function Comparison({ result, lines, answer, jump }) {
           <span>{result.score}%</span>
         </strong>
         <div>
-          <h2>Độ tương đồng</h2>
+          <h2>{ui("Độ tương đồng")}</h2>
           <div className="counts">
             {Object.entries(labels).map(([key, label]) => (
               <span className={key} key={key}>
-                {label} {result.totals[key]}
+                {ui(label)} {result.totals[key]}
               </span>
             ))}
           </div>
         </div>
       </div>
-      <h4>Đối chiếu từng từ</h4>
+      <h4>{ui("Đối chiếu từng từ")}</h4>
       <div className="edits" lang="en">
         {result.edits.map(({ type, expected, actual }, i) => (
-          <span className={type} key={i} title={labels[type]}>
+          <span className={type} key={i} title={ui(labels[type])}>
             {type === 'correct' ? (
               actual
             ) : (
@@ -248,11 +251,11 @@ function Comparison({ result, lines, answer, jump }) {
         ))}
       </div>
       <details>
-        <summary>Xem bản chép của bạn</summary>
+        <summary>{ui("Xem bản chép của bạn")}</summary>
         <p lang="en">{answer}</p>
       </details>
       <MissedCards edits={result.edits} lines={lines} source="Nghe chép" />
-      <h4>Lời thoại gốc</h4>
+      <h4>{ui("Lời thoại gốc")}</h4>
       <div className="script" lang="en">
         {lines.map((line, i) => (
           <p key={i}>
@@ -261,11 +264,11 @@ function Comparison({ result, lines, answer, jump }) {
               <button
                 lang="vi"
                 className="speakLine"
-                aria-label={'Luyện nói câu ' + (i + 1)}
+                aria-label={ui('Luyện nói câu {line}', { line: i + 1 })}
                 onClick={jump[i]}
               >
                 <Mic size={14} />
-                Luyện nói
+                {ui("Luyện nói")}
               </button>
             )}
           </p>
@@ -276,6 +279,7 @@ function Comparison({ result, lines, answer, jump }) {
 }
 
 function ClozeHint({ clip, focusIndexes }) {
+  const ui = useUiText()
   const [open, setOpen] = useState(false)
   const focused = new Set(focusIndexes)
   let position = 0
@@ -283,7 +287,7 @@ function ClozeHint({ clip, focusIndexes }) {
     <div className="dictCloze">
       <button aria-expanded={open} aria-controls="dictClozeText" onClick={() => setOpen(!open)}>
         <Lightbulb size={16} />
-        Gợi ý điền từ
+        {ui("Gợi ý điền từ")}
       </button>
       <div id="dictClozeText" className="dictClozeText" hidden={!open} lang="en">
         {open &&
@@ -327,6 +331,7 @@ function Round({
   review,
   onGrade,
 }) {
+  const ui = useUiText()
   const { film: films } = useContent()
   const [answer, type] = useState('')
   const [result, grade] = useState(null)
@@ -357,12 +362,12 @@ function Round({
   })
   const yt = movie?.youtube
   return (
-    <section className="training card dictMain">
+    <section className="training card dictMain" data-guide-key={[clip.film, clip.index, clip.start, dialogue].join(':')}>
       <div className="filmHero">
         <img src="/cinema.svg" alt="" />
         <div className="filmLabel">
           <Headphones size={16} />
-          {dialogue ? 'Đoạn hội thoại' : 'Một câu'} · {clock(clip.start)}
+          {dialogue ? ui("Đoạn hội thoại") : ui("Một câu")} · {clock(clip.start)}
         </div>
         <div className="filmSelect">
           <span>{clip.title}</span>
@@ -371,8 +376,8 @@ function Round({
       <div className="dictBody">
         {review && (
           <div className="dictReview">
-            <strong>Đang ôn lỗi</strong>
-            <button onClick={next}>Quay lại bài nghe</button>
+            <strong>{ui("Đang ôn lỗi")}</strong>
+            <button onClick={next}>{ui("Quay lại bài nghe")}</button>
           </div>
         )}
         {yt ? (
@@ -387,20 +392,20 @@ function Round({
           <AudioExercise {...{ clip, movie, rate, setRate, paused }} />
         )}
         {movie?.generated && (
-          <p className="modeHelp">Đáp án do Gemini chép lại, có thể khác lời nói thực tế.</p>
+          <p className="modeHelp">{ui("Đáp án do Gemini chép lại, có thể khác lời nói thực tế.")}</p>
         )}
         {!result ? (
           <div className="sheet">
             <ClozeHint clip={clip} focusIndexes={review?.wordIndexes} />
             {!!focusWords?.length && (
               <details className="dictWordHint">
-                <summary>Xem từ cần ôn</summary>
+                <summary>{ui("Xem từ cần ôn")}</summary>
                 <p lang="en">{focusWords.join(' · ')}</p>
               </details>
             )}
             <div className="row">
-              <label htmlFor="dictText">Bản chép của bạn</label>
-              <small>{count} từ</small>
+              <label htmlFor="dictText">{ui("Bản chép của bạn")}</label>
+              <small>{ui('{count} từ', { count })}</small>
             </div>
             <textarea
               id="dictText"
@@ -412,7 +417,7 @@ function Round({
               value={answer}
               maxLength={2000}
               ref={input}
-              placeholder="Nghe và gõ lại những gì bạn nghe được…"
+              placeholder={ui("Nghe và gõ lại những gì bạn nghe được…")}
               onChange={(e) => type(e.target.value)}
               onKeyDown={(e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
@@ -421,7 +426,7 @@ function Round({
                 }
               }}
             />
-            <p>Bỏ qua chữ hoa, dấu câu và xuống dòng.</p>
+            <p>{ui("Bỏ qua chữ hoa, dấu câu và xuống dòng.")}</p>
           </div>
         ) : (
           <Comparison jump={jump} result={result} lines={clip.lines} answer={answer} />
@@ -432,11 +437,11 @@ function Round({
           <>
             <button onClick={revise}>
               <RotateCcw />
-              Sửa bài
+              {ui("Sửa bài")}
             </button>
             {!review && (
               <button className="primary" onClick={next}>
-                {only ? 'Chép lại' : 'Đoạn tiếp'}
+                {only ? ui("Chép lại") : ui("Đoạn tiếp")}
                 <ArrowRight />
               </button>
             )}
@@ -446,12 +451,12 @@ function Round({
             {!review && (
               <button disabled={only} onClick={next}>
                 <Shuffle />
-                Đổi đoạn
+                {ui("Đổi đoạn")}
               </button>
             )}
             <button className="primary" disabled={!count} onClick={submit}>
               <CheckCheck />
-              Chấm điểm
+              {ui("Chấm điểm")}
             </button>
           </>
         )}
@@ -460,6 +465,7 @@ function Round({
   )
 }
 function Deck({ pool, ...props }) {
+  const ui = useUiText()
   const [order, setOrder] = useState(() => shuffle(pool.length))
   const [round, setRound] = useState(0)
   function next() {
@@ -471,11 +477,14 @@ function Deck({ pool, ...props }) {
     return (
       <section className="card noClips">
         <Headphones />
-        <h2>Chưa có đoạn phù hợp</h2>
-        <p>Thử chế độ “Một câu” hoặc kiểm tra mốc phụ đề trong tab Theo phim.</p>
+        <h2>{ui("Chưa có đoạn phù hợp")}</h2>
+        <p>{ui("Thử chế độ “Một câu” hoặc kiểm tra mốc phụ đề trong tab Theo phim.")}</p>
       </section>
     )
-  return <Round key={round} {...props} next={next} only={pool.length === 1} clip={pool[order[0]]} />
+  // A film can gain its first dialogue on a later page. Keep an existing
+  // answer when appending clips; never index an empty or shortened shuffle.
+  const clip = pool[order[0]] ?? pool[0]
+  return <Round key={round + ':' + (clip.url || clip.index)} {...props} next={next} only={pool.length === 1} clip={clip} />
 }
 
 function missedWords(clip, wordIndexes) {
@@ -499,20 +508,21 @@ function availableExercises(localMovie, offset, bundledExercises) {
 }
 
 function MistakeReview({ mistakes, exercises, selected, onReview, mastered }) {
+  const ui = useUiText()
   const ready = mistakes.filter(({ key }) => exercises.has(key))
   const unavailable = mistakes.length - ready.length
   return (
     <section className="card dictMistakes" aria-labelledby="dictMistakesTitle">
       <h2 id="dictMistakesTitle">
         <RotateCcw />
-        Ôn lỗi nghe chép
+        {ui("Ôn lỗi nghe chép")}
       </h2>
       {mastered && (
         <p className="dictMastered" role="status">
-          Đã ôn xong đoạn này.
+          {ui("Đã ôn xong đoạn này.")}
         </p>
       )}
-      {!mistakes.length && <p>Các đoạn chép chưa đúng sẽ hiện ở đây để bạn nghe và thử lại.</p>}
+      {!mistakes.length && <p>{ui("Các đoạn chép chưa đúng sẽ hiện ở đây để bạn nghe và thử lại.")}</p>}
       {!!ready.length && (
         <ul>
           {ready.map(({ key, wordIndexes }) => {
@@ -541,12 +551,13 @@ function MistakeReview({ mistakes, exercises, selected, onReview, mastered }) {
           })}
         </ul>
       )}
-      {!!unavailable && <p>Mở lại nguồn đã dùng để ôn {unavailable} đoạn hiện chưa có sẵn.</p>}
+      {!!unavailable && <p>{ui('Mở lại nguồn đã dùng để ôn {count} đoạn hiện chưa có sẵn.', { count: unavailable })}</p>}
     </section>
   )
 }
 
 export function Dictation({ localMovie, offset, results, ...props }) {
+  const ui = useUiText()
   const { film: films, dictation: { examples, singles, bundledExercises } } = useContent()
   const [source, setSource] = useState(localMovie ? 'local' : 'all')
   const [dialogue, change] = useState(
@@ -618,9 +629,9 @@ export function Dictation({ localMovie, offset, results, ...props }) {
         <section className="card dictOptions">
           <h2>
             <SlidersHorizontal />
-            Tùy chọn bài nghe
+            {ui("Tùy chọn bài nghe")}
           </h2>
-          <label htmlFor="library">Nguồn âm thanh</label>
+          <label htmlFor="library">{ui("Nguồn âm thanh")}</label>
           <div className="sourceSelect">
             <select
               id="library"
@@ -630,7 +641,7 @@ export function Dictation({ localMovie, offset, results, ...props }) {
                 selectReview(null)
               }}
             >
-              <option value="all">Tất cả phim mẫu</option>
+              <option value="all">{ui("Tất cả phim mẫu")}</option>
               {films.map((film, i) => (
                 <option key={i} value={i}>
                   {film.title}
@@ -640,7 +651,7 @@ export function Dictation({ localMovie, offset, results, ...props }) {
             </select>
             <ChevronDown size={17} />
           </div>
-          <span>Kiểu luyện</span>
+          <span>{ui("Kiểu luyện")}</span>
           <div className="modes">
             {['Hội thoại', 'Một câu'].map((label, i) => (
               <button
@@ -651,46 +662,45 @@ export function Dictation({ localMovie, offset, results, ...props }) {
                   selectReview(null)
                 }}
               >
-                {label}
+                {ui(label)}
               </button>
             ))}
           </div>
           <p>
             <Shuffle size={16} />
-            {pool.length} đoạn · Thứ tự ngẫu nhiên
+            {ui('{count} đoạn · Thứ tự ngẫu nhiên', { count: pool.length })}
           </p>
         </section>
         <section className="card dictHistory">
           <h2>
             <History />
-            Kết quả gần đây
+            {ui("Kết quả gần đây")}
           </h2>
           {results.length ? (
             <>
               <div className="row">
                 <strong>{average}%</strong>
-                <span>Trung bình {results.length} lượt</span>
+                <span>{ui("Trung bình")} {results.length} {ui("lượt")}</span>
               </div>
               <div className="recent">
                 {results.slice(0, 5).map((r, i) => (
-                  <span title={r.dialogue ? 'Hội thoại' : 'Một câu'} key={i}>
+                  <span title={r.dialogue ? ui("Hội thoại") : ui("Một câu")} key={i}>
                     {r.score}%
                   </span>
                 ))}
               </div>
             </>
           ) : (
-            <p>Chấm bài đầu tiên để theo dõi độ chính xác của bạn.</p>
+            <p>{ui("Chấm bài đầu tiên để theo dõi độ chính xác của bạn.")}</p>
           )}
         </section>
         <section className="tip">
           <h2>
             <Lightbulb />
-            Cách tính điểm
+            {ui("Cách tính điểm")}
           </h2>
           <p>
-            Mỗi từ sai, thiếu hoặc thừa tính một lỗi. Điểm bằng 100% trừ tỷ lệ lỗi trên số từ của bản dài
-            hơn.
+            {ui("Mỗi từ sai, thiếu hoặc thừa tính một lỗi. Điểm bằng 100% trừ tỷ lệ lỗi trên số từ của bản dài hơn.")}
           </p>
         </section>
       </aside>

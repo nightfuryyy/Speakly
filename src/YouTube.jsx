@@ -1,3 +1,4 @@
+import { useUiText } from './UiLanguage.jsx'
 import { practiceId } from './libraryStore'
 import React, { useState, useEffect, useRef } from 'react'
 import { ExternalLink, LoaderCircle, Repeat, Play, ChevronDown, Pause } from 'lucide-react'
@@ -5,6 +6,7 @@ import { clock } from './subtitles'
 import { videoLink, transcript, generateSubs } from './youtube'
 
 export function YouTubeImport({ onImport, settings, config, AISettings }) {
+  const ui = useUiText()
   const [persist, keep] = useState(false)
   const [title, name] = useState('')
   const [url, change] = useState('')
@@ -68,7 +70,7 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
     return (
       <>
         <button className="backSource" onClick={() => configure(false)}>
-          ← Quay lại video
+          {ui("← Quay lại video")}
         </button>
         <AISettings
           settings={settings}
@@ -82,7 +84,7 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
   return (
     <form className="settings ytForm" onSubmit={submit}>
       <label>
-        Link YouTube
+        {ui("Link YouTube")}
         <input
           required
           disabled={busy}
@@ -107,7 +109,7 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
             fail('')
           }}
         >
-          Thử bài TED · Sleep Is Your Superpower
+          {ui("Thử bài TED · Sleep Is Your Superpower")}
         </button>
       )}
       <div className="switch">
@@ -122,14 +124,14 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
               fail('')
             }}
           >
-            {label}
+            {ui(label)}
           </button>
         ))}
       </div>
       {auto ? (
         <>
           <label>
-            Bắt đầu từ giây
+            {ui("Bắt đầu từ giây")}
             <input
               type="number"
               disabled={busy}
@@ -142,14 +144,13 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
             />
           </label>
           <p>
-            Gửi link công khai cho Gemini để chép tối đa 2 phút, từ {clock(+start)}. Lời thoại và mốc do
-            AI tạo có thể sai. Dùng key Free Tier chưa bật thanh toán.
+            {ui('Gửi link công khai cho Gemini để chép tối đa 2 phút, từ {time}. Lời thoại và mốc do AI tạo có thể sai. Dùng key Free Tier chưa bật thanh toán.', { time: clock(+start) })}
           </p>
         </>
       ) : (
         <>
           <label>
-            Dán bản chép lời có mốc thời gian
+            {ui("Dán bản chép lời có mốc thời gian")}
             <textarea
               value={pasted}
               disabled={!!file}
@@ -159,33 +160,31 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
             />
           </label>
           <label>
-            Hoặc chọn tệp SRT / VTT
+            {ui("Hoặc chọn tệp SRT / VTT")}
             <input type="file" accept=".srt,.vtt,.txt" onChange={(e) => attach(e.target.files[0])} />
           </label>
           <p>
-            Trong phần mô tả video, chọn “Hiện bản chép lời” và sao chép kèm mốc thời gian. Không cần
-            API key.
+            {ui("Trong phần mô tả video, chọn “Hiện bản chép lời” và sao chép kèm mốc thời gian. Không cần API key.")}
           </p>
         </>
       )}
       <label className="agree">
         <input type="checkbox" checked={persist} onChange={(e) => keep(e.target.checked)} />
-        Lưu vào thư viện trên thiết bị
+        {ui("Lưu vào thư viện trên thiết bị")}
       </label>
       {persist && (
         <label>
-          Tên trong thư viện
+          {ui("Tên trong thư viện")}
           <input
             value={title}
             maxLength={120}
-            placeholder="Tên video hoặc tập phim"
+            placeholder={ui("Tên video hoặc tập phim")}
             onChange={(e) => name(e.target.value)}
           />
         </label>
       )}
       <p className="note">
-        YouTube phát video qua trình nhúng. Hãy chọn video cho phép nhúng và tắt CC khi nghe chép. Khi
-        lưu, trình duyệt giữ mã video và phụ đề.
+        {ui("YouTube phát video qua trình nhúng. Hãy chọn video cho phép nhúng và tắt CC khi nghe chép. Khi lưu, trình duyệt giữ mã video và phụ đề.")}
       </p>
       {error && (
         <div role="alert" className="error">
@@ -196,16 +195,16 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
         {busy ? (
           <>
             <LoaderCircle className="spin" />
-            Đang tạo phụ đề…
+            {ui("Đang tạo phụ đề…")}
           </>
         ) : auto ? (
           ready ? (
-            'Tạo bài với Gemini'
+            ui("Tạo bài với Gemini")
           ) : (
-            'Cài đặt Gemini'
+            ui("Cài đặt Gemini")
           )
         ) : (
-          'Dùng bản chép lời'
+          ui("Dùng bản chép lời")
         )}
       </button>
     </form>
@@ -247,6 +246,7 @@ const playerErrors = {
 }
 
 export function YouTubePlayer({ id, from, to, rate, setRate, disabled = false, off }) {
+  const ui = useUiText()
   const mount = useRef(),
     player = useRef()
   const [ready, setReady] = useState(false)
@@ -366,18 +366,18 @@ export function YouTubePlayer({ id, from, to, rate, setRate, disabled = false, o
         <div role="alert" className="ytError">
           {error}{' '}
           <button type="button" onClick={() => retry((x) => x + 1)}>
-            Thử lại
+            {ui("Thử lại")}
           </button>
         </div>
       ) : (
         <div className="tools">
           <button className="sample" disabled={!ready || disabled} onClick={start}>
             {playing ? <Pause /> : <Play />}
-            {playing ? 'Dừng phát' : 'Phát đoạn'}
+            {playing ? ui("Dừng phát") : ui("Phát đoạn")}
           </button>
           <label className="rate">
             {rate}x<ChevronDown size={14} />
-            <select aria-label="Tốc độ nghe" value={rate} onChange={(e) => setRate(+e.target.value)}>
+            <select aria-label={ui("Tốc độ nghe")} value={rate} onChange={(e) => setRate(+e.target.value)}>
               {[0.5, 0.75, 1, 1.25].map((v) => (
                 <option value={v} key={v}>
                   {v}x
@@ -389,7 +389,7 @@ export function YouTubePlayer({ id, from, to, rate, setRate, disabled = false, o
             className="bordered mini"
             disabled={disabled}
             aria-pressed={loop}
-            aria-label="Lặp lại"
+            aria-label={ui("Lặp lại")}
             onClick={() => repeat(!loop)}
           >
             <Repeat />
@@ -401,7 +401,7 @@ export function YouTubePlayer({ id, from, to, rate, setRate, disabled = false, o
         target="_blank"
         rel="noreferrer"
       >
-        {clock(from)} – {clock(to)} · Mở YouTube <ExternalLink size={13} />
+        {clock(from)} – {clock(to)} {ui("· Mở YouTube")} <ExternalLink size={13} />
       </a>
     </div>
   )

@@ -1,3 +1,4 @@
+import { useUiText } from './UiLanguage.jsx'
 import { practiceId } from './libraryStore'
 import { CardButton } from './CardButton'
 import React, { useEffect, useState, useMemo, useRef } from 'react'
@@ -29,6 +30,7 @@ import { openMedia, loadAudio, slice } from './movieAudio'
 import './cinema.css'
 
 export function FilmImport({ onImport }) {
+  const ui = useUiText()
   const [source, setSource] = useState(null)
   const [persist, keep] = useState(false)
   const [join, setJoin] = useState(false)
@@ -64,7 +66,7 @@ export function FilmImport({ onImport }) {
   }
   return (
     <form className="filmInput" onSubmit={submit}>
-      <p>Chọn hai tệp của cùng một bản phim mà bạn có quyền sử dụng. Speakly chỉ phát âm thanh.</p>
+      <p>{ui("Chọn hai tệp của cùng một bản phim mà bạn có quyền sử dụng. Speakly chỉ phát âm thanh.")}</p>
       {[
         [
           Music,
@@ -79,13 +81,13 @@ export function FilmImport({ onImport }) {
         <label key={name}>
           <Icon />
           <span>
-            {name}
-            <small>{file?.name || help}</small>
+            {ui(name)}
+            <small>{file?.name || ui(help)}</small>
           </span>
           <Plus />
           <input
             type="file"
-            aria-label={name}
+            aria-label={ui(name)}
             required
             accept={accept}
             disabled={busy}
@@ -100,16 +102,15 @@ export function FilmImport({ onImport }) {
           disabled={busy}
           onChange={(e) => setJoin(e.target.checked)}
         />
-        Ghép các dòng phụ đề liền nhau khi câu chưa kết thúc
+        {ui("Ghép các dòng phụ đề liền nhau khi câu chưa kết thúc")}
       </label>
       <label className="merge">
         <input type="checkbox" checked={persist} onChange={(e) => keep(e.target.checked)} />
-        Lưu vào thư viện trên thiết bị
+        {ui("Lưu vào thư viện trên thiết bị")}
       </label>
       <p className="privacy">
         <ShieldCheck />
-        Tệp được xử lý tại máy. Khi lưu, trình duyệt giữ bản sao tệp và phụ đề. Nếu không lưu, bài chỉ
-        tồn tại trong phiên này.
+        {ui("Tệp được xử lý tại máy. Khi lưu, trình duyệt giữ bản sao tệp và phụ đề. Nếu không lưu, bài chỉ tồn tại trong phiên này.")}
       </p>
       {error && (
         <div className="error" role="alert">
@@ -120,10 +121,10 @@ export function FilmImport({ onImport }) {
         {busy ? (
           <>
             <LoaderCircle className="spin" />
-            Đang đọc tệp…
+            {ui("Đang đọc tệp…")}
           </>
         ) : (
-          'Tạo bài luyện'
+          ui("Tạo bài luyện")
         )}
       </button>
     </form>
@@ -131,6 +132,7 @@ export function FilmImport({ onImport }) {
 }
 
 function Timeline({ audio, bounds, setBounds, reset }) {
+  const ui = useUiText()
   const { samples, rate, origin } = audio
   const [start, end] = bounds,
     limit = audio.limit ?? origin + samples.length / rate
@@ -180,7 +182,7 @@ function Timeline({ audio, bounds, setBounds, reset }) {
       ))}
       <button className="revert" onClick={reset}>
         <RotateCcw />
-        Đặt lại mốc
+        {ui("Đặt lại mốc")}
       </button>
     </div>
   )
@@ -205,6 +207,7 @@ function Line({
   rate,
   setRate,
 }) {
+  const ui = useUiText()
   const { offset, index } = position
   const words = useMemo(
     () =>
@@ -278,7 +281,7 @@ function Line({
     >
       {({ blocked, practice }) => (
         <>
-          <div className="lineStudio">
+          <div className="lineStudio" data-guide-key={[mode, left, right].join(':')}>
             <div className="modes">
               {['Câu', 'Cụm từ', 'Từ'].map((label, i) => (
                 <button
@@ -287,7 +290,7 @@ function Line({
                   onClick={() => change(i)}
                   aria-pressed={mode === i}
                 >
-                  {label}
+                  {ui(label)}
                 </button>
               ))}
             </div>
@@ -307,7 +310,7 @@ function Line({
               ))}
             </h3>
             {cue.vi && <p className="translation">{cue.vi}</p>}
-            <p className="modeHelp">{message}</p>
+            <p className="modeHelp">{ui(message)}</p>
             <CardButton
               key={target}
               front={target}
@@ -329,12 +332,12 @@ function Line({
                   onClick={() => listen('movie', '', url, rate, loop)}
                 >
                   {playing === 'movie' ? <Pause /> : <Volume2 />}
-                  {playing === 'movie' ? 'Dừng phát' : 'Nghe thoại gốc'}
+                  {playing === 'movie' ? ui("Dừng phát") : ui("Nghe thoại gốc")}
                 </button>
                 <label className="rate">
                   {rate}x<ChevronDown size={14} />
                   <select
-                    aria-label="Tốc độ nghe"
+                    aria-label={ui("Tốc độ nghe")}
                     disabled={blocked}
                     value={rate}
                     onChange={(e) => {
@@ -351,8 +354,8 @@ function Line({
                 </label>
                 <button
                   aria-pressed={loop}
-                  title="Lặp lại"
-                  aria-label="Lặp lại"
+                  title={ui("Lặp lại")}
+                  aria-label={ui("Lặp lại")}
                   className="bordered mini"
                   disabled={blocked}
                   onClick={() => {
@@ -367,8 +370,8 @@ function Line({
                     className="bordered mini"
                     href={url}
                     download={'Speakly-' + (index + 1) + '-' + (left + 1) + '-' + (right + 1) + '.wav'}
-                    title="Tải đoạn WAV"
-                    aria-label="Tải đoạn WAV"
+                    title={ui("Tải đoạn WAV")}
+                    aria-label={ui("Tải đoạn WAV")}
                   >
                     <Download />
                   </a>
@@ -382,7 +385,7 @@ function Line({
               onClick={() => editing(!edit)}
             >
               <SlidersHorizontal />
-              {estimated && !trim ? 'Mốc ước lượng · ' : ''}Chỉnh đoạn ·{' '}
+              {estimated && !trim ? ui("Mốc ước lượng ·") : ''}{ui("Chỉnh đoạn ·")}{' '}
               {Math.max(0, to - from).toFixed(2)}s
             </button>
             {edit && !blocked && (url || youtube) && (
@@ -402,13 +405,13 @@ function Line({
             {url || youtube ? (
               practice
             ) : (
-              <p className="error">Đoạn này nằm ngoài tệp. Chỉnh độ lệch phụ đề để nghe.</p>
+              <p className="error">{ui("Đoạn này nằm ngoài tệp. Chỉnh độ lệch phụ đề để nghe.")}</p>
             )}
           </div>
           <div className="foot row">
             <button disabled={blocked || index === 0} onClick={() => move(index - 1)}>
               <ArrowLeft />
-              Câu trước
+              {ui("Câu trước")}
             </button>
             <span>
               {index + 1} / {total}
@@ -418,7 +421,7 @@ function Line({
               disabled={blocked}
               onClick={() => move(index + 1 === total ? 0 : index + 1)}
             >
-              {index + 1 === total ? 'Từ đầu' : 'Câu tiếp'}
+              {index + 1 === total ? ui("Từ đầu") : ui("Câu tiếp")}
               <ArrowRight />
             </button>
           </div>
@@ -429,6 +432,7 @@ function Line({
 }
 
 function Scene({ movie, cue, position, ...props }) {
+  const ui = useUiText()
   const [audio, setAudio] = useState(null)
   const [error, fail] = useState('')
   useEffect(() => {
@@ -447,7 +451,7 @@ function Scene({ movie, cue, position, ...props }) {
     const origin = Math.max(0, cue.start + position.offset - 1.5),
       limit = cue.end + position.offset + 1.5
     return cue.end + position.offset <= 0 ? (
-      <p className="error">Hãy chỉnh độ lệch phụ đề.</p>
+      <p className="error">{ui("Hãy chỉnh độ lệch phụ đề.")}</p>
     ) : (
       <Line
         {...props}
@@ -469,13 +473,14 @@ function Scene({ movie, cue, position, ...props }) {
       ) : (
         <>
           <LoaderCircle className="spin" />
-          Đang tách âm thanh…
+          {ui("Đang tách âm thanh…")}
         </>
       )}
     </div>
   )
 }
 function Transcript({ movie, index, move, offset, shift }) {
+  const ui = useUiText()
   const [search, query] = useState('')
   const [input, edit] = useState(offset)
   const matches = useMemo(
@@ -505,16 +510,16 @@ function Transcript({ movie, index, move, offset, shift }) {
   return (
     <aside className="transcript card">
       <div className="row">
-        <h2>Lời thoại</h2>
-        <small>{matches.length} câu</small>
+        <h2>{ui("Lời thoại")}</h2>
+        <small>{matches.length} {ui("câu")}</small>
       </div>
       <label className="search">
         <Search size={17} />
         <input
           type="search"
           value={search}
-          aria-label="Tìm lời thoại"
-          placeholder="Tìm từ hoặc cụm từ…"
+          aria-label={ui("Tìm lời thoại")}
+          placeholder={ui("Tìm từ hoặc cụm từ…")}
           onChange={(e) => {
             query(e.target.value)
             setPage(0)
@@ -530,9 +535,9 @@ function Transcript({ movie, index, move, offset, shift }) {
           }}
         >
           <label>
-            Độ lệch (giây)
+            {ui("Độ lệch (giây)")}
             <input
-              aria-label="Độ lệch phụ đề"
+              aria-label={ui("Độ lệch phụ đề")}
               type="number"
               step=".01"
               min="-36000"
@@ -542,7 +547,7 @@ function Transcript({ movie, index, move, offset, shift }) {
               onChange={(e) => edit(e.target.value)}
             />
           </label>
-          <button>Áp dụng</button>
+          <button>{ui("Áp dụng")}</button>
         </form>
       )}
       <div className="lines">
@@ -558,13 +563,13 @@ function Transcript({ movie, index, move, offset, shift }) {
             <span lang="en">{c.text}</span>
           </button>
         ))}
-        {!matches.length && <p>Không tìm thấy lời thoại.</p>}
+        {!matches.length && <p>{ui("Không tìm thấy lời thoại.")}</p>}
       </div>
       {matches.length > 40 && (
         <div className="row pages">
           <button disabled={!page} onClick={() => setPage(page - 1)}>
             <ArrowLeft />
-            Trước
+            {ui("Trước")}
           </button>
           {page + 1}/{Math.ceil(matches.length / 40)}
           <button disabled={(page + 1) * 40 >= matches.length} onClick={() => setPage(page + 1)}>
@@ -584,6 +589,7 @@ function Transcript({ movie, index, move, offset, shift }) {
   )
 }
 export function Cinema({ localMovie, position, setPosition, ...props }) {
+  const ui = useUiText()
   const [mode, setMode] = useState(0)
   const { film: films } = useContent()
   const movie = position.movie === -1 ? localMovie : films[position.movie]
@@ -609,15 +615,15 @@ export function Cinema({ localMovie, position, setPosition, ...props }) {
                     : 'Phim kinh điển · ') + movie.year
               : movie.youtube
                 ? movie.generated
-                  ? 'Phụ đề Gemini'
-                  : 'Phụ đề của bạn'
-                : 'Tệp của bạn'}
+                  ? ui("Phụ đề Gemini")
+                  : ui("Phụ đề của bạn")
+                : ui("Tệp của bạn")}
           </div>
           <label className="filmSelect">
             <span>{movie.title}</span>
             <ChevronDown />
             <select
-              aria-label="Chọn phim"
+              aria-label={ui("Chọn phim")}
               value={position.movie}
               onChange={(e) => setPosition({ movie: +e.target.value, index: 0, offset: 0 })}
             >

@@ -59,3 +59,46 @@ test('a missing binding visibly falls back and allows offline practice on mobile
   await button(page, 'Bài hát').click()
   await expect(button(page, 'Nghe câu hát 1')).toBeVisible()
 })
+
+test('loading a shorter topic on a later page cannot replace the current conversation', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.addInitScript(() => localStorage.setItem('speakly-content-source', 'tidb'))
+  await page.route('**/__speakly/content?*', route => {
+    const second = new URL(route.request().url()).searchParams.has('after')
+    const item = { ...topics[0], questions: topics[0].questions.slice(0, 1) }
+    return route.fulfill({ json: { kind: 'topic', next: second ? null : '0:topic:first',
+      items: second ? [{ id: 'topic:topic-0', exercise: item }] : [] } })
+  })
+  await page.goto('/#hoi-thoai')
+  await button(page, 'Lượt tiếp').click()
+  await button(page, 'Tải thêm chủ đề').click()
+  await expect(page.locator('.contentStatus')).toContainText('1 mục từ TiDB')
+  await expect(page.locator('.exercise h3')).toHaveText(topics[0].questions[1].en)
+  await button(page, 'Lượt tiếp').click()
+  await expect(page.locator('.exercise h3')).toHaveText(topics[0].questions[2].en)
+  await button(page, 'Luyện nói').click()
+  await button(page, 'Hội thoại').click()
+  await expect(button(page, 'Kết thúc')).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('a dialogue arriving before its TiDB-only film is available after loading that film', async ({ page }) => {
+  const film = { ...JSON.parse(readFileSync('src/films.json', 'utf8'))[0], title: 'Page two film' }
+  const { film: unused, ...clip } = JSON.parse(readFileSync('src/dialogues.json', 'utf8'))[0]
+  await page.addInitScript(() => localStorage.setItem('speakly-content-source', 'tidb'))
+  await page.route('**/__speakly/content?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const kind = params.get('kind')
+    const items = kind === 'dialogue'
+      ? [{ id: 'dialogue:extra', exercise: { ...clip, filmId: 'film:extra' } }]
+      : params.has('after') ? [{ id: 'film:extra', exercise: film }] : []
+    const next = kind === 'film' && !items.length ? '0:film:first' : null
+    return route.fulfill({ json: { kind, items, next } })
+  })
+  await page.goto('/#nghe-chep')
+  await button(page, 'Tải thêm phim').click()
+  await page.locator('#library').selectOption({ label: film.title })
+  await expect(page.locator('.dictMain .filmSelect')).toHaveText(film.title)
+  await expect(page.locator('#dictText')).toBeVisible()
+})

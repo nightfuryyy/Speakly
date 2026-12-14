@@ -1,3 +1,4 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { useState } from 'react'
 import {
   ArrowLeft,
@@ -43,6 +44,7 @@ export function Roleplay({
   onRecord,
   onExit,
 }) {
+  const ui = useUiText()
   const { topic } = useContent()
   const scenarios = roleplayPresets.map((preset, i) => ({
     ...(topic[i].preset || preset), icon: icons[i], id: preset.id,
@@ -89,16 +91,16 @@ export function Roleplay({
 
   if (!session) {
     return (
-      <section className="card roleplay roleplaySetup" aria-label="Thiết lập hội thoại nhập vai">
+      <section className="card roleplay roleplaySetup" aria-label={ui("Thiết lập hội thoại nhập vai")}>
         <div className="roleplayHeading">
-          <h2>Hội thoại nhập vai</h2>
+          <h2>{ui("Hội thoại nhập vai")}</h2>
           <button type="button" className="bordered" onClick={exit}>
-            <ArrowLeft /> Hội thoại theo chủ đề
+            <ArrowLeft /> {ui("Hội thoại theo chủ đề")}
           </button>
         </div>
         <form onSubmit={start}>
           <fieldset>
-            <legend>Chọn tình huống</legend>
+            <legend>{ui("Chọn tình huống")}</legend>
             <div className="roleplayChoices">
               {scenarios.map(({ id, title, summary, icon: Icon }) => (
                 <label key={id}>
@@ -111,8 +113,8 @@ export function Roleplay({
                   <div className="roleplayChoiceText">
                     <Icon size={19} aria-hidden="true" />
                     <span>
-                      <strong>{title}</strong>
-                      <small>{summary}</small>
+                      <strong>{id === 'custom' ? ui(title) : title}</strong>
+                      <small>{id === 'custom' ? ui(summary) : summary}</small>
                     </span>
                   </div>
                 </label>
@@ -122,27 +124,27 @@ export function Roleplay({
           {custom && (
             <div className="roleplayFields">
               <label>
-                Mục tiêu của bạn
+                {ui("Mục tiêu của bạn")}
                 <input
                   value={goal}
                   onChange={(event) => setGoal(event.target.value)}
                   maxLength={240}
                   required
-                  placeholder="VD. Mượn sách ở thư viện"
+                  placeholder={ui("VD. Mượn sách ở thư viện")}
                 />
               </label>
               <label>
-                Vai của đối phương
+                {ui("Vai của đối phương")}
                 <input
                   value={role}
                   onChange={(event) => setRole(event.target.value)}
                   maxLength={160}
                   required
-                  placeholder="VD. Nhân viên thư viện"
+                  placeholder={ui("VD. Nhân viên thư viện")}
                 />
               </label>
               <label>
-                Câu mở đầu bằng tiếng Anh
+                {ui("Câu mở đầu bằng tiếng Anh")}
                 <input
                   lang="en"
                   value={firstQuestion}
@@ -156,7 +158,7 @@ export function Roleplay({
           )}
           <div className="roleplayActions">
             <label className="roleplayTurnCount">
-              Số lượt
+              {ui("Số lượt")}
               <select value={size} onChange={(event) => setSize(Number(event.target.value))}>
                 {[3, 4, 5].map((turns) => (
                   <option key={turns}>{turns}</option>
@@ -168,13 +170,13 @@ export function Roleplay({
               className="primary"
               disabled={custom && (!goal.trim() || !role.trim() || !firstQuestion.trim())}
             >
-              Bắt đầu <ArrowRight />
+              {ui("Bắt đầu")} <ArrowRight />
             </button>
           </div>
           <p className="roleplayNote">
             {settings.key
-              ? 'Chọn nhận xét AI sau mỗi câu trả lời để nhận câu hỏi tiếp nối theo nội dung bạn nói.'
-              : 'Bạn có thể ghi âm hoặc nhập câu trả lời. Câu hỏi soạn sẵn dùng được khi không có AI.'}
+              ? ui('Chọn nhận xét AI sau mỗi câu trả lời để nhận câu hỏi tiếp nối theo nội dung bạn nói.')
+              : ui('Bạn có thể ghi âm hoặc nhập câu trả lời. Câu hỏi soạn sẵn dùng được khi không có AI.')}
           </p>
         </form>
       </section>
@@ -186,21 +188,21 @@ export function Roleplay({
     const answered = entries.filter((entry) => entry.answered).length
     const reviewed = entries.filter((entry) => entry.usage).length
     return (
-      <section className="card roleplay roleplayRecap" aria-label="Tổng kết hội thoại">
+      <section className="card roleplay roleplayRecap" aria-label={ui("Tổng kết hội thoại")}>
         <div className="roleplayHeading">
           <div>
-            <h2>Tổng kết hội thoại</h2>
+            <h2>{ui("Tổng kết hội thoại")}</h2>
             <p>
               {session.title}
               {custom ? ' · ' + session.goal : ''}
             </p>
           </div>
           <button type="button" className="bordered" onClick={exit}>
-            <ArrowLeft /> Hội thoại theo chủ đề
+            <ArrowLeft /> {ui("Hội thoại theo chủ đề")}
           </button>
         </div>
         <p className="roleplayScore">
-          {answered}/{session.size} lượt đã trả lời · {reviewed} lượt có góp ý AI
+          {ui('{answered}/{total} lượt đã trả lời · {reviewed} lượt có góp ý AI', { answered, total: session.size, reviewed })}
         </p>
         <div className="roleplayEntries">
           {entries.map((entry, index) => (
@@ -209,21 +211,21 @@ export function Roleplay({
               {entry.answer ? (
                 <p lang="en">{entry.answer}</p>
               ) : (
-                <p>{entry.answered ? 'Đã ghi âm. Chưa có bản chép lời.' : 'Đã bỏ qua lượt này.'}</p>
+                <p>{entry.answered ? ui('Đã ghi âm. Chưa có bản chép lời.') : ui('Đã bỏ qua lượt này.')}</p>
               )}
               {entry.usage && (
                 <p>
-                  <strong>Cách diễn đạt</strong> {entry.usage}
+                  <strong>{ui("Cách diễn đạt")}</strong> {entry.usage}
                 </p>
               )}
               {entry.pronunciation && (
                 <p>
-                  <strong>Phát âm</strong> {entry.pronunciation}
+                  <strong>{ui("Phát âm")}</strong> {entry.pronunciation}
                 </p>
               )}
               {entry.suggestion && (
                 <p lang="en">
-                  <strong lang="vi">Thử nói</strong> {entry.suggestion}
+                  <strong lang="vi">{ui("Thử nói")}</strong> {entry.suggestion}
                 </p>
               )}
             </details>
@@ -231,7 +233,7 @@ export function Roleplay({
         </div>
         <div className="roleplayActions">
           <button type="button" className="primary" onClick={reset}>
-            <RotateCcw /> Bắt đầu buổi mới
+            <RotateCcw /> {ui("Bắt đầu buổi mới")}
           </button>
         </div>
       </section>
@@ -292,14 +294,14 @@ export function Roleplay({
         }
 
         return (
-          <section className="card roleplay roleplayLive" aria-label="Luyện hội thoại nhập vai">
+          <section className="card roleplay roleplayLive" data-guide-key={step} aria-label={ui("Luyện hội thoại nhập vai")}>
             <div className="roleplayBanner">
               <div>
                 <h2>{session.title}</h2>
                 <p>{custom ? session.goal : session.summary}</p>
               </div>
               <p>
-                Lượt{' '}
+                {ui("Lượt")}{' '}
                 <strong>
                   {step + 1}/{session.size}
                 </strong>
@@ -317,12 +319,12 @@ export function Roleplay({
                   onClick={() => listen('roleplay', en, null, rate, false, { voice })}
                 >
                   {speaking ? <Pause /> : <Volume2 />}
-                  {speaking ? 'Dừng phát' : 'Nghe câu hỏi'}
+                  {speaking ? ui("Dừng phát") : ui("Nghe câu hỏi")}
                 </button>
                 <label className="rate">
                   {rate}x <ChevronDown size={15} />
                   <select
-                    aria-label="Tốc độ câu hỏi"
+                    aria-label={ui("Tốc độ câu hỏi")}
                     value={rate}
                     disabled={blocked}
                     onChange={(event) => {
@@ -340,7 +342,7 @@ export function Roleplay({
               </div>
               {previous?.reply && (previous.translation || previous.hint) && (
                 <details className="roleplayPromptHelp">
-                  <summary>Dịch và gợi ý</summary>
+                  <summary>{ui("Dịch và gợi ý")}</summary>
                   {previous.translation && <p>{previous.translation}</p>}
                   {previous.hint && <p lang="en">{previous.hint}</p>}
                 </details>
@@ -349,7 +351,7 @@ export function Roleplay({
             </div>
             <div className="roleplayActions">
               <button type="button" className="bordered" disabled={blocked} onClick={reset}>
-                <ArrowLeft /> Chọn tình huống
+                <ArrowLeft /> {ui("Chọn tình huống")}
               </button>
               <button
                 type="button"
@@ -357,7 +359,7 @@ export function Roleplay({
                 disabled={blocked}
                 onClick={advance}
               >
-                {last ? 'Xem tổng kết' : answered ? 'Lượt tiếp theo' : 'Bỏ qua'} <ArrowRight />
+                {last ? ui("Xem tổng kết") : answered ? ui("Lượt tiếp theo") : ui("Bỏ qua")} <ArrowRight />
               </button>
             </div>
           </section>
