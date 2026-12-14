@@ -56,12 +56,12 @@ async function nativeCaptions(req,res) {
     }
     input=JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch { return send(res,400,{error:"invalid"}); }
-  const {id,start}=input||{};
-  if(!/^[\w-]{11}$/.test(id||"")||typeof id!=="string"||!Number.isInteger(start)||start<0||start>604800)
+  const {id,start,full=false}=input||{};
+  if(!/^[\w-]{11}$/.test(id||"")||typeof id!=="string"||typeof full!=="boolean"||!Number.isInteger(start)||start<0||start>604800)
     return send(res,400,{error:"invalid"});
   const key=process.env.SUPADATA_API_KEY?.trim();
   if(!key)return send(res,503,{error:"not_configured"});
-  const cacheId=id+":"+start;
+  const cacheId=id+":"+start+":"+full;
   const now=Date.now(),cached=captionCache.get(cacheId);
   if(cached?.until>now)return send(res,cached.status,cached.body);
   if(captionBusy||now<captionNext)return send(res,429,{error:"limited"},{"Retry-After":String(Math.max(2,Math.ceil((captionNext-now)/1000)))});
@@ -88,16 +88,20 @@ async function nativeCaptions(req,res) {
         for(const c of b.content){
           if(!Number.isFinite(c?.offset)||!Number.isFinite(c?.duration)||c.offset<0||c.duration<=0||typeof c.text!=="string"||
             (typeof c.lang==="string"&&!/^en(?:-|$)/i.test(c.lang)))continue;
-          const a=Math.max(start,c.offset/1000),z=Math.min(start+120,(c.offset+c.duration)/1000);
+          const a=Math.max(start,c.offset/1000),z=Math.min(full?Infinity:start+120,(c.offset+c.duration)/1000);
           const line=c.text.trim().replace(/\s+/g," ").slice(0,500);
           if(z>a && line && !line.includes(key))rows.push({start:a,end:z,text:line});
-          if(rows.length===200)break;
+          if(!full&&rows.length===200)break;
         }
         status=rows.length?200:404;
-        body=rows.length?{rows,lang:b.lang,source:"supadata"}:{error:"empty_range"};
+        body=rows.length?{rows,lang:b.lang,source:"supadata",...(full?{full:true}:{})}:{error:"empty_range"};
       }
     }
     if(status===200||status===404){
+      if(full){
+        const old=[...captionCache.keys()].filter(k=>k.endsWith(":true"));
+        if(old.length>=6)captionCache.delete(old[0]);
+      }
       if(captionCache.size>=120)captionCache.delete(captionCache.keys().next().value);
       captionCache.set(cacheId,{status,body,until:Date.now()+10*60_000});
     }
