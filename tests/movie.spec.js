@@ -189,4 +189,7 @@ test('portable cinema has embedded original audio and responsive layout', async 
       await p.locator('.lineStudio').evaluate((el) => el.scrollWidth - el.clientWidth),
     ).toBeLessThan(2)
   }
+  await attach(p, 'tests/test-clip.mp4', srt)
+  await expect(p.locator('.sentence')).toHaveText('Could I get')
+  expect(await clip(p)).toBeCloseTo(1.34, 2)
 })

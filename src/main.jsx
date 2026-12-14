@@ -1,13 +1,13 @@
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
 import '@fontsource-variable/newsreader'
-import '@fontsource-variable/newsreader/wght-italic.css'
+import { isValidGroup } from './backup'
 import './style.css'
 import { recordedTopics, topicAudio } from './topicAudio'
 import { MicHelp, FileRecording } from './MicHelp'
 import { fileRecording, speechUpload } from './audio'
 import { Guide } from './Guide.jsx'
-import { Flashcards, flashcardSummary, flashcardDue } from './Flashcards'
+import { Flashcards, useCardCounts } from './Flashcards'
 import { CardButton } from './CardButton'
 import { Roleplay } from './Roleplay'
 import { DataBackup } from './DataBackup'
@@ -19,7 +19,7 @@ import { speech, clearVoice } from './voice'
 import { transcribe, transcribeWhisper, liveSession } from './transcription'
 import { Recognition } from './Recognition'
 import { hasDueRoutine } from './fiveMinuteStore'
-import { Study } from './Study'
+import { Study, publicRoutineIds } from './Study'
 import React, { useState, useRef, useEffect, useEffectEvent, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -63,7 +63,7 @@ import { topics } from './lessons'
 import { Art, HeroArt, backgrounds } from './Art'
 import { analyze } from './coach'
 import { models, calls, compatibleModels, probeModel } from './gemini'
-import { Review, reviewDueCount } from './Review'
+import { Review, useReviewSchedule, reviewDueCount } from './Review'
 import { Interview } from './Interview'
 import { Library, BatchImport } from './Library'
 import { addTitle, newTitleId } from './libraryStore'
@@ -112,19 +112,31 @@ function screenFromHash() {
     ? 8
     : Math.max(0, routes.indexOf(hash))
 }
-const levels = { A1: 'Cơ bản', A2: 'Sơ cấp', B1: 'Trung cấp' }
+const levels = { A1: 'Cơ bản', A2: 'Sơ cấp', B1: 'Trung cấp', B2: 'Trung cao cấp' }
 const wave = [4, 9, 16, 25, 12, 31, 46, 23, 15, 30, 51, 37, 17, 26, 40, 19, 10, 5]
 const initial = { provider: 'gemini', model: models[0], key: '', confirmed: false }
 const settingsStorageKey = 'speakly-settings'
+function preferences(value) {
+  return {
+    remember: true,
+    model: models.includes(value.model) ? value.model : initial.model,
+    geminiVoice: ['Kore', 'Puck', 'Aoede'].includes(value.geminiVoice) ? value.geminiVoice : 'Kore',
+    groqVoice: ['hannah', 'troy', 'austin'].includes(value.groqVoice) ? value.groqVoice : 'hannah',
+  }
+}
 function useLocal(name, fallback) {
   const [value, set] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(name)) ?? fallback
+      const stored = JSON.parse(localStorage.getItem(name))
+      return isValidGroup(name, stored) ? stored : fallback
     } catch {
       return fallback
     }
   })
+  const previous = useRef(value)
   useEffect(() => {
+    if (previous.current === value) return
+    previous.current = value
     try {
       localStorage.setItem(name, JSON.stringify(value))
     } catch {}
@@ -299,9 +311,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
         <LockKeyhole size={17} />
         {value.automatic
           ? 'Tự nạp cấu hình cá nhân khi mở trang. Chỉ sử dụng dự án Free Tier chưa bật thanh toán.'
-          : value.remember
-            ? 'Khi bạn lưu cài đặt, key sẽ được lưu trên trình duyệt này.'
-            : 'Key bạn nhập chỉ ở trong bộ nhớ đến khi tải lại trang.'}{' '}
+          : 'Key bạn nhập chỉ ở trong bộ nhớ đến khi tải lại trang.'}{' '}
         Khi dùng AI, dữ liệu được gửi tới nhà cung cấp. Tránh chia sẻ thông tin riêng tư. Khi hết hạn
         mức, Speakly tuân theo thời gian chờ của nhà cung cấp.
       </p>
@@ -404,7 +414,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
           checked={!!value.remember}
           onChange={(e) => patch({ remember: e.target.checked })}
         />
-        Nhớ cài đặt và key trên trình duyệt này (chỉ dùng trên máy riêng)
+        Nhớ model và người đọc trên thiết bị này (không lưu key)
       </label>
       {gem && (
         <div className="modelCheck">
@@ -542,12 +552,10 @@ function Wave({ level, right }) {
     </div>
   )
 }
-const vocabulary = new Set(
-  topics.flatMap((t) => t.lines.flatMap((l) => l[0].toLowerCase().match(/[a-z']+/g))),
-)
+const recordedWords = new Set(__SPEAKLY_WORDS__)
 function wordAudio(word) {
-  const id = word.toLowerCase().replaceAll('’', "'")
-  return vocabulary.has(id) ? '/audio/words/' + id.replaceAll("'", '') + '.mp3' : null
+  const id = word.toLowerCase().replace(/['’]/g, '')
+  return recordedWords.has(id) ? '/audio/words/' + id + '.mp3' : null
 }
 function Training({
   startRole,
@@ -568,6 +576,7 @@ function Training({
   setRate,
   history,
   question,
+  previousAnswer,
   onRespond,
 }) {
   const topic = topics[id],
@@ -593,15 +602,16 @@ function Training({
         onRecord,
         chat,
         history,
+        previousAnswer,
         topic: orderLatte ? {...topic, goal:'Order an iced latte. Accept equivalent phrasing. Iced tea is a different drink.'} : topic,
         sample,
         en,
         last,
       }}
     >
-      {({ practice, blocked, readWord, result, text, showHint, toggle }) => {
+      {({ practice, blocked, readWord, result, text, showHint, toggle, hasClip, spoken }) => {
         function next() {
-          if (chat) onRespond(result, text.trim())
+          if (chat) onRespond(result, text.trim() || spoken, hasClip)
           onNext()
         }
         const count = chat ? 'Lượt' : 'Câu'
@@ -772,6 +782,7 @@ function Practice({
   playing,
   rate,
   onRecord,
+  previousAnswer = '',
   chat = false,
   history,
   topic = { level: 'A2' },
@@ -831,8 +842,8 @@ function Practice({
   const ready = settings.provider === 'gemini' && settings.key && settings.confirmed
   const [listening, recognize] = useState(false)
   const [error, setError] = useState('')
-  const [text, setText] = useState('')
-  const [writing, edit] = useState(false)
+  const [text, setText] = useState(previousAnswer)
+  const [writing, edit] = useState(!!previousAnswer)
   const [result, feedback] = useState(null)
   const [showHint, toggle] = useState(false)
   const [busy, wait] = useState(false)
@@ -1170,6 +1181,7 @@ function Practice({
             <label className="answer">
               {clip ? 'Nhập lời vừa nói để OpenRouter sửa cách dùng từ' : 'Câu trả lời của bạn'}
               <textarea
+                autoFocus
                 lang="en"
                 maxLength={interview ? 2400 : 800}
                 value={text}
@@ -1314,27 +1326,34 @@ function App() {
   const [settings, setSettings] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(settingsStorageKey))
-      if (
-        saved &&
-        Object.getPrototypeOf(saved) === Object.prototype &&
-        saved.remember === true &&
-        ['gemini', 'router'].includes(saved.provider) &&
-        typeof saved.key === 'string'
-      ) {
-        return { ...initial, ...saved }
+      if (saved?.remember === true) {
+        const prefs = preferences(saved)
+        // Migrate earlier versions that persisted credentials in plain text.
+        localStorage.setItem(settingsStorageKey, JSON.stringify(prefs))
+        return { ...initial, ...prefs }
       }
     } catch {}
     return initial
   })
+  const [disabledAI, setDisabledAI] = useState(() => {
+    try { return sessionStorage.getItem('speakly-ai-off') === '1' } catch { return false }
+  })
+  function toggleAI(disabled) {
+    setDisabledAI(disabled)
+    try {
+      if (disabled) sessionStorage.setItem('speakly-ai-off', '1')
+      else sessionStorage.removeItem('speakly-ai-off')
+    } catch {}
+  }
   function config(value) {
     if (settings.key !== value.key || settings.groq !== value.groq || settings.spares !== value.spares)
       clearPools()
     clearVoice()
+    toggleAI(value === initial)
     setSettings(value)
     try {
       if (value.remember && !value.automatic && !value.pending) {
-        const { pending, automatic, ...saved } = value
-        localStorage.setItem(settingsStorageKey, JSON.stringify(saved))
+        localStorage.setItem(settingsStorageKey, JSON.stringify(preferences(value)))
       } else {
         localStorage.removeItem(settingsStorageKey)
       }
@@ -1342,13 +1361,14 @@ function App() {
   }
   useEffect(() => {
     const controller = new AbortController()
+    if (disabledAI) return
     defaults(controller.signal)
       .then((pool) => {
         if (!pool || (!pool.gemini.length && !pool.groq.length)) return
         setSettings((old) =>
-          old === initial
+          !controller.signal.aborted && !old.key && !old.groqConfirmed
             ? {
-                ...initial,
+                ...old,
                 key: pool.gemini[0] || '',
                 confirmed: !!pool.gemini.length,
                 spares: pool.gemini.slice(1),
@@ -1363,7 +1383,7 @@ function App() {
       })
       .catch(() => {})
     return () => controller.abort()
-  }, [])
+  }, [disabledAI])
   const [localMovie, setMovie] = useState(null)
   const [position, setPosition] = useState({ movie: 0, index: 0, offset: 0 })
   useEffect(() => () => localMovie?.media?.close?.(), [localMovie])
@@ -1450,14 +1470,19 @@ function App() {
       if (url) clips.push(url)
       if (options.after) clips.push(options.after)
       if (url) return next()
-      if (!text || !window.speechSynthesis) return fail()
+      function noVoice() {
+        if (!active()) return
+        finish()
+        warn('Không phát được giọng thiết bị. Hãy cài giọng tiếng Anh hoặc chọn giọng AI trong Cài đặt AI.')
+      }
+      if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return noVoice()
       const utterance = new SpeechSynthesisUtterance(text)
       utterance.lang = 'en-US'
       utterance.rate = speed
       current.current = utterance
       utterance.onend = next
-      utterance.onerror = fail
-      window.speechSynthesis.speak(utterance)
+      utterance.onerror = noVoice
+      try { window.speechSynthesis.speak(utterance) } catch { noVoice() }
     }
     const voice = options.voice || 'device'
     if (voice === 'device') return fallback()
@@ -1533,7 +1558,10 @@ function App() {
   function go(page, topicId = id, sentence = 0, hash = routes[page]) {
     const url = location.pathname + location.search + hash
     try {
-      if (page !== screen) window.history.pushState(null, '', url)
+      if (page !== screen) {
+        window.history.replaceState({ topicId: id, sentence: index }, '', location.href)
+        window.history.pushState({ topicId, sentence }, '', url)
+      }
       else if (hash !== location.hash) window.history.replaceState(null, '', url)
     } catch {}
     showScreen(page, topicId, sentence)
@@ -1543,7 +1571,13 @@ function App() {
     if (location.hash === '#main-content') return
     const page = screenFromHash()
     // Study chooses its initial view from the hash when it mounts.
-    if (page !== screen || page === 8) showScreen(page, id, 0)
+    if (page !== screen || page === 8) {
+      const state = window.history.state
+      const topicId = Number.isInteger(state?.topicId) && topics[state.topicId] ? state.topicId : id
+      const sentence = page === 0 && Number.isInteger(state?.sentence) &&
+        topics[topicId].lines[state.sentence] ? state.sentence : 0
+      showScreen(page, topicId, sentence)
+    }
   })
   useEffect(() => {
     const onPopState = () => restoreScreen()
@@ -1567,7 +1601,9 @@ function App() {
       done: screen !== 0 || prev.done.includes(key) ? prev.done : [...prev.done, key],
     }))
   }
-  function respond(result, text) {
+  function respond(result, text, hasClip) {
+    const existing = turns[index]
+    if (existing && !result && !hasClip && existing.answer === text) return
     const next = result?.reply
       ? { en: result.reply, vi: result.translation, hint: result.hint, custom: true }
       : null
@@ -1602,11 +1638,12 @@ function App() {
   const tip = topic.lines[index][3]
   const count = topic.lines.filter((_, j) => stats.done.includes(id + '-' + j)).length
   const showQuickStart = [0, 7].includes(screen)
-  const now = Date.now()
-  const cardsDue = showQuickStart ? flashcardDue(now).due : 0
-  const sentencesDue = showQuickStart ? reviewDueCount(saved, now) : 0
-  const routineDue = showQuickStart && hasDueRoutine()
-  const dictationsDue = showQuickStart ? mistakeCount() : 0
+  const { schedule, gradeSentence, now } = useReviewSchedule(showQuickStart)
+  const cardCounts = useCardCounts(showQuickStart, now)
+  const cardsDue = cardCounts?.due
+  const sentencesDue = showQuickStart ? reviewDueCount(saved, schedule, now) : 0
+  const routineDue = showQuickStart && hasDueRoutine(publicRoutineIds)
+  const dictationsDue = showQuickStart ? mistakeCount(localMovie, position.movie === -1 ? position.offset : 0) : 0
   const dueItems = [
     cardsDue && [`${cardsDue} thẻ`, () => go(9)],
     sentencesDue && [`${sentencesDue} câu ôn`, () => go(7)],
@@ -1754,7 +1791,7 @@ function App() {
             <ArrowRight size={20}/>
           </button>
           {screen === 7 ? (
-            <button className="shelfEntry" onClick={()=>go(9)}><CopyPlus size={22}/><span>Ôn flashcard<small>{flashcardSummary()}</small></span></button>
+            <button className="shelfEntry" onClick={()=>go(9)}><CopyPlus size={22}/><span>Ôn flashcard<small>{cardCounts.label}</small></span></button>
           ) : (
             <button className="shelfEntry" onClick={()=>go(8,id,0,'#kho-bai-noi')}><BookOpen size={22}/><span>Kho bài nói<small>Giao tiếp · IELTS · Nghe chép</small></span></button>
           )}
@@ -1786,7 +1823,7 @@ function App() {
           />
         ) : screen === 7 ? (
           <Review
-            {...{ saved, listen, off, playing, rate }}
+            {...{ saved, listen, off, playing, rate, schedule, gradeSentence, now }}
             voice={settings.voice}
             onRemove={(id) => store((prev) => prev.filter((s) => s !== id))}
             onOpen={(k) => {
@@ -1868,6 +1905,7 @@ function App() {
                 star={saved.includes(key)}
                 save={() => flip(key)}
                 history={turns.slice(0, index).map(({ question, answer }) => ({ question, answer }))}
+                previousAnswer={chat ? turns[index]?.answer : undefined}
                 onRespond={respond}
               />
               <aside>
@@ -1927,7 +1965,7 @@ function App() {
               </span>
               <ul className="siteFooterList">
                 <li>Bản ghi chỉ gửi tới AI khi bạn chọn chép lời hoặc nhận xét</li>
-                <li>Khóa API nhập tay chỉ nằm trong bộ nhớ của phiên, trừ khi bạn bật Nhớ trên trình duyệt này. Chế độ cục bộ hoặc cá nhân đọc khóa từ .env.</li>
+                <li>Khóa API nhập tay chỉ nằm trong bộ nhớ đến khi tải lại trang. Chế độ cục bộ hoặc cá nhân đọc khóa từ .env.</li>
                 <li>Thư viện phim và flashcard lưu trực tiếp trên trình duyệt</li>
               </ul>
             </div>
@@ -1968,6 +2006,12 @@ function App() {
       )}
       {(dialog === 'ai' || dialog === 'voice') && (
         <Dialog title="Cài đặt AI" close={close}>
+          {disabledAI && (location.hostname.endsWith('.chatgpt.site') ||
+            ['http://127.0.0.1:4174', 'http://127.0.0.1:4184'].includes(location.origin)) && (
+            <button className="bordered" onClick={() => { toggleAI(false); close() }}>
+              Bật lại AI từ cấu hình máy chủ
+            </button>
+          )}
           <AISettings
             voiceOnly={dialog === 'voice'}
             settings={settings}

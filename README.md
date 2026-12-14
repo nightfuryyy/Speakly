@@ -33,7 +33,7 @@ Mở **Flashcard** (`/#flashcard`). Thử bộ 12 thẻ **Giao tiếp cơ bản*
 
 ## Luyện đọc và kiểm tra lời nói
 
-1. Vào **Luyện đọc** (`/#luyen-doc`), chọn một trong bốn bài A2–B2 hoặc dán tối đa 1.300 ký tự tiếng Anh vào **Văn bản riêng → Dùng đoạn này**. Chọn cả đoạn hoặc từng câu, tốc độ và giọng đọc.
+1. Vào **Luyện đọc** (`/#luyen-doc`), chọn một trong tám bài A2–B2 hoặc dán tối đa 1.300 ký tự tiếng Anh vào **Văn bản riêng → Dùng đoạn này**. Chọn cả đoạn hoặc từng câu, tốc độ và giọng đọc.
 2. Bấm **Nghe mẫu**, ghi âm tối đa 90 giây rồi chọn **Nghe mẫu rồi nghe mình**. Các bài có sẵn có bản đọc cả đoạn và từng câu. Đoạn tự nhập có thể dùng giọng tiếng Anh của thiết bị.
 3. Sau khi cấu hình Gemini, chọn **Kiểm tra từ đã đọc** hoặc **Chép lời với Gemini**. Gemini Transcribe 1 nhận âm thanh của bản ghi. Muốn thấy lời khi đang nói, bật **Chép trực tiếp · Live 1** trước khi ghi. Khi bật, ứng dụng truyền âm thanh micrô đến Google ngay trong lúc ghi qua phiên tạm thời. Kết quả tạm có thể thay đổi. Muốn có mốc từ sau khi dùng Live, chọn **Chép lại với mốc từng từ**.
 4. Hai mô hình chép lời không nhận câu mẫu. Trình duyệt so sánh sau khi nhận bản chép bằng công thức trong mục Nghe chép. Khi có mốc thời gian, mở **Nghe lại từng từ bạn nói**. Nếu có ít nhất 5 từ và hơn một giây lời nói, ứng dụng ước lượng từ/phút và số khoảng nghỉ từ 0,8 giây. Điểm khớp cao vẫn có thể đi kèm lỗi ngữ điệu hoặc trọng âm.
@@ -50,7 +50,7 @@ Vào **Cài đặt AI → Giọng đọc · Gemini và Groq · Nạp / tải .en
 
 Muốn tự nạp cấu hình trên máy cá nhân, đặt `.env` cạnh `package.json`, chạy `npm ci` rồi `npm run local`. Mở http://127.0.0.1:4174 để dùng ngay các key từ tệp. Chỉ đặt key thuộc dự án miễn phí chưa bật thanh toán vào tệp này. Chỉ dùng trên máy tin cậy. Chế độ này đọc tệp qua một đường dẫn riêng trên loopback. Bản HTML và bản triển khai tĩnh không tự đọc tệp máy chủ.
 
-Trong bản xem trước Cloud dành riêng cho chủ môi trường, `personal.js` nạp cấu hình và chuyển yêu cầu tới các mô hình được phép. Key thật từ .env nằm trên máy chủ. Bản xem trước không cho xuất các key máy chủ qua giao diện. Các key tự nhập hoặc tải lên trên trình duyệt vẫn gửi trực tiếp đến nhà cung cấp. Mở **Cài đặt AI** để xem trạng thái hoặc **Tắt AI trong phiên**. Làm mới trang sẽ nạp lại cấu hình. Không bật máy chủ này trên Internet công cộng. Máy chủ dựa vào xác thực của Cloud và không triển khai hệ thống đăng nhập riêng.
+Trong bản xem trước Cloud dành riêng cho chủ môi trường, `personal.js` nạp cấu hình và chuyển yêu cầu tới các mô hình được phép. Key thật từ .env nằm trên máy chủ. Bản xem trước không cho xuất các key máy chủ qua giao diện. Các key tự nhập hoặc tải lên trên trình duyệt vẫn gửi trực tiếp đến nhà cung cấp. Mở **Cài đặt AI** để xem trạng thái hoặc **Tắt AI trong phiên**. Lựa chọn tắt AI được giữ qua các lần tải lại cùng tab. Vào Cài đặt AI để bật lại cấu hình máy chủ. Không bật máy chủ này trên Internet công cộng. Máy chủ dựa vào xác thực của Cloud và không triển khai hệ thống đăng nhập riêng.
 
 - Giọng AI gửi văn bản cần đọc tới Gemini 3.8 Flash-Lite TTS hoặc Groq Orpheus. Khi bật tự đọc trong phỏng vấn, việc chuyển sang câu mới cũng có thể gửi văn bản. Orpheus cần tổ chức chấp thuận điều khoản. Để cố định key cho riêng Orpheus, chọn **Key dùng cho Orpheus** hoặc đặt `GROQ_TTS_KEY_INDEX` theo số thứ tự key. Đoạn dài được chia thành nhiều yêu cầu tối đa 200 ký tự cho Orpheus. Âm thanh được lưu tạm trong phiên.
 - Các yêu cầu thay phiên dùng key theo từng mô hình. Khi gặp 429, cả nhóm chờ theo chỉ dẫn dịch vụ hoặc mặc định 60 giây. Hạn mức ngày có thể cần chờ lâu hơn. Chỉ bật tùy chọn thử thêm một key khi thật sự dùng dự án Gemini hoặc tổ chức Groq độc lập. Thêm key cùng dự án không tăng hạn mức.
@@ -61,9 +61,9 @@ Trong bản xem trước Cloud dành riêng cho chủ môi trường, `personal.
 Mở **Phỏng vấn** hoặc `/#phong-van`. Có 24 câu chính chia đều cho phỏng vấn tổng quát, kỹ sư phần mềm, quản lý sản phẩm và kinh doanh. Chọn bộ câu hỏi, số câu chính (3 hoặc 6) và mức kinh nghiệm. Bộ 3 câu sử dụng ba câu đầu trong bộ 6 câu. Mặc định sử dụng bộ câu hỏi soạn sẵn. Muốn thay toàn bộ câu hỏi, nhập **Công việc hiện tại**, **Vị trí ứng tuyển** và **Bạn muốn phỏng vấn như thế nào?** ở mục **Bối cảnh phỏng vấn**. Có thể bổ sung JD. Ví dụ, bạn muốn luyện vòng HR trong 15 phút, người hỏi thân thiện, đào sâu cách xử lý xung đột. Bấm **Tạo câu hỏi với Gemini** để tạo bộ 3 hoặc 6 câu. Sửa bối cảnh sẽ trở về bộ có sẵn cho đến khi bạn yêu cầu tạo lại.
 
 - Bấm **Nghe câu hỏi**, thử trả lời bằng giọng nói hoặc nhập văn bản. **Dịch & gợi ý** hiển thị bản dịch, cách tiếp cận và ví dụ tiếng Anh. Có thể ghi âm, nghe lại, trả lời và xem tổng kết khi chưa có key.
-- Trong **Cá nhân hóa với AI**, chỉ ghi các yêu cầu quan trọng, bỏ thông tin định danh. Khi có key Gemini, bạn có thể chọn model riêng cho buổi phỏng vấn. Ứng dụng ưu tiên Gemini 4 Hydrogen nếu khả dụng. Bối cảnh được gửi khi bấm tạo câu hỏi hoặc xin nhận xét. Thông tin bạn điền sẽ mất khi tải lại hoặc chuyển sang mục khác. Có thể tắt tự đọc câu hỏi tiếp theo. Với Gemini, nhận xét phát âm cần có bản ghi.
+- Trong **Cá nhân hóa với AI**, chỉ ghi các yêu cầu quan trọng, bỏ thông tin định danh. Khi có key Gemini, bạn có thể chọn model riêng cho buổi phỏng vấn. Ứng dụng ưu tiên Gemini 4 Hydrogen nếu khả dụng. Bối cảnh được gửi khi bấm tạo câu hỏi hoặc xin nhận xét. Chỉ bật lưu hồ sơ phỏng vấn trên thiết bị riêng. Bạn có thể xóa hồ sơ trong phần thiết lập. Có thể tắt tự đọc câu hỏi tiếp theo. Với Gemini, nhận xét phát âm cần có bản ghi.
 - AI góp ý về nội dung, cách dùng từ, gợi ý diễn đạt và có thể đặt một câu hỏi nối tiếp theo câu trả lời. Với câu hỏi hành vi, thử trình bày theo STAR gồm bối cảnh, nhiệm vụ, hành động và kết quả. Khi xin nhận xét ở câu hỏi nối tiếp, câu hỏi gốc và phần trả lời tương ứng giúp AI hiểu bối cảnh.
-- Cuối buổi, bấm **Tải ghi chú** để lưu bản tổng kết dạng văn bản. Lời đáp và nội dung tuyển dụng chỉ ở bộ nhớ của trang. Ứng dụng không chép lời tự động khi luyện ngoại tuyến. Tệp tải về do bạn quản lý và có thể chứa dữ liệu cá nhân.
+- Cuối buổi, bấm **Tải ghi chú** để lưu bản tổng kết dạng văn bản. Lời đáp chỉ ở bộ nhớ trang. Hồ sơ được lưu khi bạn chọn lưu trên thiết bị. Ứng dụng không chép lời tự động khi luyện ngoại tuyến. Tệp tải về do bạn quản lý và có thể chứa dữ liệu cá nhân.
 
 ## Ôn tập theo lịch
 
@@ -75,7 +75,7 @@ Chọn **Lưu câu** trong **Luyện nói**, rồi vào **Ôn tập** (`/#on-tap
 - [OpenRouter](https://openrouter.ai/settings/keys) chỉ gọi [openrouter/free](https://openrouter.ai/openrouter/free) để sửa câu và chọn từ. Với bản ghi, nhập lại lời vừa nói hoặc dùng chức năng đọc chính tả của bàn phím. Speakly không gửi âm thanh đến OpenRouter.
 - Không tự động chuyển sang mô hình tính phí. Có thể tiếp tục luyện theo mẫu khi hết hạn mức.
 - Khi bấm nhận xét, ứng dụng gửi dữ liệu đến dịch vụ đã chọn, gồm nội dung bài, câu trả lời, lịch sử liên quan trong hội thoại và bản ghi nếu dùng Gemini với micrô. Nhà cung cấp có thể xử lý hoặc lưu dữ liệu theo chính sách của họ. Không đưa thông tin nhạy cảm vào bài. Giọng thiết bị cũng có thể cần mạng.
-- Key ở trong bộ nhớ cho đến khi xóa hoặc tải lại. Bản ghi được bỏ khi chuyển câu hoặc ghi lại. Tiến độ, tốc độ nghe và danh sách câu đã lưu dùng localStorage của trình duyệt. Không đồng bộ thiết bị.
+- Key nhập tay chỉ ở trong bộ nhớ cho đến khi xóa hoặc tải lại. Tùy chọn nhớ chỉ lưu model và tên giọng. Nếu từng chọn lưu key ở bản cũ, bạn cần nhập lại key sau nâng cấp. Bản ghi được bỏ khi chuyển câu hoặc ghi lại. Tiến độ, tốc độ nghe và danh sách câu đã lưu dùng localStorage của trình duyệt. Không đồng bộ thiết bị.
 
 ### Kiểm tra Gemini
 
@@ -85,6 +85,10 @@ Chọn **Lưu câu** trong **Luyện nói**, rồi vào **Ôn tập** (`/#on-tap
 2. **Kiểm tra model** gọi API danh sách của Google, giữ lại những model thuộc danh sách trên và hỗ trợ `generateContent`. **Thử model đã chọn** là bước tùy chọn, gửi câu mẫu ngắn bằng văn bản và tốn một lượt. Phản hồi thành công không đảm bảo còn đủ lượt để xử lý ghi âm hoặc video.
 3. [Hạn mức Gemini](https://aistudio.google.com/docs/rate-limits) tính theo dự án. Có giới hạn yêu cầu mỗi phút, token đầu vào mỗi phút và yêu cầu mỗi ngày. Xem số liệu thực trong Google AI Studio. Bộ đếm trong app chỉ tính lần gửi yêu cầu tạo nội dung từ trang hiện tại, gồm cả lượt thử. Nếu gặp lỗi 429, ứng dụng dừng và chờ theo thời gian Google trả về nếu có. Bạn có thể tiếp tục dùng bài mẫu.
 4. Chỉ nhập key trên phiên bản đáng tin cậy. Trang gửi key Gemini qua header đến Google. Ai có quyền thay đổi mã của trang hoặc tiện ích trình duyệt có thể tiếp cận dữ liệu trong phiên. Không đưa key vào mã, biến Vite công khai, ảnh chụp hoặc báo lỗi.
+
+## Sao lưu
+
+Trong **Tiến độ**, bạn có thể xuất hoặc khôi phục dữ liệu học. Tệp sao lưu có thể chứa thẻ cá nhân và hồ sơ phỏng vấn nếu bạn chọn thêm hồ sơ. Cất tệp ở nơi riêng tư. Tệp không chứa cấu hình AI và phim trong IndexedDB.
 
 ## Chạy thử
 

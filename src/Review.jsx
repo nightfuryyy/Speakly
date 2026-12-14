@@ -55,8 +55,8 @@ function dueSentenceIds(ids, schedule, now) {
   return ids.filter((id) => Object.hasOwn(sentences, id) && (schedule[id]?.dueAt ?? 0) <= now)
 }
 
-export function reviewDueCount(saved, now = Date.now()) {
-  return dueSentenceIds([...new Set(saved)], loadSchedule(), now).length
+export function reviewDueCount(saved, schedule, now) {
+  return dueSentenceIds([...new Set(saved)], schedule, now).length
 }
 
 function choices(previousDays) {
@@ -74,38 +74,62 @@ function choices(previousDays) {
   ]
 }
 
-export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, voice }) {
+export function useReviewSchedule(active) {
   const [schedule, setSchedule] = useState(loadSchedule)
   const [now, setNow] = useState(Date.now)
-  const ids = [...new Set(saved)].filter((id) => Object.hasOwn(sentences, id))
-  const dueIds = dueSentenceIds(ids, schedule, now)
-  const [session, setSession] = useState(() => ({
-    queue: dueIds,
-    completed: 0,
-  }))
-  const [revealedId, setRevealedId] = useState(null)
-  const remaining = session.queue.filter((id) => ids.includes(id))
-  const current = sentences[remaining[0]]
-  const revealed = current?.id === revealedId
-  const playingSample = playing === 'review'
-  const focusTarget = useRef(null)
-  const moveFocus = useRef(false)
-
+  const pending = useRef({})
   useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(schedule))
-    } catch {}
-  }, [schedule])
-
+    function sync(event) {
+      if (!event.key || event.key === storageKey)
+        setSchedule({ ...loadSchedule(), ...pending.current })
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [])
   useEffect(() => {
+    if (!active) return
     const tick = () => setNow(Date.now())
+    tick()
     const timer = setInterval(tick, minute)
     document.addEventListener('visibilitychange', tick)
     return () => {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', tick)
     }
-  }, [])
+  }, [active])
+  function gradeSentence(id, days, delay) {
+    const at = Date.now()
+    const entry = { days, dueAt: at + delay }
+    setNow(at)
+    pending.current[id] = entry
+    function commit() {
+      const merged = { ...loadSchedule(), ...pending.current }
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(merged))
+        pending.current = {}
+      } catch {}
+      setSchedule(merged)
+    }
+    if (navigator.locks) return navigator.locks.request(storageKey, commit).catch(commit)
+    commit()
+  }
+  return { schedule, gradeSentence, now }
+}
+
+export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, voice, schedule, gradeSentence, now }) {
+  const ids = [...new Set(saved)].filter((id) => Object.hasOwn(sentences, id))
+  const dueIds = dueSentenceIds(ids, schedule, now)
+  const [session, setSession] = useState(() => ({
+    queue: dueSentenceIds(ids, schedule, Date.now()),
+    completed: 0,
+  }))
+  const [revealedId, setRevealedId] = useState(null)
+  const remaining = session.queue.filter((id) => ids.includes(id))
+  const current = sentences[remaining[0]]
+  const revealed = current?.id === revealedId
+  const playingSample = playing === 'review' || playing === 'loading:review'
+  const focusTarget = useRef(null)
+  const moveFocus = useRef(false)
 
   useEffect(() => {
     if (moveFocus.current) {
@@ -125,14 +149,13 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
     setSession({ queue, completed: 0 })
   }
 
-  function grade({ days, delay }) {
+  const [grading, setGrading] = useState(false)
+  async function grade({ days, delay }) {
+    if (grading) return
+    setGrading(true)
     stopSample()
-    const gradedAt = Date.now()
-    setNow(gradedAt)
-    setSchedule((previous) => ({
-      ...previous,
-      [current.id]: { dueAt: gradedAt + delay, days },
-    }))
+    await gradeSentence(current.id, days, delay)
+    setGrading(false)
     moveFocus.current = true
     setRevealedId(null)
     setSession((previous) => ({
@@ -263,6 +286,7 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
                     <button
                       type="button"
                       className="sp-review-button sp-review-grade"
+                      disabled={grading}
                       key={choice.label}
                       onClick={() => grade(choice)}
                     >

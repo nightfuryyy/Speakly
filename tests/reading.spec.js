@@ -308,3 +308,11 @@ test('roleplay completes an offline custom session in three turns', async ({ pag
   await expect(p.locator('.roleplayRecap')).toContainText('I need a book.')
   expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
 })
+
+test('pasted env lines can end in a continuation slash', () => {
+  expect(readKeys(dummy.trim().split('\n').join('\\\n') + '\nGROQ_TTS_KEY_INDEX=2')).toEqual({
+    gemini: ['AQ.dummyA', 'AQ.dummyB'],
+    groq: ['gsk_dummyA', 'gsk_dummyB'],
+    orpheus: 2,
+  })
+})

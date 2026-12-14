@@ -1,4 +1,3 @@
-import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from 'mediabunny'
 import { wav } from './audio'
 
 function mono(buffer) {
@@ -10,6 +9,7 @@ function mono(buffer) {
   return mix
 }
 export async function openMedia(file) {
+  const { ALL_FORMATS, AudioBufferSink, BlobSource, Input } = await import('mediabunny')
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
   try {
     const tracks = await input.getAudioTracks()

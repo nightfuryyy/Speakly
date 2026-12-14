@@ -50,6 +50,7 @@ test('interview context shapes the full Gemini question set and coaching on expl
   await page.goto('/#phong-van')
   await configureGemini(page)
   const first = page.locator('.interview h3')
+  await page.getByLabel('Lưu hồ sơ phỏng vấn trên thiết bị này').check()
   await page.getByLabel('Công việc hiện tại').fill('Kế toán kho')
   await page.getByLabel('Vị trí ứng tuyển').fill('Product Analyst')
   await page.getByLabel('Bạn muốn phỏng vấn như thế nào?').fill('Vòng HR, tập trung vào chuyển ngành')

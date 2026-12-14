@@ -4,6 +4,7 @@ import { preview } from 'vite'
 import { readFileSync } from 'node:fs'
 import { readKeys } from './src/env.js'
 import { models } from './src/gemini.js'
+import { transcriptionReason } from './src/transcription.js'
 const origin = process.env.SPEAKLY_PREVIEW_ORIGIN
 if (
   !/^https:\/\/[a-z0-9-]+--3000--preview\.chatgpt\.site$/.test(origin) &&
@@ -97,10 +98,13 @@ async function relay(req, res) {
       : /API_KEY_INVALID|API key not valid/.test(JSON.stringify(info))
         ? 'API_KEY_INVALID'
         : 'Provider request failed'
+    const transcription = url === api + 'auth_tokens' ||
+      (url === api + 'interactions' && data?.model === 'gemini-transcribe-1')
+    const reason = transcription ? transcriptionReason(info) : undefined
     res.writeHead(response.status, { 'Content-Type': 'application/json' })
     res.end(
       JSON.stringify({
-        error: { message, details: detail ? [{ retryDelay: detail.retryDelay }] : [] },
+        error: { message, reason, details: detail ? [{ retryDelay: detail.retryDelay }] : [] },
       }),
     )
     return

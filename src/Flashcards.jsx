@@ -99,15 +99,12 @@ function cardCounts(list, schedule, now) {
   return { fresh, due, label: label || 'Không có thẻ cần học' }
 }
 
-export function flashcardSummary(now = Date.now()) {
-  const { cards, schedule } = read()
-  return cardCounts([...starter, ...cards], schedule, now).label
-}
-
-export function flashcardDue(now = Date.now()) {
-  const { cards, schedule } = read()
-  const { fresh, due } = cardCounts([...starter, ...cards], schedule, now)
-  return { fresh, due }
+export function useCardCounts(active, now) {
+  const raw = useSyncExternalStore(subscribe, active ? getRaw : () => empty, () => empty)
+  const data = useMemo(() => read(raw), [raw])
+  return useMemo(() => active
+    ? cardCounts([...starter, ...data.cards], data.schedule, now)
+    : null, [data, active, now])
 }
 
 function write(data) {

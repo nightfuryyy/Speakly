@@ -59,8 +59,11 @@ function loadMistakes() {
   return []
 }
 
-export function mistakeCount() {
-  return loadMistakes().length
+export function mistakeCount(movie, offset) {
+  const mistakes = loadMistakes()
+  if (!mistakes.length) return 0
+  const exercises = availableExercises(movie, offset)
+  return mistakes.filter(({ key }) => exercises.has(key)).length
 }
 
 function missedWordIndexes(edits) {
@@ -477,6 +480,21 @@ function missedWords(clip, wordIndexes) {
   return [...new Set(wordIndexes.map((index) => expected[index]).filter(Boolean))]
 }
 
+function availableExercises(localMovie, offset) {
+  if (!localMovie) return bundledExercises
+  const available = new Map(bundledExercises)
+  for (const dialogue of [false, true]) {
+    for (const clip of localClips(localMovie, offset, dialogue)) {
+      available.set(exerciseKey(clip, localMovie, dialogue), {
+        clip,
+        movie: localMovie,
+        dialogue,
+      })
+    }
+  }
+  return available
+}
+
 function MistakeReview({ mistakes, exercises, selected, onReview, mastered }) {
   const ready = mistakes.filter(({ key }) => exercises.has(key))
   const unavailable = mistakes.length - ready.length
@@ -541,20 +559,7 @@ export function Dictation({ localMovie, offset, results, ...props }) {
         : (dialogue ? examples : singles).filter((d) => source === 'all' || d.film === +source),
     [movie, offset, source, dialogue],
   )
-  const exercises = useMemo(() => {
-    if (!localMovie) return bundledExercises
-    const available = new Map(bundledExercises)
-    for (const dialogue of [false, true]) {
-      for (const clip of localClips(localMovie, offset, dialogue)) {
-        available.set(exerciseKey(clip, localMovie, dialogue), {
-          clip,
-          movie: localMovie,
-          dialogue,
-        })
-      }
-    }
-    return available
-  }, [localMovie, offset])
+  const exercises = useMemo(() => availableExercises(localMovie, offset), [localMovie, offset])
   const review = exercises.get(selected)
   const reviewMistake = mistakes.find(({ key }) => key === selected)
 

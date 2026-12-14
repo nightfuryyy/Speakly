@@ -32,19 +32,22 @@ export async function record(signal, onLevel, onDone, maxSeconds = 45, onSamples
   if (!window.isSecureContext) throw Error('Ghi âm cần trang HTTPS hoặc localhost.')
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext)
     throw Error('Hãy mở trang qua HTTPS bằng Safari hoặc Chrome có hỗ trợ micrô.')
-  const context = new AudioContext()
-  let stream, processor, timer, startupError
+  if (signal.aborted) return
+  let context, stream, processor, timer, startupError, resolveStartup
   function release() {
     clearTimeout(timer)
+    resolveStartup?.(false)
+    signal.removeEventListener('abort', release)
     stream?.getTracks().forEach((t) => t.stop())
     if (processor) {
       processor.onaudioprocess = null
       processor.disconnect()
     }
-    if (context.state !== 'closed') context.close().catch(() => {})
+    if (context && context.state !== 'closed') context.close().catch(() => {})
   }
   signal.addEventListener('abort', release, { once: true })
   try {
+    context = new AudioContext()
     const resumed = context.resume().then(
       () => true,
       () => false,
@@ -60,18 +63,19 @@ export async function record(signal, onLevel, onDone, maxSeconds = 45, onSamples
     const ready = await Promise.race([
       resumed,
       new Promise((resolve) => {
+        resolveStartup = resolve
         timer = setTimeout(() => resolve(false), 4000)
       }),
     ])
+    resolveStartup = null
     clearTimeout(timer)
+    if (signal.aborted) return
     if (!ready || context.state !== 'running') {
-      startupError = Error('Không khởi động được âm thanh.')
+      startupError = Error('Không khởi động được âm thanh. Hãy thử lại hoặc dùng tệp ghi âm.')
       throw startupError
     }
-    if (signal.aborted) {
-      release()
-      return
-    }
+    const track = stream.getAudioTracks()[0]
+    if (!track || track.readyState === 'ended') throw new DOMException('', 'NotFoundError')
     const source = context.createMediaStreamSource(stream)
     const chunks = []
     let voiced = 0,
@@ -96,7 +100,7 @@ export async function record(signal, onLevel, onDone, maxSeconds = 45, onSamples
       onDone(voiced / context.sampleRate > 0.12 ? wav(chunks, context.sampleRate) : null)
     }
     // An interrupted stream must not replace a usable take with partial audio.
-    stream.getAudioTracks()[0].onended = () => {
+    track.onended = () => {
       if (finished || signal.aborted) return
       finished = true
       release()
@@ -106,13 +110,17 @@ export async function record(signal, onLevel, onDone, maxSeconds = 45, onSamples
     return finish
   } catch (err) {
     release()
+    if (signal.aborted) return
     if (startupError && err === startupError) throw err
+    if (!context) throw Error('Không khởi động được âm thanh. Hãy thử lại hoặc dùng tệp ghi âm.')
     const messages = {
       NotAllowedError: 'Chưa có quyền dùng micrô.',
       SecurityError: 'Trình duyệt đang chặn quyền dùng micrô.',
       NotFoundError: 'Máy không tìm thấy micrô. Hãy kết nối hoặc chọn thiết bị thu âm.',
       NotReadableError: 'Không đọc được micrô. Thử đóng ứng dụng khác đang dùng micrô.',
       AbortError: 'Thiết bị đã ngắt kết nối khi đang mở micrô.',
+      InvalidStateError: 'Trang chưa sẵn sàng ghi âm. Hãy quay lại tab Speakly rồi thử lại.',
+      OverconstrainedError: 'Micrô không hỗ trợ cấu hình ghi âm. Hãy thử chọn thiết bị khác.',
     }
     throw Error(messages[err.name] || 'Không mở được micrô. Kiểm tra thiết bị thu âm.')
   }

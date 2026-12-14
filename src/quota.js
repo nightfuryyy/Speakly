@@ -62,6 +62,7 @@ export async function pooled(settings, provider, model, send, signal) {
           '. Thử lại sau ' +
           delay +
           ' giây. Hạn mức ngày có thể cần chờ lâu hơn.',
+        { cause: { status: res.status, info: data } },
       )
       if (!independent) throw lastError
     } else if (
@@ -75,6 +76,7 @@ export async function pooled(settings, provider, model, send, signal) {
           ' chưa cấp quyền cho key số ' +
           (i + 1) +
           '. Kiểm tra key, khu vực và quyền dùng model.',
+        { cause: { status: res.status, info: data } },
       )
     } else return res
   }

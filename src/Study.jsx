@@ -3,10 +3,12 @@ import { BookOpen, Play, Pause, Check, ExternalLink, ArrowRight } from 'lucide-r
 import { CardButton } from './CardButton'
 import { Reading } from './Reading'
 import { FiveMinute } from './FiveMinute'
+import { routinePrompts } from './fiveMinuteStore'
 import './study.css'
 import { SpeakingLibrary, QuickDictation, defaultFilters } from './SpeakingLibrary'
 
 const filtersKey = 'speakly-library-filters'
+const doneKey = 'speakly-drills'
 
 // Original exercises. A personal learning pack can supply extra audio and source links.
 const lessons = [
@@ -83,6 +85,8 @@ const lessons = [
   phrase,
   meaning,
 }))
+export const publicRoutineIds = routinePrompts(lessons).map(({ id }) => id)
+
 function pack(data, personal = false) {
   if (
     data?.format !== 'speakly-study-1' ||
@@ -110,6 +114,7 @@ function pack(data, personal = false) {
     }
     return {
       id: 'item-' + (hash >>> 0).toString(36) + '-' + i,
+      legacyId: 'item' + i + '-' + title,
       category: typeof item.category === 'string' ? item.category : 'Công việc',
       level: ['A2', 'B1', 'B2'].includes(item.level) ? item.level : 'B1',
       title,
@@ -152,6 +157,7 @@ export function Study(props) {
   const [sequence, queue] = useState([])
   const [loading, waiting] = useState(routine && personalEndpoint)
   const [failed, setFailed] = useState(false)
+  const [usePublicRoutine, setUsePublicRoutine] = useState(false)
   const [attempt, retry] = useState(0)
   const [dictation, transcribe] = useState(false)
   const [items, load] = useState(lessons)
@@ -160,7 +166,7 @@ export function Study(props) {
   const [error, warn] = useState('')
   const [done, mark] = useState(() => {
     try {
-      const v = JSON.parse(localStorage.getItem('speakly-drills'))
+      const v = JSON.parse(localStorage.getItem(doneKey))
       if (Array.isArray(v)) return v
     } catch {}
     return []
@@ -172,7 +178,12 @@ export function Study(props) {
     } catch {}
   }, [filters])
   useEffect(() => {
-    if (!mode || items !== lessons || !personalEndpoint) return
+    if (items === lessons) return
+    const ids = new Map(items.map(({ legacyId, id }) => [legacyId, id]))
+    if (done.some((id) => ids.has(id))) saveDone([...new Set(done.map(id => ids.get(id) ?? id))])
+  }, [items, done])
+  useEffect(() => {
+    if (!mode || items !== lessons || !personalEndpoint || (routine && usePublicRoutine)) return
     const ctrl = new AbortController()
     setFailed(false)
     waiting(true)
@@ -201,7 +212,7 @@ export function Study(props) {
         if (!ctrl.signal.aborted) waiting(false)
       })
     return () => ctrl.abort()
-  }, [mode, items, attempt, personalEndpoint])
+  }, [mode, items, attempt, personalEndpoint, routine, usePublicRoutine])
   function switchMode(value, library = false) {
     setRoutine(false)
     show(library)
@@ -253,12 +264,15 @@ export function Study(props) {
     const next = pos < 0 ? (index + 1) % items.length : sequence[(pos + 1) % sequence.length]
     select(next, answer ? 'answer' : dictation && items[next]?.audio ? 'dictation' : 'model', sequence)
   }
-  function complete() {
-    const ids = [...new Set([...done, item.id])]
+  function saveDone(ids) {
     mark(ids)
     try {
-      localStorage.setItem('speakly-drills', JSON.stringify(ids))
+      localStorage.setItem(doneKey, JSON.stringify(ids))
     } catch {}
+  }
+  function complete() {
+    const ids = [...new Set([...done, item.id])]
+    saveDone(ids)
     if (sequence.length && sequence.every((i) => ids.includes(items[i]?.id))) switchMode(true, true)
     else advance()
   }
@@ -299,26 +313,32 @@ export function Study(props) {
       <>
         {tabs}
         {loading ? (
-          <p role="status">Đang nạp kho bài nói…</p>
-        ) : items === lessons && hosted ? (
           <section className="card fiveMinute fiveMinuteBody">
-            <h2>Kho bài cá nhân</h2>
-            <p role="alert">Chưa tải được kho bài cá nhân. Hãy thử lại hoặc chọn gói bài học.</p>
-            <button className="bordered" onClick={() => retry((n) => n + 1)}>Tải lại kho bài</button>
+            <p role="status">Đang nạp kho bài nói…</p>
+            <button className="bordered" onClick={() => {
+              setUsePublicRoutine(true)
+              waiting(false)
+            }}>Dùng bài có sẵn</button>
             {upload}
-            {error && <p role="alert">{error}</p>}
           </section>
         ) : (
           <>
             <FiveMinute {...props} items={items} />
             {items === lessons && (
               <div className="fiveMinute">
+                {failed && <p role="status">Chưa tải được kho cá nhân. Bạn có thể luyện với bài có sẵn.</p>}
+                {personalEndpoint && (failed || usePublicRoutine) && (
+                  <button className="bordered" onClick={() => {
+                    setUsePublicRoutine(false)
+                    retry((n) => n + 1)
+                  }}>Tải lại kho bài</button>
+                )}
                 {upload}
-                {error && <p role="alert">{error}</p>}
               </div>
             )}
           </>
         )}
+        {error && <p role="alert">{error}</p>}
       </>
     )
   }

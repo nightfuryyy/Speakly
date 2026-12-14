@@ -2,7 +2,8 @@ export function readKeys(source) {
   const groups = { gemini: [], groq: [] }
   const byIndex = new Map()
   let chosen
-  for (const line of source.split(/\r?\n/)) {
+  for (const raw of source.split(/\r?\n/)) {
+    const line = raw.trim().replace(/\\$/, '')
     const index = line.trim().match(/^GROQ_TTS_KEY_INDEX=(\d+)$/)
     if (index) {
       chosen = +index[1]

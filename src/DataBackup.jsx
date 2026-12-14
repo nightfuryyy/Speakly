@@ -2,26 +2,50 @@ import React, { useState } from 'react'
 import { Download, Upload } from 'lucide-react'
 import { downloadBackup, readBackup, restoreBackup } from './backup'
 
+const groupNames = {
+  'speakly-stats': 'Tiến độ',
+  'speakly-stars': 'Câu đã lưu',
+  'speakly-rate': 'Tốc độ nghe',
+  'speakly-dictation': 'Điểm nghe chép',
+  'speakly-dictation-mistakes': 'Lỗi nghe chép',
+  'speakly-review': 'Lịch ôn câu',
+  'speakly-five-minute': 'Lộ trình 5 phút',
+  'speakly-drills': 'Bài đã hoàn tất',
+  'speakly-library-filters': 'Bộ lọc kho bài',
+  'speakly-flashcards': 'Flashcard',
+  'speakly-interview-profile': 'Hồ sơ phỏng vấn',
+}
+
 export function DataBackup() {
   const [message, say] = useState('')
   const [error, fail] = useState(false)
+  const [includeProfile, setIncludeProfile] = useState(false)
+
   function save() {
     try {
-      const count = downloadBackup()
-      fail(false)
-      say(count ? 'Đã tải bản sao lưu gồm ' + count + ' nhóm dữ liệu.' : 'Chưa có dữ liệu học để sao lưu.')
+      const { count, skipped } = downloadBackup({ includeProfile })
+      const summary = count
+        ? 'Đã tải bản sao lưu gồm ' + count + ' nhóm dữ liệu.'
+        : 'Chưa có dữ liệu học hợp lệ để sao lưu.'
+      const warning = skipped.length
+        ? ' Đã bỏ qua dữ liệu không đọc được (' + skipped.map((key) => groupNames[key]).join(', ') + ').'
+        : ''
+      fail(Boolean(skipped.length))
+      say(summary + warning)
     } catch {
       fail(true)
       say('Không tạo được bản sao lưu.')
     }
   }
+
   async function restore(event) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
     try {
       if (file.size > 20_000_000) throw Error('Tệp sao lưu quá lớn (tối đa 20 MB).')
-      const entries = readBackup(await file.text())
+      const options = { includeProfile }
+      const entries = readBackup(await file.text(), options)
       if (
         !window.confirm(
           'Khôi phục sẽ thay thế ' +
@@ -30,20 +54,29 @@ export function DataBackup() {
         )
       )
         return
-      restoreBackup(entries)
+      restoreBackup(entries, options)
       location.reload()
     } catch (e) {
       fail(true)
       say(e instanceof SyntaxError ? 'Tệp sao lưu không đọc được.' : e.message)
     }
   }
+
   return (
     <section className="card detail dataBackup">
       <h2>Sao lưu dữ liệu học</h2>
       <p>
         Gồm chuỗi ngày, câu đã lưu, lịch ôn, flashcard, lỗi nghe chép, lộ trình 5 phút, bài đã hoàn tất
-        và hồ sơ phỏng vấn. Không gồm API key và tệp phim đã nhập.
+        và bộ lọc kho bài. Không gồm API key, cài đặt AI và tệp phim đã nhập.
       </p>
+      <label className="agree">
+        <input
+          type="checkbox"
+          checked={includeProfile}
+          onChange={(event) => setIncludeProfile(event.target.checked)}
+        />
+        Xuất hoặc khôi phục kèm hồ sơ phỏng vấn cá nhân
+      </label>
       <div className="dataBackupActions">
         <button type="button" className="bordered" onClick={save}>
           <Download size={16} />

@@ -14,10 +14,12 @@ import { MissedCards } from './CardButton'
 import './speakingLibrary.css'
 const fold = (s) => s.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
 export function SpeakingLibrary({ items, done, select, filters, setFilters, loading }) {
-  const { category, type, level, query, unfinished } = filters
+  const { type, query, unfinished } = filters
   const patch = (p) => setFilters({ ...filters, ...p })
   const categories = [...new Set(items.map((i) => i.category || 'Công việc'))]
   const levels = ['A2', 'B1', 'B2'].filter((l) => items.some((t) => (t.level || 'B1') === l))
+  const category = categories.includes(filters.category) ? filters.category : ''
+  const level = levels.includes(filters.level) ? filters.level : ''
   const filtered = items
     .map((v, i) => ({ ...v, i }))
     .filter(

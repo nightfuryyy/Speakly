@@ -21,7 +21,6 @@ import { VoicePicker } from './Reading'
 import { interviewTracks, interviewLevels } from './interviewBank'
 import './interview.css'
 
-// The learner's own interview profile (CV/JD notes) survives reloads and tab changes.
 const profileKey = 'speakly-interview-profile'
 function loadProfile() {
   try {
@@ -35,6 +34,7 @@ function loadProfile() {
       preferences: text(saved.preferences, 800),
       job: text(saved.job, 1600),
       size: [3, 6].includes(saved.size) ? saved.size : 3,
+      remember: saved.remember === true,
     }
   } catch {
     return loadProfile.defaults
@@ -48,6 +48,7 @@ loadProfile.defaults = {
   preferences: '',
   job: '',
   size: 3,
+  remember: false,
 }
 
 function exportReport(role, entries) {
@@ -94,14 +95,17 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   const [preferences, setPreferences] = useState(profile.preferences)
   const [job, setJob] = useState(profile.job)
   const [size, setSize] = useState(profile.size)
+  const [remember, setRemember] = useState(profile.remember)
   useEffect(() => {
     try {
-      localStorage.setItem(
-        profileKey,
-        JSON.stringify({ trackId, level, currentJob, title, preferences, job, size }),
-      )
+      if (remember) {
+        localStorage.setItem(
+          profileKey,
+          JSON.stringify({ trackId, level, currentJob, title, preferences, job, size, remember }),
+        )
+      }
     } catch {}
-  }, [trackId, level, currentJob, title, preferences, job, size])
+  }, [trackId, level, currentJob, title, preferences, job, size, remember])
   const [generated, setGenerated] = useState(null)
   const [generating, setGenerating] = useState(false)
   const [generationError, setGenerationError] = useState('')
@@ -113,7 +117,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   const contextPanel = useRef(null)
   const track = interviewTracks.find((t) => t.id === trackId)
   const role = title.trim() || track.title
-  const question = extra || (generated || track.questions)[step]
+  const question = step < size ? extra || (generated || track.questions)[step] : null
   const previous = extra ? entries.at(-1) : null
   const interview = {
     role,
@@ -149,6 +153,24 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
 
   function changeContext(set, value) {
     set(value)
+    useQuestionBank()
+  }
+
+  function changeRemember(value) {
+    setRemember(value)
+    if (!value) {
+      try {
+        localStorage.removeItem(profileKey)
+      } catch {}
+    }
+  }
+
+  function clearProfile() {
+    changeRemember(false)
+    setCurrentJob('')
+    setTitle('')
+    setPreferences('')
+    setJob('')
     useQuestionBank()
   }
 
@@ -198,7 +220,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
     reset((x) => x + 1)
     window.scrollTo(0, 0)
   }
-  if (step === size) {
+  if (!question) {
     const answered = entries.filter((e) => e.answered)
     return (
       <section className="card interviewEnd">
@@ -473,6 +495,19 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                         />
                       </label>
                     </details>
+                    <label className="agree">
+                      <input
+                        type="checkbox"
+                        checked={remember}
+                        onChange={(e) => changeRemember(e.target.checked)}
+                      />
+                      Lưu hồ sơ phỏng vấn trên thiết bị này
+                    </label>
+                    {(remember || hasContext) && (
+                      <button type="button" className="keyLink" onClick={clearProfile}>
+                        Xóa hồ sơ phỏng vấn
+                      </button>
+                    )}
                   </div>
                   <label>
                     Chủ đề
@@ -539,7 +574,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                 )}
                 {locked && !generating && <small>Chọn “Làm lại” để đổi thiết lập.</small>}
                 {settings.key && settings.provider === 'gemini' && (
-                  <details><summary>Tuỳ chọn AI nâng cao</summary><label>
+                  <label>
                     Model cho buổi phỏng vấn
                     <select
                       disabled={blocked || generating}
@@ -553,7 +588,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                           <option key={m}>{m}</option>
                         ))}
                     </select>
-                  </label></details>
+                  </label>
                 )}
                 <VoicePicker
                   {...{ settings, open, voice }}

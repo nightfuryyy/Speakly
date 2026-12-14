@@ -8,7 +8,44 @@ const setup = {
   generationConfig: { responseModalities: ['TEXT'] },
   inputAudioTranscription: { languageCodes: ['en-US'] },
 }
+const explanations = {
+  region: 'Google không hỗ trợ khu vực gửi yêu cầu này. Đổi bản ghi sẽ không giải quyết được lỗi.',
+  key: 'Google từ chối thông tin xác thực. Kiểm tra Cài đặt AI.',
+  quota: 'Google từ chối yêu cầu do hạn mức hoặc gói dịch vụ.',
+  duration: 'Google báo độ dài bản ghi chưa phù hợp. Hãy thử một câu ngắn, rõ tiếng.',
+  sample_rate: 'Google không nhận tần số lấy mẫu của bản ghi.',
+  audio: 'Google không đọc được dữ liệu âm thanh.',
+  model: 'Google từ chối model đã chọn. Hãy kiểm tra quyền truy cập model.',
+  schema: 'Google không chấp nhận cấu hình yêu cầu chép lời.',
+  permission: 'Dự án chưa có quyền thực hiện yêu cầu này.',
+}
+
+export function transcriptionReason(info) {
+  const message = typeof info?.error?.message === 'string' ? info.error.message : ''
+  const details = Array.isArray(info?.error?.details) ? info.error.details : []
+  const reason = info?.error?.reason
+  if (typeof reason === 'string' && Object.hasOwn(explanations, reason)) return reason
+  const codes = [reason, info?.error?.status, ...details.map((detail) => detail?.reason)]
+  if (
+    /API_KEY_INVALID|API key not valid/i.test(message) ||
+    codes.some((code) => code === 'UNAUTHENTICATED' || /^API_KEY_/.test(code))
+  )
+    return 'key'
+  if (
+    codes.some((code) => /^(RATE_LIMIT_EXCEEDED|RESOURCE_EXHAUSTED)$|QUOTA/.test(code)) ||
+    /\bquota\b/i.test(message)
+  )
+    return 'quota'
+  if (
+    codes.some((code) => /(?:^|_)(LOCATION|REGION|COUNTRY)(?:_|$)/.test(code)) ||
+    /\b(location|region|country)\b/i.test(message)
+  )
+    return 'region'
+  if (codes.includes('PERMISSION_DENIED')) return 'permission'
+}
+
 async function google(settings, model, route, body, signal) {
+  const keep = model === recordedModel ? ' Bản ghi vẫn còn trên màn hình này.' : ''
   const res = await pooled(
     settings,
     'Gemini',
@@ -23,36 +60,17 @@ async function google(settings, model, route, body, signal) {
         body: JSON.stringify(body),
       }),
     signal,
-  )
+  ).catch((error) => {
+    const status = error?.cause?.status
+    if (![400, 401, 403, 429].includes(status)) throw error
+    const kind = transcriptionReason(error.cause.info) || (status === 401 ? 'key' : '')
+    const explanation = status !== 429 && Object.hasOwn(explanations, kind)
+      ? explanations[kind]
+      : error.message
+    throw Error(model + ' (HTTP ' + status + '). ' + explanation + keep)
+  })
   if (!res.ok) {
-    const info = await res.json().catch(() => null)
-    const message = String(info?.error?.message || '')
-    const details = Array.isArray(info?.error?.details) ? info.error.details : []
-    const codes = [info?.error?.status, ...details.map((detail) => detail?.reason)]
-    let kind = info?.error?.reason || ''
-    if (
-      message === 'API_KEY_INVALID' ||
-      codes.some((code) => code === 'UNAUTHENTICATED' || /^API_KEY_/.test(code))
-    )
-      kind = 'key'
-    else if (
-      codes.some((code) => /^(RATE_LIMIT_EXCEEDED|RESOURCE_EXHAUSTED)$|QUOTA/.test(code)) ||
-      /\bquota\b/i.test(message)
-    )
-      kind = 'quota'
-    else if (/location|region|country/i.test(message)) kind = 'region'
-    else if (codes.includes('PERMISSION_DENIED')) kind = 'permission'
-    const explanations = {
-      region: 'Google không hỗ trợ khu vực gửi yêu cầu này. Đổi bản ghi sẽ không giải quyết được lỗi.',
-      key: 'Google từ chối thông tin xác thực. Kiểm tra Cài đặt AI.',
-      quota: 'Google từ chối yêu cầu do hạn mức hoặc gói dịch vụ.',
-      duration: 'Google báo độ dài bản ghi chưa phù hợp. Hãy thử một câu ngắn, rõ tiếng.',
-      sample_rate: 'Google không nhận tần số lấy mẫu của bản ghi.',
-      audio: 'Google không đọc được dữ liệu âm thanh.',
-      model: 'Google từ chối model đã chọn. Hãy kiểm tra quyền truy cập model.',
-      schema: 'Google không chấp nhận cấu hình yêu cầu chép lời.',
-      permission: 'Dự án chưa có quyền thực hiện yêu cầu này.',
-    }
+    const kind = transcriptionReason(await res.json().catch(() => null))
     const reason =
       res.status >= 500
         ? 'Kết nối giữa máy chủ và Gemini bị gián đoạn. Hãy thử lại sau ít phút.'
@@ -61,7 +79,6 @@ async function google(settings, model, route, body, signal) {
           : Object.hasOwn(explanations, kind)
             ? explanations[kind]
             : 'Gemini chưa xử lý được yêu cầu này. Chưa xác định được nguyên nhân.'
-    const keep = model === recordedModel ? ' Bản ghi vẫn còn trên màn hình này.' : ''
     throw Error(model + ' (HTTP ' + res.status + '). ' + reason + keep)
   }
   return res.json()

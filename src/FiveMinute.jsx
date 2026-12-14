@@ -1,9 +1,8 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import { ArrowRight, CalendarCheck, Check, Clock, Pause, Play } from 'lucide-react'
-import { readRoutine, routineDay, routineTomorrow, writeRoutine } from './fiveMinuteStore'
+import { migrateRoutine, readRoutine, routineDay, routinePrompts, routineTomorrow, writeRoutine } from './fiveMinuteStore'
 import './fiveMinute.css'
 import { situations } from './situations'
-import { splitReadingText } from './passages'
 
 const steps = ['Nghe mẫu', 'Ghi âm và sửa', 'Nói câu mới', 'Hẹn ôn lại']
 const instructions = [
@@ -14,21 +13,23 @@ const instructions = [
 ]
 
 export function FiveMinute({ items, Practice, settings, listen, off, playing, rate, setRate, open, onRecord }) {
-  const prompts = useMemo(()=>items.flatMap((lesson, order)=>{
-    const lines = splitReadingText(lesson.text)
-    const focus = lines.findIndex(line=>line.toLowerCase().includes(lesson.phrase.toLowerCase()))
-    return lines.map((line,i)=>({...lesson,id:lesson.id+'#'+i, line, order:order+items.length*((i-(focus<0?0:focus)+lines.length)%lines.length)}))
-  }).sort((a,b)=>a.order-b.order).concat(situations),[items])
-  const [state, setState] = useState(readRoutine)
+  const prompts = useMemo(() => routinePrompts(items), [items])
+  const [saved, setState] = useState(readRoutine)
   const [heard, setHeard] = useState(false)
   const [temporary, setTemporary] = useState(false)
+  const state = useMemo(() => migrateRoutine(saved, prompts), [saved, prompts])
+  useEffect(() => {
+    if (state === saved) return
+    setState(state)
+    setTemporary(!writeRoutine(state))
+  }, [state, saved])
   const today = routineDay()
   const { active, reviews, intervals, paused = [] } = state
-  const resumed = active && prompts.find(({ id }) => id === active.id &&
-    (active.step < 4 || (reviews[id] > today && !Object.values(reviews).some(day=>day<=today))))
   const due = prompts
     .filter(({ id }) => reviews[id] && reviews[id] <= today)
     .sort((a, b) => reviews[a.id].localeCompare(reviews[b.id]))
+  const resumed = active && prompts.find(({ id }) => id === active.id &&
+    (active.step < 4 || (reviews[id] > today && !due.length)))
   const remaining = paused.filter(entry => prompts.some(p => p.id === entry.id))
   const next = due[0] || prompts.find(p => p.id === remaining[0]?.id) || prompts.find(({ id }) => !reviews[id])
   const item = resumed || next
