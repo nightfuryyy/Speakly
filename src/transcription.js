@@ -10,6 +10,7 @@ const setup = {
 }
 const explanations = {
   region: 'Google không hỗ trợ khu vực gửi yêu cầu này. Đổi bản ghi sẽ không giải quyết được lỗi.',
+  billing: 'Google yêu cầu cấu hình gói hoặc thanh toán cho dự án này. Kiểm tra trong Google AI Studio.',
   key: 'Google từ chối thông tin xác thực. Kiểm tra Cài đặt AI.',
   quota: 'Google từ chối yêu cầu do hạn mức hoặc gói dịch vụ.',
   duration: 'Google báo độ dài bản ghi chưa phù hợp. Hãy thử một câu ngắn, rõ tiếng.',
@@ -25,7 +26,8 @@ export function transcriptionReason(info) {
   const details = Array.isArray(info?.error?.details) ? info.error.details : []
   const reason = info?.error?.reason
   if (typeof reason === 'string' && Object.hasOwn(explanations, reason)) return reason
-  const codes = [reason, info?.error?.status, ...details.map((detail) => detail?.reason)]
+  const codes = [reason, info?.error?.code, info?.error?.status, ...details.map((detail) => detail?.reason)]
+    .filter(code => typeof code === 'string').map(code => code.toUpperCase())
   if (
     /API_KEY_INVALID|API key not valid/i.test(message) ||
     codes.some((code) => code === 'UNAUTHENTICATED' || /^API_KEY_/.test(code))
@@ -36,10 +38,13 @@ export function transcriptionReason(info) {
     /\bquota\b/i.test(message)
   )
     return 'quota'
-  if (
-    codes.some((code) => /(?:^|_)(LOCATION|REGION|COUNTRY)(?:_|$)/.test(code)) ||
-    /\b(location|region|country)\b/i.test(message)
-  )
+  // A precondition or a reference to a region is not proof of a geographic
+  // restriction. Distinguish explicit billing conditions from location denial.
+  if (codes.some(code => /^(?:BILLING_DISABLED|BILLING_NOT_ENABLED|BILLING_REQUIRED)$/.test(code)) ||
+      /\b(?:billing (?:must be enabled|is not enabled|is disabled|is required)|(?:enable|activate|set up) billing|paid (?:plan|tier) (?:is )?required)\b/i.test(message))
+    return 'billing'
+  if (codes.some(code => /^(?:(?:USER_|CALLER_|API_)?(?:LOCATION|REGION|COUNTRY)_NOT_SUPPORTED|UNSUPPORTED_(?:LOCATION|REGION|COUNTRY)|GEO(?:GRAPHIC)?_RESTRICTION)$/.test(code)) ||
+      /\b(?:user|caller|request)\s+(?:location|region|country)\s+is\s+(?:not supported|unsupported)\b|\b(?:api|model|service)\s+(?:use\s+)?is\s+not\s+(?:available|supported)\s+(?:in|from)\s+(?:your|this|the caller['’]s)\s+(?:location|region|country)\b/i.test(message))
     return 'region'
   if (codes.includes('PERMISSION_DENIED')) return 'permission'
 }
@@ -60,6 +65,7 @@ async function google(settings, model, route, body, signal) {
         body: JSON.stringify(body),
       }),
     signal,
+    { stopRotation: data => ['region', 'billing'].includes(transcriptionReason(data)) },
   ).catch((error) => {
     const status = error?.cause?.status
     if (![400, 401, 403, 429].includes(status)) throw error
@@ -79,7 +85,11 @@ async function google(settings, model, route, body, signal) {
           : Object.hasOwn(explanations, kind)
             ? explanations[kind]
             : 'Gemini chưa xử lý được yêu cầu này. Chưa xác định được nguyên nhân.'
-    throw Error(model + ' (HTTP ' + res.status + '). ' + reason + keep, { cause: { kind, model, status: res.status } })
+    const requestId = res.headers?.get('X-Speakly-Request-Id')
+    const diagnostic = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId || '')
+      ? ' Mã đối chiếu: ' + requestId + '.' : ''
+    throw Error(model + ' (HTTP ' + res.status + '). ' + reason + keep + diagnostic,
+      { cause: { kind, model, status: res.status } })
   }
   return res.json()
 }

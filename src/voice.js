@@ -1,3 +1,4 @@
+import { reportError } from './clientErrors.js'
 import { providerFetch } from './provider.js'
 import { pooled } from './quota.js'
 const groqBase = 'https://api.groq.com/openai/v1/audio/'
@@ -40,7 +41,7 @@ async function audioRequest(settings, provider, model, url, body, signal) {
           ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
         },
         body: body instanceof FormData ? body : JSON.stringify(body),
-      }),
+      }, model),
     signal,
   )
   if (response.status === 400 && model === groqSpeech) {
@@ -107,15 +108,20 @@ async function generate(settings, input, signal) {
     const data =
       result.steps?.flatMap((s) => s.content || []).find((c) => c.type === 'audio' && c.data)?.data ||
       result.output_audio?.data
-    if (!data) throw Error('Gemini chưa trả về âm thanh.')
+    if (!data) {
+      reportError('decode', 'voice')
+      throw Error('Gemini chưa trả về âm thanh.')
+    }
     const raw = atob(data)
     const bytes = new Uint8Array(raw.length)
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
     blob = new Blob([bytes], { type: 'audio/wav' })
   }
   signal.throwIfAborted()
-  if (blob.size < 44 || (await blob.slice(0, 4).text()) !== 'RIFF')
+  if (blob.size < 44 || (await blob.slice(0, 4).text()) !== 'RIFF') {
+    reportError('decode', 'voice')
     throw Error('Dịch vụ chưa trả về tệp WAV hợp lệ.')
+  }
   if (cache.size >= 24) cache.delete(cache.keys().next().value)
   cache.set(id, blob)
   return blob

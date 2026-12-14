@@ -1,3 +1,4 @@
+import { installErrorReports } from './clientErrors.js'
 import { saveProgressGroup } from './progress.js'
 import { UiLanguagePicker, UiLanguageProvider, useUiText } from './UiLanguage.jsx'
 import '@fontsource-variable/geist'
@@ -83,6 +84,8 @@ import './workspace.css'
 import './reading.css'
 import './today.css'
 
+installErrorReports()
+
 const nav = [
   ['Luyện nói', Mic],
   ['Hội thoại', MessagesSquare],
@@ -127,6 +130,7 @@ const wave = [4, 9, 16, 25, 12, 31, 46, 23, 15, 30, 51, 37, 17, 26, 40, 19, 10, 
 const initial = { provider: 'gemini', model: models[0], key: '', confirmed: false }
 const settingsStorageKey = 'speakly-settings'
 const groqOptOut = 'speakly-groq-fallback-off'
+const groqRecordingPreference = 'speakly-groq-recorded'
 const sameKeys = (a = [], b = []) => a.length === b.length && a.every((key, i) => key === b[i])
 function preferences(value) {
   return {
@@ -303,6 +307,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
                   groq: value.groq,
                   groqConfirmed: value.groqConfirmed,
                   groqFallback: value.groqFallback,
+                  groqRecorded: value.groqRecorded,
                   groqVoice: value.groqVoice,
                   groqSeparate: value.groqSeparate,
                   orpheus: value.orpheus,
@@ -438,6 +443,13 @@ function AISettings({ settings, save, voiceOnly = false }) {
             onChange={(e) => patch({ groqFallback: e.target.checked })}
           />
           {ui('Dùng Groq dự phòng khi Gemini bận hoặc hết lượt. Groq chỉ nhận văn bản, gồm bản chép lời và bối cảnh phỏng vấn nếu có.')}
+        </label>
+      )}
+      {gem && value.groqConfirmed && (
+        <label className="agree">
+          <input type="checkbox" checked={value.groqRecorded === true}
+            onChange={(e) => patch({ groqRecorded: e.target.checked })} />
+          {ui('Dùng Groq mặc định khi nhận xét bản ghi. Chỉ gửi âm thanh khi bạn bấm nút chép lời và nhận xét; không chấm phát âm.')}
         </label>
       )}
       {gem && (
@@ -891,8 +903,9 @@ function Practice({
   const typed = writing || (!gem && !!clip)
   const hasInput = clip || typed
   const backup = canUseGroqBackup(settings)
-  const needsSpeechRecovery = !!(clip && ready && regionBlocked)
   const groqSpeechReady = settings.groqConfirmed && settings.groq?.some(Boolean)
+  const prefersGroqRecording = gem && settings.groqRecorded === true && (ready || groqSpeechReady)
+  const needsSpeechRecovery = !!(clip && (prefersGroqRecording || (ready && regionBlocked)))
   // Invalidate synchronously when committing settings, not on the next
   // animation frame. A transport may ignore abort or finish parsing late.
   useLayoutEffect(() => {
@@ -1027,7 +1040,7 @@ function Practice({
   }
   async function submit(groqOnly = false) {
     if (groqOnly && (!needsSpeechRecovery || !groqSpeechReady)) return
-    if (!settings.key) {
+    if (!groqOnly && !settings.key) {
       open('ai')
       return
     }
@@ -1277,7 +1290,9 @@ function Practice({
           )}
           {!result ? needsSpeechRecovery ? (
             <section className="backupSpeech">
-              <p>{ui('Gemini từ chối chép lời theo khu vực. Bạn không cần ghi lại.')}</p>
+              <p>{ui(regionBlocked
+                ? 'Gemini từ chối chép lời theo khu vực. Bạn không cần ghi lại.'
+                : 'Bạn đã chọn Groq cho bản ghi. Bước này không gọi Gemini.')}</p>
               <button className="primary" disabled={busy} onClick={() =>
                 groqSpeechReady ? submit(true) : open('ai')}>
                 {ui(groqSpeechReady
@@ -1442,6 +1457,7 @@ function App() {
     const defaults = { ...initial }
     try {
       defaults.groqFallback = localStorage.getItem(groqOptOut) !== '1'
+      defaults.groqRecorded = localStorage.getItem(groqRecordingPreference) === '1'
       const saved = JSON.parse(localStorage.getItem(settingsStorageKey))
       if (saved?.remember === true) {
         const prefs = preferences(saved)
@@ -1467,10 +1483,14 @@ function App() {
     if (!sameKeys(settings.groq, value.groq)) resetKeyOrder('Groq')
     clearVoice()
     toggleAI(value === initial)
-    setSettings(value === initial ? { ...initial, groqFallback: settings.groqFallback } : value)
+    setSettings(value === initial ? {
+      ...initial, groqFallback: settings.groqFallback, groqRecorded: settings.groqRecorded,
+    } : value)
     try {
       if (value.groqFallback === false) localStorage.setItem(groqOptOut, '1')
       if (value.groqFallback === true) localStorage.removeItem(groqOptOut)
+      if (value.groqRecorded === true) localStorage.setItem(groqRecordingPreference, '1')
+      if (value.groqRecorded === false) localStorage.removeItem(groqRecordingPreference)
       if (value.remember && !value.automatic && !value.pending) {
         localStorage.setItem(settingsStorageKey, JSON.stringify(preferences(value)))
       } else {

@@ -146,6 +146,7 @@ export async function pooled(settings, provider, model, send, signal, options = 
       .json()
       .catch(() => null)
     signal?.throwIfAborted()
+    if (res.status === 403 && options.stopRotation?.(data)) return res
     if (res.status === 429 || outage) {
       const delay = retrySeconds(res, data)
       // A throttle at our shared relay applies to *both* providers. It
