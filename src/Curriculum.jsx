@@ -1,3 +1,4 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { Database, BookOpen, RotateCcw } from 'lucide-react'
 import { topics } from './lessons'
@@ -92,6 +93,7 @@ export function useCurriculum(screen) {
 }
 
 export function SourcePicker({ catalog, library, onChange, openLibrary }) {
+  const ui = useUiText()
   const { remote, visible, pages, pending, more, setMore } = catalog
   if (!library && !remote) return null
   const portable = location.protocol === 'file:' || !!window.speaklyAudio
@@ -101,38 +103,40 @@ export function SourcePicker({ catalog, library, onChange, openLibrary }) {
   const config = visible.some(kind => pages[kind]?.error === 'config')
   const error = visible.some(kind => pages[kind]?.error || pages[kind]?.skipped)
   const description = !remote
-    ? portable ? 'Bản ngoại tuyến chỉ dùng bài có sẵn.' : 'Dùng bài đi kèm ứng dụng. Tiến độ vẫn lưu trên thiết bị.'
-    : pending ? 'Đang tải nội dung từ TiDB…'
-    : !count ? (config ? 'Máy chủ chưa cấu hình TiDB.' : 'Chưa tải được bài từ TiDB.') + ' Đang dùng bài có sẵn.'
-    : count + ' mục từ TiDB' + (offline ? ' · ' + offline + ' mục dùng bản có sẵn' : '') +
-      (error ? '. Một số mục chưa tải được.' : '')
+    ? ui(portable ? 'Bản ngoại tuyến chỉ dùng bài có sẵn.' : 'Dùng bài đi kèm ứng dụng. Tiến độ vẫn lưu trên thiết bị.')
+    : pending ? ui('Đang tải nội dung từ TiDB…')
+    : !count ? ui(config ? 'Máy chủ chưa cấu hình TiDB.' : 'Chưa tải được bài từ TiDB.') + ' ' +
+        ui('Đang dùng bài có sẵn.')
+    : ui('{count} mục từ TiDB', { count }) + (offline ? ' · ' +
+        ui('{count} mục dùng bản có sẵn', { count: offline }) : '') +
+      (error ? '. ' + ui('Một số mục chưa tải được.') : '')
   return (
-    <section className={library ? 'card contentPicker' : 'contentStatus'} aria-label="Nguồn bài học">
+    <section className={library ? 'card contentPicker' : 'contentStatus'} aria-label={ui("Nguồn bài học")}>
       {library && (
         <div>
-          <strong>Nguồn bài học</strong>
-          <div className="sourceButtons" role="group" aria-label="Chọn nguồn bài học">
+          <strong>{ui("Nguồn bài học")}</strong>
+          <div className="sourceButtons" role="group" aria-label={ui("Chọn nguồn bài học")}>
             <button type="button" aria-pressed={!remote} onClick={() => remote && onChange('offline')}>
-              <BookOpen /> Nội dung có sẵn
+              <BookOpen /> {ui("Nội dung có sẵn")}
             </button>
             <button type="button" aria-pressed={remote} disabled={portable}
               onClick={() => !remote && onChange('tidb')}>
-              <Database /> Nội dung từ TiDB
+              <Database /> {ui("Nội dung từ TiDB")}
             </button>
           </div>
         </div>
       )}
       <div>
         <span role="status">{description}</span>
-        {!library && <button className="keyLink" onClick={openLibrary}>Đổi nguồn</button>}
+        {!library && <button className="keyLink" onClick={openLibrary}>{ui("Đổi nguồn")}</button>}
         {remote && library && !pending && (
           <button className="keyLink" onClick={() => onChange('tidb')}>
-            <RotateCcw /> {error || !count ? 'Thử lại' : 'Tải lại'}
+            <RotateCcw /> {error || !count ? ui("Thử lại") : ui("Tải lại")}
           </button>
         )}
         {remote && visible.filter(kind => pages[kind]?.next).map(kind => (
           <button className="keyLink" disabled={!!more} key={kind} onClick={() => setMore(kind)}>
-            {more === kind ? 'Đang tải…' : 'Tải thêm ' + labels[kind]}
+            {more === kind ? ui("Đang tải…") : ui('Tải thêm {kind}', { kind: ui(labels[kind]) })}
           </button>
         ))}
       </div>

@@ -2,6 +2,12 @@
 
 Bản web cá nhân cho người Việt luyện nói tiếng Anh. Giao diện React và Vite, có thể chạy dưới dạng web tĩnh hoặc kèm máy chủ cá nhân. Không cần tài khoản Speakly.
 
+## Ngôn ngữ giao diện
+
+Speakly mặc định dùng tiếng Việt. Chọn **English** trong danh sách **Ngôn ngữ giao diện** ở đầu trang để đổi menu, tiêu đề, các nút và hướng dẫn có bản dịch. Lựa chọn được nhớ trên trình duyệt này và không đổi bài đang mở. Lời bài hát, hội thoại, phụ đề, nghĩa tiếng Việt, dữ liệu người học và nội dung dịch vụ AI trả về không tự dịch. Một chuỗi giao diện chưa có bản dịch sẽ hiện tiếng Việt.
+
+Khi thêm nhãn giao diện, gọi `useUiText()` trong thành phần React và thêm bản dịch tương ứng vào `src/ui-en.json`. Với câu chứa số liệu hoặc tên, dùng biến đặt tên như `{count}` để câu tiếng Anh có thể đổi thứ tự từ. Không đưa học liệu hay dữ liệu riêng vào từ điển này.
+
 ## Cách luyện
 
 1. Chọn chủ đề trong **Luyện nói**. Bấm **Nghe mẫu**, thay đổi tốc độ hoặc chạm từng từ trong câu tiếng Anh để nghe riêng.

@@ -1,9 +1,11 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { useState } from 'react'
 import { Upload, Download, Plus, X, ChevronLeft } from 'lucide-react'
 import { readKeys, formatEnv } from './env'
 import { isSlot } from './provider'
 const distinct = (a) => [...new Set(a.map((s) => s.trim()).filter(Boolean))]
 export function KeySettings({ settings, save, back }) {
+  const ui = useUiText()
   const [group, set] = useState(
     settings.pending || {
       orpheus: settings.orpheus,
@@ -92,9 +94,9 @@ export function KeySettings({ settings, save, back }) {
     <div className="settings keys">
       <button type="button" className="keyLink" onClick={back}>
         <ChevronLeft size={16} />
-        Cài đặt AI
+        {ui("Cài đặt AI")}
       </button>
-      <h3>Giọng đọc và API key</h3>
+      <h3>{ui("Giọng đọc và API key")}</h3>
       <p>
         Nạp tệp .env hoặc thêm từng key. Chỉ nạp tệp cá nhân. Tệp tải về chứa key dạng văn bản, hãy cất
         riêng.
@@ -102,8 +104,8 @@ export function KeySettings({ settings, save, back }) {
       <div className="row">
         <label className="bordered loadEnv">
           <Upload size={16} />
-          Nạp .env
-          <input aria-label="Nạp .env" type="file" onChange={read} />
+          {ui("Nạp .env")}
+          <input aria-label={ui("Nạp .env")} type="file" onChange={read} />
         </label>
         <button
           type="button"
@@ -112,7 +114,7 @@ export function KeySettings({ settings, save, back }) {
           disabled={managed || missing || invalid}
         >
           <Download size={16} />
-          Tải .env
+          {ui("Tải .env")}
         </button>
       </div>
       {managed && (
@@ -196,9 +198,9 @@ export function KeySettings({ settings, save, back }) {
         nhóm chờ theo phản hồi của dịch vụ.
       </small>
       <label>
-        Giọng đọc mặc định
+        {ui("Giọng đọc mặc định")}
         <select value={prefs.voice} onChange={(e) => patch({ ...prefs, voice: e.target.value })}>
-          <option value="device">Bản thu sẵn / giọng thiết bị</option>
+          <option value="device">{ui("Bản thu sẵn / giọng thiết bị")}</option>
           <option disabled={!gemini.length} value="gemini">
             Gemini 3.8 Flash-Lite TTS
           </option>
@@ -209,7 +211,7 @@ export function KeySettings({ settings, save, back }) {
       </label>
       {prefs.voice !== 'device' && (
         <label>
-          Người đọc
+          {ui("Người đọc")}
           <select
             value={prefs[prefs.voice + 'Voice']}
             onChange={(e) => patch({ ...prefs, [prefs.voice + 'Voice']: e.target.value })}
@@ -243,10 +245,10 @@ export function KeySettings({ settings, save, back }) {
       {invalid && <small role="alert">Kiểm tra lại định dạng và nhà cung cấp của từng key.</small>}
       <label className="agree">
         <input type="checkbox" checked={agree} onChange={(e) => check(e.target.checked)} />
-        Tôi đã kiểm tra các key dùng gói miễn phí và chưa bật thanh toán.
+        {ui("Tôi đã kiểm tra các key dùng gói miễn phí và chưa bật thanh toán.")}
       </label>
       <button type="button" className="primary" disabled={missing || invalid || !agree} onClick={apply}>
-        Dùng cấu hình này
+        {ui("Dùng cấu hình này")}
       </button>
     </div>
   )

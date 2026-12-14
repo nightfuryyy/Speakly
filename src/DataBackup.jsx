@@ -1,3 +1,4 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { useState } from 'react'
 import { Download, Upload } from 'lucide-react'
 import { downloadBackup, readBackup, restoreBackup } from './backup'
@@ -17,6 +18,7 @@ const groupNames = {
 }
 
 export function DataBackup() {
+  const ui = useUiText()
   const [message, say] = useState('')
   const [error, fail] = useState(false)
   const [includeProfile, setIncludeProfile] = useState(false)
@@ -64,7 +66,7 @@ export function DataBackup() {
 
   return (
     <section className="card detail dataBackup">
-      <h2>Sao lưu dữ liệu học</h2>
+      <h2>{ui("Sao lưu dữ liệu học")}</h2>
       <p>
         Gồm chuỗi ngày, câu đã lưu, lịch ôn, flashcard, lỗi nghe chép, lộ trình 5 phút, bài đã hoàn tất
         và bộ lọc kho bài. Không gồm API key, cài đặt AI và tệp phim đã nhập.
@@ -80,11 +82,11 @@ export function DataBackup() {
       <div className="dataBackupActions">
         <button type="button" className="bordered" onClick={save}>
           <Download size={16} />
-          Xuất toàn bộ
+          {ui("Xuất toàn bộ")}
         </button>
         <label className="bordered">
           <Upload size={16} />
-          Nhập bản sao lưu
+          {ui("Nhập bản sao lưu")}
           <input type="file" accept="application/json,.json" onChange={restore} />
         </label>
       </div>

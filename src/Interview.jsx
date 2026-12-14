@@ -1,3 +1,4 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   BriefcaseBusiness,
@@ -77,6 +78,7 @@ function exportReport(role, entries) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 export function Interview({ Practice, settings, open, listen, off, playing, rate, setRate, onRecord }) {
+  const ui = useUiText()
   const { interview: interviewTracks } = useContent()
   const [model, chooseModel] = useState('')
   const available = settings.available || models
@@ -228,10 +230,10 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
     return (
       <section className="card interviewEnd">
         <div className="row">
-          <h2>Tổng kết buổi phỏng vấn</h2>
+          <h2>{ui("Tổng kết buổi phỏng vấn")}</h2>
           <button className="bordered" onClick={() => exportReport(role, entries)}>
             <Download />
-            Tải ghi chú
+            {ui("Tải ghi chú")}
           </button>
         </div>
         <p>
@@ -289,7 +291,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
           <small>Ghi chú chỉ ở đây cho đến khi bạn rời buổi tập.</small>
           <button className="primary" onClick={restart}>
             <RotateCcw />
-            Buổi mới
+            {ui("Buổi mới")}
           </button>
         </div>
       </section>
@@ -346,12 +348,12 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                   <h2>{role}</h2>
                   <button className="interviewContextJump" onClick={() => contextPanel.current?.focus()}>
                     <SlidersHorizontal size={14} />
-                    Bối cảnh phỏng vấn
+                    {ui("Bối cảnh phỏng vấn")}
                   </button>
                 </div>
                 <div className="interviewSteps">
                   <b>
-                    {extra ? 'Hỏi sâu · ' : ''}Câu {step + 1}/{size}
+                    {extra ? 'Hỏi sâu · ' : ''}{ui("Câu")} {step + 1}/{size}
                   </b>
                   <div>
                     {Array.from({ length: size }, (_, i) => (
@@ -367,12 +369,12 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                 <div className="tools">
                   <button className="sample" disabled={blocked} onClick={say}>
                     {playing === 'interviewer' ? <Pause /> : <Volume2 />}
-                    {playing === 'interviewer' ? 'Dừng phát' : 'Nghe câu hỏi'}
+                    {playing === 'interviewer' ? ui("Dừng phát") : ui("Nghe câu hỏi")}
                   </button>
                   <label className="rate">
                     {rate}x<ChevronDown size={15} />
                     <select
-                      aria-label="Tốc độ câu hỏi"
+                      aria-label={ui("Tốc độ câu hỏi")}
                       value={rate}
                       disabled={blocked}
                       onChange={(e) => {
@@ -391,7 +393,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                 <details className="interviewHelp">
                   <summary>
                     <Languages />
-                    Dịch & gợi ý<ChevronDown />
+                    {ui("Dịch & gợi ý")}<ChevronDown />
                   </summary>
                   <p>
                     <strong>{question.vi}</strong>
@@ -407,7 +409,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                         onClick={() => listen('example', question.example, null, rate, false, { voice })}
                       >
                         <Volume2 size={16} />
-                        {playing === 'example' ? 'Dừng phát' : 'Nghe câu trả lời mẫu'}
+                        {playing === 'example' ? ui("Dừng phát") : ui("Nghe câu trả lời mẫu")}
                       </button>
                     </p>
                   )}
@@ -421,7 +423,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                 {result?.reply && !extra && (
                   <button className="deepQuestion" onClick={() => advance(true)}>
                     <MessagesSquare />
-                    Luyện câu hỏi tiếp nối
+                    {ui("Luyện câu hỏi tiếp nối")}
                     <ChevronRight />
                   </button>
                 )}
@@ -434,14 +436,14 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
               <div className="foot row">
                 <button onClick={restart} disabled={blocked}>
                   <RotateCcw />
-                  Làm lại
+                  {ui("Làm lại")}
                 </button>
                 <button
                   className={answered ? 'primary' : 'skipQ'}
                   disabled={blocked}
                   onClick={() => advance(false)}
                 >
-                  {!answered ? 'Bỏ qua' : step === size - 1 ? 'Xem tổng kết' : 'Câu tiếp'}
+                  {!answered ? ui("Bỏ qua") : step === size - 1 ? ui("Xem tổng kết") : ui("Câu tiếp")}
                   <ArrowRight />
                 </button>
               </div>
@@ -450,14 +452,14 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
               <section className="card interviewConfig" ref={contextPanel} tabIndex={-1}>
                 <h2>
                   <SlidersHorizontal />
-                  Thiết lập phỏng vấn
+                  {ui("Thiết lập phỏng vấn")}
                 </h2>
                 <fieldset disabled={locked}>
                   <div className="interviewContext">
-                    <h2>Bối cảnh phỏng vấn</h2>
-                    <small>Các mục dưới đây đều tùy chọn.</small>
+                    <h2>{ui("Bối cảnh phỏng vấn")}</h2>
+                    <small>{ui("Các mục dưới đây đều tùy chọn.")}</small>
                     <label>
-                      Công việc hiện tại
+                      {ui("Công việc hiện tại")}
                       <input
                         placeholder="VD. Kế toán, 2 năm kinh nghiệm"
                         maxLength={240}
@@ -466,7 +468,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                       />
                     </label>
                     <label>
-                      Vị trí ứng tuyển
+                      {ui("Vị trí ứng tuyển")}
                       <input
                         placeholder="VD. Frontend Developer"
                         maxLength={90}
@@ -485,13 +487,13 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                     </label>
                     <details>
                       <summary>
-                        Cá nhân hóa với AI
+                        {ui("Cá nhân hóa với AI")}
                         <ChevronDown />
                       </summary>
                       <label>
-                        Yêu cầu công việc (JD)
+                        {ui("Yêu cầu công việc (JD)")}
                         <textarea
-                          placeholder="Kỹ năng, nhiệm vụ chính…"
+                          placeholder={ui("Kỹ năng, nhiệm vụ chính…")}
                           maxLength={1600}
                           value={job}
                           onChange={(e) => changeContext(setJob, e.target.value)}
@@ -504,16 +506,16 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                         checked={remember}
                         onChange={(e) => changeRemember(e.target.checked)}
                       />
-                      Lưu hồ sơ phỏng vấn trên thiết bị này
+                      {ui("Lưu hồ sơ phỏng vấn trên thiết bị này")}
                     </label>
                     {(remember || hasContext) && (
                       <button type="button" className="keyLink" onClick={clearProfile}>
-                        Xóa hồ sơ phỏng vấn
+                        {ui("Xóa hồ sơ phỏng vấn")}
                       </button>
                     )}
                   </div>
                   <label>
-                    Chủ đề
+                    {ui("Chủ đề")}
                     <select value={trackId} onChange={(e) => changeContext(setTrack, e.target.value)}>
                       {interviewTracks.map((t) => (
                         <option value={t.id} key={t.id}>
@@ -523,14 +525,14 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                     </select>
                   </label>
                   <label>
-                    Kinh nghiệm
+                    {ui("Kinh nghiệm")}
                     <select value={level} onChange={(e) => changeContext(setLevel, e.target.value)}>
                       {interviewLevels.map((v) => (
                         <option key={v}>{v}</option>
                       ))}
                     </select>
                   </label>
-                  <span>Số câu chính</span>
+                  <span>{ui("Số câu chính")}</span>
                   <div className="modes">
                     {[3, 6].map((n) => (
                       <button
@@ -538,7 +540,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                         aria-pressed={size === n}
                         onClick={() => size !== n && changeContext(setSize, n)}
                       >
-                        {n} câu
+                        {n} {ui("câu")}
                       </button>
                     ))}
                   </div>
@@ -551,14 +553,14 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                     >
                       <Sparkles size={16} />
                       {generating
-                        ? 'Đang tạo câu hỏi…'
+                        ? ui("Đang tạo câu hỏi…")
                         : geminiReady
-                          ? 'Tạo câu hỏi với Gemini'
+                          ? ui("Tạo câu hỏi với Gemini")
                           : 'Cài đặt Gemini để tạo câu hỏi'}
                     </button>
                     {generated && (
                       <button className="keyLink" onClick={useQuestionBank}>
-                        Dùng câu hỏi có sẵn
+                        {ui("Dùng câu hỏi có sẵn")}
                       </button>
                     )}
                   </div>
@@ -568,14 +570,14 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                   {providerName} nhận bối cảnh cùng câu trả lời. Tránh nhập thông tin riêng tư.
                 </small>
                 <p className="interviewQuestionSource" aria-live="polite">
-                  {generated ? 'Đang dùng bộ câu hỏi Gemini' : 'Đang dùng bộ câu hỏi có sẵn'}
+                  {generated ? ui("Đang dùng bộ câu hỏi Gemini") : ui("Đang dùng bộ câu hỏi có sẵn")}
                 </p>
                 {generationError && (
                   <p className="interviewGenerationError" role="alert">
                     {generationError}
                   </p>
                 )}
-                {locked && !generating && <small>Chọn “Làm lại” để đổi thiết lập.</small>}
+                {locked && !generating && <small>{ui("Chọn “Làm lại” để đổi thiết lập.")}</small>}
                 {settings.key && settings.provider === 'gemini' && (
                   <label>
                     Model cho buổi phỏng vấn
@@ -603,7 +605,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                 />
                 <label className="autoRead">
                   <input type="checkbox" checked={auto} onChange={(e) => readAuto(e.target.checked)} />
-                  Tự đọc câu hỏi tiếp theo
+                  {ui("Tự đọc câu hỏi tiếp theo")}
                 </label>
                 <button
                   className="interviewAI"
@@ -613,10 +615,10 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                   {settings.key ? (
                     <>
                       <Check />
-                      {settings.provider === 'gemini' ? 'Cài đặt Gemini' : 'OpenRouter Free'}
+                      {settings.provider === 'gemini' ? ui("Cài đặt Gemini") : 'OpenRouter Free'}
                     </>
                   ) : (
-                    'Cài đặt AI phỏng vấn'
+                    ui("Cài đặt AI phỏng vấn")
                   )}
                   <ChevronRight />
                 </button>
@@ -624,7 +626,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
               <section className="tip">
                 <h2>
                   <Lightbulb />
-                  Cách trả lời STAR
+                  {ui("Cách trả lời STAR")}
                 </h2>
                 <p>
                   Khi kể về một trải nghiệm, hãy nêu bối cảnh, nhiệm vụ, hành động của bạn và kết quả.

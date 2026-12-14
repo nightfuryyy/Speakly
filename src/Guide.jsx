@@ -1,3 +1,4 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Bot, Send, X, Trash2, LocateFixed, HelpCircle } from 'lucide-react'
@@ -63,6 +64,7 @@ function snapshot(screen) {
   return known ? known.slice(1) : ['Đang luyện', ...base[screen]]
 }
 export function Guide({ screen, settings, dialog, open }) {
+  const ui = useUiText()
   const [active, toggle] = useState(false),
     [text, type] = useState(''),
     [log, append] = useState([]),
@@ -191,20 +193,20 @@ export function Guide({ screen, settings, dialog, open }) {
         ref={toggleButton}
         hidden={active}
         className="guideToggle"
-        aria-label="Trợ lý Speakly"
+        aria-label={ui("Trợ lý Speakly")}
         aria-expanded={active}
         aria-controls="speakly-guide-panel"
         onClick={() => toggle(true)}
       >
         <Bot size={23} />
-        <span>Trợ lý</span>
+        <span>{ui("Trợ lý")}</span>
       </button>
       <div hidden={!active}>
         <section
           id="speakly-guide-panel"
           className="guidePanel"
           role="region"
-          aria-label="Trợ lý Speakly"
+          aria-label={ui("Trợ lý Speakly")}
           onKeyDown={(e) => {
             if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
               e.preventDefault()
@@ -215,11 +217,11 @@ export function Guide({ screen, settings, dialog, open }) {
         >
           <div className="guideBar">
             <Bot />
-            <b>Trợ lý Speakly</b>
-            <button aria-label="Xóa trò chuyện" onClick={clear}>
+            <b>{ui("Trợ lý Speakly")}</b>
+            <button aria-label={ui("Xóa trò chuyện")} onClick={clear}>
               <Trash2 size={17} />
             </button>
-            <button aria-label="Đóng trợ lý" onClick={closePanel}>
+            <button aria-label={ui("Đóng trợ lý")} onClick={closePanel}>
               <X size={20} />
             </button>
           </div>
@@ -232,19 +234,19 @@ export function Guide({ screen, settings, dialog, open }) {
               <div key={i} className={'guideLine ' + m.role}>
                 {m.note && <small>{m.note}</small>}
                 {m.content}
-                {m.local && <small>Sổ tay trên máy</small>}
+                {m.local && <small>{ui("Sổ tay trên máy")}</small>}
               </div>
             ))}
-            {busy && <small>Đang trả lời…</small>}
+            {busy && <small>{ui("Đang trả lời…")}</small>}
           </div>
           <div className="guideActions">
             <button onClick={point}>
               <LocateFixed size={15} />
-              {label}
+              {ui(label)}
             </button>
             <button disabled={busy} onClick={() => ask(question)}>
               <HelpCircle size={15} />
-              {question}
+              {ui(question)}
             </button>
           </div>
           <div className="guideNote">
@@ -252,7 +254,7 @@ export function Guide({ screen, settings, dialog, open }) {
               'Qwen 3.8 · Groq nhận câu hỏi, tối đa 4 tin nhắn gần nhất và trạng thái thao tác. Không gửi key trong chat.'
             ) : (
               <>
-                Đang dùng sổ tay trên máy.{' '}
+                {ui("Đang dùng sổ tay trên máy.")}{' '}
                 {!host && (
                   <button
                     onClick={() => {
@@ -260,7 +262,7 @@ export function Guide({ screen, settings, dialog, open }) {
                       open('voice')
                     }}
                   >
-                    Cài key Groq để hỏi AI
+                    {ui("Cài key Groq để hỏi AI")}
                   </button>
                 )}
               </>
@@ -275,14 +277,14 @@ export function Guide({ screen, settings, dialog, open }) {
           >
             <input
               ref={chatInput}
-              aria-label="Hỏi trợ lý"
+              aria-label={ui("Hỏi trợ lý")}
               autoComplete="off"
-              placeholder="Bạn cần giúp gì?"
+              placeholder={ui("Bạn cần giúp gì?")}
               value={text}
               maxLength={500}
               onChange={(e) => type(e.target.value)}
             />
-            <button aria-label="Gửi câu hỏi" disabled={busy || !text.trim()}>
+            <button aria-label={ui("Gửi câu hỏi")} disabled={busy || !text.trim()}>
               <Send size={18} />
             </button>
           </form>

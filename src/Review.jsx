@@ -1,3 +1,4 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -109,6 +110,7 @@ export function useReviewSchedule(active) {
 }
 
 export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, voice, schedule, gradeSentence, now }) {
+  const ui = useUiText()
   const { sentences } = useContent()
   const ids = [...new Set(saved)].filter((id) => Object.hasOwn(sentences, id))
   const dueIds = dueSentenceIds(ids, schedule, now)
@@ -182,7 +184,7 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
           <Bookmark size={25} />
         </span>
         <h2 ref={focusTarget} tabIndex={-1}>
-          Chưa có câu nào được lưu
+          {ui("Chưa có câu nào được lưu")}
         </h2>
         <p>Nhấn “Lưu câu” trong bài luyện nói để thêm câu vào danh sách ôn tập.</p>
       </section>
@@ -191,21 +193,21 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
 
   return (
     <div className="sp-review">
-      <section className="sp-review-panel sp-review-session" aria-label="Phiên ôn tập">
+      <section className="sp-review-panel sp-review-session" aria-label={ui("Phiên ôn tập")}>
         <div className="sp-review-session-top">
-          <h2>Ôn câu đã lưu</h2>
+          <h2>{ui("Ôn câu đã lưu")}</h2>
           <span className="sp-review-due" role="status">
-            <Clock3 size={16} /> {dueIds.length} câu đến hạn
+            <Clock3 size={16} /> {dueIds.length} {ui("câu đến hạn")}
           </span>
         </div>
         {current ? (
           <>
             <div className="sp-review-progress">
               <p>
-                Câu {session.completed + 1} / {session.completed + remaining.length}
+                {ui("Câu")} {session.completed + 1} / {session.completed + remaining.length}
               </p>
               <progress
-                aria-label="Tiến độ ôn tập"
+                aria-label={ui("Tiến độ ôn tập")}
                 value={session.completed}
                 max={session.completed + remaining.length}
               />
@@ -230,7 +232,7 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
                 </div>
               ) : (
                 <p className="sp-review-instruction">
-                  Thử nói câu này bằng tiếng Anh trước khi xem đáp án.
+                  {ui("Thử nói câu này bằng tiếng Anh trước khi xem đáp án.")}
                 </p>
               )}
             </div>
@@ -253,7 +255,7 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
                   }
                 >
                   {playingSample ? <Pause /> : <Volume2 />}
-                  {playingSample ? 'Dừng phát' : 'Nghe mẫu'}
+                  {playingSample ? ui("Dừng phát") : ui("Nghe mẫu")}
                 </button>
               ) : (
                 <button
@@ -264,16 +266,16 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
                     setRevealedId(current.id)
                   }}
                 >
-                  <Eye /> Xem đáp án
+                  <Eye /> {ui("Xem đáp án")}
                 </button>
               )}
               <button type="button" className="sp-review-button" onClick={() => open(current.id)}>
-                Mở bài gốc <ArrowUpRight />
+                {ui("Mở bài gốc")} <ArrowUpRight />
               </button>
             </div>
             {revealed && (
               <div className="sp-review-grading">
-                <p>Bạn nhớ câu này đến mức nào?</p>
+                <p>{ui("Bạn nhớ câu này đến mức nào?")}</p>
                 <div className="sp-review-grades">
                   {choices(schedule[current.id]?.days ?? 0).map((choice) => (
                     <button
@@ -283,8 +285,8 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
                       key={choice.label}
                       onClick={() => grade(choice)}
                     >
-                      <span>{choice.label}</span>
-                      <small>{choice.detail}</small>
+                      <span>{ui(choice.label)}</span>
+                      <small>{choice.days ? ui('{count} ngày nữa', { count: choice.days }) : ui(choice.detail)}</small>
                     </button>
                   ))}
                 </div>
@@ -297,12 +299,12 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
               <CircleCheck size={25} />
             </span>
             <h3 ref={focusTarget} tabIndex={-1}>
-              {session.completed ? 'Hoàn thành phiên ôn tập' : 'Chưa có câu đến hạn'}
+              {session.completed ? ui("Hoàn thành phiên ôn tập") : ui("Chưa có câu đến hạn")}
             </h3>
             <p>
               {session.completed
                 ? 'Bạn đã ôn ' + session.completed + ' câu. Lịch ôn tiếp theo đã được cập nhật.'
-                : 'Bạn có thể ôn trước lịch bất cứ lúc nào.'}
+                : ui("Bạn có thể ôn trước lịch bất cứ lúc nào.")}
             </p>
             <div className="sp-review-actions">
               {dueIds.length > 0 && (
@@ -311,7 +313,7 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
                   className="sp-review-button sp-review-primary"
                   onClick={() => start(dueIds)}
                 >
-                  Ôn câu đến hạn
+                  {ui("Ôn câu đến hạn")}
                 </button>
               )}
               <button
@@ -319,16 +321,16 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
                 className={dueIds.length ? 'sp-review-button' : 'sp-review-button sp-review-primary'}
                 onClick={() => start(ids)}
               >
-                <RotateCcw /> Ôn tất cả
+                <RotateCcw /> {ui("Ôn tất cả")}
               </button>
             </div>
           </div>
         )}
       </section>
-      <section className="sp-review-panel sp-review-library" aria-label="Câu đã lưu">
+      <section className="sp-review-panel sp-review-library" aria-label={ui("Câu đã lưu")}>
         <div className="sp-review-library-top">
-          <h2>Câu đã lưu</h2>
-          <span>{ids.length} câu</span>
+          <h2>{ui("Câu đã lưu")}</h2>
+          <span>{ids.length} {ui("câu")}</span>
         </div>
         <ul className="sp-review-list">
           {ids.map((id) => {
@@ -342,16 +344,16 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
                   </button>
                   <p>{sentence.topic}</p>
                   {dueAt <= now ? (
-                    <span className="sp-review-item-due">Đến hạn</span>
+                    <span className="sp-review-item-due">{ui("Đến hạn")}</span>
                   ) : (
-                    <span className="sp-review-date">Ôn lại {dateFormat.format(dueAt)}</span>
+                    <span className="sp-review-date">{ui("Ôn lại")} {dateFormat.format(dueAt)}</span>
                   )}
                 </div>
                 <button
                   type="button"
                   className="sp-review-remove"
-                  aria-label="Bỏ lưu"
-                  title="Bỏ lưu"
+                  aria-label={ui("Bỏ lưu")}
+                  title={ui("Bỏ lưu")}
                   onClick={() => remove(id)}
                 >
                   <BookmarkMinus />

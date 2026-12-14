@@ -1,3 +1,4 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ArrowLeftRight,
@@ -85,20 +86,21 @@ function read(raw = getRaw()) {
   }
 }
 
-function cardCounts(list, schedule, now) {
+function cardCounts(list, schedule, now, ui) {
   const fresh = list.filter(card => !schedule[card.id]).length
   const due = list.filter(card => schedule[card.id]?.dueAt <= now).length
-  const label = [fresh && fresh + ' thẻ mới', due && due + ' thẻ đến hạn'].filter(Boolean).join(' · ')
-  return { fresh, due, label: label || 'Không có thẻ cần học' }
+  const label = [fresh && ui('{count} thẻ mới', { count: fresh }), due && ui('{count} thẻ đến hạn', { count: due })].filter(Boolean).join(' · ')
+  return { fresh, due, label: label || ui('Không có thẻ cần học') }
 }
 
 export function useCardCounts(active, now) {
+  const ui = useUiText()
   const starter = useStarter()
   const raw = useSyncExternalStore(subscribe, active ? getRaw : () => empty, () => empty)
   const data = useMemo(() => read(raw), [raw])
   return useMemo(() => active
-    ? cardCounts([...starter, ...data.cards], data.schedule, now)
-    : null, [data, active, now, starter])
+    ? cardCounts([...starter, ...data.cards], data.schedule, now, ui)
+    : null, [data, active, now, starter, ui])
 }
 
 function write(data) {
@@ -153,6 +155,7 @@ function cardId() {
   )
 }
 function Backup({ onImport }) {
+  const ui = useUiText()
   const starter = useStarter()
   const [message, status] = useState('')
   function download() {
@@ -214,14 +217,14 @@ function Backup({ onImport }) {
   }
   return (
     <details className="fc-backup">
-      <summary>Sao lưu và nhập thẻ</summary>
+      <summary>{ui("Sao lưu và nhập thẻ")}</summary>
       <p>Tệp chứa thẻ cá nhân và lịch ôn. Khi nhập, giữ nguyên thẻ và lịch hiện có.</p>
       <button className="fc-btn" onClick={download}>
-        Tải bản sao
+        {ui("Tải bản sao")}
       </button>
       <label className="fc-btn">
-        Nhập bản sao
-        <input aria-label="Nhập bản sao" type="file" accept=".json" onChange={restore} />
+        {ui("Nhập bản sao")}
+        <input aria-label={ui("Nhập bản sao")} type="file" accept=".json" onChange={restore} />
       </label>
       {message && <p role="status">{message}</p>}
     </details>
@@ -262,6 +265,7 @@ function intervals(days = 0) {
 }
 
 function CardEditor({ card, onClose, onSave, onDelete }) {
+  const ui = useUiText()
   const dialog = useRef(null)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
@@ -298,21 +302,21 @@ function CardEditor({ card, onClose, onSave, onDelete }) {
     >
       <form className="fc-form" onSubmit={submit}>
         <div className="fc-panel-header">
-          <h2 id="fc-editor-title">{card ? 'Sửa thẻ' : 'Thêm thẻ mới'}</h2>
-          <button type="button" className="fc-icon-btn" aria-label="Đóng" onClick={onClose}>
+          <h2 id="fc-editor-title">{card ? ui("Sửa thẻ") : ui("Thêm thẻ mới")}</h2>
+          <button type="button" className="fc-icon-btn" aria-label={ui("Đóng")} onClick={onClose}>
             <X />
           </button>
         </div>
         <label>
-          Mặt trước · Tiếng Anh
+          {ui("Mặt trước · Tiếng Anh")}
           <input name="front" defaultValue={card?.front} required maxLength={400} />
         </label>
         <label>
-          Mặt sau · Tiếng Việt
+          {ui("Mặt sau · Tiếng Việt")}
           <input name="back" defaultValue={card?.back} required maxLength={400} />
         </label>
         <label>
-          Ví dụ bằng tiếng Anh <span>(tuỳ chọn)</span>
+          {ui("Ví dụ bằng tiếng Anh")} <span>(tuỳ chọn)</span>
           <textarea name="example" defaultValue={card?.example} rows={2} maxLength={600} />
         </label>
         <label>
@@ -329,11 +333,11 @@ function CardEditor({ card, onClose, onSave, onDelete }) {
           {card &&
             (confirming ? (
               <button className="fc-danger" type="button" onClick={onDelete}>
-                Xác nhận xóa
+                {ui("Xác nhận xóa")}
               </button>
             ) : (
               <button className="fc-danger" type="button" onClick={() => setConfirming(true)}>
-                <Trash2 /> Xóa thẻ
+                <Trash2 /> {ui("Xóa thẻ")}
               </button>
             ))}
           <button
@@ -341,11 +345,11 @@ function CardEditor({ card, onClose, onSave, onDelete }) {
             className="fc-btn"
             onClick={confirming ? () => setConfirming(false) : onClose}
           >
-            Hủy
+            {ui("Hủy")}
           </button>
           {!confirming && (
             <button type="submit" className="fc-btn fc-primary">
-              Lưu thẻ
+              {ui("Lưu thẻ")}
             </button>
           )}
         </div>
@@ -355,6 +359,7 @@ function CardEditor({ card, onClose, onSave, onDelete }) {
 }
 
 export function Flashcards({ listen, off, playing, rate }) {
+  const ui = useUiText()
   const starter = useStarter()
   const raw = useSyncExternalStore(subscribe, getRaw, () => empty)
   const { cards, schedule } = useMemo(() => read(raw), [raw])
@@ -373,8 +378,8 @@ export function Flashcards({ listen, off, playing, rate }) {
   const moveFocus = useRef(false)
   const list = deck === 'starter' ? starter : cards
   const available = card => !schedule[card.id] || schedule[card.id].dueAt <= now
-  const starterDue = cardCounts(starter, schedule, now)
-  const ownDue = cardCounts(cards, schedule, now)
+  const starterDue = cardCounts(starter, schedule, now, ui)
+  const ownDue = cardCounts(cards, schedule, now, ui)
   const counts = deck === 'starter' ? starterDue : ownDue
   const availableCount = counts.fresh + counts.due
   const pending = list.filter((card) => (session.all || available(card)) && !session.seen.includes(card.id))
@@ -464,10 +469,10 @@ export function Flashcards({ listen, off, playing, rate }) {
 
   return (
     <div className="fc-root">
-      <aside className="fc-sidebar" aria-label="Bộ flashcard">
+      <aside className="fc-sidebar" aria-label={ui("Bộ flashcard")}>
         <div className="fc-panel fc-decks">
           <div className="fc-panel-header">
-            <h2>Bộ thẻ</h2>
+            <h2>{ui("Bộ thẻ")}</h2>
             <Layers3 size={20} />
           </div>
           {[
@@ -500,7 +505,7 @@ export function Flashcards({ listen, off, playing, rate }) {
             </button>
           ))}
           <button type="button" className="fc-btn fc-primary fc-add" onClick={() => setEditor({})}>
-            <Plus /> Thêm thẻ
+            <Plus /> {ui("Thêm thẻ")}
           </button>
           <Backup
             onImport={() => {
@@ -515,7 +520,7 @@ export function Flashcards({ listen, off, playing, rate }) {
       <section className="fc-panel fc-main" aria-label="Flashcard">
         <div className="fc-view">
           <button type="button" aria-pressed={view === 'study'} onClick={() => setView('study')}>
-            <Sparkles size={18} /> Luyện thẻ
+            <Sparkles size={18} /> {ui("Luyện thẻ")}
           </button>
           <button
             type="button"
@@ -525,22 +530,22 @@ export function Flashcards({ listen, off, playing, rate }) {
               setView('library')
             }}
           >
-            <List size={18} /> Thư viện
+            <List size={18} /> {ui("Thư viện")}
           </button>
         </div>
 
         {view === 'library' ? (
           <div className="fc-library">
             <div className="fc-panel-header">
-              <h2>{deck === 'starter' ? 'Giao tiếp cơ bản' : 'Thẻ của tôi'}</h2>
+              <h2>{deck === 'starter' ? ui("Giao tiếp cơ bản") : ui("Thẻ của tôi")}</h2>
               <span className="fc-muted">{filtered.length} thẻ</span>
             </div>
             <label className="fc-search">
               <Search size={19} />
               <input
                 type="search"
-                aria-label="Tìm thẻ"
-                placeholder="Tìm từ, nghĩa, ví dụ…"
+                aria-label={ui("Tìm thẻ")}
+                placeholder={ui("Tìm từ, nghĩa, ví dụ…")}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
@@ -581,7 +586,7 @@ export function Flashcards({ listen, off, playing, rate }) {
               </ul>
             ) : (
               <p className="fc-library-empty">
-                {list.length ? 'Không tìm thấy thẻ phù hợp.' : 'Bạn chưa có thẻ nào.'}
+                {list.length ? ui("Không tìm thấy thẻ phù hợp.") : ui("Bạn chưa có thẻ nào.")}
               </p>
             )}
           </div>
@@ -597,7 +602,7 @@ export function Flashcards({ listen, off, playing, rate }) {
                     setMode('flip')
                   }}
                 >
-                  Lật thẻ
+                  {ui("Lật thẻ")}
                 </button>
                 <button
                   type="button"
@@ -607,19 +612,19 @@ export function Flashcards({ listen, off, playing, rate }) {
                     setMode('recall')
                   }}
                 >
-                  Gõ đáp án
+                  {ui("Gõ đáp án")}
                 </button>
               </div>
               <button
                 type="button"
                 className="fc-btn fc-direction"
-                aria-label="Đổi chiều thẻ"
+                aria-label={ui("Đổi chiều thẻ")}
                 onClick={() => {
                   clearCard()
                   setReverse(!reverse)
                 }}
               >
-                <ArrowLeftRight size={17} /> {reverse ? 'Việt → Anh' : 'Anh → Việt'}
+                <ArrowLeftRight size={17} /> {reverse ? ui("Việt → Anh") : ui("Anh → Việt")}
               </button>
             </div>
 
@@ -642,11 +647,11 @@ export function Flashcards({ listen, off, playing, rate }) {
                   <span className="fc-card-label">
                     {revealed
                       ? reverse
-                        ? 'Tiếng Anh'
-                        : 'Tiếng Việt'
+                        ? ui("Tiếng Anh")
+                        : ui("Tiếng Việt")
                       : reverse
-                        ? 'Tiếng Việt'
-                        : 'Tiếng Anh'}
+                        ? ui("Tiếng Việt")
+                        : ui("Tiếng Anh")}
                   </span>
                   <h3 ref={focusTarget} tabIndex={-1} lang={reverse === revealed ? 'en' : 'vi'}>
                     {revealed ? solution : prompt}
@@ -654,15 +659,15 @@ export function Flashcards({ listen, off, playing, rate }) {
                   {revealed && <p className="fc-card-original">{prompt}</p>}
                   {revealed && current.example && (
                     <p className="fc-card-example">
-                      <span>Ví dụ</span> <span lang="en">{current.example}</span>
+                      <span>{ui("Ví dụ")}</span> <span lang="en">{current.example}</span>
                     </p>
                   )}
                   {(!reverse || revealed) && (
                     <button
                       type="button"
                       className="fc-icon-btn fc-audio"
-                      aria-label={isPlaying ? 'Dừng đọc' : 'Nghe tiếng Anh'}
-                      title={isPlaying ? 'Dừng đọc' : 'Nghe tiếng Anh'}
+                      aria-label={isPlaying ? ui("Dừng đọc") : ui("Nghe tiếng Anh")}
+                      title={isPlaying ? ui("Dừng đọc") : ui("Nghe tiếng Anh")}
                       onClick={() => (isPlaying ? off() : listen(token, current.front, null, rate))}
                     >
                       {isPlaying ? <X /> : <Volume2 />}
@@ -691,7 +696,7 @@ export function Flashcards({ listen, off, playing, rate }) {
                         onChange={(event) => setAnswer(event.target.value)}
                       />
                       <button type="submit" className="fc-btn fc-primary" disabled={!answer.trim()}>
-                        Kiểm tra
+                        {ui("Kiểm tra")}
                       </button>
                     </div>
                   </form>
@@ -703,14 +708,14 @@ export function Flashcards({ listen, off, playing, rate }) {
                   >
                     {typedMatch ? (
                       <>
-                        <Check size={18} /> Khớp với đáp án mẫu.
+                        <Check size={18} /> {ui("Khớp với đáp án mẫu.")}
                       </>
                     ) : (
                       <>
                         <span>
-                          Bạn đã nhập <strong>“{answer.trim()}”</strong>
+                          {ui("Bạn đã nhập")} <strong>“{answer.trim()}”</strong>
                         </span>
-                        <span>So sánh với đáp án mẫu rồi tự chấm.</span>
+                        <span>{ui("So sánh với đáp án mẫu rồi tự chấm.")}</span>
                       </>
                     )}
                   </p>
@@ -722,16 +727,16 @@ export function Flashcards({ listen, off, playing, rate }) {
                       className="fc-btn fc-primary"
                       onClick={() => (revealed ? setRevealed(false) : reveal())}
                     >
-                      <RotateCcw /> {revealed ? 'Lật về mặt trước' : 'Lật xem đáp án'}
+                      <RotateCcw /> {revealed ? ui("Lật về mặt trước") : ui("Lật xem đáp án")}
                     </button>
                   )}
                   {mode === 'recall' && !revealed && (
                     <button type="button" className="fc-btn" onClick={reveal}>
-                      Xem đáp án
+                      {ui("Xem đáp án")}
                     </button>
                   )}
                   <button type="button" className="fc-btn" onClick={() => advance()}>
-                    Bỏ qua <ChevronRight />
+                    {ui("Bỏ qua")} <ChevronRight />
                   </button>
                 </div>
                 {revealed && (
@@ -742,11 +747,11 @@ export function Flashcards({ listen, off, playing, rate }) {
                         <button
                           className="fc-btn"
                           type="button"
-                          key={grade.label}
+                          key={ui(grade.label)}
                           onClick={() => advance(grade)}
                         >
-                          {grade.label}
-                          <small>{grade.detail}</small>
+                          {ui(grade.label)}
+                          <small>{grade.days ? ui('{count} ngày nữa', { count: grade.days }) : ui(grade.detail)}</small>
                         </button>
                       ))}
                     </div>
@@ -760,10 +765,10 @@ export function Flashcards({ listen, off, playing, rate }) {
                 </span>
                 <h3 ref={focusTarget} tabIndex={-1}>
                   {!list.length
-                    ? 'Bạn chưa có thẻ nào'
+                    ? ui("Bạn chưa có thẻ nào")
                     : session.seen.length
-                      ? 'Đã hoàn thành lượt luyện'
-                      : 'Không có thẻ đến hạn'}
+                      ? ui("Đã hoàn thành lượt luyện")
+                      : ui("Không có thẻ đến hạn")}
                 </h3>
                 <p>
                   {!list.length
@@ -775,13 +780,13 @@ export function Flashcards({ listen, off, playing, rate }) {
                 <div className="fc-study-actions">
                   {!list.length ? (
                     <button className="fc-btn fc-primary" type="button" onClick={() => setEditor({})}>
-                      <Plus /> Thêm thẻ đầu tiên
+                      <Plus /> {ui("Thêm thẻ đầu tiên")}
                     </button>
                   ) : (
                     <>
                       {availableCount > 0 && (
                         <button className="fc-btn fc-primary" type="button" onClick={() => start()}>
-                          {counts.fresh ? 'Học tiếp' : 'Ôn thẻ đến hạn'}
+                          {counts.fresh ? ui("Học tiếp") : ui("Ôn thẻ đến hạn")}
                         </button>
                       )}
                       <button
@@ -789,7 +794,7 @@ export function Flashcards({ listen, off, playing, rate }) {
                         type="button"
                         onClick={() => start(true)}
                       >
-                        <RotateCcw /> Ôn tất cả
+                        <RotateCcw /> {ui("Ôn tất cả")}
                       </button>
                     </>
                   )}

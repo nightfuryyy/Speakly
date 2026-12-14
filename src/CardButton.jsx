@@ -1,7 +1,9 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { useState } from 'react'
 import { CopyPlus, Check } from 'lucide-react'
 import { saveFlashcard } from './Flashcards'
 export function CardButton({ front, back, example, source }) {
+  const ui = useUiText()
   const [message, notify] = useState('')
   const [writing, edit] = useState(false)
   const [meaning, set] = useState('')
@@ -25,18 +27,18 @@ export function CardButton({ front, back, example, source }) {
         <b lang="en">{front}</b>
         <input
           autoFocus
-          aria-label="Nghĩa tiếng Việt"
+          aria-label={ui("Nghĩa tiếng Việt")}
           maxLength={360}
-          placeholder="Nhập nghĩa tiếng Việt…"
+          placeholder={ui("Nhập nghĩa tiếng Việt…")}
           value={meaning}
           onChange={(e) => set(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') add()
           }}
         />
-        <button onClick={() => edit(false)}>Hủy</button>
+        <button onClick={() => edit(false)}>{ui("Hủy")}</button>
         <button disabled={!meaning.trim()} onClick={add}>
-          Lưu thẻ
+          {ui("Lưu thẻ")}
         </button>
       </div>
     )
@@ -50,7 +52,7 @@ export function CardButton({ front, back, example, source }) {
       ) : (
         <>
           <CopyPlus size={15} />
-          Tạo flashcard
+          {ui("Tạo flashcard")}
         </>
       )}
     </button>
@@ -58,6 +60,7 @@ export function CardButton({ front, back, example, source }) {
 }
 
 export function MissedCards({ edits, lines, source }) {
+  const ui = useUiText()
   const missed = [
     ...new Set(edits.filter((e) => e.type !== 'correct' && e.expected).map((e) => e.expected)),
   ]
@@ -70,10 +73,10 @@ export function MissedCards({ edits, lines, source }) {
     lines[0]
   return (
     <details className="missedCards">
-      <summary>Lưu từ cần luyện vào flashcard</summary>
+      <summary>{ui("Lưu từ cần luyện vào flashcard")}</summary>
       <label>
-        Từ trong bài{' '}
-        <select aria-label="Từ trong bài" value={front} onChange={(e) => pick(e.target.value)}>
+        {ui("Từ trong bài")}{' '}
+        <select aria-label={ui("Từ trong bài")} value={front} onChange={(e) => pick(e.target.value)}>
           {missed.map((word) => (
             <option key={word}>{word}</option>
           ))}
