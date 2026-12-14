@@ -1,5 +1,5 @@
 import { useUiText } from './UiLanguage.jsx'
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react'
 import {
   BriefcaseBusiness,
   ArrowRight,
@@ -16,7 +16,7 @@ import {
   ChevronRight,
   Sparkles,
 } from 'lucide-react'
-import { models, hydrogen } from './gemini'
+import { models, hydrogen, canUseGroqBackup } from './gemini'
 import { generateInterviewQuestions } from './coach'
 import { VoicePicker } from './Reading'
 import { useContent } from './Curriculum'
@@ -24,12 +24,12 @@ import { interviewTracks as bundledTracks, interviewLevels } from './interviewBa
 import './interview.css'
 
 const profileKey = 'speakly-interview-profile'
-function loadProfile(interviewTracks) {
+function loadProfile() {
   try {
     const saved = JSON.parse(localStorage.getItem(profileKey)) ?? {}
     const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '')
     return {
-      trackId: interviewTracks.some((t) => t.id === saved.trackId) ? saved.trackId : 'general',
+      trackId: text(saved.trackId, 180) || 'general',
       level: interviewLevels.includes(saved.level) ? saved.level : interviewLevels[0],
       currentJob: text(saved.currentJob, 240),
       title: text(saved.title, 90),
@@ -84,14 +84,16 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   const available = settings.available || models
   useEffect(() => chooseModel(''), [settings])
   const primary = available.includes(hydrogen) ? hydrogen : settings.model
-  const interviewSettings =
-    settings.provider === 'gemini'
-      ? { ...settings, model: available.includes(model) ? model : primary }
-      : settings
+  const chosen = available.includes(model) ? model : primary
+  const interviewSettings = useMemo(() =>
+    settings.provider === 'gemini' ? { ...settings, model: chosen } : settings,
+    [settings, chosen],
+  )
+  const backup = canUseGroqBackup(interviewSettings)
   const [preferred, setVoice] = useState(null)
   const voice = preferred?.settings === settings ? preferred.voice : settings.voice || 'device'
   const [auto, readAuto] = useState(true)
-  const [profile] = useState(() => loadProfile(interviewTracks))
+  const [profile] = useState(loadProfile)
   const [trackId, setTrack] = useState(profile.trackId)
   const [level, setLevel] = useState(profile.level)
   const [currentJob, setCurrentJob] = useState(profile.currentJob)
@@ -119,9 +121,12 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   const [session, reset] = useState(0)
   const generation = useRef(null)
   const contextPanel = useRef(null)
-  const track = interviewTracks.find((t) => t.id === trackId)
+  // The catalog fallback never changes the saved preference or a session in progress.
+  const [sessionTrack, pinTrack] = useState(null)
+  const track = sessionTrack ?? interviewTracks.find((t) => t.id === trackId)
+    ?? interviewTracks.find((t) => t.id === 'general') ?? bundledTracks[0]
   const role = title.trim() || track.title
-  const question = step < size ? extra || (generated || track.questions)[step] : null
+  const question = step < size ? extra || (generated?.questions || track.questions)[step] : null
   const previous = extra ? entries.at(-1) : null
   const interview = {
     role,
@@ -141,13 +146,14 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   const geminiReady = settings.provider === 'gemini' && settings.key && settings.confirmed
   const providerName = settings.provider === 'gemini' ? 'Gemini' : 'OpenRouter'
 
-  useEffect(
-    () => () => {
-      generation.current?.abort()
+  useLayoutEffect(() => {
+    setGenerating(false)
+    return () => {
+      const pending = generation.current
       generation.current = null
-    },
-    [],
-  )
+      pending?.abort()
+    }
+  }, [interviewSettings])
 
   function useQuestionBank() {
     if (generated) off()
@@ -185,13 +191,14 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
       return
     }
     off()
+    pinTrack(track)
     const controller = new AbortController()
     generation.current = controller
     setGenerating(true)
     setGenerationError('')
     try {
-      const questions = await generateInterviewQuestions(interviewSettings, interview, size, controller)
-      if (generation.current === controller) setGenerated(questions)
+      const questionSet = await generateInterviewQuestions(interviewSettings, interview, size, controller)
+      if (generation.current === controller && !controller.signal.aborted) setGenerated(questionSet)
     } catch (error) {
       if (generation.current === controller) setGenerationError(error.message)
     } finally {
@@ -219,6 +226,8 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   function restart() {
     off()
     setGenerationError('')
+    if (generated && sessionTrack?.id !== trackId) setGenerated(null)
+    pinTrack(null)
     store([])
     move(0)
     follow(null)
@@ -242,7 +251,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
         <div className="sessionStats">
           {[
             [answered.length + '/' + entries.length, 'Đã trả lời'],
-            [entries.filter((e) => e.usage).length, 'Lượt AI góp ý'],
+            [entries.filter((e) => e.reviewed).length, 'Lượt AI góp ý'],
             [entries.length - size, 'Câu hỏi thêm'],
           ].map(([v, label]) => (
             <div key={label}>
@@ -318,6 +327,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
             answered,
             status: answered ? ui('Đã ghi âm, không có bản chép lời.') : ui('Đã bỏ qua'),
             transcript: result?.transcript || text.trim() || spoken,
+            reviewed: Boolean(result),
             usage: result?.usage,
             content: result?.content,
             pronunciation: result?.pronunciation,
@@ -338,7 +348,8 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
         }
         return (
           <div className="grid interview" data-guide-key={[session, track.id, size, step, !!extra, !!generated].join(':')}>
-            <section className="card training" inert={generating}>
+            <section className="card training" inert={generating}
+              onClickCapture={() => pinTrack(track)} onChangeCapture={() => pinTrack(track)}>
               <div className="interviewHero">
                 <div>
                   <span>
@@ -395,9 +406,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                     <Languages />
                     {ui("Dịch & gợi ý")}<ChevronDown />
                   </summary>
-                  <p>
-                    <strong>{question.vi}</strong>
-                  </p>
+                  {question.vi && <p><strong>{question.vi}</strong></p>}
                   <p>{question.tip}</p>
                   {question.example && (
                     <p lang="en">
@@ -517,7 +526,12 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                   </div>
                   <label>
                     {ui("Chủ đề")}
-                    <select value={trackId} onChange={(e) => changeContext(setTrack, e.target.value)}>
+                    <select value={track.id} onChange={(e) => {
+                      pinTrack(null)
+                      changeContext(setTrack, e.target.value)
+                    }}>
+                      {!interviewTracks.some((t) => t.id === track.id) &&
+                        <option value={track.id}>{track.title}</option>}
                       {interviewTracks.map((t) => (
                         <option value={t.id} key={t.id}>
                           {t.title}
@@ -556,7 +570,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                       {generating
                         ? ui("Đang tạo câu hỏi…")
                         : geminiReady
-                          ? ui("Tạo câu hỏi với Gemini")
+                          ? ui(backup ? "Tạo câu hỏi với Gemini hoặc Groq" : "Tạo câu hỏi với Gemini")
                           : ui('Cài đặt Gemini để tạo câu hỏi')}
                     </button>
                     {generated && (
@@ -567,14 +581,23 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                   </div>
                 </fieldset>
                 <small id="interview-context-privacy">
-                  {ui('Khi bạn tạo câu hỏi, Gemini nhận bối cảnh đã điền. Khi bạn yêu cầu nhận xét, {provider} nhận bối cảnh cùng câu trả lời. Tránh nhập thông tin riêng tư.', { provider: providerName })}
+                  {backup
+                    ? ui('Gemini nhận bối cảnh khi tạo câu hỏi, kèm câu trả lời khi nhận xét. Nếu Gemini bận hoặc hết lượt, Groq có thể nhận cùng nội dung dạng văn bản. Tắt dự phòng trong Cài đặt AI. Tránh nhập thông tin riêng tư.')
+                    : ui('Khi bạn tạo câu hỏi, Gemini nhận bối cảnh đã điền. Khi bạn yêu cầu nhận xét, {provider} nhận bối cảnh cùng câu trả lời. Tránh nhập thông tin riêng tư.', { provider: providerName })}
                 </small>
                 <p className="interviewQuestionSource" aria-live="polite">
-                  {generated ? ui("Đang dùng bộ câu hỏi Gemini") : ui("Đang dùng bộ câu hỏi có sẵn")}
+                  {generated
+                    ? ui(generated.provider === 'Groq' ? "Đang dùng bộ câu hỏi Groq" : "Đang dùng bộ câu hỏi Gemini")
+                    : ui("Đang dùng bộ câu hỏi có sẵn")}
+                  {generated && (
+                    <><br />{generated.model === generated.requestedModel
+                      ? ui('Mô hình: {model}', generated)
+                      : ui('Đã dùng {model} thay cho {requestedModel}.', generated)}</>
+                  )}
                 </p>
                 {generationError && (
                   <p className="interviewGenerationError" role="alert">
-                    {generationError}
+                    {ui(generationError)}
                   </p>
                 )}
                 {locked && !generating && <small>{ui("Chọn “Làm lại” để đổi thiết lập.")}</small>}

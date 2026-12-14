@@ -60,7 +60,7 @@ export function mergePage(kind, bundled, page, previous) {
         item.examples = Object.fromEntries((row.examples || []).filter(([n, text]) =>
           Number.isInteger(n) && item.lines[n] && typeof text === 'string' && text.trim()))
       }
-      if (kind === 'film') item.catalogId = id
+      if (['film', 'passage', 'lesson'].includes(kind)) item.catalogId = id
       if (kind === 'passage' && (slot === undefined || bundled[slot].lines.join(' ') !== item.lines.join(' ')))
         item.deviceVoiceOnly = true
       if (slot === undefined) content.push(item)

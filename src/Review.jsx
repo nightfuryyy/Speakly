@@ -1,3 +1,4 @@
+import { saveProgressGroup } from './progress.js'
 import { useUiText } from './UiLanguage.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -98,7 +99,7 @@ export function useReviewSchedule(active) {
     function commit() {
       const merged = { ...loadSchedule(), ...pending.current }
       try {
-        localStorage.setItem(storageKey, JSON.stringify(merged))
+        saveProgressGroup(storageKey, merged)
         pending.current = {}
       } catch {}
       setSchedule(merged)

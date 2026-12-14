@@ -1,5 +1,7 @@
 # Kho nội dung Speakly trên TiDB Cloud
 
+Muốn giữ tiến độ khi tải lại hoặc lưu riêng theo tài khoản? Xem [Tiến độ cá nhân và TiDB](progress-db.md). Việc chọn nguồn giáo trình không bật đồng bộ tiến độ.
+
 > **Trạng thái:** Đã thử lược đồ và nhập liệu trên TiDB 8.5.8 cục bộ. Chưa xác minh toàn tuyến với TiDB Cloud. Cần tài khoản mới đúng phạm vi, kho thử và bí mật máy chủ trước khi thực hiện các bước có kết nối.
 
 Kho này chỉ chứa **giáo trình được phép phân phối**. Không nhập gói học riêng, tệp trong `scratch/`, bản thu của người học, lịch ôn, tiến độ, phim tự nhập, hồ sơ phỏng vấn, bản sao lưu hay khóa API. Không cấp cho máy chủ đọc nội dung quyền vào cơ sở dữ liệu cá nhân. Quyền xem trang web vẫn do nơi triển khai quyết định.

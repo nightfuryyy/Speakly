@@ -11,6 +11,8 @@ import {
   PencilLine,
   AudioLines,
 } from 'lucide-react'
+import { PronunciationPanel } from './PronunciationPanel.jsx'
+import { useLessonPosition } from './lessonPosition'
 import { useContent } from './Curriculum'
 import { limitReadingText, readingTextLimit, splitReadingText } from './passages'
 
@@ -45,7 +47,7 @@ export function VoicePicker({ settings, voice, change, open, disabled }) {
     </div>
   )
 }
-export function Reading({ Practice, settings, open, listen, off, playing, rate, setRate, onRecord }) {
+export function Reading({ Practice, settings, open, listen, off, playing, rate, setRate, onRecord, catalogPending }) {
   const ui = useUiText()
   const { passage: passages } = useContent()
   const [idx, choose] = useState(0),
@@ -53,6 +55,10 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
   const [draft, edit] = useState(''),
     [custom, apply] = useState(null)
   const [preferred, setVoice] = useState(null)
+  useLessonPosition('passage', passages, idx, sentence, catalogPending, (slot, line) => {
+    choose(slot)
+    pick(line)
+  })
   const article = idx < 0 ? custom : passages[idx]
   const voice = preferred?.settings === settings ? preferred.voice
     : article.deviceVoiceOnly ? 'device' : settings.voice || 'device'
@@ -192,6 +198,11 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                   </button>
                 )}
                 {practice}
+                <PronunciationPanel
+                  text={idx >= 0 && !all ? target : null}
+                  {...{ clip, blocked }}
+                  replay={() => listen('reader', target, sample, rate, false, { voice: 'device' })}
+                />
                 {!clip && !blocked && (
                   <small>{ui("Ghi tối đa 90 giây · Có thể tự nghe và sửa không cần key")}</small>
                 )}

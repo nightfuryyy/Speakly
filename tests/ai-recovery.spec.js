@@ -1,0 +1,194 @@
+import { test, expect } from '@playwright/test'
+import { models } from '../src/gemini.js'
+
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const click = (page, name) => button(page, name).click()
+const count = page => page.evaluate(() => window.aiCalls.length)
+
+// Deliberately ignore AbortSignal to simulate a late transport/body reader.
+// Even if the server keeps working, no stale result or retry may be applied.
+async function start(page, hash, managed = false) {
+  await page.addInitScript(({ model }) => {
+    const original = window.fetch
+    window.aiCalls = []
+    window.fetch = async (url, init) => {
+      const address = String(url)
+      const relay = address === '/__speakly/provider'
+      if (!relay && !/^https:\/\/(generativelanguage\.googleapis|api\.groq)\.com\//.test(address))
+        return original(url, init)
+      if (address.includes('models?')) return Response.json({
+        models: [{ name: 'models/' + model, supportedGenerationMethods: ['generateContent'] }],
+      })
+      const body = JSON.parse(init.body)
+      const data = relay ? body.data : body
+      const endpoint = relay ? body.url : address
+      return new Promise(resolve => {
+        const call = {
+          signal: init.signal, endpoint, data,
+          fail: status => resolve(Response.json({}, { status, headers: { 'Retry-After': '120' } })),
+          complete: value => resolve(Response.json({
+            choices: [{ message: { content: JSON.stringify(value) } }],
+          })),
+          delayBody: () => resolve({
+            ok: true,
+            json: () => new Promise(done => {
+              call.finish = value => done({ candidates: [{ content: { parts: [{ text: JSON.stringify(value) }] } }] })
+            }),
+          }),
+          transcript: () => resolve(Response.json({ steps: [{ content: [{ text: 'Tea please.' }] }] })),
+        }
+        window.aiCalls.push(call)
+      })
+    }
+  }, { model: models[0] })
+  if (managed) {
+    // Serve the production client at its documented owner-only test
+    // origin with synthetic slot counts, never touching personal.js/.env.
+    const origin = 'http://127.0.0.1:4184'
+    await page.route(origin + '/**', async route => {
+      const path = new URL(route.request().url()).pathname
+      if (path === '/__speakly/config') return route.fulfill({ json: { gemini: 2, groq: 2 } })
+      if (path.startsWith('/__speakly/')) return route.fulfill({ status: 404 })
+      return route.fulfill({ response: await page.request.get(path) })
+    })
+    await page.goto(origin + '/#' + hash)
+    await expect(button(page, 'Cài đặt AI')).toHaveAttribute('title', 'Đã nạp .env cá nhân')
+    return
+  }
+  await page.goto('/#' + hash)
+  await click(page, 'Cài đặt AI')
+  await click(page, 'Giọng đọc · Gemini và Groq · Nạp / tải .env')
+  await page.getByLabel('Nạp .env').setInputFiles({
+    name: '.env', mimeType: 'text/plain',
+    buffer: Buffer.from('GEMINI_API_KEY_1=AQ.fixture\nGROQ_API_KEY_1=gsk_fixture'),
+  })
+  await expect(page.getByRole('dialog')).toContainText('Đã đọc tệp.')
+  await page.getByLabel('Giọng đọc mặc định').selectOption('device')
+  await page.getByRole('checkbox', { name: /Tôi đã kiểm tra/ }).check()
+  await click(page, 'Dùng cấu hình này')
+}
+
+async function send(page, interview = false, backup = true) {
+  if (interview) {
+    await page.getByLabel('Vị trí ứng tuyển').fill('QA')
+    await click(page, 'Tạo câu hỏi với Gemini hoặc Groq')
+  } else {
+    await click(page, 'Nhập câu trả lời')
+    await page.locator('.answer textarea').fill('One tea, please.')
+    await click(page, backup ? 'Nhận xét với Gemini hoặc Groq' : 'Nhận xét với Gemini')
+  }
+  await expect.poll(() => count(page)).toBe(1)
+}
+
+for (const interview of [false, true]) {
+  for (const managed of [false, true]) {
+    const action = managed ? 'Tắt AI trong phiên' : 'Xóa key'
+    test(action + ' prevents a late retry: ' + (interview ? 'interview' : 'feedback'), async ({ page }) => {
+      await start(page, interview ? 'phong-van' : 'hoi-thoai', managed)
+      await send(page, interview)
+      await click(page, 'Cài đặt AI')
+      await click(page, action)
+      expect(await page.evaluate(() => window.aiCalls[0].signal.aborted)).toBe(true)
+      await page.evaluate(() => window.aiCalls[0].fail(503))
+      await page.waitForTimeout(1300)
+      expect(await count(page)).toBe(1)
+      await expect(page.locator('.result, .interviewGenerationError, [role=alert]')).toHaveCount(0)
+      if (interview) {
+        await expect(button(page, 'Cài đặt Gemini để tạo câu hỏi')).toBeEnabled()
+        await expect(page.getByLabel('Vị trí ứng tuyển')).toHaveValue('QA')
+      } else {
+        await expect(button(page, 'Cài đặt AI để nhận xét')).toBeEnabled()
+        await expect(page.locator('.answer textarea')).toHaveValue('One tea, please.')
+      }
+    })
+  }
+}
+
+test('disabling during 503 backoff stops the timer; a late JSON body is also ignored', async ({ page }) => {
+  await start(page, 'hoi-thoai')
+  await send(page)
+  await click(page, 'Cài đặt AI')
+  await page.evaluate(() => window.aiCalls[0].fail(503))
+  await page.waitForTimeout(80)
+  await click(page, 'Xóa key')
+  await page.waitForTimeout(1300)
+  expect(await count(page)).toBe(1)
+
+  await start(page, 'phong-van', true)
+  await send(page, true)
+  await page.evaluate(() => window.aiCalls[0].delayBody())
+  await page.waitForFunction(() => !!window.aiCalls[0].finish)
+  await click(page, 'Cài đặt AI')
+  await click(page, 'Tắt AI trong phiên')
+  await page.evaluate(() => window.aiCalls[0].finish({
+    questions: [1, 2, 3].map(n => ({ en: 'Stale ' + n, vi: 'Dịch', tip: 'Tip' })),
+  }))
+  await expect(page.locator('.interview h3')).not.toContainText('Stale')
+  await expect(page.locator('.interviewQuestionSource')).toContainText('có sẵn')
+  await expect(page.locator('[role=alert]')).toHaveCount(0)
+})
+
+test('Groq opt-out persists, and the selected-model probe respects the original 429', async ({ page }) => {
+  await start(page, 'hoi-thoai')
+  await click(page, 'Cài đặt AI')
+  await page.getByLabel(/Dùng Groq dự phòng/).uncheck()
+  await click(page, 'Lưu cài đặt')
+  await send(page, false, false)
+  await page.evaluate(() => window.aiCalls[0].fail(429))
+  await expect(page.getByRole('alert')).toContainText('120 giây')
+  await click(page, 'Cài đặt AI')
+  await expect(page.getByLabel(/Dùng Groq dự phòng/)).not.toBeChecked()
+  await click(page, 'Kiểm tra model')
+  await click(page, 'Thử model đã chọn')
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('Hãy chờ thêm')
+  expect(await count(page)).toBe(1)
+  await click(page, 'Lưu cài đặt')
+  await click(page, 'Nhận xét với Gemini')
+  await expect(page.getByRole('alert')).toContainText('Hãy chờ thêm')
+  expect(await count(page)).toBe(1)
+  await page.reload()
+  await start(page, 'hoi-thoai')
+  await click(page, 'Cài đặt AI')
+  await expect(page.getByLabel(/Dùng Groq dự phòng/)).not.toBeChecked()
+})
+
+test('Gemini quota falls back to Qwen without sending a WAV or inferring pronunciation', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await start(page, 'luyen-noi')
+  await page.getByLabel('Dùng tệp ghi âm').setInputFiles('public/audio/0-0.mp3')
+  await click(page, 'Nhận xét với Gemini hoặc Groq')
+  await expect.poll(() => count(page)).toBe(1)
+  await page.evaluate(() => window.aiCalls[0].transcript())
+  await expect.poll(() => count(page)).toBe(2)
+  await page.evaluate(() => window.aiCalls[1].fail(429))
+  await expect.poll(() => count(page)).toBe(3)
+  const send = await page.evaluate(() => window.aiCalls[2].data)
+  expect(send.model).toBe('qwen/qwen3.8-27b')
+  expect(send.messages[0].content).toContain('Tea please.')
+  expect(JSON.stringify(send)).not.toMatch(/inlineData|audio\/wav|sharePlan|streakDays|Listen independently/)
+  await page.evaluate(() => window.aiCalls[2].complete({
+    usage: 'Text only', pronunciation: 'Impossible assessment', focus: 'tea',
+  }))
+  const result = page.locator('.result')
+  await expect(result).toContainText('Text only')
+  await expect(result).toContainText('Groq')
+  await expect(result).not.toContainText('Impossible assessment')
+  await expect(result.locator('.focusWord')).toHaveCount(0)
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(375)
+})
+
+test('explicit control help works with configured Groq; answers come directly from handbook', async ({ page }) => {
+  await start(page, 'phong-van')
+  await click(page, 'Trợ lý Speakly')
+  const input = page.locator('.guideForm input')
+  await input.fill('Làm sao để lưu câu trong Luyện nói?')
+  await input.press('Enter')
+  const answer = page.locator('.guideLine.assistant').last()
+  await expect(answer).toContainText('Ôn câu đã lưu')
+  await expect(answer).not.toContainText('Bài tập')
+  await page.locator('.uiLanguagePicker').selectOption('en')
+  await input.fill('How do I record in Speaking?')
+  await input.press('Enter')
+  await expect(answer).toContainText('Listen back')
+  expect(await count(page)).toBe(0)
+})

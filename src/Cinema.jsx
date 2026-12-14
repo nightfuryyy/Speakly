@@ -1,3 +1,4 @@
+import { builtinId } from './builtinIds'
 import { useUiText } from './UiLanguage.jsx'
 import { practiceId } from './libraryStore'
 import { CardButton } from './CardButton'
@@ -588,21 +589,40 @@ function Transcript({ movie, index, move, offset, shift }) {
     </aside>
   )
 }
-export function Cinema({ localMovie, position, setPosition, ...props }) {
+export function Cinema({ localMovie, position: savedPosition, setPosition, ...props }) {
   const ui = useUiText()
   const [mode, setMode] = useState(0)
   const { film: films } = useContent()
-  const movie = position.movie === -1 ? localMovie : films[position.movie]
+  const filmKey = (film, slot) => film.catalogId ?? builtinId('film', film, slot)
+  const requested = savedPosition.movie
+  // Pin the cues in use, but resolve their stable ID against the latest picker.
+  const snapshot = savedPosition.snapshot
+  const slot = requested === -1 && localMovie ? -1
+    : snapshot ? Math.max(0, films.findIndex((film, index) =>
+      filmKey(film, index) === filmKey(snapshot, requested)))
+    : films[requested] ? requested : 0
+  const movie = slot === -1 ? localMovie
+    : snapshot && filmKey(films[slot], slot) === filmKey(snapshot, requested)
+      ? snapshot : films[slot]
+  const position = {
+    ...savedPosition,
+    movie: slot,
+    index: movie.cues[savedPosition.index] ? savedPosition.index : 0,
+  }
   const cue = movie.cues[position.index]
   function move(index) {
-    if (index !== position.index) setPosition({ ...position, index })
+    if (index !== position.index && movie.cues[index]) setPosition({ ...position, snapshot: slot < 0 ? undefined : movie, index })
     if (window.innerWidth <= 900) window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   return (
     <>
     <WatchShelf />
     <div className="grid cinema">
-      <section className="training card">
+      <section className="training card" onClickCapture={(e) => {
+        if (slot >= 0 && !savedPosition.snapshot && !e.target.closest('.filmSelect')) {
+          setPosition({ ...position, snapshot: movie })
+        }
+      }}>
         <div className="filmHero">
           <img src="/cinema.svg" alt="" />
           <div className="filmLabel">
@@ -625,7 +645,10 @@ export function Cinema({ localMovie, position, setPosition, ...props }) {
             <select
               aria-label={ui("Chọn phim")}
               value={position.movie}
-              onChange={(e) => setPosition({ movie: +e.target.value, index: 0, offset: 0 })}
+              onChange={(e) => {
+                const slot = +e.target.value
+                setPosition({ movie: slot, snapshot: films[slot], index: 0, offset: 0 })
+              }}
             >
               {films.map((film, i) => (
                 <option value={i} key={i}>

@@ -3,6 +3,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Bot, Send, X, Trash2, LocateFixed, HelpCircle } from 'lucide-react'
 import { manual, guideAdvice, askGuide, containsKey } from './guide'
+import { speakingHelp } from './guideStudy.js'
 import { guideFocus, guideLabel, safeGuideContext, recommendGuideStep } from './guideContext.js'
 import './guide.css'
 
@@ -191,7 +192,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
   }
   async function ask(value) {
     const q = value.trim().slice(0, 500)
-    if (busy || !q) return
+    if (busy || request.current || !q) return
     if (containsKey(q)) {
       type('')
       append((old) => [
@@ -207,42 +208,37 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     applyConsent(share)
     const rawContext = currentContext(share)
     const state = safeGuideContext(rawContext, language)
-    const message = { role: 'user', content: q, section, online, shared: share }
+    const direct = speakingHelp(q, language)
+    const message = { role: 'user', content: q, section, online: online && !direct, shared: share }
     const controller = new AbortController()
     request.current = { controller, message, signature: signature() }
     append((old) => [...old.slice(-15), message])
     type('')
     wait(true)
-    const timer = setTimeout(() => controller.abort(), 20000)
-    let answer,
-      local = !online,
-      note = ''
-    try {
-      if (online)
-        answer = await askGuide(
-          settings,
-          rawContext,
-          language,
-          log.filter((t) => t.online && (share || !t.shared)),
-          q,
-          controller.signal,
-        )
-    } catch (err) {
-      local = true
-      note = language === 'vi' && err.message?.includes('giây') ? err.message : ui('Trợ lý AI tạm thời không phản hồi.')
-    } finally {
-      clearTimeout(timer)
+    let answer, note = ''
+    if (online && !direct) {
+      // Aborting the network request alone cannot guarantee a reply when the
+      // transport (or response body) stalls. Also settle the pending UI turn.
+      const { signal } = controller
+      const cancelled = new Promise(resolve => signal.addEventListener('abort', () => resolve(null), { once: true }))
+      const timer = setTimeout(() => controller.abort(), 10_000)
+      try {
+        const history = log.filter((t) => t.online && (share || !t.shared))
+        answer = await Promise.race([askGuide(settings, rawContext, language, history, q, signal), cancelled])
+      } catch (err) {
+        if (language === 'vi' && err?.message?.includes('giây')) note = err.message
+      } finally {
+        clearTimeout(timer)
+      }
+      if (!answer && !note) note = ui('Trợ lý AI tạm thời không phản hồi.')
     }
     if (request.current?.controller !== controller) return
-    if (controller.signal.aborted) {
-      answer = null
-      local = true
-    }
     // A storage change or a step transition may precede its event/observer.
     if (share && !allowsProgress()) return applyConsent(false)
     if (request.current.signature !== signature()) return cancelRequest()
     request.current = null
-    if (!answer) answer = guideAdvice(q, helpTopic, state, language)
+    const local = !answer
+    if (local) answer = direct || guideAdvice(q, helpTopic, state, language)
     append((old) => [...old, { role: 'assistant', content: answer, local, note, online: !local, shared: share }])
     wait(false)
   }
@@ -297,8 +293,8 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
             </div>}
             {log.map((m, i) => (
               <div key={i} className={'guideLine ' + m.role}>
-                {m.note && <small>{m.note}</small>}
                 {m.content}
+                {m.note && <small>{m.note}</small>}
                 {m.local && <small>{ui("Sổ tay trên máy")}</small>}
               </div>
             ))}

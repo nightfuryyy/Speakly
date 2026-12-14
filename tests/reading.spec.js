@@ -183,7 +183,7 @@ test('Hydrogen interview follow-up is read automatically by Gemini TTS', async (
   await keys(p, 'gemini')
   await click(p, 'Nhập câu trả lời')
   await p.locator('.answer textarea').fill('I led a team of five.')
-  await click(p, 'Nhận xét với Gemini')
+  await click(p, 'Nhận xét với Gemini hoặc Groq')
   await click(p, 'Luyện câu hỏi tiếp nối')
   expect(url).toContain('gemini-4-hydrogen:generateContent')
   await expect.poll(() => voice.length).toBe(1)

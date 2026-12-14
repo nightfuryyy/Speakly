@@ -1,9 +1,11 @@
+import { saveProgressGroup } from './progress.js'
 import { useUiText } from './UiLanguage.jsx'
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { BookOpen, Play, Pause, Check, ExternalLink, ArrowRight } from 'lucide-react'
 import { CardButton } from './CardButton'
 import { Reading } from './Reading'
 import { FiveMinute } from './FiveMinute'
+import { useLessonPosition } from './lessonPosition'
 import { useContent } from './Curriculum'
 import './study.css'
 import { SpeakingLibrary, QuickDictation, defaultFilters } from './SpeakingLibrary'
@@ -86,9 +88,21 @@ export function Study(props) {
   const [attempt, retry] = useState(0)
   const [dictation, transcribe] = useState(false)
   const [personal, load] = useState(null)
+  const [pendingPack, setPendingPack] = useState(null)
+  const engaged = useRef(false)
+  const interaction = {
+    onClickCapture: () => { engaged.current = true },
+    onChangeCapture: () => { engaged.current = true },
+  }
   const items = personal ?? lessons
   const [index, pick] = useState(0)
   const [answer, speak] = useState(false)
+  useLessonPosition(mode && !routine && !browse ? 'lesson' : null, lessons, personal ? -1 : index,
+    Number(answer), props.catalogPending, (slot, isAnswer) => {
+      engaged.current = true
+      pick(slot)
+      speak(Boolean(isAnswer))
+    })
   const [error, warn] = useState('')
   const [done, mark] = useState(() => {
     try {
@@ -109,7 +123,7 @@ export function Study(props) {
     if (done.some((id) => ids.has(id))) saveDone([...new Set(done.map(id => ids.get(id) ?? id))])
   }, [items, done])
   useEffect(() => {
-    if (!mode || personal || (routine && usePublicRoutine) || location.protocol === 'file:' || window.speaklyAudio) return
+    if (!mode || personal || pendingPack || (routine && usePublicRoutine) || location.protocol === 'file:' || window.speaklyAudio) return
     const ctrl = new AbortController()
     const options = {
       headers: { 'x-speakly': 'personal' },
@@ -135,11 +149,8 @@ export function Study(props) {
         if (!response.ok) throw Error()
         const data = pack(await response.json(), true)
         if (!ctrl.signal.aborted) {
-          pick(0)
-          queue([])
-          speak(false)
-          transcribe(false)
-          load(data)
+          if (engaged.current) setPendingPack(data)
+          else applyPersonalPack(data)
         }
       } catch {
         if (!ctrl.signal.aborted) setFailed(true)
@@ -149,7 +160,19 @@ export function Study(props) {
     }
     void loadPersonalStudy()
     return () => ctrl.abort()
-  }, [mode, personal, attempt, routine, usePublicRoutine])
+  }, [mode, personal, pendingPack, attempt, routine, usePublicRoutine])
+  function applyPersonalPack(data) {
+    off()
+    pick(0)
+    queue([])
+    speak(false)
+    transcribe(false)
+    setPendingPack(null)
+    load(data)
+  }
+  function retryPersonalPack() {
+    retry((n) => n + 1)
+  }
   function switchMode(value, library = false) {
     setRoutine(false)
     show(library)
@@ -170,12 +193,14 @@ export function Study(props) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
+    engaged.current = true
     try {
       if (file.size > 16000000) throw Error()
       const next = pack(JSON.parse(await file.text()))
       off()
       pick(0)
       setFailed(false)
+      setPendingPack(null)
       load(next)
       waiting(false)
       setFilters(defaultFilters)
@@ -189,6 +214,7 @@ export function Study(props) {
   }
   const item = items[index] || items[0]
   function select(i, kind = 'model', order = []) {
+    engaged.current = true
     switchMode(true)
     queue(order)
     speak(kind === 'answer')
@@ -204,7 +230,7 @@ export function Study(props) {
   function saveDone(ids) {
     mark(ids)
     try {
-      localStorage.setItem(doneKey, JSON.stringify(ids))
+      saveProgressGroup(doneKey, ids)
     } catch {}
   }
   function complete() {
@@ -215,12 +241,19 @@ export function Study(props) {
   }
   const voice = answer || !item.audio ? settings.voice || 'device' : 'device'
   const line = answer ? item.question : item.text
+  function pendingNotice(blocked = false) {
+    return mode && pendingPack && (
+      <button className="keyLink" disabled={blocked} onClick={() => applyPersonalPack(pendingPack)}>
+        {ui("Dùng gói bài học cá nhân")}
+      </button>
+    )
+  }
   const tabs = (
     <>
       {mode && failed && !routine && (
         <p role="alert">
           {ui("Chưa tải được kho cá nhân. Bạn có thể luyện tạm với các bài có sẵn.")}{' '}
-          <button className="keyLink" onClick={() => retry((n) => n + 1)}>
+          <button className="keyLink" onClick={retryPersonalPack}>
             {ui("Tải lại kho bài")}
           </button>
         </p>
@@ -249,31 +282,25 @@ export function Study(props) {
     return (
       <>
         {tabs}
-        {loading ? (
-          <section className="card fiveMinute fiveMinuteBody">
-            <p role="status">{ui("Đang nạp kho bài nói…")}</p>
-            <button className="bordered" onClick={() => {
+        {loading && <p role="status">{ui("Đang nạp kho bài nói…")}</p>}
+        <div {...interaction}>
+          <FiveMinute {...props} items={items} offerPack={pendingNotice} />
+        </div>
+        {items === lessons && (
+          <div className="fiveMinute">
+            {loading && <button className="bordered" onClick={() => {
               setUsePublicRoutine(true)
               waiting(false)
-            }}>{ui("Dùng bài có sẵn")}</button>
-            {upload}
-          </section>
-        ) : (
-          <>
-            <FiveMinute {...props} items={items} />
-            {items === lessons && (
-              <div className="fiveMinute">
-                {failed && <p role="status">{ui("Chưa tải được kho cá nhân. Bạn có thể luyện với bài có sẵn.")}</p>}
-                {personalEndpoint && (failed || usePublicRoutine) && (
-                  <button className="bordered" onClick={() => {
-                    setUsePublicRoutine(false)
-                    retry((n) => n + 1)
-                  }}>{ui("Tải lại kho bài")}</button>
-                )}
-                {upload}
-              </div>
+            }}>{ui("Dùng bài có sẵn")}</button>}
+            {failed && <p role="status">{ui("Chưa tải được kho cá nhân. Bạn có thể luyện với bài có sẵn.")}</p>}
+            {personalEndpoint && (failed || usePublicRoutine) && (
+              <button className="bordered" onClick={() => {
+                setUsePublicRoutine(false)
+                retryPersonalPack()
+              }}>{ui("Tải lại kho bài")}</button>
             )}
-          </>
+            {upload}
+          </div>
         )}
         {error && <p role="alert">{error}</p>}
       </>
@@ -290,14 +317,10 @@ export function Study(props) {
     return (
       <>
         {tabs}
-        <SpeakingLibrary {...{ items, done, select, filters, setFilters, loading }} />
-      </>
-    )
-  if (loading)
-    return (
-      <>
-        {tabs}
-        <p role="status">{ui("Đang nạp bài học…")}</p>
+        {pendingNotice()}
+        <div {...interaction}>
+          <SpeakingLibrary {...{ items, done, select, filters, setFilters, loading }} />
+        </div>
       </>
     )
   return (
@@ -317,7 +340,9 @@ export function Study(props) {
       {({ practice, blocked, clip }) => (
         <>
           {tabs}
-          <div className="grid reading studyGrid" data-guide-key={[!!personal, index, answer, dictation].join(':')}>
+          {pendingNotice(blocked)}
+          {loading && <p role="status">{ui("Đang nạp bài học…")}</p>}
+          <div {...interaction} className="grid reading studyGrid" data-guide-key={[!!personal, index, answer, dictation].join(':')}>
             <section className="card training">
               <div className="readingHero">
                 <div>

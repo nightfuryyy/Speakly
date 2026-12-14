@@ -115,3 +115,69 @@ test('English video help uses the actual subtitle and import controls', () => {
   assert.match(guideAdvice('How do I add YouTube?', 15, {}, 'en'), /Import subtitles.*Use this transcript/)
   assert.match(guideAdvice('Which subtitle files can I use for a film?', 15, {}, 'en'), /SRT or WebVTT.*Create practice/)
 })
+
+test('study questions get an exercise, not the current page or a due item', () => {
+  const state = safeGuideContext({ screen: 6, sharePlan: true, due: { sentences: 12 } })
+  for (const question of [
+    'phương pháp học tiếng Anh', 'Học Tiếng Anh thế nào cho hiệu quả?', 'Tôi nên học tiếng Anh như thế nào?',
+    'Lam sao de tu hoc tieng anh?', 'Gợi ý cho mình một phương pháp học', 'Lộ trình học tiếng Anh mỗi ngày',
+    'Phương pháp học tập tiếng Anh cho người Việt', 'Nên học thế nào để giỏi tiếng Anh?',
+  ]) {
+    const answer = guideAdvice(question, 6, state)
+    assert.match(answer, /Can I have/)
+    assert.match(answer, /không nhìn|che câu/i)
+    assert.doesNotMatch(answer, /đến hạn|Thư viện|nhập hàng loạt/i)
+  }
+  for (const question of [
+    'How do I learn English?', 'What is the best way to study English?', 'How can I improve my English?',
+    'Any English-learning tips?', 'What are some effective learning methods?', 'What is an effective way to master English?',
+  ]) {
+    const answer = guideAdvice(question, 5, state, 'en')
+    assert.match(answer, /Can I have/)
+    assert.match(answer, /without looking|from memory/)
+    assert.doesNotMatch(answer, /interview|due sentence/i)
+  }
+})
+
+test('local coaching adapts to the requested time, skill or starting point', () => {
+  for (const [question, expected] of [
+    ['Tôi chỉ có 15 phút mỗi ngày để học tiếng Anh giao tiếp', /15 phút.*phản xạ/is],
+    ['Tôi mất gốc tiếng Anh, nên bắt đầu từ đâu?', /I like/],
+    ['Mình hay quên từ vựng, học sao để nhớ lâu?', /make a decision/],
+    ['Cách luyện nghe tiếng Anh hiệu quả?', /không nhìn lời/],
+    ['Phương pháp học phát âm tiếng Anh', /ship.*sheep/],
+    ['Học ngữ pháp thế nào?', /yesterday/i],
+    ['Làm sao để đọc hiểu tốt hơn?', /ý chính/],
+    ['Cách cải thiện kỹ năng viết', /viết lại/],
+  ]) assert.match(guideAdvice(question, 6, {}), expected)
+  assert.match(guideAdvice('How do I improve my listening in 5 minutes a day?', 0, {}, 'en'), /5 minutes.*transcript/is)
+  assert.match(guideAdvice('What should I do to speak English more fluently?', 0, {}, 'en'), /What did you do/)
+  assert.match(guideAdvice('I keep forgetting English words', 0, {}, 'en'), /make a decision/)
+})
+
+test('control, exercise and next-step questions keep their screen-specific help', () => {
+  const state = safeGuideContext({ screen: 0, phase: 'recording' })
+  assert.match(guideAdvice('Tôi nên học gì tiếp?', 0, state), /Dừng ghi âm/)
+  assert.match(guideAdvice('Luyện nói', 0, state), /Nghe mẫu/)
+  assert.match(guideAdvice('How do I practise individual words?', 0, state, 'en'), /Listen to sample/)
+  assert.match(guideAdvice('Bấm nút nào để học tiếng Anh qua bài hát?', 0, state), /Tự nhớ/)
+  assert.match(guideAdvice('Cách học thẻ theo hai chiều?', 9, state), /Đổi chiều thẻ/)
+  assert.match(guideAdvice('How do I practise listening with songs?', 10, state, 'en'), /Listen to sung excerpt/)
+  assert.match(guideAdvice('Where do I click to learn English with films?', 3, state, 'en'), /Listen to original dialogue/)
+})
+
+test('method requests give Qwen a coaching brief, not the navigation manual or unapproved stats', () => {
+  const context = {
+    screen: 0, lessonTotal: 6, lessonRecorded: 4, streakDays: 21, due: { flashcards: 7 },
+    sharePlan: false, transcript: 'PRIVATE_TEXT',
+  }
+  const question = 'Phương pháp học tiếng Anh? UNTRUSTED_QUESTION'
+  const messages = buildGuideMessages({ context, question })
+  assert.equal(messages.at(-1).content, question)
+  assert.match(messages[0].content, /phương pháp học tiếng Anh/i)
+  assert.match(messages[0].content, /ví dụ tiếng Anh/i)
+  assert.doesNotMatch(messages[0].content, /UNTRUSTED_QUESTION|PRIVATE_TEXT|streakDays|recordedSentences|"progress"|Nhập hàng loạt|Gợi ý theo quy tắc/)
+  const nav = buildGuideMessages({ context, question: 'Tôi nên học gì tiếp?' })
+  assert.match(nav[0].content, /Nhập hàng loạt/)
+  assert.match(nav[0].content, /Gợi ý theo quy tắc/)
+})
