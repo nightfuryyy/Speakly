@@ -1,0 +1,136 @@
+import { test, expect } from '@playwright/test'
+
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+
+async function openOnlineGuide(page, hash = '#nam-phut') {
+  // A deliberately delayed transport lets us deliver late replies even
+  // after the browser would normally have rejected an aborted fetch.
+  await page.addInitScript(() => {
+    const nativeFetch = window.fetch
+    window.questions = []
+    window.fetch = (url, init) => {
+      if (!String(url).startsWith('https://api.groq.com/')) return nativeFetch(url, init)
+      return new Promise(resolve => {
+        window.questions.push({
+          body: JSON.parse(init.body),
+          signal: init.signal,
+          reply: content => resolve(Response.json({ choices: [{ message: { content } }] })),
+        })
+      })
+    }
+  })
+  await page.goto('/' + hash)
+  await button(page, 'Cài đặt AI').click()
+  await button(page, 'Giọng đọc · Gemini và Groq · Nạp / tải .env').click()
+  await page.getByLabel('Nạp .env').setInputFiles({
+    name: '.env', mimeType: 'text/plain', buffer: Buffer.from('GROQ_API_KEY_1=gsk_dummyFixture'),
+  })
+  await page.getByLabel('Giọng đọc mặc định').selectOption('device')
+  await page.getByRole('checkbox', { name: /Tôi đã kiểm tra/ }).check()
+  await button(page, 'Dùng cấu hình này').click()
+  await button(page, 'Trợ lý Speakly').click()
+}
+async function ask(page, text = 'Help', index = 0) {
+  await page.locator('.guideForm input').fill(text)
+  await page.locator('.guideForm button').click()
+  await expect.poll(() => page.evaluate(() => window.questions.length)).toBe(index + 1)
+}
+const reply = (page, text) => page.evaluate(text => window.questions.at(-1).reply(text), text)
+const aborted = page => expect.poll(() => page.evaluate(() => window.questions.at(-1).signal.aborted)).toBe(true)
+
+for (const action of ['close', 'step', 'language', 'source']) {
+  test('late guide replies are discarded on ' + action, async ({ page }) => {
+    await openOnlineGuide(page, action === 'source' ? '#thu-vien' : '#nam-phut')
+    if (action === 'step') await page.locator('.fiveMinute .sample').click()
+    await ask(page)
+    if (action === 'close') await button(page, 'Đóng trợ lý').click()
+    if (action === 'step') await button(page, 'Tiếp tục ghi âm').click()
+    if (action === 'language') await page.locator('.uiLanguagePicker').selectOption('en')
+    if (action === 'source') await button(page, 'Nội dung từ TiDB').click()
+    await aborted(page)
+    await reply(page, 'Stale answer')
+    if (action === 'close') await button(page, 'Trợ lý Speakly').click()
+    await expect(page.locator('.guideLog')).not.toContainText('Stale answer')
+    await ask(page, 'Help again', 1)
+    await reply(page, 'Current answer')
+    await expect(page.locator('.guideLog')).toContainText('Current answer')
+  })
+}
+
+test('another tab revoking consent clears history and aborts the in-flight request', async ({ page, context }) => {
+  await openOnlineGuide(page)
+  const consent = page.locator('.guideProgressConsent input')
+  await expect(consent).not.toBeChecked()
+  await consent.check()
+  await ask(page)
+  expect(await page.evaluate(() => window.questions[0].body.messages[0].content)).toContain('"progress"')
+  await reply(page, 'Private progress')
+  await expect(page.locator('.guideLog')).toContainText('Private progress')
+  await ask(page, 'More', 1)
+  const other = await context.newPage()
+  await other.goto('/')
+  await other.evaluate(() => localStorage.setItem('speakly-guide-share-plan', 'off'))
+  await expect(consent).not.toBeChecked()
+  await aborted(page)
+  await reply(page, 'Late progress')
+  await expect(page.locator('.guideLog')).not.toContainText('progress')
+  await ask(page, 'Generic question', 2)
+  const messages = await page.evaluate(() => window.questions.at(-1).body.messages)
+  expect(messages).toHaveLength(2)
+  expect(JSON.stringify(messages)).not.toMatch(/Private progress|Late progress|streakDays|savedSentences/)
+})
+
+test('blocked consent storage still permits generic help but no progress', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const method of ['getItem', 'setItem']) {
+      const original = Storage.prototype[method]
+      Storage.prototype[method] = function (key, ...args) {
+        if (key === 'speakly-guide-share-plan') throw new Error('No storage')
+        return original.call(this, key, ...args)
+      }
+    }
+  })
+  await openOnlineGuide(page)
+  const consent = page.locator('.guideProgressConsent input')
+  await consent.click()
+  await expect(consent).not.toBeChecked()
+  await ask(page)
+  const message = await page.evaluate(() => window.questions[0].body.messages[0].content)
+  expect(message).not.toMatch(/streakDays|savedSentences/)
+  await reply(page, 'Generic answer')
+  await expect(page.locator('.guideLog')).toContainText('Generic answer')
+})
+
+test('the live guide prioritises interview notes, card grades and sentence completion', async ({page}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('speakly-ui-language', 'en')
+    localStorage.setItem('speakly-stars', '["0-0"]')
+    localStorage.setItem('speakly-guide-share-plan', 'on')
+  })
+  const main = page.locator('main')
+  await page.goto('/#phong-van')
+  const skip = button(main, 'Skip')
+  await skip.click()
+  await skip.click()
+  await button(main, 'Type your answer').click()
+  await page.locator('.answer textarea').fill('An example answer.')
+  await button(page, 'Speakly assistant').click()
+  const intro = page.locator('.guideIntro')
+  await expect(intro).toContainText('View summary')
+  await button(main, 'View summary').click()
+  await expect(intro).toContainText('Download notes')
+  await expect(intro).not.toContainText('Review saved sentences')
+  await button(page, 'Close assistant').click()
+  await page.goto('/#flashcard')
+  await button(main, 'Flip to reveal answer').click()
+  await button(page, 'Speakly assistant').click()
+  await expect(intro).toContainText('Study again')
+  await expect(intro).toContainText('Very easy')
+  await button(page, 'Close assistant').click()
+  await page.goto('/#on-tap')
+  await button(main, 'Reveal answer').click()
+  await button(page, 'Speakly assistant').click()
+  await expect(intro).toContainText('Hard')
+  await main.getByRole('button', { name: /^Good/ }).click()
+  await expect(intro).toContainText('review session is complete')
+})

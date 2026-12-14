@@ -1,0 +1,63 @@
+.contentPicker,
+.contentStatus {
+  margin-bottom: 1rem;
+  font-size: .9375rem;
+  line-height: 1.5;
+  color: var(--body);
+}
+
+.contentPicker {
+  padding: 1rem 1.25rem;
+}
+
+.contentPicker > div,
+.contentStatus > div,
+.sourceButtons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+}
+
+.contentPicker > div:first-child {
+  justify-content: space-between;
+  margin-bottom: .5rem;
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.sourceButtons {
+  padding: .25rem;
+  border-radius: var(--r-lg);
+  background: var(--surface-muted);
+  gap: .25rem;
+}
+
+.sourceButtons button {
+  min-height: 2.5rem;
+  padding: .5rem .8rem;
+  font-size: .9rem;
+  gap: .45rem;
+  border-radius: var(--r-md);
+}
+
+.sourceButtons button[aria-pressed=true] {
+  background: var(--accent-dark);
+  color: #fff;
+}
+
+.sourceButtons svg,
+.contentPicker .keyLink svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (max-width: 520px) {
+  .sourceButtons,
+  .sourceButtons button {
+    width: 100%;
+  }
+  .sourceButtons button {
+    justify-content: flex-start;
+  }
+}

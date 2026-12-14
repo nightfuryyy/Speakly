@@ -1,3 +1,4 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { useState } from 'react'
 import {
   BookOpen,
@@ -10,20 +11,22 @@ import {
   PencilLine,
   AudioLines,
 } from 'lucide-react'
-import { limitReadingText, passages, readingTextLimit, splitReadingText } from './passages'
+import { useContent } from './Curriculum'
+import { limitReadingText, readingTextLimit, splitReadingText } from './passages'
 
 export function VoicePicker({ settings, voice, change, open, disabled }) {
+  const ui = useUiText()
   return (
     <div className="voicePicker">
       <label>
-        Giọng đọc
+        {ui("Giọng đọc")}
         <select
-          aria-label="Giọng đọc"
+          aria-label={ui("Giọng đọc")}
           disabled={disabled}
           value={voice}
           onChange={(e) => change(e.target.value)}
         >
-          <option value="device">Bản thu sẵn / thiết bị</option>
+          <option value="device">{ui("Bản thu sẵn / thiết bị")}</option>
           {settings.key && settings.provider === 'gemini' && settings.confirmed && (
             <option value="gemini">Gemini · {settings.geminiVoice || 'Kore'}</option>
           )}
@@ -34,15 +37,17 @@ export function VoicePicker({ settings, voice, change, open, disabled }) {
       </label>
       <button className="keyLink" disabled={disabled} onClick={() => open('voice')}>
         <AudioLines size={16} />
-        Giọng AI và tệp .env
+        {ui("Giọng AI và tệp .env")}
       </button>
       {voice !== 'device' && (
-        <small>Khi phát, văn bản được gửi tới {voice === 'groq' ? 'Groq Orpheus' : 'Gemini TTS'}.</small>
+        <small>{ui('Khi phát, văn bản được gửi tới {provider}.', { provider: voice === 'groq' ? 'Groq Orpheus' : 'Gemini TTS' })}</small>
       )}
     </div>
   )
 }
 export function Reading({ Practice, settings, open, listen, off, playing, rate, setRate, onRecord }) {
+  const ui = useUiText()
+  const { passage: passages } = useContent()
   const [idx, choose] = useState(0),
     [sentence, pick] = useState(-1)
   const [draft, edit] = useState(''),
@@ -52,7 +57,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
   const voice = preferred?.settings === settings ? preferred.voice
     : article.deviceVoiceOnly ? 'device' : settings.voice || 'device'
   const lines = article.lines
-  const all = sentence === -1
+  const all = sentence === -1 || !lines[sentence]
   const target = all ? article.text ?? lines.join(' ') : lines[sentence]
   const sample = idx < 0 || article.deviceVoiceOnly
     ? null
@@ -91,12 +96,12 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
             after: compare ? clip?.url : null,
           })
         return (
-          <div className="grid reading">
+          <div className="grid reading" data-guide-key={[idx, sentence].join(':')}>
             <section className="training card">
               <div className="readingHero">
                 <div>
                   <span>
-                    <BookOpen size={16} /> {article.level} · {lines.length} câu
+                    <BookOpen size={16} /> {article.level} · {lines.length} {ui("câu")}
                   </span>
                   <h2>{article.title}</h2>
                 </div>
@@ -105,14 +110,14 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
               <div className="readingBody">
                 <div className="modes">
                   <button aria-pressed={all} disabled={blocked} onClick={() => select(-1)}>
-                    Cả đoạn
+                    {ui("Cả đoạn")}
                   </button>
                   <button
                     aria-pressed={!all}
                     disabled={blocked}
                     onClick={() => select(all ? 0 : sentence)}
                   >
-                    Từng câu
+                    {ui("Từng câu")}
                   </button>
                 </div>
                 <p className="passage" lang="en">
@@ -129,19 +134,19 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                   ))}
                 </p>
                 {all ? (
-                  <small>Chạm vào một câu để nghe và luyện riêng.{article.deviceVoiceOnly && voice === 'device' ? ' Bài này dùng giọng đọc trên thiết bị.' : ''}</small>
+                  <small>{ui("Chạm vào một câu để nghe và luyện riêng.")}{article.deviceVoiceOnly && voice === 'device' ? ui("Bài này dùng giọng đọc trên thiết bị.") : ''}</small>
                 ) : (
                   <div className="lineControl">
                     <button
-                      aria-label="Câu trước"
+                      aria-label={ui("Câu trước")}
                       disabled={blocked || sentence === 0}
                       onClick={() => select(sentence - 1)}
                     >
                       <ArrowLeft />
                     </button>
-                    Câu {sentence + 1}/{lines.length}
+                    {ui("Câu")} {sentence + 1}/{lines.length}
                     <button
-                      aria-label="Câu tiếp"
+                      aria-label={ui("Câu tiếp")}
                       disabled={blocked || sentence === lines.length - 1}
                       onClick={() => select(sentence + 1)}
                     >
@@ -154,18 +159,18 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                     {playing === 'reader' ? (
                       <>
                         <Pause />
-                        Dừng phát
+                        {ui("Dừng phát")}
                       </>
                     ) : (
                       <>
                         <Volume2 />
-                        Nghe mẫu
+                        {ui("Nghe mẫu")}
                       </>
                     )}
                   </button>
                   <select
                     className="readSpeed"
-                    aria-label="Tốc độ đọc"
+                    aria-label={ui("Tốc độ đọc")}
                     value={rate}
                     disabled={blocked}
                     onChange={(e) => {
@@ -183,12 +188,12 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                 {clip && (
                   <button className="compareAB" disabled={blocked} onClick={() => say(true)}>
                     <Headphones size={18} />
-                    {playing === 'compare' ? 'Dừng so sánh' : 'Nghe mẫu rồi nghe mình'}
+                    {playing === 'compare' ? ui("Dừng so sánh") : ui("Nghe mẫu rồi nghe mình")}
                   </button>
                 )}
                 {practice}
                 {!clip && !blocked && (
-                  <small>Ghi tối đa 90 giây · Có thể tự nghe và sửa không cần key</small>
+                  <small>{ui("Ghi tối đa 90 giây · Có thể tự nghe và sửa không cần key")}</small>
                 )}
               </div>
             </section>
@@ -196,10 +201,10 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
               <section className="card readingSetup">
                 <h2>
                   <BookOpen />
-                  Bài đọc
+                  {ui("Bài đọc")}
                 </h2>
                 <select
-                  aria-label="Chọn bài đọc"
+                  aria-label={ui("Chọn bài đọc")}
                   disabled={blocked}
                   value={idx}
                   onChange={(e) => {
@@ -212,17 +217,17 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                       {p.level} · {p.title}
                     </option>
                   ))}
-                  {custom && <option value="-1">Đoạn văn của bạn</option>}
+                  {custom && <option value="-1">{ui("Đoạn văn của bạn")}</option>}
                 </select>
                 <label>
                   <span>
                     <PencilLine size={16} />
-                    Văn bản riêng
+                    {ui("Văn bản riêng")}
                   </span>
                   <textarea
-                    aria-label="Văn bản riêng"
+                    aria-label={ui("Văn bản riêng")}
                     lang="en"
-                    placeholder="Dán đoạn tiếng Anh ở đây…"
+                    placeholder={ui("Dán đoạn tiếng Anh ở đây…")}
                     maxLength={readingTextLimit}
                     value={draft}
                     onChange={(e) => edit(limitReadingText(e.target.value))}
@@ -233,7 +238,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                     {draft.length}/{readingTextLimit}
                   </small>
                   <button className="bordered" onClick={useText} disabled={!draft.trim() || blocked}>
-                    Dùng đoạn này
+                    {ui("Dùng đoạn này")}
                   </button>
                 </div>
                 <VoicePicker
@@ -248,7 +253,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
               <section className="tip">
                 <h2>
                   <Lightbulb />
-                  Mẹo luyện đọc
+                  {ui("Mẹo luyện đọc")}
                 </h2>
                 <p>{article.tip}</p>
               </section>

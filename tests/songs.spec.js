@@ -55,3 +55,39 @@ test('mobile library finds a lyric without accents, then opens the right playabl
   await page.goBack()
   await expect(page.getByLabel('Tìm trong thư viện')).toHaveValue('mat ong')
 })
+
+test('the real audio clock plays sung and instrumental cues and stops at the next lyric', async ({ page }) => {
+  // Observe native media without stubbing play(), pause(), decoding or time.
+  await page.addInitScript(() => {
+    const NativeAudio = window.Audio
+    window.Audio = class extends NativeAudio {
+      constructor(source) {
+        super(source)
+        window.lastTrack = this
+      }
+    }
+  })
+  const status = () => page.evaluate(() => {
+    const track = window.lastTrack
+    return track && { time: track.currentTime, paused: track.paused, error: track.error?.code }
+  })
+  await page.goto('/#bai-hat')
+  await button(page, 'Nghe câu hát 1').click()
+  await expect.poll(async () => (await status())?.time).toBeGreaterThan(0.1)
+  expect((await status()).paused).toBe(false)
+  await expect.poll(async () => (await status()).paused, { timeout: 7000 }).toBe(true)
+  const first = await status()
+  expect(first.error).toBeUndefined()
+  expect(Math.abs(first.time - 4.56)).toBeLessThan(0.2)
+  await button(page, 'Nghe câu hát 2').click()
+  await expect.poll(async () => (await status()).time).toBeGreaterThan(4.65)
+  expect((await status()).paused).toBe(false)
+  await button(page, 'Tự nhớ').click()
+  expect((await status()).paused).toBe(true)
+  await page.goto('/#bai-hat/two-cups-of-tea/3')
+  await button(page, 'Nghe giai điệu dòng 3').click()
+  await expect.poll(async () => (await status()).time).toBeGreaterThan(1)
+  const melody = await status()
+  expect(melody.paused).toBe(false)
+  await expect.poll(async () => (await status()).time).toBeGreaterThan(melody.time + 0.1)
+})

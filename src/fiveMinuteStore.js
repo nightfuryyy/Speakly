@@ -3,7 +3,7 @@ import { situations } from './situations.js'
 
 const storageKey = 'speakly-five-minute'
 
-export function routinePrompts(items) {
+export function routinePrompts(items, scenes = situations) {
   return items.flatMap((lesson, order) => {
     const lines = splitReadingText(lesson.text)
     const focus = Math.max(0, lines.findIndex(line =>
@@ -16,7 +16,7 @@ export function routinePrompts(items) {
       line,
       order: order + items.length * ((i - focus + lines.length) % lines.length),
     }))
-  }).sort((a, b) => a.order - b.order).concat(situations)
+  }).sort((a, b) => a.order - b.order).concat(scenes)
 }
 
 export function routineDay(date = new Date()) {

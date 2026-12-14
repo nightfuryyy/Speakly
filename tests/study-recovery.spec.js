@@ -31,6 +31,9 @@ test('hosted five-minute routine falls back to public lessons and can retry the 
   let attempts = 0
   await page.route(origin + '/**', async (route) => {
     const url = new URL(route.request().url())
+    if (url.pathname === '/speakly-capabilities.json') {
+      return route.fulfill({ json: { personalStudy: true } })
+    }
     if (url.pathname === '/__speakly/study') {
       if (++attempts === 1) return route.fulfill({ status: 404 })
       return route.fulfill({ json: pack })
@@ -46,6 +49,37 @@ test('hosted five-minute routine falls back to public lessons and can retry the 
   await expect(page.locator('.studyLine')).toContainText(pack.lessons[0].text)
   expect(attempts).toBe(2)
 })
+
+for (const advertised of ['public', 'missing', 'non-boolean']) {
+  test('built-in lessons do not call the private endpoint: ' + advertised, async ({ page, request, baseURL }) => {
+    const origin = 'http://speakly-public.preview.chatgpt.site'
+    let checks = 0
+    const privateRequests = []
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname === '/__speakly/study') privateRequests.push(r.url())
+    })
+    await page.route(origin + '/**', async (route) => {
+      const url = new URL(route.request().url())
+      if (url.pathname === '/speakly-capabilities.json') {
+        checks++
+        if (advertised === 'missing') return route.fulfill({ status: 404 })
+        if (advertised === 'non-boolean') return route.fulfill({ json: { personalStudy: 'true' } })
+      }
+      if (url.pathname === '/__speakly/study') return route.fulfill({ status: 404 })
+      await route.fulfill({ response: await request.get(new URL(url.pathname + url.search, baseURL).href) })
+    })
+    for (const [hash, selector] of [['#nam-phut', '.studyLine'], ['#kho-bai-noi', '[aria-label="Kho bài nói"]']]) {
+      const capability = page.waitForResponse((r) => new URL(r.url()).pathname === '/speakly-capabilities.json')
+      await page.goto(origin + '/?view=' + hash.slice(1) + hash)
+      await capability
+      await expect(page.locator(selector).first()).toBeVisible()
+      await expect(page.getByText('Chưa tải được kho cá nhân', { exact: false })).toHaveCount(0)
+      await expect(button(page, 'Tải lại kho bài')).toHaveCount(0)
+    }
+    expect(checks).toBe(2)
+    expect(privateRequests).toEqual([])
+  })
+}
 
 test('reimporting a legacy pack restores completed lessons, current step and review dates', async ({
   page,
@@ -110,3 +144,26 @@ test('saved category and level outside the current library leave public results 
   await expect(page.getByText('1 bài phù hợp')).toBeVisible()
   await expect(button(page, 'Hỏi tôi một câu')).toBeEnabled()
 })
+
+for (const available of [true, false]) {
+  test('private study is independent of TiDB, service available: ' + available, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('speakly-content-source', 'tidb'))
+    const calls = []
+    await page.route('**/__speakly/content?*', route => {
+      const kind = new URL(route.request().url()).searchParams.get('kind')
+      return route.fulfill(available ? { json: { kind, items: [], next: null } }
+        : { status: 503, json: { error: 'not_configured' } })
+    })
+    await page.route('**/speakly-capabilities.json', route => {
+      calls.push(route.request().method())
+      return route.fulfill({ json: { personalStudy: true } })
+    })
+    await page.route('**/__speakly/study', route => {
+      calls.push(route.request().method())
+      return route.fulfill({ json: pack })
+    })
+    await page.goto('/#nam-phut')
+    await expect(page.locator('.studyLine')).toContainText(pack.lessons[0].text)
+    expect(calls).toEqual(['GET', 'POST'])
+  })
+}

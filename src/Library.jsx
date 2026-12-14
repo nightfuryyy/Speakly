@@ -1,3 +1,4 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import {
   Search,
@@ -12,14 +13,11 @@ import {
   Music2,
   Check,
 } from 'lucide-react'
-import films from './filmCatalog'
-import songs from './songs.json'
-import { topics } from './lessons'
+import { useContent } from './Curriculum'
 import { clock } from './subtitles'
 import { matchFiles, readPair } from './batch'
 import { catalog, addTitle, loadTitle, removeTitle, pairIdentity } from './libraryStore'
 
-const builtins = films.map((f, i) => ({ ...f, builtin: i, id: 'builtin' + i }))
 let libraryFilters = { query: '', source: 'all', limit: 30 }
 const folded = (s = '') =>
   s
@@ -32,6 +30,7 @@ const folded = (s = '') =>
     .trim()
 const fileSize = (n) => (n < 1048576 ? Math.ceil(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB')
 export function BatchImport({ onAdded, close }) {
+  const ui = useUiText()
   const [selection, choose] = useState(null)
   const [busy, setBusy] = useState(false)
   const [progress, show] = useState(null)
@@ -86,13 +85,13 @@ export function BatchImport({ onAdded, close }) {
         <div className="batchPick">
           <label>
             <FolderOpen />
-            Chọn thư mục
-            <input type="file" aria-label="Chọn thư mục" webkitdirectory="" multiple onChange={pick} />
+            {ui("Chọn thư mục")}
+            <input type="file" aria-label={ui("Chọn thư mục")} webkitdirectory="" multiple onChange={pick} />
           </label>
           <label>
             <Files />
-            Chọn nhiều tệp
-            <input type="file" aria-label="Chọn nhiều tệp" multiple onChange={pick} />
+            {ui("Chọn nhiều tệp")}
+            <input type="file" aria-label={ui("Chọn nhiều tệp")} multiple onChange={pick} />
           </label>
         </div>
       )}
@@ -112,19 +111,18 @@ export function BatchImport({ onAdded, close }) {
               </div>
             ))}
             {selection.unmatched.map((name, i) => (
-              <p key={i}>Không ghép được · {name}</p>
+              <p key={i}>{ui("Không ghép được ·")} {name}</p>
             ))}
           </div>
           {progress && (
             <p role="status">
-              Đã lưu {progress.added}/{selection.pairs.length} nguồn. {progress.errors.join(' · ')}
+              {ui("Đã lưu")} {progress.added}/{selection.pairs.length} nguồn. {progress.errors.join(' · ')}
             </p>
           )}
         </>
       )}
       <p>
-        Bản sao tệp và lời thoại được lưu trong trình duyệt này. Xóa dữ liệu trang có thể làm mất bản
-        sao. Hãy giữ tệp gốc.
+        {ui("Bản sao tệp và lời thoại được lưu trong trình duyệt này. Xóa dữ liệu trang có thể làm mất bản sao. Hãy giữ tệp gốc.")}
       </p>
       {finished ? (
         <button className="primary" onClick={close}>
@@ -132,13 +130,16 @@ export function BatchImport({ onAdded, close }) {
         </button>
       ) : (
         <button disabled={!selection?.pairs.length || busy} className="primary" onClick={save}>
-          {busy ? 'Đang lưu…' : 'Lưu vào thư viện'}
+          {busy ? ui("Đang lưu…") : ui("Lưu vào thư viện")}
         </button>
       )}
     </div>
   )
 }
 export function Library({ revision, onLaunch, onDelete, onSentence, openSong, open }) {
+  const ui = useUiText()
+  const { film: films, song: songs, topic: topics } = useContent()
+  const builtins = useMemo(() => films.map((f, i) => ({ ...f, builtin: i, id: 'builtin' + i })), [films])
   const [list, setList] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, fail] = useState('')
@@ -168,7 +169,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
       live = false
     }
   }, [revision])
-  const movies = useMemo(() => [...list, ...builtins], [list])
+  const movies = useMemo(() => [...list, ...builtins], [list, builtins])
   const lookup = useMemo(
     () =>
       movies.map((item) => ({
@@ -213,7 +214,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
         })
       })
     return matches
-  }, [lookup, q, source])
+  }, [lookup, q, source, topics, songs])
   async function launch(item, index = 0) {
     if (busy) return
     if (item.builtin != null) {
@@ -253,8 +254,8 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
           <Search />
           <input
             type="search"
-            aria-label="Tìm trong thư viện"
-            placeholder="Tìm lời Anh, Việt, chủ đề, tên phim hoặc bài hát…"
+            aria-label={ui("Tìm trong thư viện")}
+            placeholder={ui("Tìm lời Anh, Việt, chủ đề, tên phim hoặc bài hát…")}
             value={query}
             onChange={(e) => updateFilters({ query: e.target.value, limit: 30 })}
           />
@@ -262,11 +263,11 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
         <select
           value={source}
           onChange={(e) => updateFilters({ source: e.target.value, limit: 30 })}
-          aria-label="Lọc theo nguồn"
+          aria-label={ui("Lọc theo nguồn")}
         >
-          <option value="all">Tất cả nguồn</option>
-          <option value="lessons">Bài luyện nói</option>
-          <option value="songs">Bài hát</option>
+          <option value="all">{ui("Tất cả nguồn")}</option>
+          <option value="lessons">{ui("Bài luyện nói")}</option>
+          <option value="songs">{ui("Bài hát")}</option>
           {movies.map((m) => (
             <option key={m.id} value={m.id}>
               {m.title}
@@ -282,13 +283,13 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
       {busy && (
         <p className="preparing">
           <LoaderCircle className="spin" />
-          Đang đọc âm thanh…
+          {ui("Đang đọc âm thanh…")}
         </p>
       )}
       {q ? (
         <section className="card libraryResults">
-          <h2>{found.length} kết quả</h2>
-          {!found.length && <p>Thử từ ngắn hơn hoặc chọn tất cả nguồn.</p>}
+          <h2>{found.length} {ui("kết quả")}</h2>
+          {!found.length && <p>{ui("Thử từ ngắn hơn hoặc chọn tất cả nguồn.")}</p>}
           {found.slice(0, limit).map(({ item, index, text, vi, start, lesson, song }, i) => (
             <button
               className="searchMatch"
@@ -304,7 +305,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
               <span>
                 <small>
                   {song
-                    ? song.title + ' · Dòng ' + (index + 1)
+                    ? song.title + ' · ' + ui('Dòng {line}', { line: index + 1 })
                     : item ? item.title + ' · ' + clock(start) : topics[lesson].name}
                 </small>
                 <span lang="en">{text}</span>
@@ -315,7 +316,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
           ))}
           {found.length > limit && (
             <button className="bordered" onClick={() => updateFilters({ limit: limit + 30 })}>
-              Xem thêm
+              {ui("Xem thêm")}
             </button>
           )}
         </section>
@@ -326,7 +327,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
               <span className="libIcon"><Music2 /></span>
               <span>
                 <strong lang="en">{song.title}</strong>
-                <small>{song.level} · {song.audio ? 'Trích đoạn có giọng hát' : 'Giai điệu không lời'}</small>
+                <small>{song.level} · {song.audio ? ui("Trích đoạn có giọng hát") : ui("Giai điệu không lời")}</small>
               </span>
             </button>
           ))}
@@ -337,26 +338,25 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
             <button className="card libraryItem librarySong" onClick={() => openSong(songs[0].id)}>
               <span className="libIcon"><Music2 /></span>
               <span>
-                <strong>Học tiếng Anh qua bài hát</strong>
-                <small>{songs.length} bài · Nghe từng dòng, tự nhớ và điền từ</small>
+                <strong>{ui("Học tiếng Anh qua bài hát")}</strong>
+                <small>{ui('{count} bài · Nghe từng dòng, tự nhớ và điền từ', { count: songs.length })}</small>
               </span>
             </button>
           )}
           <div className="row libraryHeading">
-            <h2>Nguồn học của bạn</h2>
+            <h2>{ui("Nguồn học của bạn")}</h2>
             <button className="bordered" onClick={() => open('batch')}>
               <FolderOpen />
-              Nhập hàng loạt
+              {ui("Nhập hàng loạt")}
             </button>
           </div>
           {!list.length && (
             <section className="card libraryEmpty">
               <LibraryBig />
               <div>
-                <strong>Lưu một lần, luyện nhiều lần</strong>
+                <strong>{ui("Lưu một lần, luyện nhiều lần")}</strong>
                 <p>
-                  Chọn “Lưu vào thư viện” khi thêm phim hoặc YouTube. Tìm một cụm từ để mở đúng câu trong
-                  bài luyện.
+                  {ui("Chọn “Lưu vào thư viện” khi thêm phim hoặc YouTube. Tìm một cụm từ để mở đúng câu trong bài luyện.")}
                 </p>
               </div>
             </section>
@@ -375,18 +375,18 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
             const filtered = group.filter((m) => source === 'all' || source === m.id)
             return !filtered.length ? null : (
               <React.Fragment key={g}>
-                {g === 1 && <h2>Phim có sẵn</h2>}
+                {g === 1 && <h2>{ui("Phim có sẵn")}</h2>}
                 <div className="sources">
                   {filtered.map((m) => (
                     <div className="card libraryItem" key={m.id}>
                       {confirm === m.id ? (
                         <div className="removeMovie">
-                          <span>Xóa bản lưu “{m.title}”?</span>
+                          <span>{ui('Xóa bản lưu “{title}”?', { title: m.title })}</span>
                           <button disabled={deleting} onClick={() => ask('')}>
-                            Hủy
+                            {ui("Hủy")}
                           </button>
                           <button disabled={deleting} className="danger" onClick={() => remove(m)}>
-                            {deleting ? 'Đang xóa…' : 'Xóa'}
+                            {deleting ? ui("Đang xóa…") : ui("Xóa")}
                           </button>
                         </div>
                       ) : (
@@ -399,7 +399,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
                               <strong>{m.title}</strong>
                               <small>
                                 {m.youtube ? 'YouTube' : m.year || fileSize(m.bytes)} · {m.cues.length}{' '}
-                                câu
+                                {ui("câu")}
                               </small>
                             </span>
                             {m.year && <ChevronRight />}
@@ -407,7 +407,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
                           {m.builtin == null && (
                             <button
                               className="icon"
-                              aria-label={'Xóa ' + m.title}
+                              aria-label={ui('Xóa {title}', { title: m.title })}
                               onClick={() => ask(m.id)}
                             >
                               <Trash2 />
@@ -424,10 +424,9 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
         </>
       )}
       <details className="filmCredits" hidden={source === 'songs'}>
-        <summary>Nguồn và giấy phép phim</summary>
+        <summary>{ui("Nguồn và giấy phép phim")}</summary>
         <p>
-          Speakly trích lời thoại gốc, chuyển sang MP3 đơn kênh, cân âm lượng và bổ sung bản dịch cùng
-          mốc từ ước lượng.
+          {ui("Speakly trích lời thoại gốc, chuyển sang MP3 đơn kênh, cân âm lượng và bổ sung bản dịch cùng mốc từ ước lượng.")}
         </p>
         {builtins.map((m) => (
           <p key={m.id}>
@@ -448,7 +447,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
                 {' '}
                 ·{' '}
                 <a href={m.releaseUrl} rel="noreferrer" target="_blank">
-                  Bản phát hành trên Wikimedia
+                  {ui("Bản phát hành trên Wikimedia")}
                 </a>
               </>
             )}

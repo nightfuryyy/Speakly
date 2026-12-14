@@ -1,91 +1,15 @@
+import { useUiText } from './UiLanguage.jsx'
 import React, { useState, useEffect } from 'react'
 import { BookOpen, Play, Pause, Check, ExternalLink, ArrowRight } from 'lucide-react'
 import { CardButton } from './CardButton'
 import { Reading } from './Reading'
 import { FiveMinute } from './FiveMinute'
-import { routinePrompts } from './fiveMinuteStore'
+import { useContent } from './Curriculum'
 import './study.css'
 import { SpeakingLibrary, QuickDictation, defaultFilters } from './SpeakingLibrary'
 
 const filtersKey = 'speakly-library-filters'
 const doneKey = 'speakly-drills'
-
-// Original exercises. A personal learning pack can supply extra audio and source links.
-const lessons = [
-  [
-    'Công việc hiện tại',
-    'What does a typical day at work look like for you?',
-    'I start my day by checking what needs to be done. Then I meet with my team to agree on priorities.',
-    'Nêu nhiệm vụ chính rồi lấy một ví dụ trong tuần này. Nhấn “start”, “team” và “priorities”.',
-    'agree on priorities',
-    'thống nhất việc cần ưu tiên',
-  ],
-  [
-    'Một quyết định khó',
-    'Tell me about a difficult choice you made at work.',
-    'We had to choose between fixing the issue right away and waiting for more information. I weighed up the pros and cons before making a decision.',
-    'Nêu hai lựa chọn, tiêu chí quan trọng nhất và kết quả. Ngắt nhẹ sau “information”.',
-    'weigh up the pros and cons',
-    'cân nhắc ưu và nhược điểm',
-  ],
-  [
-    'Phối hợp với đồng nghiệp',
-    'How did you help a teammate meet a deadline?',
-    'A colleague was struggling to finish a report. I took over the final checks so we could send it on time.',
-    'Kể cụ thể mình đã làm gì. Chú ý các âm cuối trong “checks” và “send”.',
-    'meet a deadline',
-    'hoàn thành đúng hạn',
-  ],
-  [
-    'Giải thích công nghệ',
-    'Which tool makes your job easier, and how does it help?',
-    'We used to copy the numbers by hand. Now a simple tool checks each entry and flags mistakes for us.',
-    'Giải thích cho người ngoài chuyên môn bằng một ví dụ trước và sau khi dùng công cụ.',
-    'by hand',
-    'bằng tay, thủ công',
-  ],
-  [
-    'Học từ sai lầm',
-    'What would you do differently if you faced the same problem again?',
-    'I once sent the wrong file to a client. I called her to explain the mistake and sent the correct version. Now I check each attachment before I hit send.',
-    'Kể sự việc, cách khắc phục và thay đổi sau đó. Đọc rõ âm cuối của “sent”.',
-    'the correct version',
-    'phiên bản chính xác',
-  ],
-  [
-    'Điểm mạnh có dẫn chứng',
-    'What is a strength your teammates value in you?',
-    'I stay calm under pressure. Last week, I helped two teammates settle a disagreement by asking each of them what mattered most.',
-    'Dùng một phẩm chất và một ví dụ thật. Nhấn “calm”, “pressure” và “most”.',
-    'stay calm under pressure',
-    'giữ bình tĩnh khi chịu áp lực',
-  ],
-  [
-    'Động lực ứng tuyển',
-    'Why are you interested in working for this company?',
-    'I like the way your team listens to customers. In my current role, I turn customer feedback into small changes that make our service easier to use.',
-    'Liên hệ một điểm cụ thể của công ty với đóng góp bạn có thể mang lại.',
-    'in my current role',
-    'trong công việc hiện tại',
-  ],
-  [
-    'Khi nghe chưa rõ',
-    'How did you handle a misunderstanding in English?',
-    'I thought the meeting was on Thursday, but I wasn’t sure. I asked the client to confirm the date and repeated it back to her.',
-    'Kể lại một lần cần làm rõ ý. Tập phân biệt “thought” và “Thursday”.',
-    'confirm the date',
-    'xác nhận ngày',
-  ],
-].map(([title, question, text, tip, phrase, meaning], i) => ({
-  id: 'work' + i,
-  title,
-  question,
-  text,
-  tip,
-  phrase,
-  meaning,
-}))
-export const publicRoutineIds = routinePrompts(lessons).map(({ id }) => id)
 
 function pack(data, personal = false) {
   if (
@@ -135,8 +59,9 @@ function pack(data, personal = false) {
   })
 }
 export function Study(props) {
-  const hosted = location.hostname.endsWith('.chatgpt.site')
-  const personalEndpoint = hosted || ['http://127.0.0.1:4174', 'http://127.0.0.1:4184'].includes(location.origin)
+  const ui = useUiText()
+  const { lesson: lessons } = useContent()
+  const [personalEndpoint, setPersonalEndpoint] = useState(false)
   const [routine, setRoutine] = useState(location.hash === '#nam-phut')
   const [mode, change] = useState(['#tai-lieu', '#kho-bai-noi', '#nam-phut'].includes(location.hash))
   const [browse, show] = useState(location.hash === '#kho-bai-noi')
@@ -155,12 +80,13 @@ export function Study(props) {
     }
   })
   const [sequence, queue] = useState([])
-  const [loading, waiting] = useState(routine && personalEndpoint)
+  const [loading, waiting] = useState(false)
   const [failed, setFailed] = useState(false)
   const [usePublicRoutine, setUsePublicRoutine] = useState(false)
   const [attempt, retry] = useState(0)
   const [dictation, transcribe] = useState(false)
-  const [items, load] = useState(lessons)
+  const [personal, load] = useState(null)
+  const items = personal ?? lessons
   const [index, pick] = useState(0)
   const [answer, speak] = useState(false)
   const [error, warn] = useState('')
@@ -183,36 +109,47 @@ export function Study(props) {
     if (done.some((id) => ids.has(id))) saveDone([...new Set(done.map(id => ids.get(id) ?? id))])
   }, [items, done])
   useEffect(() => {
-    if (!mode || items !== lessons || !personalEndpoint || (routine && usePublicRoutine)) return
+    if (!mode || personal || (routine && usePublicRoutine) || location.protocol === 'file:' || window.speaklyAudio) return
     const ctrl = new AbortController()
-    setFailed(false)
-    waiting(true)
-    fetch('/__speakly/study', {
-      method: 'POST',
+    const options = {
       headers: { 'x-speakly': 'personal' },
       credentials: 'same-origin',
+      referrerPolicy: 'no-referrer',
       redirect: 'error',
       cache: 'no-store',
       signal: ctrl.signal,
-    })
-      .then((r) => {
-        if (!r.ok) throw Error()
-        return r.json()
-      })
-      .then((data) => {
+    }
+    setFailed(false)
+    setPersonalEndpoint(false)
+    async function loadPersonalStudy() {
+      // Built-in lessons stay visible until the server explicitly offers a private pack.
+      const available = await fetch('/speakly-capabilities.json', options)
+        .then((r) => r.ok && /^application\/json\b/i.test(r.headers.get('content-type') || '') && r.json())
+        .then((caps) => caps?.personalStudy === true)
+        .catch(() => false)
+      if (!available || ctrl.signal.aborted) return
+      setPersonalEndpoint(true)
+      waiting(true)
+      try {
+        const response = await fetch('/__speakly/study', { ...options, method: 'POST' })
+        if (!response.ok) throw Error()
+        const data = pack(await response.json(), true)
         if (!ctrl.signal.aborted) {
-          load(pack(data, true))
-          waiting(false)
+          pick(0)
+          queue([])
+          speak(false)
+          transcribe(false)
+          load(data)
         }
-      })
-      .catch(() => {
+      } catch {
         if (!ctrl.signal.aborted) setFailed(true)
-      })
-      .finally(() => {
+      } finally {
         if (!ctrl.signal.aborted) waiting(false)
-      })
+      }
+    }
+    void loadPersonalStudy()
     return () => ctrl.abort()
-  }, [mode, items, attempt, personalEndpoint, routine, usePublicRoutine])
+  }, [mode, personal, attempt, routine, usePublicRoutine])
   function switchMode(value, library = false) {
     setRoutine(false)
     show(library)
@@ -247,7 +184,7 @@ export function Study(props) {
       warn('')
       speak(false)
     } catch {
-      warn('Hãy chọn đúng gói bài học Speakly dạng JSON, tối đa 16 MB.')
+      warn(ui('Hãy chọn đúng gói bài học Speakly dạng JSON, tối đa 16 MB.'))
     }
   }
   const item = items[index] || items[0]
@@ -282,22 +219,22 @@ export function Study(props) {
     <>
       {mode && failed && !routine && (
         <p role="alert">
-          Chưa tải được kho cá nhân. Bạn có thể luyện tạm với các bài có sẵn.{' '}
+          {ui("Chưa tải được kho cá nhân. Bạn có thể luyện tạm với các bài có sẵn.")}{' '}
           <button className="keyLink" onClick={() => retry((n) => n + 1)}>
-            Tải lại kho bài
+            {ui("Tải lại kho bài")}
           </button>
         </p>
       )}
       <div className="studySwitch">
         <button aria-pressed={!mode} onClick={() => switchMode(false)}>
-          Bài đọc
+          {ui("Bài đọc")}
         </button>
         <button aria-pressed={mode && browse} onClick={() => switchMode(true, true)}>
-          Kho bài nói
+          {ui("Kho bài nói")}
         </button>
         <button aria-pressed={mode && !browse && !routine} onClick={() => switchMode(true)}>
           <BookOpen size={16} />
-          Tài liệu của tôi
+          {ui("Tài liệu của tôi")}
         </button>
       </div>
     </>
@@ -305,7 +242,7 @@ export function Study(props) {
   if (routine) {
     const upload = (
       <label className="fiveMinuteImport">
-        Nạp gói bài học JSON
+        {ui("Nạp gói bài học JSON")}
         <input type="file" accept=".json" onChange={importPack} />
       </label>
     )
@@ -314,11 +251,11 @@ export function Study(props) {
         {tabs}
         {loading ? (
           <section className="card fiveMinute fiveMinuteBody">
-            <p role="status">Đang nạp kho bài nói…</p>
+            <p role="status">{ui("Đang nạp kho bài nói…")}</p>
             <button className="bordered" onClick={() => {
               setUsePublicRoutine(true)
               waiting(false)
-            }}>Dùng bài có sẵn</button>
+            }}>{ui("Dùng bài có sẵn")}</button>
             {upload}
           </section>
         ) : (
@@ -326,12 +263,12 @@ export function Study(props) {
             <FiveMinute {...props} items={items} />
             {items === lessons && (
               <div className="fiveMinute">
-                {failed && <p role="status">Chưa tải được kho cá nhân. Bạn có thể luyện với bài có sẵn.</p>}
+                {failed && <p role="status">{ui("Chưa tải được kho cá nhân. Bạn có thể luyện với bài có sẵn.")}</p>}
                 {personalEndpoint && (failed || usePublicRoutine) && (
                   <button className="bordered" onClick={() => {
                     setUsePublicRoutine(false)
                     retry((n) => n + 1)
-                  }}>Tải lại kho bài</button>
+                  }}>{ui("Tải lại kho bài")}</button>
                 )}
                 {upload}
               </div>
@@ -360,7 +297,7 @@ export function Study(props) {
     return (
       <>
         {tabs}
-        <p role="status">Đang nạp bài học…</p>
+        <p role="status">{ui("Đang nạp bài học…")}</p>
       </>
     )
   return (
@@ -380,15 +317,15 @@ export function Study(props) {
       {({ practice, blocked, clip }) => (
         <>
           {tabs}
-          <div className="grid reading studyGrid">
+          <div className="grid reading studyGrid" data-guide-key={[!!personal, index, answer, dictation].join(':')}>
             <section className="card training">
               <div className="readingHero">
                 <div>
                   <span>
-                    {item.level || 'B1'} · {item.category || 'Công việc'} · Bài {index + 1}/
+                    {item.level || 'B1'} · {item.category || ui('Công việc')} · {ui('Bài')} {index + 1}/
                     {items.length}
                   </span>
-                  <h2>{dictation ? 'Nghe chép từ tài liệu' : item.title}</h2>
+                  <h2>{dictation ? ui("Nghe chép từ tài liệu") : item.title}</h2>
                 </div>
                 <BookOpen />
               </div>
@@ -403,7 +340,7 @@ export function Study(props) {
                       speak(false)
                     }}
                   >
-                    Nghe nhại
+                    {ui("Nghe nhại")}
                   </button>
                   <button
                     disabled={blocked}
@@ -414,7 +351,7 @@ export function Study(props) {
                       speak(true)
                     }}
                   >
-                    Tự trả lời
+                    {ui("Tự trả lời")}
                   </button>
                   {item.audio && (
                     <button
@@ -426,7 +363,7 @@ export function Study(props) {
                         transcribe(true)
                       }}
                     >
-                      Nghe chép
+                      {ui("Nghe chép")}
                     </button>
                   )}
                 </div>
@@ -453,16 +390,16 @@ export function Study(props) {
                       >
                         {playing === 'drill' ? <Pause /> : <Play />}
                         {playing === 'drill'
-                          ? 'Dừng phát'
+                          ? ui("Dừng phát")
                           : answer
-                            ? 'Nghe câu hỏi'
+                            ? ui("Nghe câu hỏi")
                             : item.audio
-                              ? 'Nghe bản gốc'
-                              : 'Nghe mẫu'}
+                              ? ui("Nghe bản gốc")
+                              : ui("Nghe mẫu")}
                       </button>
                       <select
                         className="readSpeed"
-                        aria-label="Tốc độ đọc"
+                        aria-label={ui("Tốc độ đọc")}
                         value={rate}
                         disabled={blocked}
                         onChange={(e) => {
@@ -479,7 +416,7 @@ export function Study(props) {
                     </div>
                     {voice !== 'device' && (
                       <small>
-                        Giọng đọc {voice === 'gemini' ? 'Gemini' : 'Groq'} nhận văn bản khi bấm nghe.
+                        {ui('{provider} nhận văn bản khi bấm nghe.', { provider: voice === 'gemini' ? 'Gemini' : 'Groq' })}
                       </small>
                     )}
                     {clip && !answer && (
@@ -493,7 +430,7 @@ export function Study(props) {
                           })
                         }
                       >
-                        Nghe mẫu rồi nghe mình
+                        {ui("Nghe mẫu rồi nghe mình")}
                       </button>
                     )}
                     {practice}
@@ -501,7 +438,7 @@ export function Study(props) {
                 )}
                 <div className="studyBottom">
                   <button disabled={blocked} className="bordered" onClick={() => advance()}>
-                    Bỏ qua
+                    {ui("Bỏ qua")}
                   </button>
                   <button
                     disabled={blocked}
@@ -515,7 +452,7 @@ export function Study(props) {
                       }
                     }}
                   >
-                    {answer ? 'Hoàn tất bài' : 'Luyện trả lời'}
+                    {answer ? ui("Hoàn tất bài") : ui("Luyện trả lời")}
                     <ArrowRight size={16} />
                   </button>
                 </div>
@@ -523,13 +460,13 @@ export function Study(props) {
             </section>
             <aside>
               <section className="card readingSetup">
-                <h2>{items === lessons ? 'Lộ trình công việc' : 'Gói bài học cá nhân'}</h2>
+                <h2>{items === lessons ? ui("Lộ trình công việc") : ui("Gói bài học cá nhân")}</h2>
                 <small>
                   <Check size={14} /> {items.filter((v) => done.includes(v.id)).length}/{items.length}{' '}
-                  bài đã hoàn tất
+                  {ui("bài đã hoàn tất")}
                 </small>
                 <select
-                  aria-label="Chọn bài từ tài liệu"
+                  aria-label={ui("Chọn bài từ tài liệu")}
                   disabled={blocked}
                   value={index}
                   onChange={(e) => select(+e.target.value)}
@@ -563,12 +500,12 @@ export function Study(props) {
                   </>
                 )}
                 <button className="keyLink" disabled={blocked} onClick={() => switchMode(true, true)}>
-                  Xem kho bài nói
+                  {ui("Xem kho bài nói")}
                 </button>
                 <label className="studyImport">
-                  Nạp gói bài học JSON
+                  {ui("Nạp gói bài học JSON")}
                   <input
-                    aria-label="Nạp gói bài học JSON"
+                    aria-label={ui("Nạp gói bài học JSON")}
                     disabled={blocked}
                     type="file"
                     accept=".json"
