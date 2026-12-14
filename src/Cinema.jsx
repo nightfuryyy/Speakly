@@ -81,13 +81,13 @@ export function FilmImport({ onImport }) {
         <label key={name}>
           <Icon />
           <span>
-            {name}
-            <small>{file?.name || help}</small>
+            {ui(name)}
+            <small>{file?.name || ui(help)}</small>
           </span>
           <Plus />
           <input
             type="file"
-            aria-label={name}
+            aria-label={ui(name)}
             required
             accept={accept}
             disabled={busy}
@@ -110,8 +110,7 @@ export function FilmImport({ onImport }) {
       </label>
       <p className="privacy">
         <ShieldCheck />
-        Tệp được xử lý tại máy. Khi lưu, trình duyệt giữ bản sao tệp và phụ đề. Nếu không lưu, bài chỉ
-        tồn tại trong phiên này.
+        {ui("Tệp được xử lý tại máy. Khi lưu, trình duyệt giữ bản sao tệp và phụ đề. Nếu không lưu, bài chỉ tồn tại trong phiên này.")}
       </p>
       {error && (
         <div className="error" role="alert">
@@ -282,7 +281,7 @@ function Line({
     >
       {({ blocked, practice }) => (
         <>
-          <div className="lineStudio">
+          <div className="lineStudio" data-guide-key={[mode, left, right].join(':')}>
             <div className="modes">
               {['Câu', 'Cụm từ', 'Từ'].map((label, i) => (
                 <button
@@ -291,7 +290,7 @@ function Line({
                   onClick={() => change(i)}
                   aria-pressed={mode === i}
                 >
-                  {label}
+                  {ui(label)}
                 </button>
               ))}
             </div>
@@ -311,7 +310,7 @@ function Line({
               ))}
             </h3>
             {cue.vi && <p className="translation">{cue.vi}</p>}
-            <p className="modeHelp">{message}</p>
+            <p className="modeHelp">{ui(message)}</p>
             <CardButton
               key={target}
               front={target}
@@ -406,7 +405,7 @@ function Line({
             {url || youtube ? (
               practice
             ) : (
-              <p className="error">Đoạn này nằm ngoài tệp. Chỉnh độ lệch phụ đề để nghe.</p>
+              <p className="error">{ui("Đoạn này nằm ngoài tệp. Chỉnh độ lệch phụ đề để nghe.")}</p>
             )}
           </div>
           <div className="foot row">
@@ -452,7 +451,7 @@ function Scene({ movie, cue, position, ...props }) {
     const origin = Math.max(0, cue.start + position.offset - 1.5),
       limit = cue.end + position.offset + 1.5
     return cue.end + position.offset <= 0 ? (
-      <p className="error">Hãy chỉnh độ lệch phụ đề.</p>
+      <p className="error">{ui("Hãy chỉnh độ lệch phụ đề.")}</p>
     ) : (
       <Line
         {...props}

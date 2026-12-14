@@ -93,3 +93,25 @@ test('calls the Qwen transport once on explicit ask with sanitised application c
   assert.equal(calls, 1)
   assert.equal(response, 'Thử nhớ câu trước khi mở bài mẫu.')
 })
+
+test('current actions and completed sessions take precedence over other work', () => {
+  const overdue = { due: { sentences: 12 }, pendingRoutine: 'record', sharePlan: true }
+  for (const [phase, expected] of [
+    ['interview_summary', /Download notes/], ['interview_finish', /View summary/],
+    ['interview_next', /Next sentence/], ['flash_grade', /Study again.*Remembered.*Very easy/],
+    ['sentence_grade', /Hard.*Good.*Easy/], ['sentence_complete', /complete/],
+    ['flash_complete', /complete/],
+  ]) {
+    const state = safeGuideContext({ ...overdue, phase }, 'en')
+    assert.match(recommendGuideStep(state, 'en'), expected)
+    assert.doesNotMatch(recommendGuideStep(state, 'en'), /5 minutes|due sentence/)
+  }
+  const finished = safeGuideContext({ ...overdue, screen: 8, route: 'five_minute', routineStep: 'complete' })
+  assert.match(recommendGuideStep(finished), /hoàn thành/)
+  assert.equal(safeGuideContext({ screen: 8, hasControl: false }).visibleControlHint, undefined)
+})
+
+test('English video help uses the actual subtitle and import controls', () => {
+  assert.match(guideAdvice('How do I add YouTube?', 15, {}, 'en'), /Import subtitles.*Use this transcript/)
+  assert.match(guideAdvice('Which subtitle files can I use for a film?', 15, {}, 'en'), /SRT or WebVTT.*Create practice/)
+})

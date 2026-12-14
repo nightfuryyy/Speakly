@@ -20,34 +20,88 @@ const tips = [
   'Luyện nghe qua bài hát thế nào?',
 ]
 const planKey = 'speakly-guide-share-plan'
-export function Guide({ screen, settings, dialog, open, getLearningState, viewKey }) {
+function allowsProgress() {
+  try {
+    return window.localStorage.getItem(planKey) === 'on'
+  } catch {
+    return false
+  }
+}
+
+// Keep local exercise identity out of the API context (including private packs).
+function focusSnapshot(screen) {
+  return {
+    ...guideFocus(document, screen),
+    exercise: document.querySelector('main [data-guide-key]')?.getAttribute('data-guide-key'),
+  }
+}
+
+export function Guide({ screen, settings, dialog, open, getLearningState, viewKey, sourceVersion }) {
   const ui = useUiText()
   const language = useUiLanguage()
-  const [sharePlan, setShare] = useState(() => {
-    try { return localStorage.getItem(planKey) !== 'off' } catch { return true }
-  })
-  function setSharePlan(value) {
-    setShare(value)
-    // Older remote messages may quote progress. Discard them on opt-out.
-    if (!value) clear()
-    try { localStorage.setItem(planKey, value ? 'on' : 'off') } catch {}
-  }
+  const [sharePlan, setShare] = useState(allowsProgress)
   const [active, toggle] = useState(false),
     [text, type] = useState(''),
     [log, append] = useState([]),
     [busy, wait] = useState(false)
-  const [context, describe] = useState(() => guideFocus(document, screen))
+  const [context, describe] = useState(() => focusSnapshot(screen))
   const [host, setHost] = useState(null)
   const toggleButton = useRef(null)
   const chatInput = useRef(null)
   const restoreToggle = useRef(false)
   const request = useRef(),
     bottom = useRef()
+  const latestContext = useRef(null)
+  const sharing = useRef(sharePlan)
+  const declinedLocally = useRef(false)
+
+  function cancelRequest() {
+    const pending = request.current
+    request.current = null
+    if (!pending) return
+    pending.controller.abort()
+    append((old) => old.filter((item) => item !== pending.message))
+    wait(false)
+  }
+  function applyConsent(value) {
+    if (sharing.current === value) return
+    sharing.current = value
+    // Old replies may quote the learner's progress, even in another tab.
+    if (!value) clear()
+    setShare(value)
+  }
+  function setSharePlan(value) {
+    declinedLocally.current = !value
+    try {
+      window.localStorage.setItem(planKey, value ? 'on' : 'off')
+      declinedLocally.current = false
+      applyConsent(value && allowsProgress())
+    } catch {
+      declinedLocally.current = true
+      applyConsent(false)
+    }
+  }
+  useEffect(() => {
+    function sync(event) {
+      if (event.type === 'storage') {
+        if (event.key !== planKey && event.key !== null) return
+        // A later opt-in must not keep progress history from before revocation.
+        if (event.key === null || event.newValue !== 'on') return applyConsent(false)
+      }
+      applyConsent(!declinedLocally.current && allowsProgress())
+    }
+    window.addEventListener('storage', sync)
+    window.addEventListener('pageshow', sync)
+    return () => {
+      window.removeEventListener('storage', sync)
+      window.removeEventListener('pageshow', sync)
+    }
+  }, [])
   const online = !!settings.groqConfirmed
   useEffect(() => {
     setHost(dialog ? document.querySelector('dialog') : null)
     const current = () => {
-      const next = guideFocus(document, screen)
+      const next = focusSnapshot(screen)
       describe((prev) => (Object.keys(next).every(key => prev[key] === next[key]) &&
         Object.keys(prev).length === Object.keys(next).length ? prev : next))
     }
@@ -62,7 +116,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['class', 'data-guide-step', 'hidden', 'inert'],
+      attributeFilter: ['class', 'data-guide-step', 'data-guide-key', 'data-interview-action', 'hidden', 'inert', 'disabled'],
     })
     return () => { observer.disconnect(); if (frame != null) cancelAnimationFrame(frame) }
   }, [screen, dialog, active])
@@ -76,13 +130,16 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
       toggleButton.current?.focus({ preventScroll: true })
     }
   }, [active])
-  useEffect(() => {
-    if (!request.current) return
-    request.current.abort()
-    request.current = null
-    wait(false)
-  }, [settings, viewKey, dialog, context.id, context.routine])
-  useEffect(() => () => request.current?.abort(), [])
+  // Invalidate synchronously at commit, not one effect/frame after navigation.
+  useLayoutEffect(() => {
+    latestContext.current = currentContext
+    const pending = request.current
+    if (pending && pending.signature !== signature()) cancelRequest()
+  })
+  useLayoutEffect(() => {
+    cancelRequest()
+  }, [settings, viewKey, sourceVersion, dialog, language, screen, context.id, context.routine, context.exercise])
+  useLayoutEffect(() => () => request.current?.controller.abort(), [])
   const { name: step, selector, label } = context
   const helpTopic = { ai: 11, voice: 11, import: 15, youtube: 15, batch: 6 }[dialog] ?? screen
   const question =
@@ -94,12 +151,13 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
       batch: tips[6],
     }[dialog] || tips[screen]
   const section = guideLabel(language, screen === 7 ? 'Ôn câu đã lưu' : manual[screen][0])
-  function currentContext() {
+  function currentContext(share = sharePlan) {
     // Re-read only approved UI flags at the moment user sends a message.
     const focus = guideFocus(document, screen)
     return {
-      ...getLearningState?.(sharePlan),
-      sharePlan,
+      ...getLearningState?.(share),
+      sharePlan: share,
+      hasControl: !!focus.selector,
       screen,
       dialog,
       phase: focus.id,
@@ -107,7 +165,13 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
       geminiConfigured: Boolean(settings.key && settings.provider === 'gemini' && settings.confirmed),
     }
   }
+  function signature() {
+    const current = latestContext.current(sharing.current)
+    const exercise = document.querySelector('main [data-guide-key]')?.getAttribute('data-guide-key')
+    return JSON.stringify([exercise, safeGuideContext(current, language)])
+  }
   function closePanel() {
+    cancelRequest()
     restoreToggle.current = true
     toggle(false)
   }
@@ -120,8 +184,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     setTimeout(() => el.classList.remove('guided'), 2600)
   }
   function clear() {
-    request.current?.abort()
-    request.current = null
+    cancelRequest()
     append([])
     type('')
     wait(false)
@@ -140,11 +203,13 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
       ])
       return
     }
-    const rawContext = currentContext()
+    const share = sharing.current && allowsProgress()
+    applyConsent(share)
+    const rawContext = currentContext(share)
     const state = safeGuideContext(rawContext, language)
-    const message = { role: 'user', content: q, section, online }
+    const message = { role: 'user', content: q, section, online, shared: share }
     const controller = new AbortController()
-    request.current = controller
+    request.current = { controller, message, signature: signature() }
     append((old) => [...old.slice(-15), message])
     type('')
     wait(true)
@@ -158,7 +223,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
           settings,
           rawContext,
           language,
-          log.filter((t) => t.online),
+          log.filter((t) => t.online && (share || !t.shared)),
           q,
           controller.signal,
         )
@@ -168,10 +233,17 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     } finally {
       clearTimeout(timer)
     }
-    if (request.current !== controller) return
+    if (request.current?.controller !== controller) return
+    if (controller.signal.aborted) {
+      answer = null
+      local = true
+    }
+    // A storage change or a step transition may precede its event/observer.
+    if (share && !allowsProgress()) return applyConsent(false)
+    if (request.current.signature !== signature()) return cancelRequest()
     request.current = null
     if (!answer) answer = guideAdvice(q, helpTopic, state, language)
-    append((old) => [...old, { role: 'assistant', content: answer, local, note, online: !local }])
+    append((old) => [...old, { role: 'assistant', content: answer, local, note, online: !local, shared: share }])
     wait(false)
   }
   const widget = (
@@ -233,10 +305,10 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
             {busy && <small>{ui("Đang trả lời…")}</small>}
           </div>
           <div className="guideActions">
-            <button onClick={point}>
+            {selector && <button onClick={point}>
               <LocateFixed size={15} />
               {guideLabel(language, label)}
-            </button>
+            </button>}
             <button disabled={busy} onClick={() => ask(ui(question))}>
               <HelpCircle size={15} />
               {ui(question)}
@@ -257,7 +329,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
                 {!host && (
                   <button
                     onClick={() => {
-                      toggle(false)
+                      closePanel()
                       open('voice')
                     }}
                   >

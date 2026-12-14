@@ -52,12 +52,11 @@ export function SpeakingLibrary({ items, done, select, filters, setFilters, load
           <p>
             {loading
               ? ui("Đang nạp bài học…")
-              : items.length +
-                ' bài · ' +
-                items.filter((v) => v.audio).length +
-                ' bản thu gốc · ' +
-                items.filter((v) => done.includes(v.id)).length +
-                ' đã học'}
+              : ui('{total} bài · {audio} bản thu gốc · {done} đã học', {
+                total: items.length,
+                audio: items.filter((v) => v.audio).length,
+                done: items.filter((v) => done.includes(v.id)).length,
+              })}
           </p>
         </div>
         <button
@@ -107,7 +106,7 @@ export function SpeakingLibrary({ items, done, select, filters, setFilters, load
         </select>
       </div>
       <div className="shelfStats">
-        <strong>{filtered.length} bài phù hợp</strong>
+        <strong>{ui('{count} bài phù hợp', { count: filtered.length })}</strong>
         <label>
           <input
             type="checkbox"
@@ -128,7 +127,7 @@ export function SpeakingLibrary({ items, done, select, filters, setFilters, load
             <article key={v.id}>
               <div className="shelfMeta">
                 {v.audio ? <Headphones size={17} /> : <BookOpen size={17} />} {v.level || 'B1'} ·{' '}
-                {v.category || 'Công việc'}
+                {v.category || ui('Công việc')}
                 {done.includes(v.id) && <CheckCircle2 size={18} aria-label={ui("Đã hoàn tất")} />}
               </div>
               <h3>{v.title}</h3>

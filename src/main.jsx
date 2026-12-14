@@ -218,15 +218,15 @@ function AISettings({ settings, save, voiceOnly = false }) {
     try {
       if (test) {
         await probeModel(value, controller.signal)
-        notify(value.model + ' đã phản hồi yêu cầu văn bản. Hạn mức có thể thay đổi.')
+        notify(ui('{model} đã phản hồi yêu cầu văn bản. Hạn mức có thể thay đổi.', { model: value.model }))
         return
       }
       const found = await compatibleModels(value, controller.signal)
       if (controller.signal.aborted) return
       notify(
         found.length
-          ? 'API liệt kê ' + found.length + ' model phù hợp. Danh sách không xác nhận hạn mức còn lại.'
-          : 'API không liệt kê model phù hợp. Hãy kiểm tra dự án.',
+          ? ui('API liệt kê {count} model phù hợp. Danh sách không xác nhận hạn mức còn lại.', { count: found.length })
+          : ui('API không liệt kê model phù hợp. Hãy kiểm tra dự án.'),
       )
       set((prev) => ({
         ...prev,
@@ -236,7 +236,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
     } catch (err) {
       notify(
         err instanceof TypeError || controller.signal.aborted
-          ? 'Không kết nối được Google. Thử lại sau.'
+          ? ui('Không kết nối được Google. Thử lại sau.')
           : err.message,
       )
     } finally {
@@ -269,8 +269,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
       }}
     >
       <p className="settingsLead">
-        AI là tùy chọn. Không có key, bạn vẫn nghe mẫu, ghi âm và tự so sánh. Thêm key Gemini miễn phí
-        để nhận nhận xét phát âm và cách dùng từ.
+        {ui("AI là tùy chọn. Không có key, bạn vẫn nghe mẫu, ghi âm và tự so sánh. Thêm key Gemini miễn phí để nhận nhận xét phát âm và cách dùng từ.")}
       </p>
       <button
         type="button"
@@ -313,16 +312,15 @@ function AISettings({ settings, save, voiceOnly = false }) {
       </div>
       <p>
         {gem
-          ? 'Gemini nghe bản ghi, góp ý phát âm và sửa cách dùng từ. Khi nhập câu, bạn chỉ nhận góp ý về văn bản.'
-          : 'OpenRouter chỉ nhận văn bản. Nhập lời bạn nói hoặc dùng micrô trên bàn phím để nhận góp ý về từ vựng và ngữ pháp.'}
+          ? ui('Gemini nghe bản ghi, góp ý phát âm và sửa cách dùng từ. Khi nhập câu, bạn chỉ nhận góp ý về văn bản.')
+          : ui('OpenRouter chỉ nhận văn bản. Nhập lời bạn nói hoặc dùng micrô trên bàn phím để nhận góp ý về từ vựng và ngữ pháp.')}
       </p>
       <p className="note">
         <LockKeyhole size={17} />
         {value.automatic
-          ? 'Tự nạp cấu hình cá nhân khi mở trang. Chỉ sử dụng dự án Free Tier chưa bật thanh toán.'
-          : 'Key bạn nhập chỉ ở trong bộ nhớ đến khi tải lại trang.'}{' '}
-        Khi dùng AI, dữ liệu được gửi tới nhà cung cấp. Tránh chia sẻ thông tin riêng tư. Khi hết hạn
-        mức, Speakly tuân theo thời gian chờ của nhà cung cấp.
+          ? ui('Tự nạp cấu hình cá nhân khi mở trang. Chỉ sử dụng dự án Free Tier chưa bật thanh toán.')
+          : ui('Key bạn nhập chỉ ở trong bộ nhớ đến khi tải lại trang.')}{' '}
+        {ui("Khi dùng AI, dữ liệu được gửi tới nhà cung cấp. Tránh chia sẻ thông tin riêng tư. Khi hết hạn mức, Speakly tuân theo thời gian chờ của nhà cung cấp.")}
       </p>
       <label>
         {ui("Mô hình")}
@@ -336,7 +334,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
             }}
           >
             {value.available?.length === 0 && (
-              <option value={value.model}>Không có model phù hợp</option>
+              <option value={value.model}>{ui("Không có model phù hợp")}</option>
             )}
             {(value.available || models).map((m) => (
               <option key={m}>{m}</option>
@@ -348,9 +346,9 @@ function AISettings({ settings, save, voiceOnly = false }) {
       </label>
       {isSlot(value.key) ? (
         <div className="note">
-          Đã nạp .env riêng · Gemini {1 + (value.spares?.length || 0)} key · Groq{' '}
-          {value.groq?.length || 0} key. Key được giữ trên máy chủ cá nhân. Để thay, hãy nạp tệp .env
-          khác.
+          {ui('Đã nạp .env riêng · Gemini {gemini} key · Groq {groq} key. Key được giữ trên máy chủ cá nhân. Để thay, hãy nạp tệp .env khác.', {
+            gemini: 1 + (value.spares?.length || 0), groq: value.groq?.length || 0,
+          })}
         </div>
       ) : (
         <div>
@@ -409,11 +407,11 @@ function AISettings({ settings, save, voiceOnly = false }) {
             onChange={(e) => patch({ confirmed: e.target.checked })}
           />
           <span>
-            Tôi đã kiểm tra key thuộc dự án{' '}
+            {ui("Tôi đã kiểm tra key thuộc dự án")}{' '}
             <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noreferrer">
               Free Tier
             </a>{' '}
-            chưa bật thanh toán. Speakly không kiểm tra được gói của key.
+            {ui("chưa bật thanh toán. Speakly không kiểm tra được gói của key.")}
           </span>
         </label>
       )}
@@ -451,12 +449,11 @@ function AISettings({ settings, save, voiceOnly = false }) {
               >
                 {ui("Thử model đã chọn")}
               </button>{' '}
-              · Gửi một câu mẫu, dùng 1 lượt API.
+              · {ui("Gửi một câu mẫu, dùng 1 lượt API.")}
             </small>
           )}
           <small>
-            {calls(value.model)} yêu cầu tới model này trong phiên · Không tự chuyển sang model tính
-            phí.
+            {ui('{count} yêu cầu tới model này trong phiên · Không tự chuyển sang model tính phí.', { count: calls(value.model) })}
           </small>
         </div>
       )}
@@ -495,7 +492,7 @@ function TopicList({ active, onSelect, all = false }) {
           <span>
             <strong>{topics[i].name}</strong>
             <small>
-              {topics[i].level} <b>•</b> {topics[i].lines.length} {ui("câu")}{i >= recordedTopics ? ' · Mới' : ''}
+              {topics[i].level} <b>•</b> {topics[i].lines.length} {ui("câu")}{i >= recordedTopics ? ' · ' + ui('Mới') : ''}
             </small>
           </span>
           <ChevronRight />
@@ -520,7 +517,7 @@ function Progress({ stats, onSelect }) {
             <Icon />
             <div>
               <strong>{value}</strong>
-              {label}
+              {ui(label)}
             </div>
           </section>
         ))}
@@ -570,6 +567,7 @@ function wordAudio(word) {
   return recordedWords.has(id) ? '/audio/words/' + id + '.mp3' : null
 }
 function Training({
+  topic,
   startRole,
   id,
   index,
@@ -592,9 +590,7 @@ function Training({
   onRespond,
 }) {
   const ui = useUiText()
-  const { topic: topics } = useContent()
-  const topic = topics[id],
-    [sample, ipa, vi] = topic.lines[index]
+  const [sample, ipa, vi] = topic.lines[index]
   const en = chat ? question.en : sample
   const hint = chat
     ? typeof question.hint === 'number'
@@ -659,7 +655,7 @@ function Training({
               {chat && (
                 <div className="role">
                   <MessageCircle size={17} />{' '}
-                  {
+                  {ui(
                     [
                       'Nhân viên pha chế',
                       'Nhân viên sân bay',
@@ -675,8 +671,8 @@ function Training({
                       'Quản lý tòa nhà',
                       'Nhân viên hỗ trợ',
                       'Bạn đồng hành',
-                    ][id] ?? ui("Người đối thoại")
-                  }
+                    ][id] ?? "Người đối thoại"
+                  )}
                 </div>
               )}
               {orderLatte && <p className="taskGoal">{ui("Mục tiêu · Gọi một ly latte đá")}</p>}
@@ -690,7 +686,7 @@ function Training({
                           key={i}
                           className={playing === 'word-' + word ? 'word sounding' : 'word'}
                           aria-label={ui('Nghe từ {word}', { word })}
-                          title={'Nghe “' + word + '”'}
+                          title={ui('Nghe từ {word}', { word })}
                           disabled={blocked}
                           onClick={() => readWord(word)}
                         >
@@ -1103,7 +1099,7 @@ function Practice({
                   ':' +
                   String(time % 60).padStart(2, '0') +
                   (interview || reading ? ' / 1:30' : ' / 0:45') +
-                  ' · Nhấn để dừng'
+                  ' · ' + ui('Nhấn để dừng')
                 : ui("Nhấn để ghi âm")}
           </div>
           {ready && stage === 'idle' && (
@@ -1112,7 +1108,7 @@ function Practice({
                 <i />
                 {ui("Chép trực tiếp · Google")}
               </button>
-              {live && <small>Khi ghi, micrô gửi âm thanh trực tiếp tới Google.</small>}
+              {live && <small>{ui("Khi ghi, micrô gửi âm thanh trực tiếp tới Google.")}</small>}
             </div>
           )}
           {recording && live && ready && (
@@ -1170,7 +1166,7 @@ function Practice({
                       ? ui("Chép lời với Gemini")
                       : ui("Kiểm tra từ đã đọc")}
               </button>
-              <small>Google chỉ nhận bản ghi, không xem trước câu mẫu.</small>
+              <small>{ui("Google chỉ nhận bản ghi, không xem trước câu mẫu.")}</small>
             </>
           )}
           {clip && ready && !spoken && error && settings.groqConfirmed && (
@@ -1179,8 +1175,7 @@ function Practice({
                 {ui("Chép bằng Groq")}
               </button>
               <small>
-                Chỉ khi bấm nút này, bản ghi mới được gửi tới Groq để chép lời. Gemini vẫn là lựa chọn
-                mặc định.
+                {ui("Chỉ khi bấm nút này, bản ghi mới được gửi tới Groq để chép lời. Gemini vẫn là lựa chọn mặc định.")}
               </small>
             </section>
           )}
@@ -1194,7 +1189,7 @@ function Practice({
           )}
           {typed && !result && (
             <label className="answer">
-              {clip ? 'Nhập lời vừa nói để OpenRouter sửa cách dùng từ' : ui("Câu trả lời của bạn")}
+              {clip ? ui('Nhập lời vừa nói để OpenRouter sửa cách dùng từ') : ui("Câu trả lời của bạn")}
               <textarea
                 autoFocus
                 lang="en"
@@ -1214,7 +1209,7 @@ function Practice({
                 checked={compare}
                 onChange={(e) => setCompare(e.target.checked)}
               />{' '}
-              Gửi kèm đoạn thoại gốc để Gemini so sánh phát âm và ngữ điệu
+              {ui("Gửi kèm đoạn thoại gốc để Gemini so sánh phát âm và ngữ điệu")}
             </label>
           )}
           {!result ? (
@@ -1228,21 +1223,22 @@ function Practice({
                 {busy && !listening
                   ? ui("Đang phân tích…")
                   : settings.key
-                    ? 'Nhận xét với ' + (gem ? 'Gemini' : 'OpenRouter')
+                    ? ui('Nhận xét với {provider}', { provider: gem ? 'Gemini' : 'OpenRouter' })
                     : ui("Cài đặt AI để nhận xét")}
               </button>
               <small>
                 {gem && clip && settings.key && !spoken
-                  ? 'Gemini chép lời rồi nghe bản ghi để nhận xét (2 yêu cầu).' +
-                    (compare ? ' Gửi cả mẫu phim khi nhận xét.' : '')
+                  ? ui('Gemini chép lời rồi nghe bản ghi để nhận xét (2 yêu cầu).') +
+                    (compare ? ' ' + ui('Gửi cả mẫu phim khi nhận xét.') : '')
                   : !settings.key
-                    ? 'Bạn có thể tự so sánh với mẫu hoặc nhập API key miễn phí.'
+                    ? ui('Bạn có thể tự so sánh với mẫu hoặc nhập API key miễn phí.')
                     : typed
-                      ? 'Chỉ văn bản được gửi khi bạn yêu cầu nhận xét.'
+                      ? ui('Chỉ văn bản được gửi khi bạn yêu cầu nhận xét.')
                       : reference
-                        ? 'Khi nhận xét, Gemini nhận bản ghi, phần phụ đề đã chọn' +
-                          (compare ? ' và đoạn âm thanh gốc.' : '.')
-                        : 'Bản ghi sẽ được gửi tới Gemini khi bạn yêu cầu nhận xét.'}
+                        ? ui(compare
+                          ? 'Khi nhận xét, Gemini nhận bản ghi, phần phụ đề đã chọn và đoạn âm thanh gốc.'
+                          : 'Khi nhận xét, Gemini nhận bản ghi, phần phụ đề đã chọn.')
+                        : ui('Bản ghi sẽ được gửi tới Gemini khi bạn yêu cầu nhận xét.')}
               </small>
             </>
           ) : (
@@ -1419,10 +1415,16 @@ function App() {
   const [turns, change] = useState([])
   const [session, restart] = useState(0)
   const current = useRef()
+  // Keep the question list, hints and turns from the same conversation.
+  // A later catalog page may replace this topic with a shorter exercise.
+  const [conversation, pinConversation] = useState(null)
   const chat = screen === 1,
-    topic = topics[id],
+    topic = (chat && conversation) || topics[id],
     key = sentenceKey(topic, id, index)
   const question = chat ? turns[index - 1]?.next || topic.questions[index] : null
+  useLayoutEffect(() => {
+    if (chat && !catalog.pending && !conversation) pinConversation(topic)
+  }, [chat, catalog.pending, topic, conversation])
   const playback = useRef(null)
   function off() {
     playback.current?.abort()
@@ -1473,18 +1475,21 @@ function App() {
       if (options.from) audio.currentTime = options.from
       if (options.to) {
         let cutoff
-        audio.onplaying = () => {
+        // Stop against the media clock, not wall time: buffering can pause
+        // playback, and seeking to a later lyric is asynchronous.
+        function checkBoundary() {
           clearTimeout(cutoff)
-          cutoff = setTimeout(
-            () => {
-              if (active()) {
-                audio.pause()
-                finish()
-              }
-            },
-            (1000 * (options.to - options.from)) / speed,
-          )
+          if (!active() || audio.paused) return
+          const remaining = options.to - audio.currentTime
+          if (remaining > 0.01) {
+            cutoff = setTimeout(checkBoundary, (1000 * remaining) / speed)
+            return
+          }
+          audio.pause()
+          finish()
         }
+        audio.onplaying = checkBoundary
+        audio.onwaiting = () => clearTimeout(cutoff)
         signal.addEventListener('abort', () => clearTimeout(cutoff), { once: true })
       }
       audio.onended = next
@@ -1586,6 +1591,7 @@ function App() {
     warn('')
     role(false)
     navigate(page)
+    pinConversation(null)
     setId(topicId)
     move(sentence)
     change([])
@@ -1890,7 +1896,7 @@ function App() {
             ) : ui("Không có bài đến hạn. Học bài mới nhé.")}
           </p>
         </div>}
-        {catalog.pending && screen !== 6 ? null : screen === 10 ? (
+        {catalog.pending && screen !== 6 && screen !== 8 ? null : screen === 10 ? (
           <Songs key={session} {...{ listen, playing, off, openSong }} />
         ) : screen === 9 ? (
           <Flashcards {...{ listen, off, playing, rate }} />
@@ -1981,7 +1987,7 @@ function App() {
                   window.scrollTo(0, 0)
                 }}
                 key={screen + '-' + key + '-' + session}
-                {...{ id, index, chat, settings, open, rate, setRate, listen, off, playing, question }}
+                {...{ topic, id, index, chat, settings, open, rate, setRate, listen, off, playing, question }}
                 onRecord={recorded}
                 onNext={() => step(1)}
                 onPrev={() => step(-1)}
@@ -2014,7 +2020,7 @@ function App() {
                   </h2>
                   <p>
                     {(chat
-                      ? 'Thử trả lời bằng một câu đầy đủ. Dùng “Gợi ý trả lời” nếu bạn chưa biết bắt đầu từ đâu.'
+                      ? ui('Thử trả lời bằng một câu đầy đủ. Dùng “Gợi ý trả lời” nếu bạn chưa biết bắt đầu từ đâu.')
                       : tip
                     )
                       .split(/(“[^”]+”)/g)
@@ -2059,7 +2065,8 @@ function App() {
         </div>
       </footer>
       <Guide {...{ screen, settings, dialog, open }} getLearningState={guideLearningState}
-        viewKey={screen + ':' + id + ':' + index + ':' + session + ':' + roleplay} />
+        sourceVersion={catalog.data}
+        viewKey={[screen, id, index, session, roleplay, position.movie, position.index, position.offset].join(':')} />
       {error && (
         <button className="toast" onClick={() => warn('')}>
           {ui(error)}
@@ -2113,7 +2120,7 @@ function App() {
       {dialog === 'saved' && (
         <Dialog title={ui("Câu đã lưu")} close={close}>
           {bookmarks.length > saved.length && (
-            <p>{bookmarks.length - saved.length} câu đã lưu thuộc các bài TiDB chưa tải.</p>
+            <p>{ui('{count} câu đã lưu thuộc các bài TiDB chưa tải.', { count: bookmarks.length - saved.length })}</p>
           )}
           {saved.length ? (
             saved.map((k) => {
@@ -2135,7 +2142,7 @@ function App() {
           ) : bookmarks.length ? null : (
             <div className="empty">
               <Bookmark />
-              {ui("Chưa có câu nào được lưu.")}<p>Nhấn “Lưu câu” để ôn lại những câu bạn thích.</p>
+              {ui("Chưa có câu nào được lưu.")}<p>{ui("Nhấn “Lưu câu” để ôn lại những câu bạn thích.")}</p>
             </div>
           )}
         </Dialog>

@@ -60,7 +60,10 @@ for (const [kind, originals] of Object.entries(sources)) {
       assert.equal(row.metadata.legacyIndex, i)
       assert.equal(row.sort_order, i)
       const result = toExercise(joined(row))
-      assert.deepEqual(result, originals[i])
+      if (kind === 'dialogue') {
+        const { film, ...fields } = originals[i]
+        assert.deepEqual(result, { filmId: builtinId('film', sources.film[film], film), ...fields })
+      } else assert.deepEqual(result, originals[i])
       assert.equal(validExercise(kind, result), true, row.id)
     })
   })

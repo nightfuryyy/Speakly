@@ -84,7 +84,7 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
   return (
     <form className="settings ytForm" onSubmit={submit}>
       <label>
-        Link YouTube
+        {ui("Link YouTube")}
         <input
           required
           disabled={busy}
@@ -109,7 +109,7 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
             fail('')
           }}
         >
-          Thử bài TED · Sleep Is Your Superpower
+          {ui("Thử bài TED · Sleep Is Your Superpower")}
         </button>
       )}
       <div className="switch">
@@ -124,14 +124,14 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
               fail('')
             }}
           >
-            {label}
+            {ui(label)}
           </button>
         ))}
       </div>
       {auto ? (
         <>
           <label>
-            Bắt đầu từ giây
+            {ui("Bắt đầu từ giây")}
             <input
               type="number"
               disabled={busy}
@@ -144,8 +144,7 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
             />
           </label>
           <p>
-            Gửi link công khai cho Gemini để chép tối đa 2 phút, từ {clock(+start)}. Lời thoại và mốc do
-            AI tạo có thể sai. Dùng key Free Tier chưa bật thanh toán.
+            {ui('Gửi link công khai cho Gemini để chép tối đa 2 phút, từ {time}. Lời thoại và mốc do AI tạo có thể sai. Dùng key Free Tier chưa bật thanh toán.', { time: clock(+start) })}
           </p>
         </>
       ) : (
@@ -165,8 +164,7 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
             <input type="file" accept=".srt,.vtt,.txt" onChange={(e) => attach(e.target.files[0])} />
           </label>
           <p>
-            Trong phần mô tả video, chọn “Hiện bản chép lời” và sao chép kèm mốc thời gian. Không cần
-            API key.
+            {ui("Trong phần mô tả video, chọn “Hiện bản chép lời” và sao chép kèm mốc thời gian. Không cần API key.")}
           </p>
         </>
       )}
@@ -186,8 +184,7 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
         </label>
       )}
       <p className="note">
-        YouTube phát video qua trình nhúng. Hãy chọn video cho phép nhúng và tắt CC khi nghe chép. Khi
-        lưu, trình duyệt giữ mã video và phụ đề.
+        {ui("YouTube phát video qua trình nhúng. Hãy chọn video cho phép nhúng và tắt CC khi nghe chép. Khi lưu, trình duyệt giữ mã video và phụ đề.")}
       </p>
       {error && (
         <div role="alert" className="error">

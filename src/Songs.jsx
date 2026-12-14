@@ -84,7 +84,7 @@ function SongPhrases({ song }) {
               front={en}
               back={vi}
               example={example?.en}
-              source={'Bài hát · ' + song.title}
+              source={ui('Bài hát') + ' · ' + song.title}
             />
           </div>
         )
@@ -143,7 +143,7 @@ export function Songs({ listen, playing, off, openSong }) {
   }
 
   return (
-    <div className="grid songLayout">
+    <div className="grid songLayout" data-guide-key={[song.id, mode, line, correct].join(':')}>
       <Playlist song={song} openSong={openSong} testing={mode !== 0} />
       <div className="songMain">
         <section className="card songLesson" aria-label={ui("Luyện bài hát")}>
@@ -202,7 +202,7 @@ export function Songs({ listen, playing, off, openSong }) {
                 : audio
                   ? ui("Bấm nút phát ở mỗi dòng để nghe riêng câu hát.")
                   : ui("Hát theo giai điệu hoặc nghe cách đọc từng dòng.")}
-            {ui("Nút Đọc dùng giọng thiết bị.")}
+            {' '}{ui("Nút Đọc dùng giọng thiết bị.")}
           </p>
           <div className="songLines">
             {lines.map(({ en, vi }, i) => {
@@ -211,7 +211,7 @@ export function Songs({ listen, playing, off, openSong }) {
               const right = question && answers[i] === question.answer
               const heard = playing === 'line-' + i
               const reading = playing === 'read-' + i
-              const playLabel = audio ? 'Nghe câu hát ' : 'Nghe giai điệu dòng '
+              const playLabel = audio ? 'Nghe câu hát {line}' : 'Nghe giai điệu dòng {line}'
               return (
                 <div
                   className="songLine"
@@ -221,7 +221,7 @@ export function Songs({ listen, playing, off, openSong }) {
                 >
                   <button
                     className="songLinePlay"
-                    aria-label={(heard ? 'Dừng dòng ' : playLabel) + (i + 1)}
+                    aria-label={ui(heard ? 'Dừng dòng {line}' : playLabel, { line: i + 1 })}
                     onClick={() => play(i)}
                   >
                     {heard ? <Square /> : <Play />}
@@ -241,13 +241,13 @@ export function Songs({ listen, playing, off, openSong }) {
                       >
                         {revealed[i] ? <EyeOff /> : <Eye />}
                         {revealed[i] ? ui("Ẩn lời") : ui("Hiện lời")}
-                        <span className="srOnly"> dòng {i + 1}</span>
+                        <span className="srOnly"> {ui('dòng {line}', { line: i + 1 })}</span>
                       </button>
                     )}
                   </div>
                   <button
                     className="songRead"
-                    aria-label={(reading ? 'Dừng đọc dòng ' : 'Đọc dòng ') + (i + 1)}
+                    aria-label={ui(reading ? 'Dừng đọc dòng {line}' : 'Đọc dòng {line}', { line: i + 1 })}
                     onClick={() => {
                       setLine(i)
                       listen('read-' + i, en, null, speed)
@@ -259,7 +259,7 @@ export function Songs({ listen, playing, off, openSong }) {
                     <div
                       className="songOptions"
                       role="group"
-                      aria-label={'Điền từ dòng ' + (i + 1)}
+                      aria-label={ui('Điền từ dòng {line}', { line: i + 1 })}
                     >
                       {question.choices.map((word) => (
                         <button
@@ -293,7 +293,7 @@ export function Songs({ listen, playing, off, openSong }) {
           {mode === 2 && (
             <div className="row songScore">
               <strong role="status">
-                {ui("Đã điền đúng")} {correct}/{cloze.length} từ
+                {ui('Đã điền đúng {correct}/{total} từ', { correct, total: cloze.length })}
               </strong>
               <button onClick={() => answer({})}>
                 <RotateCcw /> {ui("Làm lại")}

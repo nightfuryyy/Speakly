@@ -10,7 +10,7 @@ import { interviewTracks } from './interviewBank'
 import { passages } from './passages'
 import { situations } from './situations'
 import { studyLessons } from './studyLessons'
-import { selectedSource, rememberSource, requestPage, mergePage, sentenceIndex } from './content'
+import { selectedSource, rememberSource, requestPage, mergePage, resolveDialogues, sentenceIndex } from './content'
 import './curriculum.css'
 
 const bundled = {
@@ -57,12 +57,6 @@ export function useCurriculum(screen) {
       const current = pages[kind]
       try {
         const page = await requestPage(kind, current?.next, controller.signal)
-        // Dialogue indexes refer to the original, append-only film slots.
-        if (kind === 'dialogue') {
-          const valid = page.items.filter(row => films[row?.exercise?.film])
-          page.skipped = (page.skipped || 0) + page.items.length - valid.length
-          page.items = valid
-        }
         return [kind, mergePage(kind, bundled[kind], page, current)]
       } catch (err) {
         return [kind, { ...current, error: err.message === 'not_configured' ? 'config' : 'failed' }]
@@ -86,6 +80,8 @@ export function useCurriculum(screen) {
     if (remote) for (const [kind, page] of Object.entries(pages)) {
       if (page.content) data[kind] = page.content
     }
+    if (pages.dialogue?.content)
+      data.dialogue = resolveDialogues(data.film, data.dialogue, films, dialogues)
     data.sentences = sentenceIndex(data.topic)
     return data
   }, [pages, remote])

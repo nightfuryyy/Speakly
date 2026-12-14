@@ -213,3 +213,9 @@ ORDER BY position LIMIT 20;
 ```
 
 Tìm lần lượt `ix_item_page`, `uq_item_kind_slug` và phạm vi của khóa chính `(content_id, position)`. Kế hoạch có thể thay đổi theo số hàng và thống kê. Khi dữ liệu tăng, thử với phân bố gần thực tế, đo độ trễ, dung lượng phản hồi, số hàng đọc và chi phí trước khi tăng giới hạn. Không bỏ giới hạn để xử lý một trang quá lớn: tách danh sách tóm tắt khỏi nội dung chi tiết và mở từng phần theo nhu cầu.
+
+### Lưu ý khi tích hợp
+
+- Thử trên staging trước khi phát hành. Không dùng bản build Worker danh mục để thay Worker AI hiện có. Xác nhận riêng luồng AI, quyền truy cập, nội dung TiDB và trường hợp thiếu cấu hình trên môi trường thử.
+- Tùy chọn TiDB chỉ áp dụng cho giáo trình công khai. Máy chủ cá nhân chỉ trả cờ `personalStudy: true` khi có tệp đọc được. Ứng dụng chỉ yêu cầu gói riêng sau khi nhận đúng cờ này; bản tĩnh mặc định là `false`.
+- Để giữ đúng dấu trang và lịch ôn cũ, không sắp lại hoặc sửa câu tiếng Anh trong chủ đề có sẵn. Tạo chủ đề với mã mới khi thay những câu này. Đoạn nghe chép trỏ tới phim qua `parent_id` (trả về `filmId`); chỉ số tệp ngoại tuyến không quyết định thứ tự tải phim mới.

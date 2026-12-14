@@ -438,6 +438,16 @@
 }
 
 @media (max-width: 420px) {
+  .headerTop {
+    gap: 6px;
+  }
+  .headerTop .brandText {
+    display: none;
+  }
+  .headerTop .user,
+  .uiLanguagePicker {
+    min-width: 0;
+  }
   .uiLanguagePicker {
     max-width: 5.75rem;
     font-size: 1rem;

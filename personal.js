@@ -2,6 +2,7 @@
 // Dist is static and never contains credentials.
 import { preview } from 'vite'
 import { readFileSync } from 'node:fs'
+import { sendStudyCapability, studyPackPath } from './scripts/study-capabilities.mjs'
 import { readKeys } from './src/env.js'
 import { models } from './src/gemini.js'
 import { transcriptionReason } from './src/transcription.js'
@@ -133,6 +134,10 @@ await preview({
     {
       name: 'speakly-owner',
       configurePreviewServer(server) {
+        server.middlewares.use((req, res, next) => {
+          // This preview is reachable only under the owner's existing access controls.
+          if (!sendStudyCapability(req, res, true)) next()
+        })
         server.middlewares.use('/__speakly', async (req, res) => {
           res.setHeader('Cache-Control', 'no-store')
           res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
@@ -151,7 +156,7 @@ await preview({
             if (req.url === '/study') {
               let data
               try {
-                data = readFileSync('scratch/Speakly-study.json')
+                data = readFileSync(studyPackPath)
               } catch {
                 res.writeHead(404)
                 res.end()

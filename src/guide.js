@@ -82,29 +82,37 @@ export function localAnswer(query, screen) {
     /on tap|luu cau/,
     /luyen doc|doan van|van ban/,
     /flash|the tu|tao the/,
-    /bai hat|loi hat|giai dieu|dien tu/,
+    /bai hat|loi hat|giai dieu/,
     /key|\.env|cai dat ai/,
     /chep loi|live|transcribe|diem|nghe dung/,
     /micro|mic|am thanh|giong doc|orpheus/,
     /429|han muc|quota/,
     /youtube|them phim|phu de/,
   ]
+  // “Điền từ” describes both song cloze and dictation. Prefer a named
+  // exercise or the active screen, not the order of overlapping keywords.
+  if (/dien tu/.test(q)) {
+    if (/nghe chep|on loi/.test(q)) return manual[4][1]
+    if (topics[10].test(q)) return manual[10][1]
+  }
   const match = topics.map((re, i) => (re.test(q) ? i : -1)).filter((i) => i >= 0)
   return manual[match.at(-1) ?? screen]?.[1] ?? manual[0][1]
 }
 const englishManual = [
   'Speaking: Choose a topic, select Listen to sample or an individual word, then Record and Listen back. Save sentence puts it in Review saved sentences. Create flashcard keeps a phrase.',
-  'Conversation: Listen to the question, choose Use microphone or Type your answer, then Next turn. Practise a role-play goal opens built-in or custom scenarios and supports a summary.',
+  'Conversation: Listen to the question, choose Record or Type your answer, then Next turn. Practise a role-play goal opens built-in or custom scenarios and supports a summary.',
   'Progress: recordings and completed sentences measure practice, not accuracy or fluency.',
   'Learn with films: choose a film or a licensed file with subtitles. Listen to original dialogue, loop a clip or adjust timing. More to watch opens outside Speakly.',
-  'Dictation: choose an audio source, play the clip, type what you hear, and use Check answer. Review dictation mistakes lets you retry missed clips.',
-  'Interview practice: set a role and experience; use the built-in set or explicitly generate questions with Gemini. Use Translation & hints, answer a question, choose Next sentence and review the summary.',
-  'Library: filter and search by source. Built-in lessons works offline. Lessons from TiDB requests public lessons only when enabled; fallback is possible. Local film imports stay in the current browser.',
+  'Dictation: choose an audio source, play the clip, type the full answer even when the fill-in hint is shown, and use Check answer. Review dictation mistakes lets you retry missed clips.',
+  'Interview practice: set a role and experience; use the built-in set or explicitly generate questions with Gemini. Use Translation & hints, answer a question, choose Next sentence or View summary on the last question. Use Download notes before leaving the summary.',
+  'Library: filter and search by source. Built-in lessons work offline. Choosing Lessons from TiDB loads only public lessons, with built-in lessons as a fallback. Local film imports stay in the current browser.',
   'Review saved sentences: recall silently, Reveal answer, then grade Hard, Good or Easy. Review all is optional.',
   'Reading: choose a passage or Custom text. Use Whole passage or By sentence and Listen to sample. Speaking library has topic and level filters. My materials is a separate optional pack.',
-  'Flashcards: choose My cards or Basic conversation, Flip card or Type an answer, and Swap card direction. New cards are not the same as cards due. Back up and restore cards is device-local.',
+  'Flashcards: choose My cards or Basic conversation, Flip to reveal answer or Type an answer, and Swap card direction. New cards are not the same as cards due. Back up and restore cards is device-local.',
   'Songs: choose a song, Listen to sung excerpt or Listen to melody. Read aloud is not sung. Use View lyrics, Recall or Fill in the blanks, then Create flashcard.',
   'AI settings: enabling a provider is optional. Not all features need AI. Use an audio file when microphone permission is unavailable. Never request an API key in the assistant.',
+  'YouTube: paste a public, embeddable link. Choose Import subtitles, paste a timestamped transcript or select an SRT / VTT file, then Use this transcript. Generate with Gemini is optional and sends the link for up to two minutes of transcription.',
+  'Add film: choose a film or audio file you have permission to use and its matching English subtitles (SRT or WebVTT). Select Create practice. Save to device library is optional.',
 ]
 const conciseGuide = [
   'Bạn là trợ lý hướng dẫn và huấn luyện học tiếng Anh trong Speakly. Không phải công cụ điều khiển app. Trả lời bằng ngôn ngữ giao diện, trừ khi người dùng yêu cầu khác. Khi nói cách thao tác, dùng tên nhãn theo đúng ngôn ngữ giao diện. Viết ngắn, giọng dễ hiểu; tối đa 4 bước. Không dùng URL hoặc Markdown.',
@@ -122,9 +130,17 @@ export function containsKey(s) {
 
 export function guideAdvice(question, helpTopic, state, language = 'vi') {
   const q = question.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
+  if (language === 'en') {
+    if (/youtube/.test(q)) return englishManual[12]
+    if (/subtitles?|captions?|add (?:a )?(?:film|movie)|import (?:a )?(?:film|movie)/.test(q))
+      return englishManual[13]
+  } else if (/dien tu/.test(q)) return localAnswer(question, helpTopic)
   if (/tiep theo|lam gi|nen hoc|nen luyen|lo trinh|goi y buoc|what should|what next|next step|study plan|where should/.test(q))
     return recommendGuideStep(state, language)
   if (language === 'en') {
+    if (helpTopic === 15) return englishManual[state?.dialog === 'youtube' ? 12 : 13]
+    if (/dictation/.test(q)) return englishManual[4]
+    if (/songs?|lyrics?/.test(q)) return englishManual[10]
     const tags = [/speak|pronunciation/, /conversation|role.?play/, /progress|streak/, /film|movie/,
       /dictation/, /interview/, /library|source|tidb/, /review|saved sentence/, /read|passage/,
       /flashcard/, /song|lyric/, /api key|gemini|groq|audio|microphone/]

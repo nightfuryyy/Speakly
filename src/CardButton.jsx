@@ -47,7 +47,7 @@ export function CardButton({ front, back, example, source }) {
       {message ? (
         <>
           <Check size={15} />
-          {message}
+          {ui(message)}
         </>
       ) : (
         <>

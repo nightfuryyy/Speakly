@@ -50,7 +50,8 @@ export function validExercise(kind, item) {
         link(item.source) && link(item.licenseUrl) && (!item.releaseUrl || link(item.releaseUrl)) &&
         list(item.cues, validCue)
     case 'dialogue':
-      return Number.isInteger(item.film) && item.film >= 0 && time(item.start) &&
+      return (item.filmId != null ? validId('film', item.filmId)
+        : Number.isInteger(item.film) && item.film >= 0) && time(item.start) &&
         media(item.url) && list(item.lines, text, 12)
     case 'song':
       return validSong(item)

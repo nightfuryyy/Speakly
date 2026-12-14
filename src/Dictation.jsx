@@ -237,7 +237,7 @@ function Comparison({ result, lines, answer, jump }) {
       <h4>{ui("Đối chiếu từng từ")}</h4>
       <div className="edits" lang="en">
         {result.edits.map(({ type, expected, actual }, i) => (
-          <span className={type} key={i} title={labels[type]}>
+          <span className={type} key={i} title={ui(labels[type])}>
             {type === 'correct' ? (
               actual
             ) : (
@@ -264,7 +264,7 @@ function Comparison({ result, lines, answer, jump }) {
               <button
                 lang="vi"
                 className="speakLine"
-                aria-label={'Luyện nói câu ' + (i + 1)}
+                aria-label={ui('Luyện nói câu {line}', { line: i + 1 })}
                 onClick={jump[i]}
               >
                 <Mic size={14} />
@@ -362,7 +362,7 @@ function Round({
   })
   const yt = movie?.youtube
   return (
-    <section className="training card dictMain">
+    <section className="training card dictMain" data-guide-key={[clip.film, clip.index, clip.start, dialogue].join(':')}>
       <div className="filmHero">
         <img src="/cinema.svg" alt="" />
         <div className="filmLabel">
@@ -392,7 +392,7 @@ function Round({
           <AudioExercise {...{ clip, movie, rate, setRate, paused }} />
         )}
         {movie?.generated && (
-          <p className="modeHelp">Đáp án do Gemini chép lại, có thể khác lời nói thực tế.</p>
+          <p className="modeHelp">{ui("Đáp án do Gemini chép lại, có thể khác lời nói thực tế.")}</p>
         )}
         {!result ? (
           <div className="sheet">
@@ -405,7 +405,7 @@ function Round({
             )}
             <div className="row">
               <label htmlFor="dictText">{ui("Bản chép của bạn")}</label>
-              <small>{count} từ</small>
+              <small>{ui('{count} từ', { count })}</small>
             </div>
             <textarea
               id="dictText"
@@ -478,10 +478,13 @@ function Deck({ pool, ...props }) {
       <section className="card noClips">
         <Headphones />
         <h2>{ui("Chưa có đoạn phù hợp")}</h2>
-        <p>Thử chế độ “Một câu” hoặc kiểm tra mốc phụ đề trong tab Theo phim.</p>
+        <p>{ui("Thử chế độ “Một câu” hoặc kiểm tra mốc phụ đề trong tab Theo phim.")}</p>
       </section>
     )
-  return <Round key={round} {...props} next={next} only={pool.length === 1} clip={pool[order[0]]} />
+  // A film can gain its first dialogue on a later page. Keep an existing
+  // answer when appending clips; never index an empty or shortened shuffle.
+  const clip = pool[order[0]] ?? pool[0]
+  return <Round key={round + ':' + (clip.url || clip.index)} {...props} next={next} only={pool.length === 1} clip={clip} />
 }
 
 function missedWords(clip, wordIndexes) {
@@ -519,7 +522,7 @@ function MistakeReview({ mistakes, exercises, selected, onReview, mastered }) {
           {ui("Đã ôn xong đoạn này.")}
         </p>
       )}
-      {!mistakes.length && <p>Các đoạn chép chưa đúng sẽ hiện ở đây để bạn nghe và thử lại.</p>}
+      {!mistakes.length && <p>{ui("Các đoạn chép chưa đúng sẽ hiện ở đây để bạn nghe và thử lại.")}</p>}
       {!!ready.length && (
         <ul>
           {ready.map(({ key, wordIndexes }) => {
@@ -548,7 +551,7 @@ function MistakeReview({ mistakes, exercises, selected, onReview, mastered }) {
           })}
         </ul>
       )}
-      {!!unavailable && <p>{ui("Mở lại nguồn đã dùng để ôn")} {unavailable} đoạn hiện chưa có sẵn.</p>}
+      {!!unavailable && <p>{ui('Mở lại nguồn đã dùng để ôn {count} đoạn hiện chưa có sẵn.', { count: unavailable })}</p>}
     </section>
   )
 }
@@ -665,7 +668,7 @@ export function Dictation({ localMovie, offset, results, ...props }) {
           </div>
           <p>
             <Shuffle size={16} />
-            {pool.length} đoạn · Thứ tự ngẫu nhiên
+            {ui('{count} đoạn · Thứ tự ngẫu nhiên', { count: pool.length })}
           </p>
         </section>
         <section className="card dictHistory">
@@ -688,7 +691,7 @@ export function Dictation({ localMovie, offset, results, ...props }) {
               </div>
             </>
           ) : (
-            <p>Chấm bài đầu tiên để theo dõi độ chính xác của bạn.</p>
+            <p>{ui("Chấm bài đầu tiên để theo dõi độ chính xác của bạn.")}</p>
           )}
         </section>
         <section className="tip">
@@ -697,8 +700,7 @@ export function Dictation({ localMovie, offset, results, ...props }) {
             {ui("Cách tính điểm")}
           </h2>
           <p>
-            Mỗi từ sai, thiếu hoặc thừa tính một lỗi. Điểm bằng 100% trừ tỷ lệ lỗi trên số từ của bản dài
-            hơn.
+            {ui("Mỗi từ sai, thiếu hoặc thừa tính một lỗi. Điểm bằng 100% trừ tỷ lệ lỗi trên số từ của bản dài hơn.")}
           </p>
         </section>
       </aside>

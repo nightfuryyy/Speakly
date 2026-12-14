@@ -65,3 +65,9 @@ test('song help does not displace the existing settings or import guidance', () 
   assert.match(localAnswer('cài đặt AI', 10), /Nạp/)
   assert.match(localAnswer('thêm phim', 10), /SRT/)
 })
+
+test('the shared fill-in action respects dictation and explicit song context', () => {
+  assert.match(localAnswer('Nghe chép: dùng gợi ý điền từ thế nào?', 10), /Chấm điểm/)
+  assert.match(localAnswer('Gợi ý điền từ?', 4), /gõ cả đoạn/)
+  assert.match(localAnswer('Điền từ trong bài hát', 4), /Tự nhớ/)
+})
