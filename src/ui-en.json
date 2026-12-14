@@ -844,5 +844,11 @@
   "Gemini nhận bối cảnh khi tạo câu hỏi, kèm câu trả lời khi nhận xét. Nếu Gemini bận hoặc hết lượt, Groq có thể nhận cùng nội dung dạng văn bản. Tắt dự phòng trong Cài đặt AI. Tránh nhập thông tin riêng tư.": "Gemini receives your interview context for questions and your answer for feedback. If Gemini is busy or out of quota, Groq may receive this input as text. Disable fallback in AI settings. Avoid private information.",
   "Groq · {model} · Chỉ nhận xét văn bản, không chấm phát âm.": "Groq · {model} · Text feedback only, no pronunciation assessment.",
   "AI trả về bộ câu hỏi chưa phù hợp. Bạn có thể thử lại.": "AI did not return a usable question set. Try again.",
-  "Không kết nối được với AI. Kiểm tra kết nối mạng và key.": "Could not connect to AI. Check the network and API key."
+  "Không kết nối được với AI. Kiểm tra kết nối mạng và key.": "Could not connect to AI. Check the network and API key.",
+  "Gemini từ chối chép lời theo khu vực. Bạn không cần ghi lại.": "Gemini transcription is unavailable in this region. You do not need to record again.",
+  "Nhận xét bản chép lời bằng Groq": "Review the transcript with Groq",
+  "Chép lời và nhận xét bằng Groq": "Transcribe and review with Groq",
+  "Cài đặt Groq để tiếp tục": "Set up Groq to continue",
+  "Groq chỉ nhận bản chép lời và ngữ cảnh để nhận xét. Không chấm phát âm.": "Groq reviews only the transcript and its context. Pronunciation is not scored.",
+  "Chỉ khi bạn bấm nút này, Groq mới nhận bản ghi để chép lời. Nhận xét dựa trên văn bản, không chấm phát âm.": "Groq receives the recording for transcription only when you select this button. Feedback is text-only and does not score pronunciation."
 }
