@@ -1,3 +1,5 @@
+import { gateway } from './gateway.mjs';
+import { installLive, liveTicket } from './live.mjs';
 import { createServer } from "node:http";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 
@@ -39,6 +41,8 @@ function googleText(body) {
   return (collect(Array.isArray(body?.outputs)?body.outputs:[])||collect(steps)||collect(other)).slice(0,6000);
 }
 async function handler(req,res) {
+  if(req.url==="/gateway")return gateway(req,res,send,authorised);
+  if(req.url==="/gateway/live-ticket")return liveTicket(req,res,send,authorised);
   if(req.url==="/healthz"&&req.method==="GET") return send(res,200,{ok:true,service:"speakly-gemini-probe"});
   const canary=req.url==="/canary";
   if((req.url!=="/probe"&&!canary)||req.method!=="POST") return send(res,404,{error:"not_found"});
@@ -92,5 +96,6 @@ async function handler(req,res) {
 const server=createServer((req,res)=>void handler(req,res).catch(()=>{if(!res.headersSent)send(res,500,{error:"internal"});else res.destroy()}));
 server.requestTimeout=20000;
 server.headersTimeout=10000;
+installLive(server);
 server.listen(Number(process.env.PORT)||10000,"0.0.0.0");
 
