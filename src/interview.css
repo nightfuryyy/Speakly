@@ -1,0 +1,88 @@
+.interviewConfig .interviewContext {
+  margin-top: 17px;
+  padding: 15px;
+  border: 1px solid #e4e0f8;
+  border-radius: 13px;
+  background: #f9f7ff;
+}
+
+.interviewConfig .interviewContext h2 {
+  color: #4d3b8c;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.interviewConfig .interviewContext small {
+  margin-top: 3px;
+}
+
+.interviewConfig .interviewContext label {
+  margin-top: 13px;
+}
+
+.interviewConfig .interviewContext textarea {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  padding: 9px 10px;
+  min-height: 73px;
+  resize: vertical;
+  border: 1px solid #dee1ec;
+  border-radius: 11px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 520;
+}
+
+.interviewConfig .interviewContext details {
+  margin-top: 12px;
+}
+
+.interviewGenerate {
+  display: grid;
+  gap: 8px;
+}
+
+.interviewGenerate .bordered {
+  justify-content: center;
+  min-height: 40px;
+  height: auto;
+  padding: 8px 10px;
+  background: #f5f2ff;
+  color: var(--accent);
+}
+
+.interviewGenerate .keyLink {
+  justify-self: center;
+}
+
+.interviewQuestionSource,
+.interviewGenerationError {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.interviewQuestionSource {
+  color: #4d3b8c;
+  font-weight: 650;
+}
+
+.interviewGenerationError {
+  color: #9d281d;
+}
+
+.interviewContextJump {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .interviewContextJump {
+    display: inline-flex;
+    margin-top: 7px;
+    padding: 8px 0;
+    color: #5944c3;
+    font-size: 13px;
+  }
+}

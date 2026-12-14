@@ -1,0 +1,117 @@
+.fiveMinute {
+  max-width: 740px;
+  margin-inline: auto;
+  overflow: hidden;
+}
+.fiveMinuteHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 20px clamp(16px, 4vw, 32px);
+  color: var(--accent);
+  background: #f3f0ff;
+}
+.fiveMinuteHeader span {
+  font-weight: 720;
+  font-size: clamp(20px, 4vw, 25px);
+}
+.fiveMinuteSteps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 16px clamp(16px, 4vw, 32px);
+  margin: 0;
+  list-style: none;
+  border-bottom: 1px solid #eae7f6;
+}
+.fiveMinuteSteps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #646078;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.fiveMinuteSteps li span {
+  width: 25px;
+  height: 25px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #f2f0f7;
+}
+.fiveMinuteSteps li[data-done='true'] span {
+  color: var(--accent);
+  background: #e8e4ff;
+}
+.fiveMinuteSteps li[aria-current='step'] {
+  color: var(--accent);
+  font-weight: 700;
+}
+.fiveMinuteSteps li[aria-current='step'] span {
+  color: #fff;
+  background: var(--accent);
+}
+.fiveMinuteBody {
+  padding: 24px clamp(16px, 4vw, 32px) 28px;
+}
+.fiveMinuteBody h2 {
+  margin: 5px 0 10px;
+}
+.fiveMinuteBody p {
+  line-height: 1.55;
+}
+.fiveMinuteBody > .primary,
+.fiveMinuteBody > .bordered {
+  margin-top: 16px;
+}
+.fiveMinuteLesson {
+  font-size: 14px;
+  color: #646078;
+}
+.fiveMinuteTip {
+  padding: 10px 13px;
+  border-radius: 9px;
+  background: #f3f0ff;
+}
+.fiveMinuteCalendar {
+  color: var(--accent);
+}
+.fiveMinuteImport {
+  display: grid;
+  gap: 7px;
+  margin-top: 16px;
+}
+.fiveMinute .practice {
+  margin-top: 20px;
+}
+@media (max-width: 540px) {
+  .fiveMinuteSteps li {
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 12px;
+  }
+}
+.scenePicker {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #d8d3e9;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.fiveMinuteBody > .primary + .bordered { margin-left: 8px; }
+.routineChoices {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  color: #554292;
+}
+.routineChoices > * { min-width: 0; }
+.routineChoices .scenePicker { margin: 6px 0 0; }
+.routineChoices .bordered { height: auto; padding: 10px; white-space: normal; }

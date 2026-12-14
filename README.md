@@ -1,0 +1,171 @@
+# Speakly
+
+Bản web cá nhân cho người Việt luyện nói tiếng Anh. Giao diện React và Vite, có thể chạy dưới dạng web tĩnh hoặc kèm máy chủ cá nhân. Không cần tài khoản Speakly.
+
+## Cách luyện
+
+1. Chọn chủ đề trong **Luyện nói**. Bấm **Nghe mẫu**, thay đổi tốc độ hoặc chạm từng từ trong câu tiếng Anh để nghe riêng.
+2. Bấm micrô, cho phép truy cập, đọc câu rồi bấm dừng. Mỗi bản ghi thông thường dài tối đa 45 giây. Riêng phỏng vấn và luyện đọc cho phép 90 giây. Bấm **Nghe lại** để tự đối chiếu.
+3. Tùy chọn **Cài đặt AI**. Nhập key trong ứng dụng. Sau khi ghi âm, bấm nút nhận xét để gửi yêu cầu. Chọn **Ghi lại** để thử sửa lỗi.
+4. Trong **Hội thoại**, trả lời bằng giọng nói hoặc nhập câu. Sau khi nhận góp ý, chọn **Lượt tiếp** để xem câu hỏi nối tiếp. Mỗi tình huống có bốn lượt. Khi không dùng AI, ứng dụng dùng kịch bản có sẵn.
+5. **Tiến độ** đếm lượt ghi âm có tín hiệu âm thanh và số câu đã ghi âm. Các con số này không đánh giá độ chính xác. Chọn một chủ đề để luyện tiếp từ câu đầu chưa ghi âm.
+
+## Khi trình duyệt không cho ghi âm
+
+Mở đường dẫn HTTPS trong tab Safari hoặc Chrome riêng. Bấm **Ghi âm** rồi cho phép truy cập micrô. Nếu đã từ chối, mở cài đặt quyền của trang bên cạnh thanh địa chỉ. Trên iPhone, kiểm tra cả quyền micrô trong Cài đặt iOS. Sau khi cấp quyền, chọn **Thử lại micrô**. Nếu trang nằm trong khung không cho thu âm, chọn **Mở ở tab riêng**. Ứng dụng không thể tự cấp quyền.
+
+Bạn cũng có thể thu âm bằng ứng dụng khác rồi bấm **Dùng tệp ghi âm**. Chọn tệp mà trình duyệt giải mã được như MP3, WAV hoặc M4A, tối đa 20 MB. Giới hạn thời lượng như khi ghi trực tiếp. Tệp được giải mã trên thiết bị. Chọn **Kiểm tra từ đã đọc** để gửi bản thu đến Gemini Transcribe 1 hoặc tự nghe lại. Tùy chọn Live chỉ áp dụng khi dùng micrô.
+
+## Lộ trình từ tài liệu riêng
+
+Mở **Kho bài nói** (`/#kho-bai-noi`) để lọc bài theo chủ đề, trình độ, bản thu và tiến độ. Bấm **Hỏi tôi một câu** để chọn ngẫu nhiên, ưu tiên bài chưa học. Bài có bản thu hỗ trợ **Nghe chép**, so sánh từng từ và lưu các lỗi thành thẻ. Bạn cũng có thể mở **Luyện đọc → Tài liệu của tôi** (`/#tai-lieu`). **Nghe nhại** dùng bản thu gốc nếu có hoặc đọc mẫu. **Tự trả lời** dùng câu hỏi mới để bạn vận dụng cụm từ trong chuyện của mình. Có thể lưu cụm từ thành flashcard. Chọn **Hoàn tất bài** để đánh dấu tiến độ trên thiết bị.
+
+Bản HTML và mã nguồn có sẵn tám bài giao tiếp công việc tự soạn. **Nạp gói bài học JSON** để dùng bộ riêng trong màn hình này. Khi đổi tab hoặc tải lại, cần nạp lại tệp thủ công nếu không có máy chủ cá nhân. Muốn tự nạp trên máy cá nhân, lưu gói riêng ở `scratch/Speakly-study.json` trước khi chạy `npm run local`. Các đường dẫn Drive trong gói chỉ mở khi bạn bấm. Nghe bản thu của gói không cần AI. Nếu yêu cầu nhận xét, dịch vụ nhận cả câu mục tiêu và dữ liệu trả lời liên quan. Không đưa gói bài riêng vào mã nguồn.
+
+## Flashcard và lỗi cần ôn
+
+Mở **Flashcard** (`/#flashcard`). Thử bộ 12 thẻ **Giao tiếp cơ bản** hoặc tạo bộ **Thẻ của tôi**. Bấm **Thêm thẻ** để nhập tiếng Anh, nghĩa tiếng Việt, câu ví dụ và nguồn. Trong **Luyện nói**, **Hội thoại** hoặc **Theo phim**, chọn **Tạo flashcard** ngay dưới câu. Nếu chỉ chọn một từ hoặc một cụm, hãy điền nghĩa phù hợp với ngữ cảnh.
+
+- **Lật thẻ** để tự kiểm tra hoặc **Gõ đáp án** để so văn bản. Nút đổi chiều chuyển Anh → Việt và Việt → Anh. Khi gõ, ứng dụng bỏ qua hoa thường và dấu câu, vẫn phân biệt dấu tiếng Việt. Câu đồng nghĩa có thể bị báo khác mẫu, bạn tự chọn lịch ôn sau khi xem đáp án.
+- **Học lại** hẹn 10 phút, **Nhớ rồi** bắt đầu sau 1 ngày, **Rất dễ** sau 3 ngày. Hai lựa chọn sau tăng khoảng cách lần lượt gấp 2 và 3, tối đa 120 ngày. Thẻ cá nhân và thẻ mẫu có lịch riêng.
+- Chọn **Thư viện** trong tab Flashcard để tìm, sửa hoặc xóa thẻ cá nhân. Trước khi chuyển máy hoặc xóa dữ liệu, mở **Sao lưu và nhập thẻ → Tải bản sao**. Tệp JSON chứa thẻ cá nhân và lịch ôn, có thể chứa nội dung bạn đã lưu từ bài riêng. **Nhập bản sao** gộp thẻ mới, giữ nguyên thẻ trùng cùng lịch cũ. Không có đồng bộ tự động.
+- Trong **Nghe chép**, chọn **Gợi ý điền từ** để hiện một phần phụ đề. **Ôn lỗi nghe chép** lưu mã đoạn và vị trí từ sai của tối đa 12 bài. Cần mở lại nguồn tương ứng để luyện đoạn tự nhập. Gõ đúng cả đoạn để bỏ khỏi danh sách. Sau khi chấm hoặc kiểm tra lời nói, mở **Lưu từ cần luyện vào flashcard** để lưu một từ thiếu hoặc khác mẫu với câu ví dụ.
+
+## Luyện đọc và kiểm tra lời nói
+
+1. Vào **Luyện đọc** (`/#luyen-doc`), chọn một trong bốn bài A2–B2 hoặc dán tối đa 1.300 ký tự tiếng Anh vào **Văn bản riêng → Dùng đoạn này**. Chọn cả đoạn hoặc từng câu, tốc độ và giọng đọc.
+2. Bấm **Nghe mẫu**, ghi âm tối đa 90 giây rồi chọn **Nghe mẫu rồi nghe mình**. Các bài có sẵn có bản đọc cả đoạn và từng câu. Đoạn tự nhập có thể dùng giọng tiếng Anh của thiết bị.
+3. Sau khi cấu hình Gemini, chọn **Kiểm tra từ đã đọc** hoặc **Chép lời với Gemini**. Gemini Transcribe 1 nhận âm thanh của bản ghi. Muốn thấy lời khi đang nói, bật **Chép trực tiếp · Live 1** trước khi ghi. Khi bật, ứng dụng truyền âm thanh micrô đến Google ngay trong lúc ghi qua phiên tạm thời. Kết quả tạm có thể thay đổi. Muốn có mốc từ sau khi dùng Live, chọn **Chép lại với mốc từng từ**.
+4. Hai mô hình chép lời không nhận câu mẫu. Trình duyệt so sánh sau khi nhận bản chép bằng công thức trong mục Nghe chép. Khi có mốc thời gian, mở **Nghe lại từng từ bạn nói**. Nếu có ít nhất 5 từ và hơn một giây lời nói, ứng dụng ước lượng từ/phút và số khoảng nghỉ từ 0,8 giây. Điểm khớp cao vẫn có thể đi kèm lỗi ngữ điệu hoặc trọng âm.
+5. **Nhận xét với Gemini** có thể gọi chép lời trước khi gửi bản ghi và ngữ cảnh để góp ý, tức hai lần gọi riêng. Nếu có bản chép rồi thì dùng lại. Gợi ý phát âm có thể sai, nhất là khi có nhạc hoặc tiếng ồn.
+
+## Nhập vai và trợ lý
+
+- **Hội thoại → Nhập vai theo mục tiêu** có quán cà phê, đổi chuyến bay, báo tiến độ và tình huống tự đặt. Chọn 3–5 lượt, nói hoặc gõ. Nhờ AI nhận xét để câu tiếp theo phản hồi theo nội dung bạn nói. Nếu không gọi AI, câu tiếp theo theo kịch bản. Xem tổng kết trước khi rời trang.
+- Mở nút **Trợ lý** ở góc dưới bên phải. Nút định vị cuộn tới và làm nổi bật một điều khiển trong màn hình hiện tại. Khi chưa cấu hình Groq, trợ lý tra sổ tay trên máy. Khi đã xác nhận Groq, chỉ khi gửi câu hỏi thì Qwen 3.8 27B nhận sổ tay, tên màn hình, mô tả trạng thái, câu hỏi và tối đa 4 tin nhắn trực tuyến gần nhất. Trợ lý không tự đọc bài viết, bản ghi hay tệp key của bạn. Đừng dán dữ liệu nhạy cảm vào chat. Nếu hết hạn mức sẽ dùng sổ tay. Có thể xóa hội thoại bằng biểu tượng thùng rác.
+
+## Cấu hình cá nhân
+
+Vào **Cài đặt AI → Giọng đọc · Gemini và Groq · Nạp / tải .env**. Có thể nhập từng key hoặc **Nạp .env** theo mẫu `.env.example`. Chọn giọng, kiểm tra từng tài khoản đang ở gói miễn phí chưa bật thanh toán, xác nhận rồi bấm **Dùng cấu hình này**. Tính năng **Tải .env** xuất key Gemini, Groq và lựa chọn key Orpheus dưới dạng văn bản không mã hóa. Không commit, chia sẻ hoặc đưa tệp này vào thư mục web công khai.
+
+Muốn tự nạp cấu hình trên máy cá nhân, đặt `.env` cạnh `package.json`, chạy `npm ci` rồi `npm run local`. Mở http://127.0.0.1:4174 để dùng ngay các key từ tệp. Chỉ đặt key thuộc dự án miễn phí chưa bật thanh toán vào tệp này. Chỉ dùng trên máy tin cậy. Chế độ này đọc tệp qua một đường dẫn riêng trên loopback. Bản HTML và bản triển khai tĩnh không tự đọc tệp máy chủ.
+
+Trong bản xem trước Cloud dành riêng cho chủ môi trường, `personal.js` nạp cấu hình và chuyển yêu cầu tới các mô hình được phép. Key thật từ .env nằm trên máy chủ. Bản xem trước không cho xuất các key máy chủ qua giao diện. Các key tự nhập hoặc tải lên trên trình duyệt vẫn gửi trực tiếp đến nhà cung cấp. Mở **Cài đặt AI** để xem trạng thái hoặc **Tắt AI trong phiên**. Làm mới trang sẽ nạp lại cấu hình. Không bật máy chủ này trên Internet công cộng. Máy chủ dựa vào xác thực của Cloud và không triển khai hệ thống đăng nhập riêng.
+
+- Giọng AI gửi văn bản cần đọc tới Gemini 3.8 Flash-Lite TTS hoặc Groq Orpheus. Khi bật tự đọc trong phỏng vấn, việc chuyển sang câu mới cũng có thể gửi văn bản. Orpheus cần tổ chức chấp thuận điều khoản. Để cố định key cho riêng Orpheus, chọn **Key dùng cho Orpheus** hoặc đặt `GROQ_TTS_KEY_INDEX` theo số thứ tự key. Đoạn dài được chia thành nhiều yêu cầu tối đa 200 ký tự cho Orpheus. Âm thanh được lưu tạm trong phiên.
+- Các yêu cầu thay phiên dùng key theo từng mô hình. Khi gặp 429, cả nhóm chờ theo chỉ dẫn dịch vụ hoặc mặc định 60 giây. Hạn mức ngày có thể cần chờ lâu hơn. Chỉ bật tùy chọn thử thêm một key khi thật sự dùng dự án Gemini hoặc tổ chức Groq độc lập. Thêm key cùng dự án không tăng hạn mức.
+- Đọc [tổng hợp nghiên cứu](RESEARCH.md) để xem nguồn tham khảo, lựa chọn mô hình và hạn mức.
+
+## Luyện phỏng vấn
+
+Mở **Phỏng vấn** hoặc `/#phong-van`. Có 24 câu chính chia đều cho phỏng vấn tổng quát, kỹ sư phần mềm, quản lý sản phẩm và kinh doanh. Chọn bộ câu hỏi, số câu chính (3 hoặc 6) và mức kinh nghiệm. Bộ 3 câu sử dụng ba câu đầu trong bộ 6 câu. Mặc định sử dụng bộ câu hỏi soạn sẵn. Muốn thay toàn bộ câu hỏi, nhập **Công việc hiện tại**, **Vị trí ứng tuyển** và **Bạn muốn phỏng vấn như thế nào?** ở mục **Bối cảnh phỏng vấn**. Có thể bổ sung JD. Ví dụ, bạn muốn luyện vòng HR trong 15 phút, người hỏi thân thiện, đào sâu cách xử lý xung đột. Bấm **Tạo câu hỏi với Gemini** để tạo bộ 3 hoặc 6 câu. Sửa bối cảnh sẽ trở về bộ có sẵn cho đến khi bạn yêu cầu tạo lại.
+
+- Bấm **Nghe câu hỏi**, thử trả lời bằng giọng nói hoặc nhập văn bản. **Dịch & gợi ý** hiển thị bản dịch, cách tiếp cận và ví dụ tiếng Anh. Có thể ghi âm, nghe lại, trả lời và xem tổng kết khi chưa có key.
+- Trong **Cá nhân hóa với AI**, chỉ ghi các yêu cầu quan trọng, bỏ thông tin định danh. Khi có key Gemini, bạn có thể chọn model riêng cho buổi phỏng vấn. Ứng dụng ưu tiên Gemini 4 Hydrogen nếu khả dụng. Bối cảnh được gửi khi bấm tạo câu hỏi hoặc xin nhận xét. Thông tin bạn điền sẽ mất khi tải lại hoặc chuyển sang mục khác. Có thể tắt tự đọc câu hỏi tiếp theo. Với Gemini, nhận xét phát âm cần có bản ghi.
+- AI góp ý về nội dung, cách dùng từ, gợi ý diễn đạt và có thể đặt một câu hỏi nối tiếp theo câu trả lời. Với câu hỏi hành vi, thử trình bày theo STAR gồm bối cảnh, nhiệm vụ, hành động và kết quả. Khi xin nhận xét ở câu hỏi nối tiếp, câu hỏi gốc và phần trả lời tương ứng giúp AI hiểu bối cảnh.
+- Cuối buổi, bấm **Tải ghi chú** để lưu bản tổng kết dạng văn bản. Lời đáp và nội dung tuyển dụng chỉ ở bộ nhớ của trang. Ứng dụng không chép lời tự động khi luyện ngoại tuyến. Tệp tải về do bạn quản lý và có thể chứa dữ liệu cá nhân.
+
+## Ôn tập theo lịch
+
+Chọn **Lưu câu** trong **Luyện nói**, rồi vào **Ôn tập** (`/#on-tap`). Thử nói trước khi mở đáp án, nghe mẫu, so sánh phiên âm và tự đánh giá. Lần đầu, **Khó** hẹn lại sau 10 phút, **Vừa** sau một ngày và **Dễ** sau ba ngày. Các lần tiếp theo có thể tăng khoảng cách đến tối đa 180 ngày. Lịch này dành cho 48 câu trong giáo trình. Lịch lưu trong localStorage theo trình duyệt và địa chỉ trang.
+
+## AI và chi phí
+
+- [Gemini](https://aistudio.google.com/app/apikey) nhận WAV hoặc văn bản. Chỉ sử dụng key của dự án **Free Tier chưa bật thanh toán**. Ứng dụng giới hạn các lựa chọn trong `src/gemini.js` nhưng không thể xác minh gói cước của dự án. Xem [bảng giá](https://ai.google.dev/gemini-api/docs/pricing) trước khi dùng. Mô hình và hạn mức có thể thay đổi. Nhận xét phát âm là gợi ý để thử lại, có thể sai và không phải phép đo âm vị chuẩn hóa.
+- [OpenRouter](https://openrouter.ai/settings/keys) chỉ gọi [openrouter/free](https://openrouter.ai/openrouter/free) để sửa câu và chọn từ. Với bản ghi, nhập lại lời vừa nói hoặc dùng chức năng đọc chính tả của bàn phím. Speakly không gửi âm thanh đến OpenRouter.
+- Không tự động chuyển sang mô hình tính phí. Có thể tiếp tục luyện theo mẫu khi hết hạn mức.
+- Khi bấm nhận xét, ứng dụng gửi dữ liệu đến dịch vụ đã chọn, gồm nội dung bài, câu trả lời, lịch sử liên quan trong hội thoại và bản ghi nếu dùng Gemini với micrô. Nhà cung cấp có thể xử lý hoặc lưu dữ liệu theo chính sách của họ. Không đưa thông tin nhạy cảm vào bài. Giọng thiết bị cũng có thể cần mạng.
+- Key ở trong bộ nhớ cho đến khi xóa hoặc tải lại. Bản ghi được bỏ khi chuyển câu hoặc ghi lại. Tiến độ, tốc độ nghe và danh sách câu đã lưu dùng localStorage của trình duyệt. Không đồng bộ thiết bị.
+
+### Kiểm tra Gemini
+
+Đối chiếu [bảng giá](https://ai.google.dev/gemini-api/docs/pricing) ngày 12/12/2026, ứng dụng ưu tiên `gemini-3.5-flash-lite`, đồng thời hỗ trợ `gemini-3.6-flash`, `gemini-3.8-flash`, `gemini-3.1-flash-lite` và `gemini-4-hydrogen`. Các tên này được giới hạn bằng danh sách trong mã. Cần kiểm tra lại bảng giá khi cập nhật. Danh sách có thể khác tùy tài khoản và khu vực.
+
+1. Dùng dự án chưa bật thanh toán. Trong **Cài đặt AI**, nhập key và xác nhận đã kiểm tra dự án. Nếu từng gửi key trong tin nhắn hoặc đưa lên kho mã, hãy thu hồi và tạo key mới.
+2. **Kiểm tra model** gọi API danh sách của Google, giữ lại những model thuộc danh sách trên và hỗ trợ `generateContent`. **Thử model đã chọn** là bước tùy chọn, gửi câu mẫu ngắn bằng văn bản và tốn một lượt. Phản hồi thành công không đảm bảo còn đủ lượt để xử lý ghi âm hoặc video.
+3. [Hạn mức Gemini](https://aistudio.google.com/docs/rate-limits) tính theo dự án. Có giới hạn yêu cầu mỗi phút, token đầu vào mỗi phút và yêu cầu mỗi ngày. Xem số liệu thực trong Google AI Studio. Bộ đếm trong app chỉ tính lần gửi yêu cầu tạo nội dung từ trang hiện tại, gồm cả lượt thử. Nếu gặp lỗi 429, ứng dụng dừng và chờ theo thời gian Google trả về nếu có. Bạn có thể tiếp tục dùng bài mẫu.
+4. Chỉ nhập key trên phiên bản đáng tin cậy. Trang gửi key Gemini qua header đến Google. Ai có quyền thay đổi mã của trang hoặc tiện ích trình duyệt có thể tiếp cận dữ liệu trong phiên. Không đưa key vào mã, biến Vite công khai, ảnh chụp hoặc báo lỗi.
+
+## Chạy thử
+
+Cần Node.js 22.12+ và npm. Không đưa API key vào mã nguồn.
+
+```sh
+npm ci
+npm run dev
+```
+
+Mở http://localhost:3000 trên chính máy đó. Để truy cập micrô từ iPhone, dùng đường dẫn HTTPS trong Safari. Địa chỉ HTTP mạng nội bộ thường không được cấp quyền micrô.
+
+```sh
+npm run portable
+npm start
+```
+
+Lệnh portable tạo thư mục dist và file Speakly.html chứa sẵn mã, phông chữ, hình và âm thanh. Có thể đưa dist lên máy chủ tĩnh HTTPS ở đường dẫn gốc. Trên máy tính, có thể mở Speakly.html bằng trình duyệt nếu chính sách thiết bị cho phép tệp cục bộ. Nếu trình duyệt chặn micrô hoặc API khi mở tệp, dùng localhost hoặc HTTPS. Chỉ chạy bản đã kiểm tra trên miền đáng tin cậy.
+
+## Kiểm thử
+
+```sh
+npx playwright install chromium
+npm run portable
+PORTABLE=1 npm test
+```
+
+Nếu có Chromium hệ thống, đặt CHROME_BIN thành đường dẫn của chương trình. Bộ kiểm thử dùng micrô giả lập và phản hồi Gemini/Groq/OpenRouter mô phỏng, không cần key. Bài kiểm thử HTML nạp tệp dưới dạng tài liệu độc lập trên localhost và chặn các yêu cầu tài nguyên phụ.
+
+## Nội dung
+
+48 câu, 24 câu hỏi hội thoại, 24 câu phỏng vấn và 119 từ riêng. Audio mẫu giọng Mỹ được tổng hợp bằng Piper với giọng en_US-lessac-medium. Phiên âm là cách đọc tham khảo, có thể khác cách nối âm khi nói liền. Xem public/licenses.txt về nguồn tài nguyên và giấy phép thư viện.
+
+## Luyện theo phim
+
+Chọn tab **Theo phim** hoặc mở đường dẫn có đuôi `/#phim`. Có 78 câu từ tám phim. 14 câu lấy từ hai phim kinh điển [His Girl Friday (1940)](https://archive.org/details/HisGirlFriday) và [The Stranger (1946)](https://archive.org/details/TheStranger_0). Hai bản được Internet Archive đánh dấu thuộc phạm vi công cộng. Đây là âm thanh gốc được lọc nhẹ và cân âm lượng. Phụ đề mẫu được chép từ tiếng Anh, căn mốc bằng Whisper, Wav2Vec2 và chỉnh lại. Giọng phim cũ có thể có tạp âm và các âm nối nhau khó tách rời.
+
+23 câu trích từ *Sintel* (2010), *Tears of Steel* (2012) và *Sprite Fright* (2021) của Blender Foundation. Có thêm 41 câu từ *Elephants Dream* (2006), *Cosmos Laundromat: First Cycle* (2015) và *Sita Sings the Blues* (2008). Các trích đoạn đã được chuyển sang MP3 đơn kênh, cân âm lượng và bổ sung bản dịch tiếng Việt cùng mốc từ ước lượng. Xem [nguồn và giấy phép](public/film-credits.txt) hoặc mở mục tương ứng trong **Thư viện**.
+
+- Nhấn tên phim để chọn phim. Dùng danh sách **Lời thoại** để tìm câu và chọn đoạn.
+- Chọn **Câu** để nghe trọn câu, **Cụm từ** rồi bấm từ đầu và cuối, hoặc **Từ** rồi bấm từ cần luyện. Có thể chạm trực tiếp vào từ khi đang ở chế độ câu.
+- **Nghe thoại gốc** phát phần đã chọn. Nút hai mũi tên bật lặp, nút tải xuống xuất WAV. Đổi tốc độ chỉ tác động đến phát lại. Chọn **Chỉnh đoạn** để xem sóng âm và chỉnh điểm đầu, cuối bằng thanh kéo hoặc từng bước 0,05 giây. Việc chỉnh áp dụng cho lựa chọn hiện tại.
+- Nhấn micrô để ghi âm rồi nghe lại. Nếu có Gemini, bạn có thể đánh dấu **Gửi kèm đoạn thoại gốc** trước khi yêu cầu nhận xét để AI đối chiếu hai đoạn âm thanh. Mặc định không gửi mẫu phim. Phụ đề được gửi khi yêu cầu nhận xét chỉ gồm phần đang luyện. OpenRouter chỉ xử lý văn bản. Lượt ghi âm theo phim được tính vào thống kê, tách riêng với 48 câu giáo trình.
+
+### Nhập nội dung riêng
+
+Chọn **Thêm phim** và chọn một tệp phim hoặc âm thanh bạn có quyền sử dụng, cùng phụ đề tiếng Anh SRT hoặc WebVTT (.vtt) UTF-8 tối đa 5 MB. Dùng cùng phiên bản phim. Ứng dụng ưu tiên đường tiếng có nhãn tiếng Anh và được trình duyệt hỗ trợ. Với phim dài nên dùng trình duyệt hỗ trợ WebCodecs, MP4 có AAC hoặc tệp âm thanh MP3. Không hỗ trợ luồng phát trực tuyến hoặc tệp bị khóa. Nếu không chọn lưu, tệp chỉ được đọc tại máy và bỏ khi thay tệp hoặc tải lại trang. Không cần key để tách, nghe, tải hoặc ghi âm.
+
+- Có thể bật ghép các dòng liền nhau khi câu bị chia qua nhiều mốc. Trình đọc bỏ các chú thích trong ngoặc, các mốc sai hoặc dài hơn 60 giây.
+- SRT thường chỉ có mốc cho từng dòng. Ứng dụng ước lượng theo độ dài từ rồi tìm khoảng có cường độ thấp gần điểm cắt. Mốc chèn giữa từ trong WebVTT được ưu tiên nếu có. Ví dụ `Would <00:00:01.300>you <00:00:01.520>mind?`.
+- Nếu toàn bộ phụ đề đến sớm, tăng **Độ lệch** rồi nhấn **Áp dụng** để lấy tiếng muộn hơn. Giảm giá trị nếu phụ đề đến trễ. Tinh chỉnh riêng từng đoạn bằng **Chỉnh đoạn**. Cần nghe kiểm tra, nhất là khi nhân vật nói nhanh hoặc có nhạc nền.
+
+### Thư viện cá nhân và nhập hàng loạt
+
+- Trong **Thư viện** (`/#thu-vien`), chọn **Nhập hàng loạt**, sau đó chọn thư mục hoặc nhiều tệp. Ghép theo tên trong cùng thư mục, ưu tiên phụ đề `.en.srt`, `.eng.vtt` hoặc nhãn tiếng Anh tương đương, sau đó tới tệp phụ đề trùng tên. Khi không thể ghép duy nhất, ứng dụng báo để bạn rà soát. Ví dụ `Season 1/Episode 01.mp4` đi cùng `Season 1/Episode 01.en.srt`.
+- Xem số cặp và dung lượng ước tính trước khi lưu. Khi nhập lại cùng thư mục, app nhận diện bản trùng qua đường dẫn tương đối, tên, kích thước và ngày sửa của cặp tệp nếu trình duyệt hỗ trợ Web Crypto. Thay đổi đường dẫn hoặc ngày sửa có thể tạo bản sao.
+- Khi thêm từng phim hoặc link YouTube, bật **Lưu vào thư viện trên thiết bị** nếu cần dùng lần sau. Tệp cục bộ được sao chép nguyên tệp vào IndexedDB, kể cả phần hình. Với phim lớn, có thể dùng tệp chỉ có tiếng và phụ đề để tiết kiệm dung lượng. Với YouTube, trình duyệt lưu mã video, tên và lời thoại, vẫn cần mạng để phát.
+- Tìm tên phim, từ hoặc cụm từ trên tất cả nguồn hoặc lọc theo một nguồn, rồi chọn một kết quả để mở đúng câu. Chỉ khi mở bài mới nạp tệp và mốc từ. Mở **Nghe chép** sau khi chọn phim riêng để sử dụng nguồn đó.
+- Bản lưu phụ thuộc dung lượng, chính sách trình duyệt và địa chỉ trang. Không đồng bộ qua thiết bị. Trình duyệt có thể dọn dữ liệu. Giữ tệp gốc và dùng nút xóa để bỏ bản sao trên máy.
+
+## Nghe chép chính tả
+
+Mở tab **Nghe chép** hoặc đường dẫn `/#nghe-chep`. Chọn phim mẫu, nguồn vừa nhập hoặc cả tám phim mẫu. Có 24 đoạn hội thoại liên tục và 78 câu đơn. Sau khi chấm, bấm **Luyện nói** cạnh những câu có mốc tương ứng để chuyển sang luyện phát âm. Chế độ hội thoại với nguồn tự nhập lấy 2–4 câu phụ đề liền nhau trong tối đa 22 giây, không xác định người nói. Nếu phụ đề thưa, chọn **Một câu**.
+
+1. Nhấn phát, điều chỉnh tốc độ, tua hoặc lặp lại theo nhu cầu. Đáp án chỉ xuất hiện sau khi chấm.
+2. Gõ lời nghe được, chọn **Chấm điểm** hoặc nhấn Ctrl/Command + Enter. Sau khi xem kết quả, bạn có thể sửa bài hoặc đổi đoạn. Bài được xáo trộn và không lặp trong cùng vòng.
+3. Điểm = 100 × (1 − số thao tác sửa tối thiểu / số từ của bản dài hơn), làm tròn đến phần trăm. Một lần thay, thêm hoặc xóa một từ tính là một thao tác. Ví dụ thiếu một từ trong câu 5 từ sẽ được 80%. Không phân biệt chữ hoa, dấu câu hay xuống dòng. Từ viết tắt và dạng đầy đủ có thể được tính khác nhau. Điểm đo độ khớp văn bản với phụ đề, không đánh giá ngữ nghĩa.
+4. Tất cả phép so sánh chạy trong trình duyệt. Thiết bị lưu điểm và kiểu luyện của 20 lượt gần nhất cùng danh sách lỗi cần ôn. Bài đang gõ không được lưu qua lần tải lại trang hoặc đổi nguồn.
+
+## Thêm link YouTube
+
+Trong **Nghe chép**, **Thư viện** hoặc **Theo phim**, bấm **YouTube** và dán link video. Hoặc bấm **Thử bài TED · Sleep Is Your Superpower** để điền link mẫu. Bạn chỉ dùng một lượt khi bấm **Tạo bài với Gemini**. Nếu trình phát nhúng gặp sự cố, dùng nút mở YouTube tại mốc đã chọn. Hỗ trợ watch, youtu.be, shorts, live và embed của video đã có bản phát lại. Chỉ dùng video công khai cho phép nhúng. Nguồn mới thay thế tệp hoặc link đã nhập trong phiên. Chỉ phần video ID của link được dùng để tạo URL gửi đi. Mốc t trong link điền sẵn giây bắt đầu.
+
+- **Tự tạo với Gemini** gửi URL công khai đến API Gemini khi bạn yêu cầu. Dùng key Free Tier của dự án chưa bật thanh toán. Mỗi yêu cầu lấy tối đa 120 giây kể từ mốc đã chọn. Thay mốc và tạo lại để học phần khác. Tính năng [hiểu video YouTube của Gemini](https://ai.google.dev/gemini-api/docs/video-understanding) phụ thuộc mô hình, khu vực và hạn mức. Phụ đề AI và mốc thời gian có thể sai.
+- **Nhập phụ đề** không cần key. Dán bản chép lời tiếng Anh có mốc như `0:03 Hello there.` hoặc chọn SRT/VTT/TXT. Có thể để mốc và lời ở hai dòng riêng. Nếu không có mốc kết thúc, ứng dụng dùng thời gian của dòng kế tiếp và ước lượng dòng cuối dài 4 giây.
+- Video được phát trực tuyến với [YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference). Trình duyệt kết nối trực tiếp đến YouTube. Hãy dùng HTTPS hoặc localhost, cho phép trình nhúng và tắt CC để tránh thấy đáp án khi nghe chép. Không tải hoặc xuất âm thanh YouTube thành WAV. Việc tua có thể sai lệch với từ ngắn. Không gửi đoạn âm thanh YouTube kèm bản ghi để so giọng.
+- Khi không truy cập được YouTube, bạn vẫn có thể dùng phim mẫu hoặc nhập tệp phim có quyền sử dụng. Chỉ bài mẫu và tệp trên máy hỗ trợ nghe ngoại tuyến trong Speakly.html.
+
+Bộ kiểm thử dùng trình phát YouTube và phản hồi Gemini giả lập. Kiểm thử phát phim mẫu, xử lý tệp trên máy và chấm điểm chạy trực tiếp trong Chromium.
+
+
+## Chuẩn bị mở mã nguồn
+
+Xem [hướng dẫn phát triển](CONTRIBUTING.md). Chủ dự án cần chọn giấy phép cho phần mã tự viết trước khi phát hành mã nguồn mở. Tài nguyên bên thứ ba có điều kiện riêng. Thư mục cá nhân và key API không thuộc gói mã nguồn.

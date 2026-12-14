@@ -1,0 +1,620 @@
+[
+  {
+    "title": "His Girl Friday",
+    "year": 1940,
+    "source": "https://archive.org/details/HisGirlFriday",
+    "cues": [
+      {
+        "start": 220.39,
+        "end": 222.02,
+        "words": [
+          {
+            "word": "Well,",
+            "start": 220.39,
+            "end": 220.72
+          },
+          {
+            "word": "would",
+            "start": 220.72,
+            "end": 220.88
+          },
+          {
+            "word": "you",
+            "start": 220.88,
+            "end": 220.96
+          },
+          {
+            "word": "mind",
+            "start": 220.96,
+            "end": 221.14
+          },
+          {
+            "word": "if",
+            "start": 221.14,
+            "end": 221.22
+          },
+          {
+            "word": "I",
+            "start": 221.22,
+            "end": 221.36
+          },
+          {
+            "word": "sat",
+            "start": 221.36,
+            "end": 221.56
+          },
+          {
+            "word": "down?",
+            "start": 221.56,
+            "end": 222.02
+          }
+        ],
+        "text": "Well, would you mind if I sat down?",
+        "vi": "À, anh có phiền nếu tôi ngồi xuống không?",
+        "phrase": [
+          1,
+          3
+        ],
+        "origin": 219.91,
+        "url": "/audio/films/0-0.mp3"
+      },
+      {
+        "start": 113.37,
+        "end": 114.45,
+        "words": [
+          {
+            "word": "I",
+            "start": 113.37,
+            "end": 113.54
+          },
+          {
+            "word": "heard",
+            "start": 113.54,
+            "end": 113.75
+          },
+          {
+            "word": "you",
+            "start": 113.75,
+            "end": 113.87
+          },
+          {
+            "word": "the",
+            "start": 113.87,
+            "end": 113.98
+          },
+          {
+            "word": "first",
+            "start": 113.98,
+            "end": 114.19
+          },
+          {
+            "word": "time.",
+            "start": 114.19,
+            "end": 114.45
+          }
+        ],
+        "text": "I heard you the first time.",
+        "vi": "Tôi nghe thấy ngay từ lần đầu rồi.",
+        "phrase": [
+          3,
+          5
+        ],
+        "origin": 112.98,
+        "url": "/audio/films/0-1.mp3"
+      },
+      {
+        "start": 181.07,
+        "end": 182.67,
+        "words": [
+          {
+            "word": "How",
+            "start": 181.07,
+            "end": 181.27
+          },
+          {
+            "word": "many",
+            "start": 181.27,
+            "end": 181.46
+          },
+          {
+            "word": "places",
+            "start": 181.46,
+            "end": 181.82
+          },
+          {
+            "word": "to",
+            "start": 181.82,
+            "end": 181.99
+          },
+          {
+            "word": "fish",
+            "start": 181.99,
+            "end": 182.22
+          },
+          {
+            "word": "are",
+            "start": 182.22,
+            "end": 182.41
+          },
+          {
+            "word": "there?",
+            "start": 182.41,
+            "end": 182.67
+          }
+        ],
+        "text": "How many places to fish are there?",
+        "vi": "Có bao nhiêu chỗ để câu cá chứ?",
+        "phrase": [
+          0,
+          2
+        ],
+        "origin": 180.7,
+        "url": "/audio/films/0-2.mp3"
+      },
+      {
+        "start": 218.84,
+        "end": 219.96,
+        "words": [
+          {
+            "word": "What",
+            "start": 218.84,
+            "end": 219.05
+          },
+          {
+            "word": "can",
+            "start": 219.05,
+            "end": 219.18
+          },
+          {
+            "word": "I",
+            "start": 219.18,
+            "end": 219.26
+          },
+          {
+            "word": "do",
+            "start": 219.26,
+            "end": 219.43
+          },
+          {
+            "word": "for",
+            "start": 219.43,
+            "end": 219.68
+          },
+          {
+            "word": "you?",
+            "start": 219.68,
+            "end": 219.96
+          }
+        ],
+        "text": "What can I do for you?",
+        "vi": "Tôi có thể giúp gì cho cô?",
+        "phrase": [
+          0,
+          2
+        ],
+        "origin": 218.17,
+        "url": "/audio/films/0-3.mp3"
+      },
+      {
+        "start": 259.29,
+        "end": 260.61,
+        "words": [
+          {
+            "word": "Seems",
+            "start": 259.29,
+            "end": 259.56
+          },
+          {
+            "word": "like",
+            "start": 259.56,
+            "end": 259.76
+          },
+          {
+            "word": "yesterday",
+            "start": 259.76,
+            "end": 260.26
+          },
+          {
+            "word": "to",
+            "start": 260.26,
+            "end": 260.36
+          },
+          {
+            "word": "me.",
+            "start": 260.36,
+            "end": 260.61
+          }
+        ],
+        "text": "Seems like yesterday to me.",
+        "vi": "Với tôi cứ như mới hôm qua vậy.",
+        "phrase": [
+          0,
+          2
+        ],
+        "origin": 258.92,
+        "url": "/audio/films/0-4.mp3"
+      },
+      {
+        "start": 323.31,
+        "end": 325.61,
+        "words": [
+          {
+            "word": "You",
+            "start": 323.31,
+            "end": 323.52
+          },
+          {
+            "word": "never",
+            "start": 323.52,
+            "end": 323.68
+          },
+          {
+            "word": "miss",
+            "start": 323.68,
+            "end": 323.84
+          },
+          {
+            "word": "the",
+            "start": 323.84,
+            "end": 323.94
+          },
+          {
+            "word": "water",
+            "start": 323.94,
+            "end": 324.26
+          },
+          {
+            "word": "till",
+            "start": 324.26,
+            "end": 324.5
+          },
+          {
+            "word": "the",
+            "start": 324.5,
+            "end": 324.6
+          },
+          {
+            "word": "well",
+            "start": 324.6,
+            "end": 324.88
+          },
+          {
+            "word": "runs",
+            "start": 324.88,
+            "end": 325.14
+          },
+          {
+            "word": "dry.",
+            "start": 325.14,
+            "end": 325.61
+          }
+        ],
+        "text": "You never miss the water till the well runs dry.",
+        "vi": "Đến khi giếng cạn mới biết quý nước.",
+        "phrase": [
+          7,
+          9
+        ],
+        "origin": 323.02,
+        "url": "/audio/films/0-5.mp3"
+      },
+      {
+        "start": 411.84,
+        "end": 413.04,
+        "words": [
+          {
+            "word": "What's",
+            "start": 411.84,
+            "end": 412.1
+          },
+          {
+            "word": "that",
+            "start": 412.1,
+            "end": 412.3
+          },
+          {
+            "word": "supposed",
+            "start": 412.3,
+            "end": 412.59
+          },
+          {
+            "word": "to",
+            "start": 412.59,
+            "end": 412.72
+          },
+          {
+            "word": "mean?",
+            "start": 412.72,
+            "end": 413.04
+          }
+        ],
+        "text": "What's that supposed to mean?",
+        "vi": "Thế nghĩa là sao?",
+        "phrase": [
+          2,
+          4
+        ],
+        "origin": 411.4,
+        "url": "/audio/films/0-6.mp3"
+      }
+    ],
+    "sourceLabel": "Internet Archive",
+    "credit": "Columbia Pictures Corporation",
+    "license": "Phạm vi công cộng",
+    "licenseUrl": "https://creativecommons.org/licenses/publicdomain/"
+  },
+  {
+    "title": "The Stranger",
+    "year": 1946,
+    "source": "https://archive.org/details/TheStranger_0",
+    "cues": [
+      {
+        "start": 132.5,
+        "end": 134.24,
+        "words": [
+          {
+            "word": "Get",
+            "start": 132.5,
+            "end": 132.91
+          },
+          {
+            "word": "your",
+            "start": 132.91,
+            "end": 133.09
+          },
+          {
+            "word": "passports",
+            "start": 133.09,
+            "end": 133.77
+          },
+          {
+            "word": "ready.",
+            "start": 133.77,
+            "end": 134.24
+          }
+        ],
+        "text": "Get your passports ready.",
+        "vi": "Hãy chuẩn bị sẵn hộ chiếu.",
+        "phrase": [
+          1,
+          2
+        ],
+        "origin": 131.81,
+        "url": "/audio/films/1-0.mp3"
+      },
+      {
+        "start": 96.65,
+        "end": 97.54,
+        "words": [
+          {
+            "word": "It's",
+            "start": 96.65,
+            "end": 96.86
+          },
+          {
+            "word": "our",
+            "start": 96.86,
+            "end": 97
+          },
+          {
+            "word": "only",
+            "start": 97,
+            "end": 97.22
+          },
+          {
+            "word": "chance.",
+            "start": 97.22,
+            "end": 97.54
+          }
+        ],
+        "text": "It's our only chance.",
+        "vi": "Đây là cơ hội duy nhất của chúng ta.",
+        "phrase": [
+          2,
+          3
+        ],
+        "origin": 96.3,
+        "url": "/audio/films/1-1.mp3"
+      },
+      {
+        "start": 150.27,
+        "end": 151.51,
+        "words": [
+          {
+            "word": "I",
+            "start": 150.27,
+            "end": 150.66
+          },
+          {
+            "word": "don't",
+            "start": 150.66,
+            "end": 150.84
+          },
+          {
+            "word": "understand.",
+            "start": 150.84,
+            "end": 151.51
+          }
+        ],
+        "text": "I don't understand.",
+        "vi": "Tôi không hiểu.",
+        "phrase": [
+          1,
+          2
+        ],
+        "origin": 149.66,
+        "url": "/audio/films/1-2.mp3"
+      },
+      {
+        "start": 154.36,
+        "end": 155.63,
+        "words": [
+          {
+            "word": "I'm",
+            "start": 154.36,
+            "end": 154.6
+          },
+          {
+            "word": "joining",
+            "start": 154.6,
+            "end": 155
+          },
+          {
+            "word": "my",
+            "start": 155,
+            "end": 155.14
+          },
+          {
+            "word": "husband.",
+            "start": 155.14,
+            "end": 155.63
+          }
+        ],
+        "text": "I'm joining my husband.",
+        "vi": "Tôi đến đoàn tụ với chồng.",
+        "phrase": [
+          2,
+          3
+        ],
+        "origin": 153.8,
+        "url": "/audio/films/1-3.mp3"
+      },
+      {
+        "start": 175.19,
+        "end": 177.21,
+        "words": [
+          {
+            "word": "I",
+            "start": 175.19,
+            "end": 175.48
+          },
+          {
+            "word": "am",
+            "start": 175.48,
+            "end": 175.62
+          },
+          {
+            "word": "traveling",
+            "start": 175.62,
+            "end": 176.2
+          },
+          {
+            "word": "for",
+            "start": 176.2,
+            "end": 176.44
+          },
+          {
+            "word": "my",
+            "start": 176.44,
+            "end": 176.64
+          },
+          {
+            "word": "health.",
+            "start": 176.64,
+            "end": 177.21
+          }
+        ],
+        "text": "I am traveling for my health.",
+        "vi": "Tôi đi du lịch để dưỡng sức.",
+        "phrase": [
+          3,
+          5
+        ],
+        "origin": 173.64,
+        "url": "/audio/films/1-4.mp3"
+      },
+      {
+        "start": 241.46,
+        "end": 242.81,
+        "words": [
+          {
+            "word": "You",
+            "start": 241.46,
+            "end": 241.8
+          },
+          {
+            "word": "sure",
+            "start": 241.8,
+            "end": 241.94
+          },
+          {
+            "word": "you",
+            "start": 241.94,
+            "end": 242.1
+          },
+          {
+            "word": "know",
+            "start": 242.1,
+            "end": 242.2
+          },
+          {
+            "word": "where",
+            "start": 242.2,
+            "end": 242.34
+          },
+          {
+            "word": "he's",
+            "start": 242.34,
+            "end": 242.48
+          },
+          {
+            "word": "going?",
+            "start": 242.48,
+            "end": 242.81
+          }
+        ],
+        "text": "You sure you know where he's going?",
+        "vi": "Anh chắc là anh biết ông ấy đi đâu chứ?",
+        "phrase": [
+          4,
+          6
+        ],
+        "origin": 240.92,
+        "url": "/audio/films/1-5.mp3"
+      },
+      {
+        "start": 243.18,
+        "end": 244.33,
+        "words": [
+          {
+            "word": "My",
+            "start": 243.18,
+            "end": 243.38
+          },
+          {
+            "word": "wife",
+            "start": 243.38,
+            "end": 243.62
+          },
+          {
+            "word": "is",
+            "start": 243.62,
+            "end": 243.72
+          },
+          {
+            "word": "following",
+            "start": 243.72,
+            "end": 244.07
+          },
+          {
+            "word": "him.",
+            "start": 244.07,
+            "end": 244.33
+          }
+        ],
+        "text": "My wife is following him.",
+        "vi": "Vợ tôi đang đi theo ông ấy.",
+        "phrase": [
+          3,
+          4
+        ],
+        "origin": 242.72,
+        "url": "/audio/films/1-6.mp3"
+      }
+    ],
+    "sourceLabel": "Internet Archive",
+    "credit": "Sam Spiegel",
+    "license": "Phạm vi công cộng",
+    "licenseUrl": "https://creativecommons.org/licenses/publicdomain/"
+  }
+]

@@ -1,0 +1,1893 @@
+import { recordedTopics, topicAudio } from './topicAudio'
+import { MicHelp, FileRecording } from './MicHelp'
+import { fileRecording, speechUpload } from './audio'
+import { Guide } from './Guide'
+import { Flashcards, flashcardSummary } from './Flashcards'
+import { CardButton } from './CardButton'
+import { Roleplay } from './Roleplay'
+import { BookOpen, CopyPlus } from 'lucide-react'
+import { KeySettings } from './KeySettings'
+import { defaults, isSlot } from './provider'
+import { clearPools } from './quota'
+import { speech, clearVoice } from './voice'
+import { transcribe, transcribeWhisper, liveSession } from './transcription'
+import { Recognition } from './Recognition'
+import { hasDueRoutine } from './fiveMinuteStore'
+import { Study } from './Study'
+import React, { useState, useRef, useEffect } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  Clapperboard,
+  BriefcaseBusiness,
+  LibraryBig,
+  Layers,
+  Headphones,
+  Volume2,
+  Bookmark,
+  Mic,
+  Settings,
+  Sparkles,
+  MessagesSquare,
+  ChevronRight,
+  ChevronDown,
+  ArrowRight,
+  ArrowLeft,
+  X,
+  Lightbulb,
+  Square,
+  Pause,
+  Play,
+  RotateCcw,
+  Eye,
+  EyeOff,
+  Trophy,
+  ExternalLink,
+  LockKeyhole,
+  PencilLine,
+  LoaderCircle,
+  ChartColumn,
+  Flame,
+  Info,
+  Trash2,
+  CircleCheck,
+  List,
+  MessageCircle,
+} from 'lucide-react'
+import { topics } from './lessons'
+import { Art, HeroArt, backgrounds } from './Art'
+import { analyze } from './coach'
+import { models, calls, compatibleModels, probeModel } from './gemini'
+import { Review } from './Review'
+import { Interview } from './Interview'
+import { Library, BatchImport } from './Library'
+import { addTitle, newTitleId } from './libraryStore'
+import { Cinema, FilmImport } from './Cinema'
+import { YouTubeImport } from './YouTube'
+import { Dictation } from './Dictation'
+import { record } from './audio'
+import '@fontsource-variable/inter'
+import '@fontsource-variable/manrope'
+import './style.css'
+import './dictation.css'
+import './workspace.css'
+import './reading.css'
+import './today.css'
+
+const nav = [
+  ['Luyện nói', Mic],
+  ['Hội thoại', MessagesSquare],
+  ['Tiến độ', ChartColumn],
+  ['Theo phim', Clapperboard],
+  ['Nghe chép', Headphones],
+  ['Phỏng vấn', BriefcaseBusiness],
+  ['Thư viện', LibraryBig],
+  ['Ôn tập', Layers],
+  ['Luyện đọc', BookOpen],
+  ['Flashcard', CopyPlus],
+]
+const groups = [
+  ['Hôm nay', [0,1,5]],
+  ['Kho bài', [6,8,3,4]],
+  ['Ôn tập', [7,9]],
+  ['Tiến độ', [2]],
+]
+const routes = [
+  '',
+  '#hoi-thoai',
+  '#tien-do',
+  '#phim',
+  '#nghe-chep',
+  '#phong-van',
+  '#thu-vien',
+  '#on-tap',
+  '#luyen-doc',
+  '#flashcard',
+]
+const levels = { A1: 'Cơ bản', A2: 'Sơ cấp', B1: 'Trung cấp' }
+const wave = [4, 9, 16, 25, 12, 31, 46, 23, 15, 30, 51, 37, 17, 26, 40, 19, 10, 5]
+const initial = { provider: 'gemini', model: models[0], key: '', confirmed: false }
+function useLocal(name, fallback) {
+  const [value, set] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(name)) ?? fallback
+    } catch {
+      return fallback
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem(name, JSON.stringify(value))
+    } catch {}
+  }, [name, value])
+  return [value, set]
+}
+function day(offset = 0) {
+  const d = new Date()
+  d.setDate(d.getDate() + offset)
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-')
+}
+function streak(days) {
+  let count = 0,
+    start = days[day()] ? 0 : 1
+  while (days[day(-count - start)]) count++
+  return count
+}
+function Dialog({ title, close, children }) {
+  const ref = useRef()
+  useEffect(() => {
+    const el = ref.current
+    el.showModal()
+    document.body.style.overflow = 'hidden'
+    return () => {
+      el.close()
+      document.body.style.overflow = ''
+    }
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close()
+      }}
+    >
+      <section>
+        <div className="row modalTitle">
+          <h2>{title}</h2>
+          <button aria-label="Đóng" className="icon" onClick={close}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </section>
+    </dialog>
+  )
+}
+function AISettings({ settings, save, voiceOnly = false }) {
+  const [keys, manage] = useState(voiceOnly || !!settings.pending)
+
+  const [value, set] = useState(settings)
+  const drafts = useRef({})
+  const [checking, check] = useState(false)
+  const [notice, notify] = useState('')
+  const probe = useRef()
+  useEffect(() => () => probe.current?.abort(), [])
+  async function inspect(test = false) {
+    check(true)
+    notify('')
+    const controller = new AbortController()
+    probe.current = controller
+    const timer = setTimeout(() => controller.abort(), test ? 45000 : 15000)
+    try {
+      if (test) {
+        await probeModel(value, controller.signal)
+        notify(value.model + ' đã phản hồi yêu cầu văn bản. Hạn mức có thể thay đổi.')
+        return
+      }
+      const found = await compatibleModels(value, controller.signal)
+      if (controller.signal.aborted) return
+      notify(
+        found.length
+          ? 'API liệt kê ' + found.length + ' model phù hợp. Danh sách không xác nhận hạn mức còn lại.'
+          : 'API không liệt kê model phù hợp. Hãy kiểm tra dự án.',
+      )
+      set((prev) => ({
+        ...prev,
+        available: found,
+        model: !found.length || found.includes(prev.model) ? prev.model : found[0],
+      }))
+    } catch (err) {
+      notify(
+        err instanceof TypeError || controller.signal.aborted
+          ? 'Không kết nối được Google. Thử lại sau.'
+          : err.message,
+      )
+    } finally {
+      clearTimeout(timer)
+      if (probe.current === controller) check(false)
+    }
+  }
+  const [visible, show] = useState(false)
+  const gem = value.provider === 'gemini'
+  const patch = (changes) => set({ ...value, ...changes })
+  if (keys)
+    return (
+      <KeySettings
+        settings={settings}
+        save={(s) => save({ ...s, pending: undefined })}
+        back={() => manage(false)}
+      />
+    )
+  return (
+    <form
+      className="settings"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (
+          !checking &&
+          value.key.trim() &&
+          (!gem || (value.confirmed && value.available?.length !== 0))
+        )
+          save({ ...value, pending: undefined, key: value.key.trim() })
+      }}
+    >
+      <button
+        type="button"
+        className="keyLink keyOpen"
+        disabled={checking}
+        onClick={() => manage(true)}
+      >
+        Giọng đọc · Gemini và Groq · Nạp / tải .env
+      </button>
+      <div className="switch">
+        {['gemini', 'router'].map((p, i) => (
+          <button
+            key={p}
+            type="button"
+            className={value.provider === p ? 'selected' : ''}
+            onClick={() => {
+              if (p !== value.provider) {
+                probe.current?.abort()
+                notify('')
+                drafts.current[value.provider] = value
+                set(
+                  drafts.current[p] || {
+                    ...initial,
+                    provider: p,
+                    groq: value.groq,
+                    groqConfirmed: value.groqConfirmed,
+                    groqVoice: value.groqVoice,
+                    groqSeparate: value.groqSeparate,
+                    orpheus: value.orpheus,
+                    voice: value.voice === 'groq' ? 'groq' : 'device',
+                  },
+                )
+                show(false)
+              }
+            }}
+          >
+            {i ? 'OpenRouter Free' : 'Gemini'}
+          </button>
+        ))}
+      </div>
+      <p>
+        {gem
+          ? 'Gemini nghe bản ghi, góp ý phát âm và sửa cách dùng từ. Khi nhập câu, bạn chỉ nhận góp ý về văn bản.'
+          : 'OpenRouter chỉ nhận văn bản. Nhập lời bạn nói hoặc dùng micrô trên bàn phím để nhận góp ý về từ vựng và ngữ pháp.'}
+      </p>
+      <label>
+        Mô hình
+        {gem ? (
+          <select
+            disabled={checking || value.available?.length === 0}
+            value={value.model}
+            onChange={(e) => {
+              notify('')
+              patch({ model: e.target.value })
+            }}
+          >
+            {value.available?.length === 0 && (
+              <option value={value.model}>Không có model phù hợp</option>
+            )}
+            {(value.available || models).map((m) => (
+              <option key={m}>{m}</option>
+            ))}
+          </select>
+        ) : (
+          <input value="openrouter/free" readOnly />
+        )}
+      </label>
+      {isSlot(value.key) ? (
+        <div className="note">
+          Đã nạp .env riêng · Gemini {1 + (value.spares?.length || 0)} key · Groq{' '}
+          {value.groq?.length || 0} key. Key được giữ trên máy chủ cá nhân. Để thay, hãy nạp tệp .env
+          khác.
+        </div>
+      ) : (
+        <div>
+          <div className="row">
+            <label htmlFor="key">API key</label>
+            <a
+              target="_blank"
+              rel="noreferrer"
+              href={
+                gem ? 'https://aistudio.google.com/app/apikey' : 'https://openrouter.ai/settings/keys'
+              }
+            >
+              Lấy key <ExternalLink size={14} />
+            </a>
+          </div>
+          <div className="pass">
+            <input
+              disabled={checking}
+              id="key"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck="false"
+              type={visible ? 'text' : 'password'}
+              placeholder={gem ? 'Nhập Gemini API key' : 'Nhập OpenRouter API key'}
+              required
+              pattern="\S+"
+              value={value.key}
+              onChange={(e) => {
+                notify('')
+                patch({
+                  key: e.target.value.trim(),
+                  confirmed: false,
+                  available: undefined,
+                  spares: [],
+                  geminiSeparate: false,
+                })
+              }}
+            />
+            <button
+              className="icon"
+              type="button"
+              aria-label={visible ? 'Ẩn key' : 'Hiện key'}
+              onClick={() => show(!visible)}
+            >
+              {visible ? <EyeOff /> : <Eye />}
+            </button>
+          </div>
+        </div>
+      )}
+      {gem && !isSlot(value.key) && (
+        <label className="agree">
+          <input
+            type="checkbox"
+            checked={value.confirmed}
+            required
+            onChange={(e) => patch({ confirmed: e.target.checked })}
+          />
+          <span>
+            Tôi đã kiểm tra key thuộc dự án{' '}
+            <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noreferrer">
+              Free Tier
+            </a>{' '}
+            chưa bật thanh toán. Speakly không kiểm tra được gói của key.
+          </span>
+        </label>
+      )}
+      {gem && (
+        <div className="modelCheck">
+          <div className="row">
+            <button
+              className="bordered"
+              type="button"
+              disabled={checking || !value.key || !value.confirmed}
+              onClick={() => inspect()}
+            >
+              {checking ? 'Đang kiểm tra…' : 'Kiểm tra model'}
+            </button>
+            <a href="https://aistudio.google.com/docs/rate-limits" target="_blank" rel="noreferrer">
+              Xem hạn mức <ExternalLink size={14} />
+            </a>
+          </div>
+          {notice && <small role="status">{notice}</small>}
+          {!!value.available?.length && (
+            <small>
+              <button
+                type="button"
+                disabled={checking || !value.confirmed}
+                className="probe"
+                onClick={() => inspect(true)}
+              >
+                Thử model đã chọn
+              </button>{' '}
+              · Gửi một câu mẫu, dùng 1 lượt API.
+            </small>
+          )}
+          <small>
+            {calls(value.model)} yêu cầu tới model này trong phiên · Không tự chuyển sang model tính
+            phí.
+          </small>
+        </div>
+      )}
+      <p className="note">
+        <LockKeyhole size={17} />
+        {value.automatic
+          ? 'Tự nạp cấu hình cá nhân khi mở trang. Chỉ sử dụng dự án Free Tier chưa bật thanh toán.'
+          : 'Key bạn nhập chỉ ở trong bộ nhớ đến khi tải lại trang.'}{' '}
+        Khi dùng AI, dữ liệu được gửi tới nhà cung cấp. Tránh chia sẻ thông tin riêng tư. Khi hết hạn
+        mức, Speakly tuân theo thời gian chờ của nhà cung cấp.
+      </p>
+      <div className="row">
+        {(settings.key || settings.groqConfirmed || settings.pending) && (
+          <button type="button" className="danger" onClick={() => save(initial)}>
+            <Trash2 />
+            {settings.automatic ? 'Tắt AI trong phiên' : 'Xóa key'}
+          </button>
+        )}
+        <button
+          type="submit"
+          className="primary"
+          disabled={checking || (gem && value.available?.length === 0)}
+        >
+          Lưu cài đặt
+        </button>
+      </div>
+    </form>
+  )
+}
+function TopicList({ active, onSelect, all = false }) {
+  const ids = all ? topics.map((_, i) => i) : [0, 1, 2, 3, active > 4 ? active : 4]
+  return (
+    <div className="topicList">
+      {ids.map((i) => (
+        <button
+          key={i}
+          className={'topic ' + (i === active ? 'active' : '')}
+          aria-pressed={i === active}
+          onClick={() => onSelect(i)}
+        >
+          <Art id={i} />
+          <span>
+            <strong>{topics[i].name}</strong>
+            <small>
+              {topics[i].level} <b>•</b> {topics[i].lines.length} câu{i >= recordedTopics ? ' · Mới' : ''}
+            </small>
+          </span>
+          <ChevronRight />
+        </button>
+      ))}
+    </div>
+  )
+}
+function Progress({ stats, onSelect }) {
+  const total = Object.values(stats.days).reduce((sum, n) => sum + n, 0)
+  return (
+    <>
+      <div className="stats">
+        {[
+          [Flame, streak(stats.days), 'Ngày liên tiếp'],
+          [Mic, total, 'Lượt ghi âm'],
+          [CircleCheck, stats.done.length + '/' + topics.reduce((sum, t) => sum + t.lines.length, 0), 'Câu đã luyện'],
+        ].map(([Icon, value, label]) => (
+          <section key={label} className="card">
+            <Icon />
+            <div>
+              <strong>{value}</strong>
+              {label}
+            </div>
+          </section>
+        ))}
+      </div>
+      <section className="card detail">
+        <h2>Tiến độ theo chủ đề</h2>
+        <p>
+          Mỗi câu được đánh dấu khi bạn hoàn thành một bản ghi có âm thanh. Lượt ghi âm gồm cả hội thoại
+          và luyện theo phim.
+        </p>
+        {topics.map((t, i) => {
+          const n = t.lines.filter((_, j) => stats.done.includes(i + '-' + j)).length
+          return (
+            <button className="progressItem" key={i} onClick={() => onSelect(i)}>
+              <Art id={i} />
+              <div>
+                <div className="row">
+                  <strong>{t.name}</strong>
+                  <span>
+                    {n}/{t.lines.length} câu
+                  </span>
+                </div>
+                <div className="meter">
+                  <div style={{ width: (n / t.lines.length) * 100 + '%' }} />
+                </div>
+              </div>
+              <ChevronRight />
+            </button>
+          )
+        })}
+      </section>
+    </>
+  )
+}
+function Wave({ level, right }) {
+  return (
+    <div className={'wave' + (right ? ' right' : '')} aria-hidden="true">
+      {wave.map((v, i) => (
+        <i key={i} style={{ height: level == null ? v : Math.min(62, 4 + v * level * 2) }} />
+      ))}
+    </div>
+  )
+}
+const vocabulary = new Set(
+  topics.flatMap((t) => t.lines.flatMap((l) => l[0].toLowerCase().match(/[a-z']+/g))),
+)
+function wordAudio(word) {
+  const id = word.toLowerCase().replaceAll('’', "'")
+  return vocabulary.has(id) ? '/audio/words/' + id.replaceAll("'", '') + '.mp3' : null
+}
+function Training({
+  startRole,
+  id,
+  index,
+  chat,
+  settings,
+  open,
+  onRecord,
+  onNext,
+  onPrev,
+  star,
+  save,
+  listen,
+  off,
+  playing,
+  rate,
+  setRate,
+  history,
+  question,
+  onRespond,
+}) {
+  const topic = topics[id],
+    [sample, ipa, vi] = topic.lines[index]
+  const en = chat ? question.en : sample
+  const hint = chat
+    ? typeof question.hint === 'number'
+      ? topic.lines[question.hint][0]
+      : question.hint
+    : ''
+  const orderLatte = chat && id === 0 && index === 0 && !question.custom
+  const length = chat ? topic.questions.length : topic.lines.length
+  const last = index === length - 1
+  return (
+    <Practice
+      {...{
+        settings,
+        open,
+        listen,
+        off,
+        playing,
+        rate,
+        onRecord,
+        chat,
+        history,
+        topic: orderLatte ? {...topic, goal:'Order an iced latte. Accept equivalent phrasing. Iced tea is a different drink.'} : topic,
+        sample,
+        en,
+        last,
+      }}
+    >
+      {({ practice, blocked, readWord, result, text, showHint, toggle }) => {
+        function next() {
+          if (chat) onRespond(result, text.trim())
+          onNext()
+        }
+        const count = chat ? 'Lượt' : 'Câu'
+        return (
+          <div className="training card">
+            <div className="hero" style={{ '--banner': backgrounds[id % backgrounds.length] }}>
+              <HeroArt id={id} />
+              <div className="heroText">
+                <div className="tag">
+                  <span className="bars">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  {topic.level} · {levels[topic.level]}
+                </div>
+                <h2>{topic.name}</h2>
+                <div className="segment">
+                  <span>
+                    {count} {index + 1}/{length}
+                  </span>
+                  <div>
+                    {Array.from({ length }, (_, i) => (
+                      <i key={i} className={i <= index ? 'done' : ''} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="exercise">
+              {chat && (
+                <div className="role">
+                  <MessageCircle size={17} />{' '}
+                  {
+                    [
+                      'Nhân viên pha chế',
+                      'Nhân viên sân bay',
+                      'Đồng nghiệp',
+                      'Nhân viên bán hàng',
+                      'Nhân viên phục vụ',
+                      'Bạn mới',
+                      'Tài xế xe buýt',
+                      'Lễ tân khách sạn',
+                      'Lễ tân tiệm tóc',
+                      'Điều dưỡng',
+                      'Giáo viên',
+                      'Quản lý tòa nhà',
+                      'Nhân viên hỗ trợ',
+                      'Bạn đồng hành',
+                    ][id] ?? 'Người đối thoại'
+                  }
+                </div>
+              )}
+              {orderLatte && <p className="taskGoal">Mục tiêu · Gọi một ly latte đá</p>}
+              <h3 lang="en" className={en.length > 40 ? 'long' : ''} aria-label={en}>
+                {chat
+                  ? en
+                  : en.split(/([a-zA-Z']+)/).map((word, i) =>
+                      i % 2 ? (
+                        <button
+                          type="button"
+                          key={i}
+                          className={playing === 'word-' + word ? 'word sounding' : 'word'}
+                          title={'Nghe “' + word + '”'}
+                          aria-label={'Nghe từ ' + word}
+                          disabled={blocked}
+                          onClick={() => readWord(word)}
+                        >
+                          {word}
+                        </button>
+                      ) : (
+                        word
+                      ),
+                    )}
+              </h3>
+              {!chat && <div className="ipa">/{ipa}/</div>}
+              <p className="translation">{chat ? question.vi : vi}</p>
+              <div className="tools">
+                <button
+                  className="sample"
+                  disabled={blocked}
+                  onClick={() =>
+                    listen(
+                      'model',
+                      en,
+                      question?.custom
+                        ? null
+                        : topicAudio(id + '-' + (chat ? 'q' : '') + index),
+                      rate,
+                    )
+                  }
+                >
+                  {playing === 'model' ? <Pause size={19} /> : <Volume2 size={20} />}{' '}
+                  {playing === 'model' ? 'Dừng phát' : 'Nghe mẫu'}
+                </button>
+                <label className="rate">
+                  {rate}x<ChevronDown size={15} />
+                  <select
+                    aria-label="Tốc độ nghe"
+                    disabled={blocked}
+                    value={rate}
+                    onChange={(e) => {
+                      off()
+                      setRate(+e.target.value)
+                    }}
+                  >
+                    {[0.5, 0.75, 1, 1.25].map((v) => (
+                      <option key={v} value={v}>
+                        {v}x
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <CardButton key={en} front={en} back={chat ? question.vi : vi} source={topic.name} />
+              {chat && (
+                <div className="prompt">
+                  <button onClick={() => toggle(!showHint)}>
+                    <Lightbulb />
+                    {showHint ? 'Ẩn gợi ý' : 'Gợi ý trả lời'}
+                  </button>
+                  {showHint && <p>{hint || topic.lines[topic.questions[index].hint][0]}</p>}
+                </div>
+              )}
+              {practice}
+              {chat && (
+                <button className="tryRole" disabled={blocked} onClick={startRole}>
+                  <MessagesSquare size={17} />
+                  Nhập vai theo mục tiêu
+                  <ChevronRight size={16} />
+                </button>
+              )}
+            </div>
+            <div className="foot row">
+              <button disabled={blocked || !index} onClick={onPrev}>
+                <ArrowLeft />
+                {count} trước
+              </button>
+              {chat ? (
+                <button
+                  aria-label="Luyện lại từ đầu"
+                  className="save"
+                  disabled={blocked}
+                  onClick={() => open('restart')}
+                >
+                  <RotateCcw /> <span>Làm lại</span>
+                </button>
+              ) : (
+                <button className={'save ' + (star ? 'marked' : '')} onClick={save} aria-pressed={star}>
+                  <Bookmark fill={star ? 'currentColor' : 'none'} />
+                  {star ? 'Đã lưu' : 'Lưu câu'}
+                </button>
+              )}
+              <button disabled={blocked} className="primary" onClick={next}>
+                {last ? 'Kết thúc' : count + ' tiếp'}
+                <ArrowRight />
+              </button>
+            </div>
+          </div>
+        )
+      }}
+    </Practice>
+  )
+}
+function Practice({
+  settings,
+  open,
+  listen,
+  off,
+  playing,
+  rate,
+  onRecord,
+  chat = false,
+  history,
+  topic = { level: 'A2' },
+  sample,
+  en,
+  last,
+  reference,
+  interview,
+  reading,
+  voice,
+  children,
+}) {
+  const [replacing, replace] = useState(false)
+  function acceptRecording(blob) {
+    const url = URL.createObjectURL(blob)
+    setClip({blob,url})
+    replace(false)
+    showMicIssue('')
+    heard(null)
+    setText('')
+    edit(false)
+    feedback(null)
+    setCompare(false)
+    setError('')
+    if (!clip) onRecord()
+  }
+  const [compare, setCompare] = useState(false)
+  const [micIssue, showMicIssue] = useState('')
+  const limit = interview || reading ? 90 : 45
+  async function importRecording(file) {
+    if (blocked) return
+    off()
+    showMicIssue('')
+    setStage('decoding')
+    setError('')
+    const control = new AbortController()
+    recorder.current = { control }
+    try {
+      const blob = await fileRecording(file, limit)
+      if (control.signal.aborted) return
+      showMicIssue('')
+      acceptRecording(blob)
+    } catch (e) {
+      if (!control.signal.aborted) setError(e.message)
+    } finally {
+      if (!control.signal.aborted) setStage('idle')
+    }
+  }
+  const [stage, setStage] = useState('idle')
+  const [level, setLevel] = useState(0)
+  const [time, setTime] = useState(0)
+  const [clip, setClip] = useState(null)
+  const [recognition, heard] = useState(null)
+  const spoken = recognition?.text || ''
+  const [live, stream] = useState(false)
+  const [partial, preview] = useState('')
+  const ready = settings.provider === 'gemini' && settings.key && settings.confirmed
+  const [listening, recognize] = useState(false)
+  const [error, setError] = useState('')
+  const [text, setText] = useState('')
+  const [writing, edit] = useState(false)
+  const [result, feedback] = useState(null)
+  const [showHint, toggle] = useState(false)
+  const [busy, wait] = useState(false)
+  const recorder = useRef(),
+    request = useRef(),
+    panel = useRef()
+  const recording = stage === 'recording',
+    blocked = stage !== 'idle' || busy
+  const gem = settings.provider === 'gemini'
+  const typed = writing || (!gem && !!clip)
+  const hasInput = clip || typed
+  useEffect(
+    () => () => {
+      recorder.current?.control.abort()
+      request.current?.abort()
+      off()
+    },
+    [],
+  )
+  useEffect(
+    () => () => {
+      if (clip) URL.revokeObjectURL(clip.url)
+    },
+    [clip],
+  )
+  useEffect(() => {
+    if (!recording) return
+    const timer = setInterval(() => setTime((t) => t + 1), 1000)
+    return () => clearInterval(timer)
+  }, [recording])
+  useEffect(() => {
+    if (hasInput || result || error || micIssue)
+      panel.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [!!hasInput, !!result, error, micIssue])
+  useEffect(() => {
+    if (stage !== 'recording' && stage !== 'waiting') return
+    function interrupt() {
+      if (!document.hidden) return
+      recorder.current?.control.abort()
+      setStage('idle')
+      preview('')
+      setError('Đã dừng micrô khi trang bị ẩn. Hãy thử thu lại.')
+    }
+    document.addEventListener('visibilitychange', interrupt)
+    return () => document.removeEventListener('visibilitychange', interrupt)
+  }, [stage])
+  async function start() {
+    if (blocked) return
+    off()
+    setError('')
+    setTime(0)
+    showMicIssue('')
+    setStage('waiting')
+    preview('')
+    let session
+    const control = new AbortController()
+    recorder.current = { control }
+    try {
+      const stop = await record(
+        control.signal,
+        setLevel,
+        (blob) => {
+          if (control.signal.aborted) return
+          setStage('idle')
+          if (!blob) {
+            control.abort()
+            preview('')
+            setError('Chưa nghe rõ giọng bạn. Hãy nói gần micrô hơn và thử lại.')
+            return
+          }
+          acceptRecording(blob)
+          if (session) {
+            wait(true)
+            recognize(true)
+            session.end().then((res) => {
+              if (control.signal.aborted) return
+              if (res.error || !res.text)
+                setError(res.error || 'Live chưa nhận được lời. Hãy chép lại bằng Transcribe 1.')
+              else heard(res)
+              preview('')
+              wait(false)
+              recognize(false)
+            })
+          }
+        },
+        interview || reading ? 90 : 45,
+        live && ready
+          ? (samples, sampleRate) => {
+              if (!session) {
+                session = liveSession(settings, control.signal, preview)
+                session.result.then((res) => {
+                  if (res.error && !control.signal.aborted) setError(res.error)
+                })
+              }
+              session.push(samples, sampleRate)
+            }
+          : undefined,
+      )
+      if (!control.signal.aborted && stop) {
+        recorder.current.stop = stop
+        setStage('recording')
+      }
+    } catch (err) {
+      if (!control.signal.aborted) {
+        setStage('idle')
+        showMicIssue(err.message)
+      }
+    }
+  }
+  function reset() {
+    off()
+    if (clip) {
+      replace(true)
+      setError('')
+      return
+    }
+    setClip(null)
+    heard(null)
+    preview('')
+    setCompare(false)
+    setText('')
+    edit(false)
+    feedback(null)
+    setError('')
+  }
+  async function submit() {
+    if (!settings.key) {
+      open('ai')
+      return
+    }
+    off()
+    setError('')
+    wait(true)
+    request.current = new AbortController()
+    try {
+      const transcript = gem && clip ? spoken || (await recognizeClip(request.current)) : ''
+      const response = await analyze({
+        transcript,
+        settings,
+        interview,
+        blob: clip && gem ? await speechUpload(clip.blob) : clip?.blob,
+        reference: compare ? reference : null,
+        text: text.trim(),
+        topic,
+        target: sample,
+        question: chat ? en : null,
+        history,
+        signal: request.current,
+      })
+      feedback(response)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      wait(false)
+    }
+  }
+  async function recognizeClip(ctrl, whisper = false) {
+    recognize(true)
+    const timer = setTimeout(() => ctrl.abort(), 50000)
+    try {
+      const audio = await speechUpload(clip.blob)
+      const res = await (whisper ? transcribeWhisper : transcribe)(settings, audio, ctrl.signal)
+      ctrl.signal.throwIfAborted()
+      heard(res)
+      return res.text
+    } catch (e) {
+      throw Error(
+        e.name === 'AbortError'
+          ? 'Đã hết thời gian chờ chép lời.'
+          : e instanceof TypeError
+            ? 'Không kết nối được dịch vụ chép lời.'
+            : e.message,
+      )
+    } finally {
+      clearTimeout(timer)
+      recognize(false)
+    }
+  }
+  async function checkWords(whisper = false) {
+    off()
+    wait(true)
+    setError('')
+    const ctrl = new AbortController()
+    request.current = ctrl
+    try {
+      await recognizeClip(ctrl, whisper)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      wait(false)
+    }
+  }
+  function readWord(word) {
+    listen('word-' + word, word, wordAudio(word), Math.min(1, rate))
+  }
+
+  const practice = (
+    <div ref={panel} className="practice">
+      {(!hasInput || replacing) && (
+        <div className={'recorder ' + (recording ? 'live' : '')}>
+          {replacing && <div className="keepTake">Bản cũ được giữ đến khi có bản thu mới.
+          {stage !== 'decoding' && <button className="keyLink" onClick={()=>{
+            recorder.current?.control.abort()
+            setStage('idle')
+            replace(false)
+            showMicIssue('')
+            setError('')
+            preview('')
+          }}>Giữ bản cũ</button>}</div>}
+          <div className="sound">
+            <Wave level={recording ? level : null} />
+            <button
+              className="mic"
+              disabled={stage === 'decoding' || busy}
+              aria-label={stage === 'waiting' ? 'Hủy yêu cầu micrô' : recording ? 'Dừng ghi âm' : 'Ghi âm'}
+              onClick={
+                stage === 'waiting'
+                  ? () => {
+                      recorder.current.control.abort()
+                      setStage('idle')
+                    }
+                  : recording
+                    ? recorder.current.stop
+                    : start
+              }
+            >
+              {stage === 'waiting' ? (
+                <LoaderCircle className="spin" />
+              ) : recording ? (
+                <Square fill="currentColor" size={23} />
+              ) : (
+                <Mic size={34} strokeWidth={2.3} />
+              )}
+            </button>
+            <Wave right level={recording ? level : null} />
+          </div>
+          <div aria-live="polite">
+            {stage === 'waiting'
+              ? 'Đang mở micrô · Nhấn để hủy'
+              : recording
+                ? Math.floor(time / 60) +
+                  ':' +
+                  String(time % 60).padStart(2, '0') +
+                  (interview || reading ? ' / 1:30' : ' / 0:45') +
+                  ' · Nhấn để dừng'
+                : 'Nhấn để ghi âm'}
+          </div>
+          {ready && stage === 'idle' && (
+            <div className="liveChoice">
+              <button className="keyLink" aria-pressed={live} onClick={() => stream(!live)}>
+                <i />
+                Chép trực tiếp · Google
+              </button>
+              {live && <small>Khi ghi, micrô gửi âm thanh trực tiếp tới Google.</small>}
+            </div>
+          )}
+          {recording && live && ready && (
+            <p className="liveText" lang="en">
+              {partial || 'Đang nghe…'}
+            </p>
+          )}
+          {micIssue && stage === 'idle' && <MicHelp message={micIssue} onRetry={start} />}
+          {(stage === 'idle' || stage === 'decoding') && (
+            <FileRecording limit={limit} onPick={importRecording} busy={stage === 'decoding'} />
+          )}
+          {chat && !blocked && !clip && (
+            <button
+              className="write"
+              onClick={() => {
+                edit(true)
+                showMicIssue('')
+                setError('')
+              }}
+            >
+              <PencilLine />
+              Nhập câu trả lời
+            </button>
+          )}
+        </div>
+      )}
+      {hasInput && (
+        <div className="review" inert={stage !== 'idle'}>
+          <div className="actions">
+            {clip && (
+              <button className="bordered" disabled={busy} onClick={() => listen('me', '', clip.url)}>
+                {playing === 'me' ? <Pause /> : <Play />}Nghe lại
+              </button>
+            )}
+            {!replacing && <button className="bordered" disabled={busy} onClick={reset}>
+              <RotateCcw />
+              {clip ? (chat ? 'Thử lại lượt này' : 'Ghi lại') : 'Nói bằng micrô'}
+            </button>}
+          </div>
+          {clip && (
+            <a className="keyLink downloadAudio" href={clip.url} download="Speakly.wav">
+              Tải bản ghi WAV
+            </a>
+          )}
+          {clip && ready && (!spoken || recognition.source !== 'Gemini Transcribe 1') && (
+            <>
+              <button className="sttBtn" disabled={busy} onClick={() => checkWords()}>
+                {listening
+                  ? 'Đang chép…'
+                  : spoken
+                    ? recognition.source === 'Gemini Transcribe Live 1'
+                      ? 'Chép lại với mốc từng từ'
+                      : 'Chép lại bằng Gemini'
+                    : chat
+                      ? 'Chép lời với Gemini'
+                      : 'Kiểm tra từ đã đọc'}
+              </button>
+              <small>Google chỉ nhận bản ghi, không xem trước câu mẫu.</small>
+            </>
+          )}
+          {clip && ready && !spoken && error && settings.groqConfirmed && (
+            <section className="backupSpeech">
+              <button className="sttBtn" disabled={busy} onClick={() => checkWords(true)}>
+                Chép bằng Groq
+              </button>
+              <small>
+                Chỉ khi bấm nút này, bản ghi mới được gửi tới Groq để chép lời. Gemini vẫn là lựa chọn
+                mặc định.
+              </small>
+            </section>
+          )}
+          {clip && recognition && (
+            <Recognition
+              target={chat ? null : sample}
+              recording={recognition}
+              {...{ clip, listen, readWord }}
+              disabled={busy}
+            />
+          )}
+          {typed && !result && (
+            <label className="answer">
+              {clip ? 'Nhập lời vừa nói để OpenRouter sửa cách dùng từ' : 'Câu trả lời của bạn'}
+              <textarea
+                lang="en"
+                maxLength={interview ? 2400 : 800}
+                value={text}
+                placeholder="Type your answer here…"
+                disabled={busy}
+                onChange={(e) => setText(e.target.value)}
+              />
+            </label>
+          )}
+          {gem && clip && reference && !result && settings.key && (
+            <label className="compare">
+              <input
+                type="checkbox"
+                disabled={busy}
+                checked={compare}
+                onChange={(e) => setCompare(e.target.checked)}
+              />{' '}
+              Gửi kèm đoạn thoại gốc để Gemini so sánh phát âm và ngữ điệu
+            </label>
+          )}
+          {!result ? (
+            <>
+              <button
+                className="primary"
+                disabled={busy || !!(settings.key && typed && !text.trim())}
+                onClick={submit}
+              >
+                {busy ? <LoaderCircle className="spin" /> : <Sparkles />}
+                {busy && !listening
+                  ? 'Đang phân tích…'
+                  : settings.key
+                    ? 'Nhận xét với ' + (gem ? 'Gemini' : 'OpenRouter')
+                    : 'Cài đặt AI để nhận xét'}
+              </button>
+              <small>
+                {gem && clip && settings.key && !spoken
+                  ? 'Gemini chép lời rồi nghe bản ghi để nhận xét (2 yêu cầu).' +
+                    (compare ? ' Gửi cả mẫu phim khi nhận xét.' : '')
+                  : !settings.key
+                    ? 'Bạn có thể tự so sánh với mẫu hoặc nhập API key miễn phí.'
+                    : typed
+                      ? 'Chỉ văn bản được gửi khi bạn yêu cầu nhận xét.'
+                      : reference
+                        ? 'Khi nhận xét, Gemini nhận bản ghi, phần phụ đề đã chọn' +
+                          (compare ? ' và đoạn âm thanh gốc.' : '.')
+                        : 'Bản ghi sẽ được gửi tới Gemini khi bạn yêu cầu nhận xét.'}
+              </small>
+            </>
+          ) : (
+            <div className="result" aria-live="polite">
+              <h4>
+                <Sparkles />
+                Nhận xét của AI
+              </h4>
+              {!recognition && (
+                <>
+                  <strong>Bạn nói</strong>
+                  <p lang="en">{result.transcript}</p>
+                </>
+              )}
+              {result.meaning && <><strong>Mục tiêu giao tiếp</strong><p>{result.meaning}</p></>}
+              {result.pronunciation && (
+                <>
+                  <strong>Phát âm</strong>
+                  <p>{result.pronunciation}</p>
+                </>
+              )}
+              {result.focus && (
+                <button className="focusWord" onClick={() => readWord(result.focus)}>
+                  <Volume2 />
+                  Luyện từ “{result.focus}”
+                </button>
+              )}
+              {result.content && (
+                <>
+                  <strong>Nội dung phỏng vấn</strong>
+                  <p>{result.content}</p>
+                </>
+              )}
+              <strong>Cách dùng từ</strong>
+              <p>{result.usage}</p>
+              {result.suggestion && (
+                <>
+                  <strong>Gợi ý diễn đạt</strong>
+                  <p lang="en">
+                    {result.suggestion}{' '}
+                    <button
+                      aria-label="Nghe gợi ý"
+                      onClick={() =>
+                        listen('suggestion', result.suggestion, null, rate, false, { voice })
+                      }
+                    >
+                      <Volume2 />
+                    </button>
+                  </p>
+                </>
+              )}
+              {chat && last && result.reply && <p>{result.reply}</p>}
+            </div>
+          )}
+        </div>
+      )}
+      {error && (
+        <div className="error" role="alert">
+          <Info />
+          {error}
+        </div>
+      )}
+    </div>
+  )
+  return children({
+    practice,
+    blocked,
+    readWord,
+    result,
+    text,
+    showHint,
+    toggle,
+    clip,
+    spoken,
+    hasClip: !!clip,
+    writing,
+  })
+}
+function App() {
+  const [roleplay, role] = useState(false)
+  const [screen, navigate] = useState(() =>
+    ['#tai-lieu', '#kho-bai-noi', '#nam-phut'].includes(location.hash)
+      ? 8
+      : Math.max(0, routes.indexOf(location.hash)),
+  )
+  const [revision, refresh] = useState(0)
+  const [libNotice, say] = useState('')
+  useEffect(() => {
+    if (libNotice) {
+      const timer = setTimeout(() => say(''), 4500)
+      return () => clearTimeout(timer)
+    }
+  }, [libNotice])
+  const [id, setId] = useState(0)
+  const [index, move] = useState(0)
+  const [dialog, modal] = useState('')
+  const [settings, setSettings] = useState(initial)
+  function config(value) {
+    if (settings.key !== value.key || settings.groq !== value.groq || settings.spares !== value.spares)
+      clearPools()
+    clearVoice()
+    setSettings(value)
+  }
+  useEffect(() => {
+    const controller = new AbortController()
+    defaults(controller.signal)
+      .then((pool) => {
+        if (!pool || (!pool.gemini.length && !pool.groq.length)) return
+        setSettings((old) =>
+          old === initial
+            ? {
+                ...initial,
+                key: pool.gemini[0] || '',
+                confirmed: !!pool.gemini.length,
+                spares: pool.gemini.slice(1),
+                groq: pool.groq,
+                groqConfirmed: !!pool.groq.length,
+                orpheus: pool.orpheus,
+                voice: pool.gemini.length ? 'gemini' : 'groq',
+                automatic: true,
+              }
+            : old,
+        )
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
+  const [localMovie, setMovie] = useState(null)
+  const [position, setPosition] = useState({ movie: 0, index: 0, offset: 0 })
+  useEffect(() => () => localMovie?.media?.close?.(), [localMovie])
+  const [results, saveResults] = useLocal('speakly-dictation', [])
+  const [saved, store] = useLocal('speakly-stars', [])
+  const [stats, update] = useLocal('speakly-stats', { days: {}, done: [] })
+  const [rate, setRate] = useLocal('speakly-rate', 1)
+  const [playing, play] = useState('')
+  const [error, warn] = useState('')
+  const [turns, change] = useState([])
+  const [session, restart] = useState(0)
+  const current = useRef()
+  const chat = screen === 1,
+    topic = topics[id],
+    key = id + '-' + index
+  const question = chat ? turns[index - 1]?.next || topic.questions[index] : null
+  const playback = useRef(null)
+  function off() {
+    playback.current?.abort()
+    playback.current = null
+    const a = current.current
+    current.current = null
+    a?.pause?.()
+    window.speechSynthesis?.cancel()
+    play('')
+  }
+  async function listen(token, text, url, speed = 1, loop = false, options = {}) {
+    off()
+    warn('')
+    if (playing === token || playing === 'loading:' + token) return
+    const ctrl = new AbortController()
+    playback.current = ctrl
+    const signal = ctrl.signal
+    const active = () => !signal.aborted
+    const urls = []
+    signal.addEventListener('abort', () => urls.forEach((u) => URL.revokeObjectURL(u)), { once: true })
+    function finish() {
+      if (!active()) return
+      ctrl.abort()
+      play('')
+      current.current = null
+    }
+    function fail() {
+      if (!active()) return
+      finish()
+      warn('Không phát được âm thanh. Hãy thử giọng khác hoặc nhấn phát lại.')
+    }
+    const clips = []
+    function next() {
+      if (!active()) return
+      const src = clips.shift()
+      if (!src) {
+        finish()
+        return
+      }
+      const audio = new Audio(window.speaklyAudio?.[src] ?? src)
+      current.current = audio
+      audio.loop = loop
+      audio.playbackRate = src === options.after ? 1 : speed
+      if (options.to) {
+        audio.currentTime = options.from
+        let cutoff
+        audio.onplaying = () => {
+          cutoff = setTimeout(
+            () => {
+              if (active()) {
+                audio.pause()
+                finish()
+              }
+            },
+            (1000 * (options.to - options.from)) / speed,
+          )
+        }
+        signal.addEventListener('abort', () => clearTimeout(cutoff), { once: true })
+      }
+      audio.onended = next
+      audio.onerror = fail
+      audio.play().catch(fail)
+    }
+    function fallback() {
+      if (!active()) return
+      play(token)
+      if (url) clips.push(url)
+      if (options.after) clips.push(options.after)
+      if (url) return next()
+      if (!text || !window.speechSynthesis) return fail()
+      const utterance = new SpeechSynthesisUtterance(text)
+      utterance.lang = 'en-US'
+      utterance.rate = speed
+      current.current = utterance
+      utterance.onend = next
+      utterance.onerror = fail
+      window.speechSynthesis.speak(utterance)
+    }
+    const voice = options.voice || 'device'
+    if (voice === 'device') return fallback()
+    play('loading:' + token)
+    const timeout = new AbortController()
+    const timer = setTimeout(() => timeout.abort(), 60000)
+    signal.addEventListener('abort', () => timeout.abort(), { once: true })
+    try {
+      const blobs = await speech({ ...settings, voice }, text, timeout.signal)
+      if (!active()) return
+      for (const blob of blobs) urls.push(URL.createObjectURL(blob))
+      clips.push(...urls)
+      if (options.after) clips.push(options.after)
+      play(token)
+      next()
+    } catch (e) {
+      if (!active()) return
+      warn(
+        (e.name === 'AbortError'
+          ? 'Tạo giọng quá thời gian.'
+          : e instanceof TypeError
+            ? 'Không kết nối được dịch vụ giọng đọc.'
+            : e.message) + ' Đang dùng bản thu hoặc giọng thiết bị.',
+      )
+      fallback()
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+  function open(name) {
+    off()
+    warn('')
+    modal(name)
+  }
+  const close = () => modal('')
+  function launchTitle(movie, number, index) {
+    if (movie) setMovie(movie)
+    setPosition({ movie: number, index, offset: 0 })
+    go(3)
+  }
+  function importSource(movie, persist) {
+    const { file, ...active } = movie
+    if (persist) active.id = newTitleId()
+    setMovie(active)
+    setPosition({ movie: -1, index: 0, offset: 0 })
+    close()
+    if (screen === 6) go(3)
+    if (persist) {
+      say('Đang lưu thư viện trên thiết bị…')
+      addTitle({ ...movie, id: active.id })
+        .then(() => {
+          refresh((r) => r + 1)
+          say('Đã lưu vào thư viện.')
+        })
+        .catch(() =>
+          say(
+            'Chưa lưu được vào thư viện. Kiểm tra dung lượng trình duyệt. Bài vẫn dùng được trong phiên này.',
+          ),
+        )
+    }
+  }
+  function go(page, topicId = id, sentence = 0, hash = routes[page]) {
+    off()
+    close()
+    warn('')
+    try {
+      window.history.replaceState(null, '', location.pathname + location.search + hash)
+    } catch {}
+    role(false)
+    navigate(page)
+    setId(topicId)
+    move(sentence)
+    change([])
+    restart((n) => n + 1)
+    window.scrollTo(0, 0)
+  }
+  function select(i) {
+    if (i === id && screen !== 2) {
+      close()
+      return
+    }
+    const todo = topics[i].lines.findIndex((_, j) => !stats.done.includes(i + '-' + j))
+    go(chat ? 1 : 0, i, chat ? 0 : Math.max(0, todo))
+  }
+  function flip(k) {
+    store((prev) => (prev.includes(k) ? prev.filter((v) => v !== k) : [k, ...prev]))
+  }
+  function recorded() {
+    update((prev) => ({
+      days: { ...prev.days, [day()]: (prev.days[day()] || 0) + 1 },
+      done: screen !== 0 || prev.done.includes(key) ? prev.done : [...prev.done, key],
+    }))
+  }
+  function respond(result, text) {
+    const next = result?.reply
+      ? { en: result.reply, vi: result.translation, hint: result.hint, custom: true }
+      : null
+    change((prev) => [
+      ...prev.slice(0, index),
+      { question: question.en, answer: result?.transcript || text, next },
+    ])
+  }
+  function step(delta) {
+    if (index + delta === (chat ? topic.questions : topic.lines).length) {
+      open('finish')
+      return
+    }
+    move(index + delta)
+    window.scrollTo(0, 0)
+  }
+  const heading = [
+    'Luyện phát âm',
+    'Luyện hội thoại',
+    'Tiến độ của bạn',
+    'Luyện theo phim',
+    'Nghe chép chính tả',
+    'Luyện phỏng vấn',
+    'Thư viện',
+    'Ôn tập',
+    'Luyện đọc tiếng Anh',
+    'Flashcard',
+  ][screen]
+  const tip = topic.lines[index][3]
+  const count = topic.lines.filter((_, j) => stats.done.includes(id + '-' + j)).length
+  return (
+    <>
+      <header>
+        <div className="wrap navbar">
+          <button className="brand" aria-label="Speakly" onClick={() => go(0, 0)}>
+            <img width="40" src="/logo.svg" alt="" />
+            Speakly
+          </button>
+          <nav aria-label="Điều hướng">
+            {groups.map(([name, pages])=>{
+              const current = pages.includes(screen)
+              return <div key={name} className={'navGroup'+(current?' activeGroup':'')}>
+                <button className="groupTitle" aria-current={current?'true':undefined} onClick={()=>{if(screen!==pages[0])go(pages[0])}}>{name}</button>
+                {pages.length>1 && <div className="navSubset">{pages.map(i=>{
+                  const [label,Icon]=nav[i]
+                  return <button key={label} className={'navPage '+(screen===i?'current':'')} aria-current={screen===i?'page':undefined} onClick={()=>{if(i!==screen)go(i)}}><Icon/>{i===7?'Ôn câu đã lưu':label}</button>
+                })}</div>}
+              </div>
+            })}
+          </nav>
+          <div className="user">
+            <button
+              className="streak"
+              onClick={() => go(2)}
+              aria-label={'Chuỗi ' + streak(stats.days) + ' ngày'}
+            >
+              <svg viewBox="0 0 24 28" width="23" height="26" aria-hidden="true">
+                <path
+                  fill="#ff872f"
+                  d="M10 1c5 9-6 9-4 15-2-1-2-3-2-5-7 10 1 16 8 16 10 0 14-11 7-19 0 2-1 4-2 5C19 8 15 3 10 1Z"
+                />
+                <path fill="#ffda64" d="M12 12c0 6-6 7-5 11 2 5 10 4 10-2 0-4-3-6-5-9Z" />
+              </svg>
+              {streak(stats.days)} ngày
+            </button>
+            <button
+              title={settings.automatic ? 'Đã nạp .env cá nhân' : undefined}
+              className="bordered ai"
+              onClick={() => open('ai')}
+            >
+              <Settings size={18} />
+              Cài đặt AI{(settings.key || settings.pending || settings.groqConfirmed) && <i />}
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="wrap">
+        <div className={'pageTitle row ' + ([3, 4, 6].includes(screen) ? 'withSources' : '')}>
+          <h1>{screen===8 ? 'Luyện đọc và nói' : heading}</h1>
+          {[3, 4, 6].includes(screen) && (
+            <div className="addSource">
+              <button className="bordered" onClick={() => open('youtube')}>
+                <svg width="20" height="15" viewBox="0 0 20 15" aria-hidden="true">
+                  <rect x="0" y="0" width="20" height="15" rx="4" fill="#ed3542" />
+                  <path d="M8 4l6 3.5L8 11Z" fill="white" />
+                </svg>
+                YouTube
+              </button>
+              <button className="bordered importFilm" onClick={() => open('import')}>
+                <Clapperboard />
+                Thêm phim
+              </button>
+            </div>
+          )}
+          {screen === 0 && (
+            <button className="bordered saved" onClick={() => open('saved')}>
+              <Bookmark />
+              Câu đã lưu{saved.length > 0 && <b>{saved.length}</b>}
+            </button>
+          )}
+          {chat && !roleplay && (
+            <button className="bordered" onClick={() => open('history')}>
+              <MessagesSquare />
+              Lịch sử
+            </button>
+          )}
+        </div>
+        {playing.startsWith('loading:') && (
+          <button className="loadingVoice" onClick={off}>
+            <LoaderCircle className="spin" />
+            Đang tạo giọng đọc · Hủy
+          </button>
+        )}
+        {settings.pending && (
+          <button className="pendingKeys" onClick={() => open('voice')}>
+            Đã nạp .env trên máy · Xác nhận để dùng AI
+          </button>
+        )}
+        {[0,7].includes(screen) && <div className="quickStart">
+          <button className="dailyStart" onClick={()=>go(8,id,0,'#nam-phut')}>
+            <span className="dailyIcon"><Play size={20} fill="currentColor"/></span>
+            <span>Luyện tiếp 5 phút<small>{hasDueRoutine()?'Đến lượt ôn · Nhắc lại bài đã học':'Nghe mẫu · Sửa một điểm · Tự trả lời'}</small></span>
+            <ArrowRight size={20}/>
+          </button>
+          {screen === 7 ? (
+            <button className="shelfEntry" onClick={()=>go(9)}><CopyPlus size={22}/><span>Ôn flashcard<small>{flashcardSummary()}</small></span></button>
+          ) : (
+            <button className="shelfEntry" onClick={()=>go(8,id,0,'#kho-bai-noi')}><BookOpen size={22}/><span>Kho bài nói<small>Giao tiếp · IELTS · Nghe chép</small></span></button>
+          )}
+        </div>}
+        {screen === 9 ? (
+          <Flashcards {...{ listen, off, playing, rate }} />
+        ) : chat && roleplay ? (
+          <Roleplay
+            {...{ Practice, settings, open, listen, off, playing, rate, setRate }}
+            onRecord={recorded}
+            onExit={() => role(false)}
+          />
+        ) : screen === 8 ? (
+          <Study key={session}
+            {...{ Practice, settings, open, listen, off, playing, rate, setRate }}
+            onRecord={recorded}
+          />
+        ) : screen === 7 ? (
+          <Review
+            {...{ saved, listen, off, playing, rate }}
+            onRemove={(id) => store((prev) => prev.filter((s) => s !== id))}
+            onOpen={(k) => {
+              const [t, n] = k.split('-').map(Number)
+              go(0, t, n)
+            }}
+          />
+        ) : screen === 6 ? (
+          <Library
+            {...{ revision, open }}
+            onDelete={(id) => {
+              if (localMovie?.id === id) {
+                setMovie(null)
+                setPosition({ movie: 0, index: 0, offset: 0 })
+              }
+            }}
+            onSentence={(t, n) => go(0, t, n)}
+            onLaunch={launchTitle}
+          />
+        ) : screen === 5 ? (
+          <Interview
+            {...{ Practice, settings, open, listen, off, playing, rate, setRate }}
+            onRecord={recorded}
+          />
+        ) : screen === 4 ? (
+          <Dictation
+            key={localMovie?.id ?? 'builtin'}
+            {...{ localMovie, rate, setRate, results, saveResults }}
+            onSpeak={(movie, index) => {
+              setPosition({
+                movie,
+                index,
+                offset: movie === -1 && position.movie === -1 ? position.offset : 0,
+              })
+              go(3)
+            }}
+            offset={position.movie === -1 ? position.offset : 0}
+            paused={!!dialog}
+          />
+        ) : screen === 3 ? (
+          <Cinema
+            paused={!!dialog}
+            {...{
+              localMovie,
+              position,
+              setPosition,
+              settings,
+              open,
+              listen,
+              off,
+              playing,
+              rate,
+              setRate,
+              Practice,
+            }}
+            onRecord={recorded}
+          />
+        ) : screen === 2 ? (
+          <Progress stats={stats} onSelect={select} />
+        ) : (
+          <>
+            <button className="mobileTopics bordered" onClick={() => open('topics')}>
+              <List />
+              Chọn chủ đề
+              <ChevronDown />
+            </button>
+            <div className="grid">
+              <Training
+                startRole={() => {
+                  off()
+                  role(true)
+                  window.scrollTo(0, 0)
+                }}
+                key={screen + '-' + key + '-' + session}
+                {...{ id, index, chat, settings, open, rate, setRate, listen, off, playing, question }}
+                onRecord={recorded}
+                onNext={() => step(1)}
+                onPrev={() => step(-1)}
+                star={saved.includes(key)}
+                save={() => flip(key)}
+                history={turns.slice(0, index).map(({ question, answer }) => ({ question, answer }))}
+                onRespond={respond}
+              />
+              <aside>
+                <section className="card choices">
+                  <div className="row">
+                    <h2>Chủ đề luyện tập</h2>
+                    <button onClick={() => open('topics')}>
+                      Tất cả
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                  <TopicList active={id} onSelect={select} />
+                  {topics.length > recordedTopics && (
+                    <button className="bordered" onClick={() => open('topics')}>
+                      Xem {topics.length - recordedTopics} chủ đề mới
+                    </button>
+                  )}
+                </section>
+                <section className="tip">
+                  <h2>
+                    <Lightbulb />
+                    {chat ? 'Mẹo hội thoại' : 'Mẹo phát âm'}
+                  </h2>
+                  <p>
+                    {(chat
+                      ? 'Thử trả lời bằng một câu đầy đủ. Dùng “Gợi ý trả lời” nếu bạn chưa biết bắt đầu từ đâu.'
+                      : tip
+                    )
+                      .split(/(“[^”]+”)/g)
+                      .map((s, i) => (i % 2 ? <strong key={i}>{s}</strong> : s))}
+                  </p>
+                </section>
+              </aside>
+            </div>
+          </>
+        )}
+      </main>
+      <Guide {...{ screen, settings, dialog, open }} />
+      {error && (
+        <button className="toast" onClick={() => warn('')}>
+          {error}
+          <X />
+        </button>
+      )}
+      {libNotice && (
+        <button className="toast" role="status" onClick={() => say('')}>
+          {libNotice}
+          <X />
+        </button>
+      )}
+      {dialog === 'batch' && (
+        <Dialog title="Nhập hàng loạt" close={close}>
+          <BatchImport close={close} onAdded={() => refresh((r) => r + 1)} />
+        </Dialog>
+      )}
+      {dialog === 'import' && (
+        <Dialog title="Thêm phim của bạn" close={close}>
+          <FilmImport onImport={importSource} />
+        </Dialog>
+      )}
+      {dialog === 'youtube' && (
+        <Dialog title="Thêm video YouTube" close={close}>
+          <YouTubeImport {...{ settings, config, AISettings }} onImport={importSource} />
+        </Dialog>
+      )}
+      {(dialog === 'ai' || dialog === 'voice') && (
+        <Dialog title="Cài đặt AI" close={close}>
+          <AISettings
+            voiceOnly={dialog === 'voice'}
+            settings={settings}
+            save={(s) => {
+              config(s)
+              close()
+            }}
+          />
+        </Dialog>
+      )}
+      {dialog === 'topics' && (
+        <Dialog title="Tất cả chủ đề" close={close}>
+          <TopicList all active={id} onSelect={select} />
+        </Dialog>
+      )}
+      {dialog === 'saved' && (
+        <Dialog title="Câu đã lưu" close={close}>
+          {saved.length ? (
+            saved.map((k) => {
+              const [i, j] = k.split('-').map(Number)
+              return (
+                <div className="book" key={k}>
+                  <button onClick={() => go(0, i, j)}>
+                    {topics[i].lines[j][0]}
+                    <small>
+                      {topics[i].name} · Câu {j + 1}
+                    </small>
+                  </button>
+                  <button className="icon" aria-label="Bỏ lưu" onClick={() => flip(k)}>
+                    <Bookmark fill="currentColor" />
+                  </button>
+                </div>
+              )
+            })
+          ) : (
+            <div className="empty">
+              <Bookmark />
+              Chưa có câu nào được lưu.<p>Nhấn “Lưu câu” để ôn lại những câu bạn thích.</p>
+            </div>
+          )}
+        </Dialog>
+      )}
+      {dialog === 'history' && (
+        <Dialog title="Hội thoại hiện tại" close={close}>
+          {turns.length ? (
+            turns.map((t, i) => (
+              <div className="book" key={i}>
+                <div>
+                  {t.question}
+                  <small>{t.answer || 'Chưa có bản chép lời'}</small>
+                </div>
+              </div>
+            ))
+          ) : (
+            <p>Chưa có lượt nào hoàn tất. Nhấn “Lượt tiếp” để lưu lời thoại trong buổi tập này.</p>
+          )}
+        </Dialog>
+      )}
+      {dialog === 'restart' && (
+        <Dialog title="Luyện lại hội thoại?" close={close}>
+          <p>Lời thoại trong buổi tập này sẽ được xóa.</p>
+          <div className="row">
+            <button onClick={close}>Hủy</button>
+            <button className="primary" onClick={() => go(1)}>
+              Làm lại
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {dialog === 'finish' && (
+        <Dialog title="Kết thúc bài luyện" close={close}>
+          <div className="empty">
+            <Trophy />
+            {topic.name}
+            <p>
+              {chat
+                ? 'Bạn đã đến cuối hội thoại.'
+                : `Bạn đã ghi âm ${count}/${topic.lines.length} câu trong chủ đề này.`}
+            </p>
+          </div>
+          <div className="row">
+            <button onClick={() => go(screen)}>
+              <RotateCcw />
+              Luyện lại
+            </button>
+            <button className="primary" onClick={() => go(screen, (id + 1) % topics.length)}>
+              Chủ đề tiếp
+              <ArrowRight />
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  )
+}
+createRoot(document.getElementById('root')).render(<App />)

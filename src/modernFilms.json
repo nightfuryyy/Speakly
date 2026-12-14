@@ -1,0 +1,3179 @@
+[
+  {
+    "title": "Sintel",
+    "year": 2010,
+    "source": "https://durian.blender.org/download/",
+    "cues": [
+      {
+        "start": 117.63,
+        "end": 120.35,
+        "text": "You're a fool for traveling alone, so completely unprepared.",
+        "vi": "Cô thật dại khi đi một mình mà chẳng chuẩn bị gì.",
+        "origin": 116.98,
+        "url": "/audio/modern/sintel-1.mp3",
+        "words": [
+          {
+            "word": "You're",
+            "start": 117.63,
+            "end": 117.9,
+            "estimated": true
+          },
+          {
+            "word": "a",
+            "start": 117.9,
+            "end": 117.96,
+            "estimated": true
+          },
+          {
+            "word": "fool",
+            "start": 117.96,
+            "end": 118.19,
+            "estimated": true
+          },
+          {
+            "word": "for",
+            "start": 118.19,
+            "end": 118.37,
+            "estimated": true
+          },
+          {
+            "word": "traveling",
+            "start": 118.37,
+            "end": 118.77,
+            "estimated": true
+          },
+          {
+            "word": "alone,",
+            "start": 118.77,
+            "end": 119.06,
+            "estimated": true
+          },
+          {
+            "word": "so",
+            "start": 119.06,
+            "end": 119.25,
+            "estimated": true
+          },
+          {
+            "word": "completely",
+            "start": 119.25,
+            "end": 119.72,
+            "estimated": true
+          },
+          {
+            "word": "unprepared.",
+            "start": 119.72,
+            "end": 120.35,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          4,
+          5
+        ]
+      },
+      {
+        "start": 121.33,
+        "end": 123.05,
+        "text": "You're lucky your blood's still flowing.",
+        "vi": "May cho cô là máu vẫn còn chảy trong người.",
+        "origin": 120.44,
+        "url": "/audio/modern/sintel-2.mp3",
+        "words": [
+          {
+            "word": "You're",
+            "start": 121.33,
+            "end": 121.58,
+            "estimated": true
+          },
+          {
+            "word": "lucky",
+            "start": 121.58,
+            "end": 121.82,
+            "estimated": true
+          },
+          {
+            "word": "your",
+            "start": 121.82,
+            "end": 122.0,
+            "estimated": true
+          },
+          {
+            "word": "blood's",
+            "start": 122.0,
+            "end": 122.32,
+            "estimated": true
+          },
+          {
+            "word": "still",
+            "start": 122.32,
+            "end": 122.55,
+            "estimated": true
+          },
+          {
+            "word": "flowing.",
+            "start": 122.55,
+            "end": 123.05,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          1
+        ]
+      },
+      {
+        "start": 128.99,
+        "end": 131.42,
+        "text": "What brings you to the land of the gatekeepers?",
+        "vi": "Điều gì đưa cô đến vùng đất của những người giữ cổng?",
+        "origin": 127.73,
+        "url": "/audio/modern/sintel-3.mp3",
+        "words": [
+          {
+            "word": "What",
+            "start": 128.99,
+            "end": 129.42,
+            "estimated": true
+          },
+          {
+            "word": "brings",
+            "start": 129.42,
+            "end": 129.74,
+            "estimated": true
+          },
+          {
+            "word": "you",
+            "start": 129.74,
+            "end": 129.88,
+            "estimated": true
+          },
+          {
+            "word": "to",
+            "start": 129.88,
+            "end": 130.01,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 130.01,
+            "end": 130.14,
+            "estimated": true
+          },
+          {
+            "word": "land",
+            "start": 130.14,
+            "end": 130.48,
+            "estimated": true
+          },
+          {
+            "word": "of",
+            "start": 130.48,
+            "end": 130.61,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 130.61,
+            "end": 130.74,
+            "estimated": true
+          },
+          {
+            "word": "gatekeepers?",
+            "start": 130.74,
+            "end": 131.42,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          2
+        ]
+      },
+      {
+        "start": 134.99,
+        "end": 136.39,
+        "text": "I'm searching for someone.",
+        "vi": "Tôi đang tìm một người.",
+        "origin": 134.52,
+        "url": "/audio/modern/sintel-4.mp3",
+        "words": [
+          {
+            "word": "I'm",
+            "start": 134.99,
+            "end": 135.24,
+            "estimated": true
+          },
+          {
+            "word": "searching",
+            "start": 135.24,
+            "end": 135.71,
+            "estimated": true
+          },
+          {
+            "word": "for",
+            "start": 135.71,
+            "end": 135.89,
+            "estimated": true
+          },
+          {
+            "word": "someone.",
+            "start": 135.89,
+            "end": 136.39,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          1,
+          2
+        ]
+      },
+      {
+        "start": 153.02,
+        "end": 155.22,
+        "text": "I've been alone for as long as I can remember.",
+        "vi": "Từ khi còn nhớ được, tôi đã luôn một mình.",
+        "origin": 152.35,
+        "url": "/audio/modern/sintel-5.mp3",
+        "words": [
+          {
+            "word": "I've",
+            "start": 153.02,
+            "end": 153.25,
+            "estimated": true
+          },
+          {
+            "word": "been",
+            "start": 153.25,
+            "end": 153.41,
+            "estimated": true
+          },
+          {
+            "word": "alone",
+            "start": 153.41,
+            "end": 153.71,
+            "estimated": true
+          },
+          {
+            "word": "for",
+            "start": 153.71,
+            "end": 153.92,
+            "estimated": true
+          },
+          {
+            "word": "as",
+            "start": 153.92,
+            "end": 154.05,
+            "estimated": true
+          },
+          {
+            "word": "long",
+            "start": 154.05,
+            "end": 154.27,
+            "estimated": true
+          },
+          {
+            "word": "as",
+            "start": 154.27,
+            "end": 154.4,
+            "estimated": true
+          },
+          {
+            "word": "I",
+            "start": 154.4,
+            "end": 154.51,
+            "estimated": true
+          },
+          {
+            "word": "can",
+            "start": 154.51,
+            "end": 154.68,
+            "estimated": true
+          },
+          {
+            "word": "remember.",
+            "start": 154.68,
+            "end": 155.22,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          4,
+          9
+        ]
+      },
+      {
+        "start": 210.41,
+        "end": 211.77,
+        "text": "Hey, sit still.",
+        "vi": "Này, ngồi yên nào.",
+        "origin": 210.14,
+        "url": "/audio/modern/sintel-6.mp3",
+        "words": [
+          {
+            "word": "Hey,",
+            "start": 210.41,
+            "end": 210.78,
+            "estimated": true
+          },
+          {
+            "word": "sit",
+            "start": 210.78,
+            "end": 211.29,
+            "estimated": true
+          },
+          {
+            "word": "still.",
+            "start": 211.29,
+            "end": 211.77,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          1,
+          2
+        ]
+      },
+      {
+        "start": 459.97,
+        "end": 461.61,
+        "text": "You are closer than you know.",
+        "vi": "Cô đã đến gần hơn mình tưởng.",
+        "origin": 459.56,
+        "url": "/audio/modern/sintel-7.mp3",
+        "words": [
+          {
+            "word": "You",
+            "start": 459.97,
+            "end": 460.45,
+            "estimated": true
+          },
+          {
+            "word": "are",
+            "start": 460.45,
+            "end": 460.6,
+            "estimated": true
+          },
+          {
+            "word": "closer",
+            "start": 460.6,
+            "end": 461.03,
+            "estimated": true
+          },
+          {
+            "word": "than",
+            "start": 461.03,
+            "end": 461.18,
+            "estimated": true
+          },
+          {
+            "word": "you",
+            "start": 461.18,
+            "end": 461.3,
+            "estimated": true
+          },
+          {
+            "word": "know.",
+            "start": 461.3,
+            "end": 461.61,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          2,
+          5
+        ]
+      }
+    ],
+    "sourceLabel": "Blender Foundation",
+    "credit": "Blender Foundation",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
+  },
+  {
+    "title": "Tears of Steel",
+    "year": 2012,
+    "source": "https://mango.blender.org/download/",
+    "cues": [
+      {
+        "start": 24.36,
+        "end": 27.03,
+        "text": "Look, Celia, we have to follow our passions.",
+        "vi": "Nghe này, Celia, chúng ta phải theo đuổi đam mê của mình.",
+        "origin": 24.32,
+        "url": "/audio/modern/steel-1.mp3",
+        "words": [
+          {
+            "word": "Look,",
+            "start": 24.36,
+            "end": 24.74,
+            "estimated": true
+          },
+          {
+            "word": "Celia,",
+            "start": 24.74,
+            "end": 25.25,
+            "estimated": true
+          },
+          {
+            "word": "we",
+            "start": 25.25,
+            "end": 25.45,
+            "estimated": true
+          },
+          {
+            "word": "have",
+            "start": 25.45,
+            "end": 25.67,
+            "estimated": true
+          },
+          {
+            "word": "to",
+            "start": 25.67,
+            "end": 25.8,
+            "estimated": true
+          },
+          {
+            "word": "follow",
+            "start": 25.8,
+            "end": 26.14,
+            "estimated": true
+          },
+          {
+            "word": "our",
+            "start": 26.14,
+            "end": 26.31,
+            "estimated": true
+          },
+          {
+            "word": "passions.",
+            "start": 26.31,
+            "end": 27.03,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          5,
+          7
+        ]
+      },
+      {
+        "start": 60.51,
+        "end": 62.31,
+        "text": "This is pretty freaky.",
+        "vi": "Chuyện này khá rợn người.",
+        "origin": 59.52,
+        "url": "/audio/modern/steel-2.mp3",
+        "words": [
+          {
+            "word": "This",
+            "start": 60.51,
+            "end": 61.08,
+            "estimated": true
+          },
+          {
+            "word": "is",
+            "start": 61.08,
+            "end": 61.31,
+            "estimated": true
+          },
+          {
+            "word": "pretty",
+            "start": 61.31,
+            "end": 61.74,
+            "estimated": true
+          },
+          {
+            "word": "freaky.",
+            "start": 61.74,
+            "end": 62.31,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          2,
+          3
+        ]
+      },
+      {
+        "start": 131.28,
+        "end": 132.86,
+        "text": "I heard you guys talking last night.",
+        "vi": "Tối qua tôi nghe hai người nói chuyện.",
+        "origin": 130.79,
+        "url": "/audio/modern/steel-3.mp3",
+        "words": [
+          {
+            "word": "I",
+            "start": 131.28,
+            "end": 131.4,
+            "estimated": true
+          },
+          {
+            "word": "heard",
+            "start": 131.4,
+            "end": 131.57,
+            "estimated": true
+          },
+          {
+            "word": "you",
+            "start": 131.57,
+            "end": 131.7,
+            "estimated": true
+          },
+          {
+            "word": "guys",
+            "start": 131.7,
+            "end": 131.95,
+            "estimated": true
+          },
+          {
+            "word": "talking",
+            "start": 131.95,
+            "end": 132.29,
+            "estimated": true
+          },
+          {
+            "word": "last",
+            "start": 132.29,
+            "end": 132.51,
+            "estimated": true
+          },
+          {
+            "word": "night.",
+            "start": 132.51,
+            "end": 132.86,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          5,
+          6
+        ]
+      },
+      {
+        "start": 136.39,
+        "end": 137.65,
+        "text": "It's not my fault, you know.",
+        "vi": "Anh biết đấy, đó đâu phải lỗi của tôi.",
+        "origin": 135.94,
+        "url": "/audio/modern/steel-4.mp3",
+        "words": [
+          {
+            "word": "It's",
+            "start": 136.39,
+            "end": 136.58,
+            "estimated": true
+          },
+          {
+            "word": "not",
+            "start": 136.58,
+            "end": 136.76,
+            "estimated": true
+          },
+          {
+            "word": "my",
+            "start": 136.76,
+            "end": 136.93,
+            "estimated": true
+          },
+          {
+            "word": "fault,",
+            "start": 136.93,
+            "end": 137.26,
+            "estimated": true
+          },
+          {
+            "word": "you",
+            "start": 137.26,
+            "end": 137.4,
+            "estimated": true
+          },
+          {
+            "word": "know.",
+            "start": 137.4,
+            "end": 137.65,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          2,
+          3
+        ]
+      },
+      {
+        "start": 198.76,
+        "end": 200.46,
+        "text": "We should have about ten minutes.",
+        "vi": "Chắc chúng ta còn khoảng mười phút.",
+        "origin": 198.41,
+        "url": "/audio/modern/steel-5.mp3",
+        "words": [
+          {
+            "word": "We",
+            "start": 198.76,
+            "end": 199.0,
+            "estimated": true
+          },
+          {
+            "word": "should",
+            "start": 199.0,
+            "end": 199.35,
+            "estimated": true
+          },
+          {
+            "word": "have",
+            "start": 199.35,
+            "end": 199.55,
+            "estimated": true
+          },
+          {
+            "word": "about",
+            "start": 199.55,
+            "end": 199.83,
+            "estimated": true
+          },
+          {
+            "word": "ten",
+            "start": 199.83,
+            "end": 200.03,
+            "estimated": true
+          },
+          {
+            "word": "minutes.",
+            "start": 200.03,
+            "end": 200.46,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          3,
+          5
+        ]
+      },
+      {
+        "start": 201.7,
+        "end": 202.82,
+        "text": "Well, that's perfect.",
+        "vi": "Ồ, vậy thì tuyệt.",
+        "origin": 200.93,
+        "url": "/audio/modern/steel-6.mp3",
+        "words": [
+          {
+            "word": "Well,",
+            "start": 201.7,
+            "end": 201.96,
+            "estimated": true
+          },
+          {
+            "word": "that's",
+            "start": 201.96,
+            "end": 202.25,
+            "estimated": true
+          },
+          {
+            "word": "perfect.",
+            "start": 202.25,
+            "end": 202.82,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          1,
+          2
+        ]
+      },
+      {
+        "start": 366.76,
+        "end": 368.51,
+        "text": "We already tried that one!",
+        "vi": "Cái đó chúng ta đã thử rồi!",
+        "origin": 366.2,
+        "url": "/audio/modern/steel-7.mp3",
+        "words": [
+          {
+            "word": "We",
+            "start": 366.76,
+            "end": 367.21,
+            "estimated": true
+          },
+          {
+            "word": "already",
+            "start": 367.21,
+            "end": 367.64,
+            "estimated": true
+          },
+          {
+            "word": "tried",
+            "start": 367.64,
+            "end": 367.98,
+            "estimated": true
+          },
+          {
+            "word": "that",
+            "start": 367.98,
+            "end": 368.17,
+            "estimated": true
+          },
+          {
+            "word": "one!",
+            "start": 368.17,
+            "end": 368.51,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          1,
+          2
+        ]
+      },
+      {
+        "start": 407.4,
+        "end": 408.35,
+        "text": "I'm sorry.",
+        "vi": "Anh xin lỗi.",
+        "origin": 406.6,
+        "url": "/audio/modern/steel-8.mp3",
+        "words": [
+          {
+            "word": "I'm",
+            "start": 407.4,
+            "end": 407.76,
+            "estimated": true
+          },
+          {
+            "word": "sorry.",
+            "start": 407.76,
+            "end": 408.35,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          1
+        ]
+      }
+    ],
+    "sourceLabel": "Blender Foundation",
+    "credit": "Blender Foundation",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
+  },
+  {
+    "title": "Sprite Fright",
+    "year": 2021,
+    "source": "https://studio.blender.org/films/sprite-fright/",
+    "cues": [
+      {
+        "start": 36.12,
+        "end": 38.99,
+        "text": "While she does all the work, we'll have all the fun.",
+        "vi": "Trong khi cô ấy làm hết việc, bọn mình tha hồ vui chơi.",
+        "origin": 35.84,
+        "url": "/audio/modern/sprite-1.mp3",
+        "words": [
+          {
+            "word": "While",
+            "start": 36.12,
+            "end": 36.43,
+            "estimated": true
+          },
+          {
+            "word": "she",
+            "start": 36.43,
+            "end": 36.64,
+            "estimated": true
+          },
+          {
+            "word": "does",
+            "start": 36.64,
+            "end": 36.82,
+            "estimated": true
+          },
+          {
+            "word": "all",
+            "start": 36.82,
+            "end": 37.06,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 37.06,
+            "end": 37.24,
+            "estimated": true
+          },
+          {
+            "word": "work,",
+            "start": 37.24,
+            "end": 37.66,
+            "estimated": true
+          },
+          {
+            "word": "we'll",
+            "start": 37.66,
+            "end": 38.11,
+            "estimated": true
+          },
+          {
+            "word": "have",
+            "start": 38.11,
+            "end": 38.29,
+            "estimated": true
+          },
+          {
+            "word": "all",
+            "start": 38.29,
+            "end": 38.42,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 38.42,
+            "end": 38.58,
+            "estimated": true
+          },
+          {
+            "word": "fun.",
+            "start": 38.58,
+            "end": 38.99,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          2,
+          5
+        ]
+      },
+      {
+        "start": 43.97,
+        "end": 44.87,
+        "text": "Come on, team.",
+        "vi": "Đi nào, cả đội.",
+        "origin": 43.61,
+        "url": "/audio/modern/sprite-2.mp3",
+        "words": [
+          {
+            "word": "Come",
+            "start": 43.97,
+            "end": 44.34,
+            "estimated": true
+          },
+          {
+            "word": "on,",
+            "start": 44.34,
+            "end": 44.49,
+            "estimated": true
+          },
+          {
+            "word": "team.",
+            "start": 44.49,
+            "end": 44.87,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          1
+        ]
+      },
+      {
+        "start": 48.16,
+        "end": 52.45,
+        "text": "I was thinking we should call our class project Fun Guys in a Forest.",
+        "vi": "Tớ nghĩ nên đặt tên cho bài tập nhóm là “Hội Bạn Vui Tính Trong Rừng”.",
+        "origin": 47.99,
+        "url": "/audio/modern/sprite-3.mp3",
+        "words": [
+          {
+            "word": "I",
+            "start": 48.16,
+            "end": 48.57,
+            "estimated": true
+          },
+          {
+            "word": "was",
+            "start": 48.57,
+            "end": 48.72,
+            "estimated": true
+          },
+          {
+            "word": "thinking",
+            "start": 48.72,
+            "end": 49.21,
+            "estimated": true
+          },
+          {
+            "word": "we",
+            "start": 49.21,
+            "end": 49.62,
+            "estimated": true
+          },
+          {
+            "word": "should",
+            "start": 49.62,
+            "end": 49.77,
+            "estimated": true
+          },
+          {
+            "word": "call",
+            "start": 49.77,
+            "end": 49.98,
+            "estimated": true
+          },
+          {
+            "word": "our",
+            "start": 49.98,
+            "end": 50.09,
+            "estimated": true
+          },
+          {
+            "word": "class",
+            "start": 50.09,
+            "end": 50.31,
+            "estimated": true
+          },
+          {
+            "word": "project",
+            "start": 50.31,
+            "end": 50.77,
+            "estimated": true
+          },
+          {
+            "word": "Fun",
+            "start": 50.77,
+            "end": 51.25,
+            "estimated": true
+          },
+          {
+            "word": "Guys",
+            "start": 51.25,
+            "end": 51.57,
+            "estimated": true
+          },
+          {
+            "word": "in",
+            "start": 51.57,
+            "end": 51.84,
+            "estimated": true
+          },
+          {
+            "word": "a",
+            "start": 51.84,
+            "end": 51.94,
+            "estimated": true
+          },
+          {
+            "word": "Forest.",
+            "start": 51.94,
+            "end": 52.45,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          2
+        ]
+      },
+      {
+        "start": 66.85,
+        "end": 68.52,
+        "text": "Oh, look at her go.",
+        "vi": "Ồ, nhìn cô ấy kìa.",
+        "origin": 66.28,
+        "url": "/audio/modern/sprite-4.mp3",
+        "words": [
+          {
+            "word": "Oh,",
+            "start": 66.85,
+            "end": 67.41,
+            "estimated": true
+          },
+          {
+            "word": "look",
+            "start": 67.41,
+            "end": 67.77,
+            "estimated": true
+          },
+          {
+            "word": "at",
+            "start": 67.77,
+            "end": 67.93,
+            "estimated": true
+          },
+          {
+            "word": "her",
+            "start": 67.93,
+            "end": 68.09,
+            "estimated": true
+          },
+          {
+            "word": "go.",
+            "start": 68.09,
+            "end": 68.52,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          1,
+          4
+        ]
+      },
+      {
+        "start": 72.81,
+        "end": 73.91,
+        "text": "We're camping here.",
+        "vi": "Bọn mình sẽ cắm trại ở đây.",
+        "origin": 72.65,
+        "url": "/audio/modern/sprite-5.mp3",
+        "words": [
+          {
+            "word": "We're",
+            "start": 72.81,
+            "end": 73.1,
+            "estimated": true
+          },
+          {
+            "word": "camping",
+            "start": 73.1,
+            "end": 73.48,
+            "estimated": true
+          },
+          {
+            "word": "here.",
+            "start": 73.48,
+            "end": 73.91,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          1
+        ]
+      },
+      {
+        "start": 75.41,
+        "end": 77.28,
+        "text": "Time to get that barbecue burning.",
+        "vi": "Đến lúc nhóm bếp nướng rồi.",
+        "origin": 75.19,
+        "url": "/audio/modern/sprite-6.mp3",
+        "words": [
+          {
+            "word": "Time",
+            "start": 75.41,
+            "end": 75.62,
+            "estimated": true
+          },
+          {
+            "word": "to",
+            "start": 75.62,
+            "end": 75.77,
+            "estimated": true
+          },
+          {
+            "word": "get",
+            "start": 75.77,
+            "end": 75.91,
+            "estimated": true
+          },
+          {
+            "word": "that",
+            "start": 75.91,
+            "end": 76.08,
+            "estimated": true
+          },
+          {
+            "word": "barbecue",
+            "start": 76.08,
+            "end": 76.59,
+            "estimated": true
+          },
+          {
+            "word": "burning.",
+            "start": 76.59,
+            "end": 77.28,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          2,
+          5
+        ]
+      },
+      {
+        "start": 102.27,
+        "end": 104.26,
+        "text": "Make yourself useful and fix the tent!",
+        "vi": "Giúp một tay sửa cái lều đi!",
+        "origin": 102.08,
+        "url": "/audio/modern/sprite-7.mp3",
+        "words": [
+          {
+            "word": "Make",
+            "start": 102.27,
+            "end": 102.49,
+            "estimated": true
+          },
+          {
+            "word": "yourself",
+            "start": 102.49,
+            "end": 102.85,
+            "estimated": true
+          },
+          {
+            "word": "useful",
+            "start": 102.85,
+            "end": 103.25,
+            "estimated": true
+          },
+          {
+            "word": "and",
+            "start": 103.25,
+            "end": 103.48,
+            "estimated": true
+          },
+          {
+            "word": "fix",
+            "start": 103.48,
+            "end": 103.75,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 103.75,
+            "end": 103.91,
+            "estimated": true
+          },
+          {
+            "word": "tent!",
+            "start": 103.91,
+            "end": 104.26,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          2
+        ]
+      },
+      {
+        "start": 120.38,
+        "end": 122.36,
+        "text": "We're going to need a bit more salt.",
+        "vi": "Ta sẽ cần thêm chút muối.",
+        "origin": 119.92,
+        "url": "/audio/modern/sprite-8.mp3",
+        "words": [
+          {
+            "word": "We're",
+            "start": 120.38,
+            "end": 120.85,
+            "estimated": true
+          },
+          {
+            "word": "going",
+            "start": 120.85,
+            "end": 120.94,
+            "estimated": true
+          },
+          {
+            "word": "to",
+            "start": 120.94,
+            "end": 121.01,
+            "estimated": true
+          },
+          {
+            "word": "need",
+            "start": 121.01,
+            "end": 121.11,
+            "estimated": true
+          },
+          {
+            "word": "a",
+            "start": 121.11,
+            "end": 121.23,
+            "estimated": true
+          },
+          {
+            "word": "bit",
+            "start": 121.23,
+            "end": 121.58,
+            "estimated": true
+          },
+          {
+            "word": "more",
+            "start": 121.58,
+            "end": 121.88,
+            "estimated": true
+          },
+          {
+            "word": "salt.",
+            "start": 121.88,
+            "end": 122.36,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          4,
+          6
+        ]
+      }
+    ],
+    "sourceLabel": "Blender Studio",
+    "credit": "Blender Foundation",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "releaseUrl": "https://commons.wikimedia.org/wiki/File:Sprite_Fright_-_Open_Movie_by_Blender_Studio.webm"
+  },
+  {
+    "title": "Elephants Dream",
+    "year": 2006,
+    "source": "https://archive.org/details/ElephantsDream",
+    "sourceLabel": "Internet Archive",
+    "credit": "Blender Foundation / Netherlands Media Art Institute",
+    "license": "CC BY 3.0 US",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/us/",
+    "cues": [
+      {
+        "start": 62.12,
+        "end": 62.83,
+        "text": "Let's go.",
+        "vi": "Đi thôi.",
+        "origin": 61.75,
+        "url": "/audio/modern/elephants-1.mp3",
+        "words": [
+          {
+            "word": "Let's",
+            "start": 62.12,
+            "end": 62.57,
+            "estimated": true
+          },
+          {
+            "word": "go.",
+            "start": 62.57,
+            "end": 62.83,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          1
+        ]
+      },
+      {
+        "start": 63.51,
+        "end": 64.18,
+        "text": "What's next?",
+        "vi": "Tiếp theo là gì?",
+        "origin": 63.3,
+        "url": "/audio/modern/elephants-2.mp3",
+        "words": [
+          {
+            "word": "What's",
+            "start": 63.51,
+            "end": 63.82,
+            "estimated": true
+          },
+          {
+            "word": "next?",
+            "start": 63.82,
+            "end": 64.18,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          1
+        ]
+      },
+      {
+        "start": 65.95,
+        "end": 66.66,
+        "text": "You'll see.",
+        "vi": "Rồi cậu sẽ biết.",
+        "origin": 65.72,
+        "url": "/audio/modern/elephants-3.mp3",
+        "words": [
+          {
+            "word": "You'll",
+            "start": 65.95,
+            "end": 66.33,
+            "estimated": true
+          },
+          {
+            "word": "see.",
+            "start": 66.33,
+            "end": 66.66,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          1
+        ]
+      },
+      {
+        "start": 77.06,
+        "end": 77.81,
+        "text": "This way.",
+        "vi": "Lối này.",
+        "origin": 76.75,
+        "url": "/audio/modern/elephants-4.mp3",
+        "words": [
+          {
+            "word": "This",
+            "start": 77.06,
+            "end": 77.37,
+            "estimated": true
+          },
+          {
+            "word": "way.",
+            "start": 77.37,
+            "end": 77.81,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          1
+        ]
+      },
+      {
+        "start": 94.52,
+        "end": 95.23,
+        "text": "Follow me.",
+        "vi": "Đi theo tôi.",
+        "origin": 94.45,
+        "url": "/audio/modern/elephants-5.mp3",
+        "words": [
+          {
+            "word": "Follow",
+            "start": 94.52,
+            "end": 94.95,
+            "estimated": true
+          },
+          {
+            "word": "me.",
+            "start": 94.95,
+            "end": 95.23,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          1
+        ]
+      },
+      {
+        "start": 176.26,
+        "end": 177.07,
+        "text": "I mean, listen.",
+        "vi": "Ý tôi là, hãy lắng nghe.",
+        "origin": 176.07,
+        "url": "/audio/modern/elephants-6.mp3",
+        "words": [
+          {
+            "word": "I",
+            "start": 176.26,
+            "end": 176.39,
+            "estimated": true
+          },
+          {
+            "word": "mean,",
+            "start": 176.39,
+            "end": 176.62,
+            "estimated": true
+          },
+          {
+            "word": "listen.",
+            "start": 176.62,
+            "end": 177.07,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          1
+        ]
+      },
+      {
+        "start": 179.78,
+        "end": 181.75,
+        "text": "You have to learn to listen.",
+        "vi": "Cậu phải học cách lắng nghe.",
+        "origin": 179.47,
+        "url": "/audio/modern/elephants-7.mp3",
+        "words": [
+          {
+            "word": "You",
+            "start": 179.78,
+            "end": 180.04,
+            "estimated": true
+          },
+          {
+            "word": "have",
+            "start": 180.04,
+            "end": 180.38,
+            "estimated": true
+          },
+          {
+            "word": "to",
+            "start": 180.38,
+            "end": 180.67,
+            "estimated": true
+          },
+          {
+            "word": "learn",
+            "start": 180.67,
+            "end": 181.09,
+            "estimated": true
+          },
+          {
+            "word": "to",
+            "start": 181.09,
+            "end": 181.26,
+            "estimated": true
+          },
+          {
+            "word": "listen.",
+            "start": 181.26,
+            "end": 181.75,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          3,
+          5
+        ]
+      },
+      {
+        "start": 183.31,
+        "end": 184.55,
+        "text": "This is not some game.",
+        "vi": "Đây đâu phải trò chơi.",
+        "origin": 182.98,
+        "url": "/audio/modern/elephants-8.mp3",
+        "words": [
+          {
+            "word": "This",
+            "start": 183.31,
+            "end": 183.54,
+            "estimated": true
+          },
+          {
+            "word": "is",
+            "start": 183.54,
+            "end": 183.66,
+            "estimated": true
+          },
+          {
+            "word": "not",
+            "start": 183.66,
+            "end": 183.87,
+            "estimated": true
+          },
+          {
+            "word": "some",
+            "start": 183.87,
+            "end": 184.13,
+            "estimated": true
+          },
+          {
+            "word": "game.",
+            "start": 184.13,
+            "end": 184.55,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          3,
+          4
+        ]
+      },
+      {
+        "start": 191.61,
+        "end": 193.74,
+        "text": "Listen to the sounds of the machine.",
+        "vi": "Hãy lắng nghe tiếng động của cỗ máy.",
+        "origin": 191.36,
+        "url": "/audio/modern/elephants-9.mp3",
+        "words": [
+          {
+            "word": "Listen",
+            "start": 191.61,
+            "end": 192.05,
+            "estimated": true
+          },
+          {
+            "word": "to",
+            "start": 192.05,
+            "end": 192.26,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 192.26,
+            "end": 192.43,
+            "estimated": true
+          },
+          {
+            "word": "sounds",
+            "start": 192.43,
+            "end": 192.97,
+            "estimated": true
+          },
+          {
+            "word": "of",
+            "start": 192.97,
+            "end": 193.09,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 193.09,
+            "end": 193.2,
+            "estimated": true
+          },
+          {
+            "word": "machine.",
+            "start": 193.2,
+            "end": 193.74,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          3
+        ]
+      },
+      {
+        "start": 198.13,
+        "end": 199.39,
+        "text": "Listen to your breathing.",
+        "vi": "Hãy lắng nghe nhịp thở của mình.",
+        "origin": 197.92,
+        "url": "/audio/modern/elephants-10.mp3",
+        "words": [
+          {
+            "word": "Listen",
+            "start": 198.13,
+            "end": 198.52,
+            "estimated": true
+          },
+          {
+            "word": "to",
+            "start": 198.52,
+            "end": 198.68,
+            "estimated": true
+          },
+          {
+            "word": "your",
+            "start": 198.68,
+            "end": 198.89,
+            "estimated": true
+          },
+          {
+            "word": "breathing.",
+            "start": 198.89,
+            "end": 199.39,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          2,
+          3
+        ]
+      },
+      {
+        "start": 267.17,
+        "end": 268.81,
+        "text": "Don't you ever get tired of this?",
+        "vi": "Cậu có bao giờ thấy chán chuyện này không?",
+        "origin": 267.17,
+        "url": "/audio/modern/elephants-11.mp3",
+        "words": [
+          {
+            "word": "Don't",
+            "start": 267.17,
+            "end": 267.41,
+            "estimated": true
+          },
+          {
+            "word": "you",
+            "start": 267.41,
+            "end": 267.55,
+            "estimated": true
+          },
+          {
+            "word": "ever",
+            "start": 267.55,
+            "end": 267.77,
+            "estimated": true
+          },
+          {
+            "word": "get",
+            "start": 267.77,
+            "end": 267.95,
+            "estimated": true
+          },
+          {
+            "word": "tired",
+            "start": 267.95,
+            "end": 268.33,
+            "estimated": true
+          },
+          {
+            "word": "of",
+            "start": 268.33,
+            "end": 268.46,
+            "estimated": true
+          },
+          {
+            "word": "this?",
+            "start": 268.46,
+            "end": 268.81,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          3,
+          5
+        ]
+      },
+      {
+        "start": 284.24,
+        "end": 285.34,
+        "text": "Is that what you want?",
+        "vi": "Đó có phải là điều cậu muốn không?",
+        "origin": 283.79,
+        "url": "/audio/modern/elephants-12.mp3",
+        "words": [
+          {
+            "word": "Is",
+            "start": 284.24,
+            "end": 284.39,
+            "estimated": true
+          },
+          {
+            "word": "that",
+            "start": 284.39,
+            "end": 284.59,
+            "estimated": true
+          },
+          {
+            "word": "what",
+            "start": 284.59,
+            "end": 284.78,
+            "estimated": true
+          },
+          {
+            "word": "you",
+            "start": 284.78,
+            "end": 284.96,
+            "estimated": true
+          },
+          {
+            "word": "want?",
+            "start": 284.96,
+            "end": 285.34,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          2,
+          4
+        ]
+      },
+      {
+        "start": 375.76,
+        "end": 376.77,
+        "text": "Exactly the same!",
+        "vi": "Giống hệt nhau!",
+        "origin": 375.47,
+        "url": "/audio/modern/elephants-13.mp3",
+        "words": [
+          {
+            "word": "Exactly",
+            "start": 375.76,
+            "end": 376.23,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 376.23,
+            "end": 376.38,
+            "estimated": true
+          },
+          {
+            "word": "same!",
+            "start": 376.38,
+            "end": 376.77,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          2
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Cosmos Laundromat: First Cycle",
+    "year": 2015,
+    "source": "https://archive.org/details/CosmosLaundromatFirstCycle",
+    "sourceLabel": "Internet Archive",
+    "credit": "Blender Foundation",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "cues": [
+      {
+        "start": 150.31,
+        "end": 151.22,
+        "text": "Do you have a moment, sir?",
+        "vi": "Thưa ông, ông có rảnh một lát không?",
+        "origin": 149.82,
+        "url": "/audio/modern/cosmos-1.mp3",
+        "words": [
+          {
+            "word": "Do",
+            "start": 150.31,
+            "end": 150.44,
+            "estimated": true
+          },
+          {
+            "word": "you",
+            "start": 150.44,
+            "end": 150.58,
+            "estimated": true
+          },
+          {
+            "word": "have",
+            "start": 150.58,
+            "end": 150.68,
+            "estimated": true
+          },
+          {
+            "word": "a",
+            "start": 150.68,
+            "end": 150.72,
+            "estimated": true
+          },
+          {
+            "word": "moment,",
+            "start": 150.72,
+            "end": 150.95,
+            "estimated": true
+          },
+          {
+            "word": "sir?",
+            "start": 150.95,
+            "end": 151.22,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          2,
+          4
+        ]
+      },
+      {
+        "start": 152.4,
+        "end": 154.8,
+        "text": "I'm kind of in the middle of something here.",
+        "vi": "Tôi đang hơi bận dở việc ở đây.",
+        "origin": 152.11,
+        "url": "/audio/modern/cosmos-2.mp3",
+        "words": [
+          {
+            "word": "I'm",
+            "start": 152.4,
+            "end": 152.61,
+            "estimated": true
+          },
+          {
+            "word": "kind",
+            "start": 152.61,
+            "end": 153.0,
+            "estimated": true
+          },
+          {
+            "word": "of",
+            "start": 153.0,
+            "end": 153.17,
+            "estimated": true
+          },
+          {
+            "word": "in",
+            "start": 153.17,
+            "end": 153.33,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 153.33,
+            "end": 153.48,
+            "estimated": true
+          },
+          {
+            "word": "middle",
+            "start": 153.48,
+            "end": 153.8,
+            "estimated": true
+          },
+          {
+            "word": "of",
+            "start": 153.8,
+            "end": 153.92,
+            "estimated": true
+          },
+          {
+            "word": "something",
+            "start": 153.92,
+            "end": 154.42,
+            "estimated": true
+          },
+          {
+            "word": "here.",
+            "start": 154.42,
+            "end": 154.8,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          3,
+          7
+        ]
+      },
+      {
+        "start": 156.81,
+        "end": 158.13,
+        "text": "I've come a long way for you, Franck.",
+        "vi": "Tôi đã lặn lội đường xa đến gặp cậu đấy, Franck.",
+        "origin": 156.7,
+        "url": "/audio/modern/cosmos-3.mp3",
+        "words": [
+          {
+            "word": "I've",
+            "start": 156.81,
+            "end": 156.98,
+            "estimated": true
+          },
+          {
+            "word": "come",
+            "start": 156.98,
+            "end": 157.15,
+            "estimated": true
+          },
+          {
+            "word": "a",
+            "start": 157.15,
+            "end": 157.22,
+            "estimated": true
+          },
+          {
+            "word": "long",
+            "start": 157.22,
+            "end": 157.37,
+            "estimated": true
+          },
+          {
+            "word": "way",
+            "start": 157.37,
+            "end": 157.51,
+            "estimated": true
+          },
+          {
+            "word": "for",
+            "start": 157.51,
+            "end": 157.64,
+            "estimated": true
+          },
+          {
+            "word": "you,",
+            "start": 157.64,
+            "end": 157.78,
+            "estimated": true
+          },
+          {
+            "word": "Franck.",
+            "start": 157.78,
+            "end": 158.13,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          2,
+          4
+        ]
+      },
+      {
+        "start": 169.35,
+        "end": 170.17,
+        "text": "My name is Victor.",
+        "vi": "Tôi tên là Victor.",
+        "origin": 169.2,
+        "url": "/audio/modern/cosmos-4.mp3",
+        "words": [
+          {
+            "word": "My",
+            "start": 169.35,
+            "end": 169.53,
+            "estimated": true
+          },
+          {
+            "word": "name",
+            "start": 169.53,
+            "end": 169.68,
+            "estimated": true
+          },
+          {
+            "word": "is",
+            "start": 169.68,
+            "end": 169.78,
+            "estimated": true
+          },
+          {
+            "word": "Victor.",
+            "start": 169.78,
+            "end": 170.17,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          2
+        ]
+      },
+      {
+        "start": 180.63,
+        "end": 183.7,
+        "text": "You are so much more than just a sheep, aren't you?",
+        "vi": "Cậu đâu chỉ là một con cừu, đúng không?",
+        "origin": 180.4,
+        "url": "/audio/modern/cosmos-5.mp3",
+        "words": [
+          {
+            "word": "You",
+            "start": 180.63,
+            "end": 180.82,
+            "estimated": true
+          },
+          {
+            "word": "are",
+            "start": 180.82,
+            "end": 181.1,
+            "estimated": true
+          },
+          {
+            "word": "so",
+            "start": 181.1,
+            "end": 181.54,
+            "estimated": true
+          },
+          {
+            "word": "much",
+            "start": 181.54,
+            "end": 181.8,
+            "estimated": true
+          },
+          {
+            "word": "more",
+            "start": 181.8,
+            "end": 182.06,
+            "estimated": true
+          },
+          {
+            "word": "than",
+            "start": 182.06,
+            "end": 182.24,
+            "estimated": true
+          },
+          {
+            "word": "just",
+            "start": 182.24,
+            "end": 182.47,
+            "estimated": true
+          },
+          {
+            "word": "a",
+            "start": 182.47,
+            "end": 182.61,
+            "estimated": true
+          },
+          {
+            "word": "sheep,",
+            "start": 182.61,
+            "end": 183.06,
+            "estimated": true
+          },
+          {
+            "word": "aren't",
+            "start": 183.06,
+            "end": 183.44,
+            "estimated": true
+          },
+          {
+            "word": "you?",
+            "start": 183.44,
+            "end": 183.7,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          2,
+          5
+        ]
+      },
+      {
+        "start": 186.72,
+        "end": 188.04,
+        "text": "How would you know?",
+        "vi": "Sao anh biết được?",
+        "origin": 186.51,
+        "url": "/audio/modern/cosmos-6.mp3",
+        "words": [
+          {
+            "word": "How",
+            "start": 186.72,
+            "end": 187.03,
+            "estimated": true
+          },
+          {
+            "word": "would",
+            "start": 187.03,
+            "end": 187.35,
+            "estimated": true
+          },
+          {
+            "word": "you",
+            "start": 187.35,
+            "end": 187.59,
+            "estimated": true
+          },
+          {
+            "word": "know?",
+            "start": 187.59,
+            "end": 188.04,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          3
+        ]
+      },
+      {
+        "start": 193.93,
+        "end": 196.59,
+        "text": "Just like me, you're a lone wolf.",
+        "vi": "Cũng như tôi, cậu là một con sói đơn độc.",
+        "origin": 193.62,
+        "url": "/audio/modern/cosmos-7.mp3",
+        "words": [
+          {
+            "word": "Just",
+            "start": 193.93,
+            "end": 194.17,
+            "estimated": true
+          },
+          {
+            "word": "like",
+            "start": 194.17,
+            "end": 194.37,
+            "estimated": true
+          },
+          {
+            "word": "me,",
+            "start": 194.37,
+            "end": 194.56,
+            "estimated": true
+          },
+          {
+            "word": "you're",
+            "start": 194.56,
+            "end": 195.2,
+            "estimated": true
+          },
+          {
+            "word": "a",
+            "start": 195.2,
+            "end": 195.74,
+            "estimated": true
+          },
+          {
+            "word": "lone",
+            "start": 195.74,
+            "end": 196.09,
+            "estimated": true
+          },
+          {
+            "word": "wolf.",
+            "start": 196.09,
+            "end": 196.59,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          2
+        ]
+      },
+      {
+        "start": 198.61,
+        "end": 201.74,
+        "text": "Tell me, does one choose to be alone?",
+        "vi": "Nói tôi nghe, có ai tự chọn sống một mình không?",
+        "origin": 198.46,
+        "url": "/audio/modern/cosmos-8.mp3",
+        "words": [
+          {
+            "word": "Tell",
+            "start": 198.61,
+            "end": 198.84,
+            "estimated": true
+          },
+          {
+            "word": "me,",
+            "start": 198.84,
+            "end": 198.93,
+            "estimated": true
+          },
+          {
+            "word": "does",
+            "start": 198.93,
+            "end": 199.16,
+            "estimated": true
+          },
+          {
+            "word": "one",
+            "start": 199.16,
+            "end": 199.5,
+            "estimated": true
+          },
+          {
+            "word": "choose",
+            "start": 199.5,
+            "end": 200.54,
+            "estimated": true
+          },
+          {
+            "word": "to",
+            "start": 200.54,
+            "end": 201.23,
+            "estimated": true
+          },
+          {
+            "word": "be",
+            "start": 201.23,
+            "end": 201.4,
+            "estimated": true
+          },
+          {
+            "word": "alone?",
+            "start": 201.4,
+            "end": 201.74,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          4,
+          7
+        ]
+      },
+      {
+        "start": 202.94,
+        "end": 204.12,
+        "text": "No, one doesn't.",
+        "vi": "Không, chẳng ai chọn thế cả.",
+        "origin": 202.59,
+        "url": "/audio/modern/cosmos-9.mp3",
+        "words": [
+          {
+            "word": "No,",
+            "start": 202.94,
+            "end": 203.27,
+            "estimated": true
+          },
+          {
+            "word": "one",
+            "start": 203.27,
+            "end": 203.63,
+            "estimated": true
+          },
+          {
+            "word": "doesn't.",
+            "start": 203.63,
+            "end": 204.12,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          1,
+          2
+        ]
+      },
+      {
+        "start": 205.16,
+        "end": 207.03,
+        "text": "One doesn't even choose to be a wolf.",
+        "vi": "Người ta còn chẳng được chọn mình có thành sói hay không.",
+        "origin": 204.87,
+        "url": "/audio/modern/cosmos-10.mp3",
+        "words": [
+          {
+            "word": "One",
+            "start": 205.16,
+            "end": 205.33,
+            "estimated": true
+          },
+          {
+            "word": "doesn't",
+            "start": 205.33,
+            "end": 205.56,
+            "estimated": true
+          },
+          {
+            "word": "even",
+            "start": 205.56,
+            "end": 205.75,
+            "estimated": true
+          },
+          {
+            "word": "choose",
+            "start": 205.75,
+            "end": 206.14,
+            "estimated": true
+          },
+          {
+            "word": "to",
+            "start": 206.14,
+            "end": 206.38,
+            "estimated": true
+          },
+          {
+            "word": "be",
+            "start": 206.38,
+            "end": 206.53,
+            "estimated": true
+          },
+          {
+            "word": "a",
+            "start": 206.53,
+            "end": 206.63,
+            "estimated": true
+          },
+          {
+            "word": "wolf.",
+            "start": 206.63,
+            "end": 207.03,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          1,
+          3
+        ]
+      },
+      {
+        "start": 226.82,
+        "end": 228.77,
+        "text": "I suggest you do the same.",
+        "vi": "Tôi khuyên anh cũng làm vậy.",
+        "origin": 226.55,
+        "url": "/audio/modern/cosmos-11.mp3",
+        "words": [
+          {
+            "word": "I",
+            "start": 226.82,
+            "end": 227.01,
+            "estimated": true
+          },
+          {
+            "word": "suggest",
+            "start": 227.01,
+            "end": 227.71,
+            "estimated": true
+          },
+          {
+            "word": "you",
+            "start": 227.71,
+            "end": 228.03,
+            "estimated": true
+          },
+          {
+            "word": "do",
+            "start": 228.03,
+            "end": 228.23,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 228.23,
+            "end": 228.4,
+            "estimated": true
+          },
+          {
+            "word": "same.",
+            "start": 228.4,
+            "end": 228.77,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          1,
+          5
+        ]
+      },
+      {
+        "start": 234.57,
+        "end": 237.36,
+        "text": "Just give me one minute of your precious time.",
+        "vi": "Hãy dành cho tôi một phút trong quỹ thời gian quý báu của cậu.",
+        "origin": 234.48,
+        "url": "/audio/modern/cosmos-12.mp3",
+        "words": [
+          {
+            "word": "Just",
+            "start": 234.57,
+            "end": 234.76,
+            "estimated": true
+          },
+          {
+            "word": "give",
+            "start": 234.76,
+            "end": 234.88,
+            "estimated": true
+          },
+          {
+            "word": "me",
+            "start": 234.88,
+            "end": 235.01,
+            "estimated": true
+          },
+          {
+            "word": "one",
+            "start": 235.01,
+            "end": 235.55,
+            "estimated": true
+          },
+          {
+            "word": "minute",
+            "start": 235.55,
+            "end": 236.31,
+            "estimated": true
+          },
+          {
+            "word": "of",
+            "start": 236.31,
+            "end": 236.4,
+            "estimated": true
+          },
+          {
+            "word": "your",
+            "start": 236.4,
+            "end": 236.58,
+            "estimated": true
+          },
+          {
+            "word": "precious",
+            "start": 236.58,
+            "end": 236.98,
+            "estimated": true
+          },
+          {
+            "word": "time.",
+            "start": 236.98,
+            "end": 237.36,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          1,
+          4
+        ]
+      },
+      {
+        "start": 270.6,
+        "end": 272.09,
+        "text": "You will not regret this.",
+        "vi": "Cậu sẽ không hối hận đâu.",
+        "origin": 270.59,
+        "url": "/audio/modern/cosmos-13.mp3",
+        "words": [
+          {
+            "word": "You",
+            "start": 270.6,
+            "end": 270.82,
+            "estimated": true
+          },
+          {
+            "word": "will",
+            "start": 270.82,
+            "end": 271.13,
+            "estimated": true
+          },
+          {
+            "word": "not",
+            "start": 271.13,
+            "end": 271.35,
+            "estimated": true
+          },
+          {
+            "word": "regret",
+            "start": 271.35,
+            "end": 271.77,
+            "estimated": true
+          },
+          {
+            "word": "this.",
+            "start": 271.77,
+            "end": 272.09,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          3,
+          4
+        ]
+      },
+      {
+        "start": 313.67,
+        "end": 314.23,
+        "text": "Time flies.",
+        "vi": "Thời gian trôi nhanh thật.",
+        "origin": 313.52,
+        "url": "/audio/modern/cosmos-14.mp3",
+        "words": [
+          {
+            "word": "Time",
+            "start": 313.67,
+            "end": 313.95,
+            "estimated": true
+          },
+          {
+            "word": "flies.",
+            "start": 313.95,
+            "end": 314.23,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          1
+        ]
+      },
+      {
+        "start": 316.89,
+        "end": 318.77,
+        "text": "How does this thing work?",
+        "vi": "Cái này hoạt động thế nào?",
+        "origin": 316.78,
+        "url": "/audio/modern/cosmos-15.mp3",
+        "words": [
+          {
+            "word": "How",
+            "start": 316.89,
+            "end": 317.14,
+            "estimated": true
+          },
+          {
+            "word": "does",
+            "start": 317.14,
+            "end": 317.5,
+            "estimated": true
+          },
+          {
+            "word": "this",
+            "start": 317.5,
+            "end": 317.92,
+            "estimated": true
+          },
+          {
+            "word": "thing",
+            "start": 317.92,
+            "end": 318.43,
+            "estimated": true
+          },
+          {
+            "word": "work?",
+            "start": 318.43,
+            "end": 318.77,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          2,
+          4
+        ]
+      },
+      {
+        "start": 318.81,
+        "end": 320.78,
+        "text": "I mean, how do I make it work?",
+        "vi": "Ý tôi là, tôi phải làm gì để nó chạy?",
+        "origin": 318.74,
+        "url": "/audio/modern/cosmos-16.mp3",
+        "words": [
+          {
+            "word": "I",
+            "start": 318.81,
+            "end": 318.93,
+            "estimated": true
+          },
+          {
+            "word": "mean,",
+            "start": 318.93,
+            "end": 319.26,
+            "estimated": true
+          },
+          {
+            "word": "how",
+            "start": 319.26,
+            "end": 319.66,
+            "estimated": true
+          },
+          {
+            "word": "do",
+            "start": 319.66,
+            "end": 319.86,
+            "estimated": true
+          },
+          {
+            "word": "I",
+            "start": 319.86,
+            "end": 319.99,
+            "estimated": true
+          },
+          {
+            "word": "make",
+            "start": 319.99,
+            "end": 320.26,
+            "estimated": true
+          },
+          {
+            "word": "it",
+            "start": 320.26,
+            "end": 320.45,
+            "estimated": true
+          },
+          {
+            "word": "work?",
+            "start": 320.45,
+            "end": 320.78,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          5,
+          7
+        ]
+      },
+      {
+        "start": 322.64,
+        "end": 323.99,
+        "text": "I just turned it on for you.",
+        "vi": "Tôi vừa bật nó giúp cậu rồi.",
+        "origin": 322.39,
+        "url": "/audio/modern/cosmos-17.mp3",
+        "words": [
+          {
+            "word": "I",
+            "start": 322.64,
+            "end": 322.79,
+            "estimated": true
+          },
+          {
+            "word": "just",
+            "start": 322.79,
+            "end": 323.0,
+            "estimated": true
+          },
+          {
+            "word": "turned",
+            "start": 323.0,
+            "end": 323.23,
+            "estimated": true
+          },
+          {
+            "word": "it",
+            "start": 323.23,
+            "end": 323.34,
+            "estimated": true
+          },
+          {
+            "word": "on",
+            "start": 323.34,
+            "end": 323.49,
+            "estimated": true
+          },
+          {
+            "word": "for",
+            "start": 323.49,
+            "end": 323.72,
+            "estimated": true
+          },
+          {
+            "word": "you.",
+            "start": 323.72,
+            "end": 323.99,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          2,
+          4
+        ]
+      },
+      {
+        "start": 331.39,
+        "end": 333.28,
+        "text": "Don't worry, just stay here.",
+        "vi": "Đừng lo, cứ ở yên đây.",
+        "origin": 331.3,
+        "url": "/audio/modern/cosmos-18.mp3",
+        "words": [
+          {
+            "word": "Don't",
+            "start": 331.39,
+            "end": 331.63,
+            "estimated": true
+          },
+          {
+            "word": "worry,",
+            "start": 331.63,
+            "end": 332.06,
+            "estimated": true
+          },
+          {
+            "word": "just",
+            "start": 332.06,
+            "end": 332.61,
+            "estimated": true
+          },
+          {
+            "word": "stay",
+            "start": 332.61,
+            "end": 332.98,
+            "estimated": true
+          },
+          {
+            "word": "here.",
+            "start": 332.98,
+            "end": 333.28,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          3,
+          4
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Sita Sings the Blues",
+    "year": 2008,
+    "source": "https://archive.org/details/Sita_Sings_the_Blues",
+    "sourceLabel": "Internet Archive",
+    "credit": "Nina Paley",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "cues": [
+      {
+        "start": 405.79,
+        "end": 407.0,
+        "text": "Rick wants to hire me.",
+        "vi": "Rick muốn tuyển anh.",
+        "origin": 405.24,
+        "url": "/audio/modern/sita-1.mp3",
+        "words": [
+          {
+            "word": "Rick",
+            "start": 405.79,
+            "end": 406.06,
+            "estimated": true
+          },
+          {
+            "word": "wants",
+            "start": 406.06,
+            "end": 406.33,
+            "estimated": true
+          },
+          {
+            "word": "to",
+            "start": 406.33,
+            "end": 406.46,
+            "estimated": true
+          },
+          {
+            "word": "hire",
+            "start": 406.46,
+            "end": 406.77,
+            "estimated": true
+          },
+          {
+            "word": "me.",
+            "start": 406.77,
+            "end": 407.0,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          1,
+          3
+        ]
+      },
+      {
+        "start": 411.22,
+        "end": 411.91,
+        "text": "Where is it?",
+        "vi": "Ở đâu vậy?",
+        "origin": 410.91,
+        "url": "/audio/modern/sita-2.mp3",
+        "words": [
+          {
+            "word": "Where",
+            "start": 411.22,
+            "end": 411.48,
+            "estimated": true
+          },
+          {
+            "word": "is",
+            "start": 411.48,
+            "end": 411.65,
+            "estimated": true
+          },
+          {
+            "word": "it?",
+            "start": 411.65,
+            "end": 411.91,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          2
+        ]
+      },
+      {
+        "start": 426.26,
+        "end": 427.82,
+        "text": "How do you know there's a year for that?",
+        "vi": "Sao bạn biết chuyện đó xảy ra vào một năm cụ thể?",
+        "origin": 426.11,
+        "url": "/audio/modern/sita-3.mp3",
+        "words": [
+          {
+            "word": "How",
+            "start": 426.26,
+            "end": 426.43,
+            "estimated": true
+          },
+          {
+            "word": "do",
+            "start": 426.43,
+            "end": 426.49,
+            "estimated": true
+          },
+          {
+            "word": "you",
+            "start": 426.49,
+            "end": 426.57,
+            "estimated": true
+          },
+          {
+            "word": "know",
+            "start": 426.57,
+            "end": 426.74,
+            "estimated": true
+          },
+          {
+            "word": "there's",
+            "start": 426.74,
+            "end": 426.99,
+            "estimated": true
+          },
+          {
+            "word": "a",
+            "start": 426.99,
+            "end": 427.06,
+            "estimated": true
+          },
+          {
+            "word": "year",
+            "start": 427.06,
+            "end": 427.33,
+            "estimated": true
+          },
+          {
+            "word": "for",
+            "start": 427.33,
+            "end": 427.52,
+            "estimated": true
+          },
+          {
+            "word": "that?",
+            "start": 427.52,
+            "end": 427.82,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          3
+        ]
+      },
+      {
+        "start": 428.01,
+        "end": 429.86,
+        "text": "I think they say the fourteenth century.",
+        "vi": "Tôi nghĩ họ nói là thế kỷ mười bốn.",
+        "origin": 427.9,
+        "url": "/audio/modern/sita-4.mp3",
+        "words": [
+          {
+            "word": "I",
+            "start": 428.01,
+            "end": 428.14,
+            "estimated": true
+          },
+          {
+            "word": "think",
+            "start": 428.14,
+            "end": 428.32,
+            "estimated": true
+          },
+          {
+            "word": "they",
+            "start": 428.32,
+            "end": 428.48,
+            "estimated": true
+          },
+          {
+            "word": "say",
+            "start": 428.48,
+            "end": 428.67,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 428.67,
+            "end": 428.82,
+            "estimated": true
+          },
+          {
+            "word": "fourteenth",
+            "start": 428.82,
+            "end": 429.28,
+            "estimated": true
+          },
+          {
+            "word": "century.",
+            "start": 429.28,
+            "end": 429.86,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          0,
+          3
+        ]
+      },
+      {
+        "start": 430.11,
+        "end": 432.1,
+        "text": "But the fourteenth century was recently.",
+        "vi": "Nhưng thế kỷ mười bốn mới đây thôi mà.",
+        "origin": 430.11,
+        "url": "/audio/modern/sita-5.mp3",
+        "words": [
+          {
+            "word": "But",
+            "start": 430.11,
+            "end": 430.64,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 430.64,
+            "end": 430.77,
+            "estimated": true
+          },
+          {
+            "word": "fourteenth",
+            "start": 430.77,
+            "end": 431.2,
+            "estimated": true
+          },
+          {
+            "word": "century",
+            "start": 431.2,
+            "end": 431.51,
+            "estimated": true
+          },
+          {
+            "word": "was",
+            "start": 431.51,
+            "end": 431.64,
+            "estimated": true
+          },
+          {
+            "word": "recently.",
+            "start": 431.64,
+            "end": 432.1,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          2,
+          3
+        ]
+      },
+      {
+        "start": 451.33,
+        "end": 452.12,
+        "text": "But that's what they say.",
+        "vi": "Nhưng họ nói vậy đấy.",
+        "origin": 451.16,
+        "url": "/audio/modern/sita-6.mp3",
+        "words": [
+          {
+            "word": "But",
+            "start": 451.33,
+            "end": 451.5,
+            "estimated": true
+          },
+          {
+            "word": "that's",
+            "start": 451.5,
+            "end": 451.73,
+            "estimated": true
+          },
+          {
+            "word": "what",
+            "start": 451.73,
+            "end": 451.86,
+            "estimated": true
+          },
+          {
+            "word": "they",
+            "start": 451.86,
+            "end": 452.0,
+            "estimated": true
+          },
+          {
+            "word": "say.",
+            "start": 452.0,
+            "end": 452.12,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          1,
+          4
+        ]
+      },
+      {
+        "start": 456.02,
+        "end": 456.7,
+        "text": "It's right there.",
+        "vi": "Nó ở ngay đó.",
+        "origin": 455.95,
+        "url": "/audio/modern/sita-7.mp3",
+        "words": [
+          {
+            "word": "It's",
+            "start": 456.02,
+            "end": 456.21,
+            "estimated": true
+          },
+          {
+            "word": "right",
+            "start": 456.21,
+            "end": 456.39,
+            "estimated": true
+          },
+          {
+            "word": "there.",
+            "start": 456.39,
+            "end": 456.7,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          1,
+          2
+        ]
+      },
+      {
+        "start": 462.77,
+        "end": 464.05,
+        "text": "You want to know the whole story?",
+        "vi": "Bạn muốn biết toàn bộ câu chuyện à?",
+        "origin": 462.44,
+        "url": "/audio/modern/sita-8.mp3",
+        "words": [
+          {
+            "word": "You",
+            "start": 462.77,
+            "end": 462.98,
+            "estimated": true
+          },
+          {
+            "word": "want",
+            "start": 462.98,
+            "end": 463.12,
+            "estimated": true
+          },
+          {
+            "word": "to",
+            "start": 463.12,
+            "end": 463.24,
+            "estimated": true
+          },
+          {
+            "word": "know",
+            "start": 463.24,
+            "end": 463.4,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 463.4,
+            "end": 463.5,
+            "estimated": true
+          },
+          {
+            "word": "whole",
+            "start": 463.5,
+            "end": 463.67,
+            "estimated": true
+          },
+          {
+            "word": "story?",
+            "start": 463.67,
+            "end": 464.05,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          4,
+          6
+        ]
+      },
+      {
+        "start": 474.46,
+        "end": 475.8,
+        "text": "I know the names of the sons, by the way.",
+        "vi": "À, tôi biết tên các người con trai đấy.",
+        "origin": 474.46,
+        "url": "/audio/modern/sita-9.mp3",
+        "words": [
+          {
+            "word": "I",
+            "start": 474.46,
+            "end": 474.52,
+            "estimated": true
+          },
+          {
+            "word": "know",
+            "start": 474.52,
+            "end": 474.65,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 474.65,
+            "end": 474.76,
+            "estimated": true
+          },
+          {
+            "word": "names",
+            "start": 474.76,
+            "end": 474.89,
+            "estimated": true
+          },
+          {
+            "word": "of",
+            "start": 474.89,
+            "end": 474.98,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 474.98,
+            "end": 475.06,
+            "estimated": true
+          },
+          {
+            "word": "sons,",
+            "start": 475.06,
+            "end": 475.28,
+            "estimated": true
+          },
+          {
+            "word": "by",
+            "start": 475.28,
+            "end": 475.42,
+            "estimated": true
+          },
+          {
+            "word": "the",
+            "start": 475.42,
+            "end": 475.54,
+            "estimated": true
+          },
+          {
+            "word": "way.",
+            "start": 475.54,
+            "end": 475.8,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          7,
+          9
+        ]
+      },
+      {
+        "start": 498.56,
+        "end": 500.07,
+        "text": "Sita was Ram's wife.",
+        "vi": "Sita là vợ của Ram.",
+        "origin": 498.49,
+        "url": "/audio/modern/sita-10.mp3",
+        "words": [
+          {
+            "word": "Sita",
+            "start": 498.56,
+            "end": 498.96,
+            "estimated": true
+          },
+          {
+            "word": "was",
+            "start": 498.96,
+            "end": 499.26,
+            "estimated": true
+          },
+          {
+            "word": "Ram's",
+            "start": 499.26,
+            "end": 499.76,
+            "estimated": true
+          },
+          {
+            "word": "wife.",
+            "start": 499.76,
+            "end": 500.07,
+            "estimated": true
+          }
+        ],
+        "phrase": [
+          2,
+          3
+        ]
+      }
+    ]
+  }
+]

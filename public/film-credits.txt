@@ -1,0 +1,57 @@
+Speakly film audio credits
+
+His Girl Friday (1940)
+Columbia Pictures Corporation
+Public domain per the Internet Archive release
+https://archive.org/details/HisGirlFriday
+
+The Stranger (1946)
+Sam Spiegel
+Public domain per the Internet Archive release
+https://archive.org/details/TheStranger_0
+
+Sintel (2010)
+Copyright (c) Blender Foundation | durian.blender.org
+Creative Commons Attribution 3.0 Unported
+https://creativecommons.org/licenses/by/3.0/
+https://durian.blender.org/download/
+Audio master: https://media.xiph.org/sintel/sintel-master-51.opus
+License notice: https://media.xiph.org/sintel/README.txt
+
+Tears of Steel (2012)
+(CC) Blender Foundation | mango.blender.org
+Creative Commons Attribution 3.0 Unported
+https://creativecommons.org/licenses/by/3.0/
+https://mango.blender.org/download/
+Audio master: https://media.xiph.org/tearsofsteel/tearsofsteel-stereo.opus
+License notice: https://media.xiph.org/tearsofsteel/README.txt
+
+Sprite Fright (2021)
+(CC) Blender Foundation | studio.blender.org
+Creative Commons Attribution 4.0 International for the Wikimedia release used here
+https://creativecommons.org/licenses/by/4.0/
+https://studio.blender.org/films/sprite-fright/
+Recording and license notice: https://commons.wikimedia.org/wiki/File:Sprite_Fright_-_Open_Movie_by_Blender_Studio.webm
+
+Elephants Dream (2006)
+Copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org
+Creative Commons Attribution 3.0 United States per the Internet Archive release
+https://creativecommons.org/licenses/by/3.0/us/
+Release and license notice: https://archive.org/details/ElephantsDream
+Film stereo audio: https://archive.org/download/ElephantsDream/ED-CM-St-16bit_64kb.mp3
+
+Cosmos Laundromat: First Cycle (2015)
+Blender Foundation
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Release and license notice: https://archive.org/details/CosmosLaundromatFirstCycle
+Film recording: https://archive.org/details/cosmos-laundromat
+
+Sita Sings the Blues (2008)
+Nina Paley
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+Release and license notice: https://archive.org/details/Sita_Sings_the_Blues
+Film audio: https://archive.org/download/Sita_Sings_the_Blues/SITA_SINGS_MOVIE_ONLY.mp3
+
+Speakly excerpted the dialogue from the original audio, converted it to mono MP3, and adjusted the levels. Speakly added Vietnamese translations and estimated word timings.

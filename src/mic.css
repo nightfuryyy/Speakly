@@ -1,0 +1,66 @@
+.micHelp {
+  max-width: 510px;
+  margin: 14px auto 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: #fff7e7;
+  border: 1px solid #f5dfb0;
+  font-size: 14px;
+  text-align: left;
+  color: #604526;
+  line-height: 1.55;
+}
+.micHelp p {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.micHelp div,
+.fileRecording,
+.micHelp button,
+.micHelp a,
+.fileRecording label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.micHelp div {
+  margin: 10px 0;
+}
+.micHelp button,
+.micHelp a,
+.fileRecording label {
+  font-weight: 650;
+  color: var(--accent);
+  text-decoration: none;
+  cursor: pointer;
+  position: relative;
+  border-radius: 9px;
+  padding: 7px;
+}
+.micHelp button,
+.micHelp a {
+  font-size: 13px;
+  background: white;
+  border: 1px solid #e4dccb;
+}
+.fileRecording {
+  margin: 7px auto 0;
+  font-size: 13px;
+  justify-content: center;
+  gap: 0 5px;
+}
+.fileRecording label:focus-within {
+  outline: 2px solid var(--accent);
+}
+.fileRecording input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.fileRecording small {
+  color: var(--muted);
+  font-size: 12px;
+}

@@ -1,0 +1,104 @@
+.studySwitch {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 18px;
+}
+.studySwitch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 15px;
+  border-radius: 12px;
+  font-weight: 650;
+  font-size: 14px;
+  color: #62667e;
+}
+.studySwitch button[aria-pressed='true'] {
+  background: #e8e4ff;
+  color: #5435cd;
+}
+.studyLine {
+  font-weight: 650;
+  font-size: clamp(19px, 2vw, 25px);
+  line-height: 1.55;
+  letter-spacing: -0.02em;
+  margin: 24px auto 10px;
+  overflow-wrap: anywhere;
+}
+.studyGrid .readingSetup p,
+.studyGrid .readingSetup a {
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.studyGrid .readingSetup a svg {
+  flex: none;
+}
+.studyGrid .readingSetup select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.studyGrid .readingBody .modes {
+  width: 290px;
+}
+.studyTerm {
+  padding: 14px;
+  background: #f3f1ff;
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.studyTerm .addToCards {
+  padding: 0;
+}
+.studyBottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+.studyGrid .studyImport {
+  position: relative;
+  text-align: center;
+  padding: 8px;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+.studyImport input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.studyImport:focus-within {
+  outline: 2px solid var(--accent);
+}
+.studyGrid .readingSetup > small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 12px;
+}
+.studyGrid .readingSetup > h2 {
+  margin-bottom: 6px;
+}
+.studyGrid .readingSetup > p {
+  margin: 14px 0 4px;
+}
+.studyTerm {
+  margin-top: 12px;
+}
+@media (max-width: 680px) {
+  .studyGrid .readingBody {
+    padding-inline: 19px;
+  }
+  .studyGrid .studyLine {
+    font-size: 18px;
+    line-height: 1.5;
+  }
+}

@@ -1,0 +1,551 @@
+.navbar nav {
+  gap: clamp(16px, 1.85vw, 29px);
+}
+.navbar {
+  gap: 18px;
+}
+.navbar nav button {
+  white-space: nowrap;
+}
+.addSource,
+.playerRow,
+.playExtras > div,
+.dictOptions h2,
+.dictHistory h2,
+.dictOptions p,
+.preparing,
+.scoreSummary,
+.counts,
+.edits,
+.recent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.addSource svg {
+  flex: none;
+}
+.dictBody {
+  padding: 28px 30px 24px;
+}
+.dictPlayer {
+  background: #f4f3ff;
+  border-radius: 17px;
+  padding: 22px 22px 13px;
+  border: 1px solid #e6e3ff;
+}
+.playRound {
+  width: 54px;
+  height: 54px;
+  background: linear-gradient(145deg, #806aff, #5038ec);
+  color: white;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: 0 4px 11px #5837cc33;
+}
+.playRound:hover:not(:disabled) {
+  color: white;
+  box-shadow: 0 4px 14px #5837cc61;
+}
+.playRound svg {
+  width: 21px;
+  height: 21px;
+}
+.playerRow {
+  gap: 21px;
+}
+.seekBar {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 55px;
+}
+.seekBar input {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.seekBar:focus-within {
+  outline: 2px solid var(--accent);
+  border-radius: 7px;
+}
+.seekBar i {
+  width: 0.67%;
+  border-radius: 5px;
+  background: #b5abfb;
+}
+.seekBar i.heard {
+  background: #6143e7;
+}
+.playExtras {
+  margin-top: 8px;
+}
+.playExtras > div {
+  gap: 5px;
+}
+.playExtras button,
+.playExtras label.rate {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: #565278;
+}
+.playExtras .rate {
+  width: auto !important;
+  font-size: 13px;
+  gap: 6px;
+  padding: 0 10px;
+  margin-left: 7px;
+}
+.playExtras button[aria-pressed='true'] {
+  background: #ded8ff;
+  color: #5736da;
+}
+.playExtras time {
+  font-size: 13px;
+  color: #645f86;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.sheet,
+.comparison {
+  margin-top: 26px;
+}
+.sheet label {
+  font-size: 16px;
+  font-weight: 690;
+}
+.sheet small,
+.sheet p {
+  font-size: 13px;
+  color: #6e738a;
+}
+.sheet textarea {
+  margin: 12px 0;
+  line-height: 1.7;
+  padding: 16px 18px;
+  min-height: 155px;
+  font-weight: 420;
+}
+.sheet textarea::placeholder {
+  color: #9296ac;
+}
+.dictMain .foot {
+  padding: 18px 0;
+}
+.dictOptions,
+.dictHistory,
+.noClips {
+  padding: 23px;
+}
+.dictOptions h2,
+.dictHistory h2 {
+  font-size: 19px;
+  margin-bottom: 19px;
+}
+.dictOptions h2 svg,
+.dictHistory h2 svg,
+.noClips svg {
+  color: var(--accent);
+  width: 21px;
+}
+.dictOptions label,
+.dictOptions > span {
+  font-weight: 600;
+  font-size: 14px;
+  color: #4d536c;
+}
+.sourceSelect {
+  position: relative;
+  margin: 9px 0 18px;
+}
+.sourceSelect select {
+  appearance: none;
+  padding: 0 36px 0 13px;
+  width: 100%;
+  height: 43px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+}
+.sourceSelect svg {
+  position: absolute;
+  right: 12px;
+  top: 13px;
+  pointer-events: none;
+}
+.dictOptions .modes {
+  margin: 9px 0 15px;
+  width: 100%;
+}
+.dictOptions .modes button {
+  flex: 1;
+  padding: 0 5px;
+}
+.dictOptions p,
+.dictHistory p,
+.dictHistory .row span,
+.noClips p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.dictOptions p {
+  font-size: 13px;
+  gap: 7px;
+}
+.dictHistory strong {
+  font-size: 23px;
+  letter-spacing: -1px;
+  color: var(--accent);
+}
+.dictHistory h2 {
+  margin-bottom: 12px;
+}
+.recent {
+  gap: 6px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.recent span {
+  font-size: 12px;
+  font-weight: 650;
+  color: #6245d5;
+  border-radius: 7px;
+  padding: 6px 7px;
+  background: #f1efff;
+}
+.noClips {
+  text-align: center;
+  padding: 58px 21px;
+}
+.noClips svg {
+  margin: 0 auto 14px;
+  width: 42px;
+  height: 42px;
+}
+.noClips p {
+  max-width: 370px;
+  margin: 10px auto;
+}
+.preparing {
+  justify-content: center;
+  margin: 30px 0;
+  color: var(--accent);
+}
+.scoreSummary {
+  gap: 17px;
+}
+.scoreRing {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--score), #efecff 0);
+  width: 76px;
+  height: 76px;
+}
+.scoreRing span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: white;
+  width: 64px;
+  height: 64px;
+  font-size: 19px;
+  letter-spacing: -0.8px;
+  color: #5a41d2;
+}
+.counts,
+.edits {
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+.counts span,
+.edits span {
+  padding: 4px 7px;
+  border-radius: 7px;
+  font-weight: 620;
+  font-size: 13px;
+}
+.edits span {
+  font-size: 15px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.comparison h4 {
+  margin-top: 22px;
+  font-size: 14px;
+}
+.comparison .correct {
+  color: #097453;
+  background: #e1f8ee;
+}
+.comparison .wrong {
+  color: #b43547;
+  background: #ffedf0;
+}
+.comparison .extra {
+  color: #8e43a2;
+  background: #f6ebff;
+}
+.comparison .missing {
+  color: #9f5c04;
+  background: #fff2d6;
+}
+.edits ins {
+  text-decoration: none;
+  font-weight: 720;
+}
+.comparison .script {
+  margin: 10px 0 0;
+  background: #f6f7fd;
+  padding: 11px 15px;
+  border-radius: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.script p + p {
+  margin-top: 4px;
+}
+.script p::before {
+  content: '– ';
+  color: #8273df;
+}
+.youtube {
+  text-align: center;
+  margin: 16px auto 0;
+  max-width: 480px;
+}
+.dictBody .youtube {
+  margin-top: 0;
+}
+.frame {
+  width: 100%;
+  aspect-ratio: 16/9;
+  min-height: 200px;
+  background: #22233a;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.frame iframe {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+}
+.youtube .tools {
+  margin-top: 12px;
+}
+.youtube > a,
+.backSource,
+.ytError button {
+  font-size: 13px;
+  color: var(--accent);
+  margin-top: 11px;
+  gap: 5px;
+}
+.backSource {
+  margin: 0 0 16px;
+}
+.ytError {
+  font-size: 14px;
+  color: #a63931;
+  line-height: 1.5;
+  padding: 15px 0 0;
+}
+.ytForm textarea {
+  min-height: 108px;
+  line-height: 1.5;
+}
+.ytForm p {
+  font-size: 13px;
+}
+@media (min-width: 901px) and (max-width: 1140px) {
+  .navbar nav {
+    gap: 10px;
+  }
+  .navbar nav button {
+    padding: 0 2px;
+    font-size: 14px;
+    gap: 5px;
+  }
+  .navbar .brand {
+    font-size: 24px;
+  }
+  .navbar .user {
+    gap: 11px;
+  }
+  .navbar {
+    gap: 10px;
+  }
+}
+@media (min-width: 901px) and (max-width: 995px) {
+  .navbar nav {
+    gap: 5px;
+  }
+  .navbar nav button {
+    font-size: 13px;
+  }
+  .navbar .ai {
+    padding: 0 10px;
+  }
+  .navbar .user {
+    gap: 9px;
+  }
+  .navbar nav button .lucide {
+    width: 16px;
+  }
+}
+@media (max-width: 900px) {
+  .navbar nav {
+    gap: 5px;
+  }
+  .navbar nav button {
+    padding-inline: 4px;
+  }
+  .dictation aside {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .dictOptions {
+    grid-row: span 2;
+    min-width: 0;
+  }
+}
+@media (max-width: 730px) {
+  .navbar nav {
+    margin-top: 9px;
+    height: 50px;
+    gap: 0;
+  }
+  .navbar nav button {
+    font-size: 12px;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 4px 8px;
+  }
+  .withSources {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .addSource {
+    gap: 7px;
+  }
+  .addSource .bordered {
+    height: 35px;
+    padding: 0 11px;
+    font-size: 13px;
+  }
+  .dictBody {
+    padding: 18px;
+  }
+  .dictPlayer {
+    padding: 14px 14px 9px;
+  }
+  .seekBar i {
+    width: 0.8%;
+  }
+  .playerRow {
+    gap: 14px;
+  }
+  .playRound {
+    width: 44px;
+    height: 44px;
+  }
+  .sheet,
+  .comparison {
+    margin-top: 22px;
+  }
+  .sheet textarea {
+    margin: 10px 0;
+    min-height: 130px;
+    padding: 12px 14px;
+  }
+  .dictMain .foot {
+    padding: 13px 0;
+  }
+  .dictMain .foot button {
+    font-size: 13px;
+  }
+  .sheet p,
+  .sheet small {
+    font-size: 12px;
+  }
+  .dictOptions,
+  .dictHistory {
+    padding: 18px;
+  }
+  .counts {
+    gap: 4px;
+  }
+  .counts span {
+    font-size: 11px;
+    padding: 4px;
+  }
+  .scoreSummary {
+    gap: 12px;
+  }
+  .scoreSummary h2 {
+    font-size: 17px;
+  }
+}
+@media (max-width: 570px) {
+  .dictation aside {
+    display: flex;
+  }
+  .navbar nav button {
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+  .withSources {
+    flex-direction: column;
+    gap: 11px;
+  }
+  .withSources .addSource {
+    width: 100%;
+  }
+  .addSource button {
+    flex: 1;
+  }
+  .sheet label {
+    font-size: 15px;
+  }
+}
+@media (max-width: 360px) {
+  .navbar nav button {
+    font-size: 10px;
+    padding-inline: 2px;
+  }
+  .dictBody {
+    padding: 14px;
+  }
+}
+.comparison details {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.comparison summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 550;
+}
+.comparison details p {
+  margin: 8px 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}

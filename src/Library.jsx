@@ -1,0 +1,420 @@
+import React, { useState, useMemo, useEffect, useRef } from 'react'
+import {
+  Search,
+  Clapperboard,
+  ChevronRight,
+  FolderOpen,
+  Trash2,
+  Play,
+  LoaderCircle,
+  Files,
+  LibraryBig,
+  Check,
+} from 'lucide-react'
+import films from './filmCatalog'
+import { topics } from './lessons'
+import { clock } from './subtitles'
+import { matchFiles, readPair } from './batch'
+import { catalog, addTitle, loadTitle, removeTitle, pairIdentity } from './libraryStore'
+
+const builtins = films.map((f, i) => ({ ...f, builtin: i, id: 'builtin' + i }))
+let libraryFilters = { query: '', source: 'all', limit: 30 }
+const folded = (s = '') =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/đ/g, 'd')
+    .replace(/[’‘]/g, "'")
+    .replace(/[^\p{L}\p{N}']+/gu, ' ')
+    .trim()
+const fileSize = (n) => (n < 1048576 ? Math.ceil(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB')
+export function BatchImport({ onAdded, close }) {
+  const [selection, choose] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [progress, show] = useState(null)
+  const [finished, finish] = useState(false)
+  const active = useRef(true)
+  useEffect(
+    () => () => {
+      active.current = false
+    },
+    [],
+  )
+  function pick(e) {
+    choose(matchFiles(e.target.files))
+    e.target.value = ''
+    show(null)
+  }
+  async function save() {
+    setBusy(true)
+    let added = 0,
+      errors = []
+    for (const pair of selection.pairs) {
+      if (!active.current) break
+      try {
+        const data = await readPair(pair)
+        if (!active.current) break
+        await addTitle({ ...data, id: await pairIdentity(pair) })
+        added++
+      } catch (err) {
+        errors.push(
+          pair.title +
+            ' · ' +
+            (err.name === 'ConstraintError'
+              ? 'Bỏ qua bản trùng'
+              : err.name === 'QuotaExceededError'
+                ? 'Hết dung lượng'
+                : err.message),
+        )
+      }
+      show({ added, errors: [...errors] })
+    }
+    onAdded()
+    finish(true)
+    setBusy(false)
+  }
+  return (
+    <div className="batchDialog">
+      <p>
+        Ghép tệp cùng thư mục theo tên, ví dụ <b>Episode 1.mp4</b> và <b>Episode 1.en.srt</b>. Ưu tiên
+        phụ đề tiếng Anh.
+      </p>
+      {!busy && !finished && (
+        <div className="batchPick">
+          <label>
+            <FolderOpen />
+            Chọn thư mục
+            <input type="file" aria-label="Chọn thư mục" webkitdirectory="" multiple onChange={pick} />
+          </label>
+          <label>
+            <Files />
+            Chọn nhiều tệp
+            <input type="file" aria-label="Chọn nhiều tệp" multiple onChange={pick} />
+          </label>
+        </div>
+      )}
+      {selection && (
+        <>
+          <p>
+            <strong>
+              {selection.pairs.length} cặp ·{' '}
+              {fileSize(selection.pairs.reduce((n, p) => n + p.source.size, 0))}
+            </strong>
+          </p>
+          <div className="batchList">
+            {selection.pairs.map((p, i) => (
+              <div key={i}>
+                <Check />
+                {p.source.webkitRelativePath || p.title}
+              </div>
+            ))}
+            {selection.unmatched.map((name, i) => (
+              <p key={i}>Không ghép được · {name}</p>
+            ))}
+          </div>
+          {progress && (
+            <p role="status">
+              Đã lưu {progress.added}/{selection.pairs.length} nguồn. {progress.errors.join(' · ')}
+            </p>
+          )}
+        </>
+      )}
+      <p>
+        Bản sao tệp và lời thoại được lưu trong trình duyệt này. Xóa dữ liệu trang có thể làm mất bản
+        sao. Hãy giữ tệp gốc.
+      </p>
+      {finished ? (
+        <button className="primary" onClick={close}>
+          Xong
+        </button>
+      ) : (
+        <button disabled={!selection?.pairs.length || busy} className="primary" onClick={save}>
+          {busy ? 'Đang lưu…' : 'Lưu vào thư viện'}
+        </button>
+      )}
+    </div>
+  )
+}
+export function Library({ revision, onLaunch, onDelete, onSentence, open }) {
+  const [list, setList] = useState([])
+  const [busy, setBusy] = useState(false)
+  const [error, fail] = useState('')
+  const [filters, setFilters] = useState(libraryFilters)
+  const { query, source, limit } = filters
+  const [deleting, deletion] = useState(false)
+  const [confirm, ask] = useState('')
+  const alive = useRef(true)
+  function updateFilters(changes) {
+    libraryFilters = { ...libraryFilters, ...changes }
+    setFilters(libraryFilters)
+  }
+  useEffect(
+    () => () => {
+      alive.current = false
+    },
+    [],
+  )
+  useEffect(() => {
+    let live = true
+    catalog()
+      .then((records) => {
+        if (live) setList(records.sort((a, b) => b.added - a.added))
+      })
+      .catch(() => fail('Trình duyệt chưa cho phép lưu thư viện. Bài mẫu vẫn sử dụng được.'))
+    return () => {
+      live = false
+    }
+  }, [revision])
+  const movies = useMemo(() => [...list, ...builtins], [list])
+  const lookup = useMemo(
+    () =>
+      movies.map((item) => ({
+        item,
+        title: folded(item.title),
+        lines: item.cues.map((c) => [folded(c.text), folded(c.vi ?? '')]),
+      })),
+    [movies],
+  )
+  const q = folded(query)
+  const found = useMemo(() => {
+    if (!q) return []
+    const matches = []
+    for (const { item, title, lines } of lookup) {
+      if (source !== 'all' && item.id !== source) continue
+      const wholeMovie = title.includes(q)
+      item.cues.forEach((cue, index) => {
+        if (wholeMovie || lines[index].some((line) => line.includes(q)))
+          matches.push({
+            item,
+            index,
+            text: cue.text,
+            vi: cue.vi,
+            start: cue.start,
+          })
+      })
+    }
+    if (source === 'all' || source === 'lessons')
+      topics.forEach((t, i) => {
+        const wholeTopic = folded(t.name).includes(q)
+        t.lines.forEach(([text, , vi], index) => {
+          if (wholeTopic || folded(text).includes(q) || folded(vi).includes(q))
+            matches.push({ lesson: i, index, text, vi })
+        })
+      })
+    return matches
+  }, [lookup, q, source])
+  async function launch(item, index = 0) {
+    if (busy) return
+    if (item.builtin != null) {
+      onLaunch(null, item.builtin, index)
+      return
+    }
+    setBusy(true)
+    fail('')
+    try {
+      const ready = await loadTitle(item)
+      if (alive.current) onLaunch(ready, -1, index)
+      else ready.media?.close()
+    } catch (e) {
+      fail(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function remove(item) {
+    deletion(true)
+    try {
+      await removeTitle(item.id)
+      onDelete(item.id)
+      setList((prev) => prev.filter((x) => x.id !== item.id))
+      if (libraryFilters.source === item.id) updateFilters({ source: 'all', limit: 30 })
+      ask('')
+    } catch {
+      fail('Không thể xóa. Vui lòng thử lại.')
+    } finally {
+      deletion(false)
+    }
+  }
+  return (
+    <div className="libraryPage">
+      <section className="card searchLibrary">
+        <label>
+          <Search />
+          <input
+            type="search"
+            aria-label="Tìm trong thư viện"
+            placeholder="Tìm lời thoại Anh, Việt, chủ đề hoặc tên phim…"
+            value={query}
+            onChange={(e) => updateFilters({ query: e.target.value, limit: 30 })}
+          />
+        </label>
+        <select
+          value={source}
+          onChange={(e) => updateFilters({ source: e.target.value, limit: 30 })}
+          aria-label="Lọc theo nguồn"
+        >
+          <option value="all">Tất cả nguồn</option>
+          <option value="lessons">Bài luyện nói</option>
+          {movies.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.title}
+            </option>
+          ))}
+        </select>
+      </section>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {busy && (
+        <p className="preparing">
+          <LoaderCircle className="spin" />
+          Đang đọc âm thanh…
+        </p>
+      )}
+      {q ? (
+        <section className="card libraryResults">
+          <h2>{found.length} kết quả</h2>
+          {!found.length && <p>Thử từ ngắn hơn hoặc chọn tất cả nguồn.</p>}
+          {found.slice(0, limit).map(({ item, index, text, vi, start, lesson }, i) => (
+            <button
+              className="searchMatch"
+              key={i}
+              disabled={busy}
+              onClick={() => (item ? launch(item, index) : onSentence(lesson, index))}
+            >
+              <Play />
+              <span>
+                <small>{item ? item.title + ' · ' + clock(start) : topics[lesson].name}</small>
+                <span lang="en">{text}</span>
+                {vi && <small lang="vi">{vi}</small>}
+              </span>
+              <ChevronRight />
+            </button>
+          ))}
+          {found.length > limit && (
+            <button className="bordered" onClick={() => updateFilters({ limit: limit + 30 })}>
+              Xem thêm
+            </button>
+          )}
+        </section>
+      ) : (
+        <>
+          <div className="row libraryHeading">
+            <h2>Nguồn học của bạn</h2>
+            <button className="bordered" onClick={() => open('batch')}>
+              <FolderOpen />
+              Nhập hàng loạt
+            </button>
+          </div>
+          {!list.length && (
+            <section className="card libraryEmpty">
+              <LibraryBig />
+              <div>
+                <strong>Lưu một lần, luyện nhiều lần</strong>
+                <p>
+                  Chọn “Lưu vào thư viện” khi thêm phim hoặc YouTube. Tìm một cụm từ để mở đúng câu trong
+                  bài luyện.
+                </p>
+              </div>
+            </section>
+          )}
+          {source === 'lessons' && (
+            <div className="sources">
+              {topics.map((t, i) => (
+                <button key={i} className="card libraryItem" onClick={() => onSentence(i, 0)}>
+                  {t.name}
+                  <ChevronRight />
+                </button>
+              ))}
+            </div>
+          )}
+          {[list, builtins].map((group, g) => {
+            const filtered = group.filter((m) => source === 'all' || source === m.id)
+            return !filtered.length ? null : (
+              <React.Fragment key={g}>
+                {g === 1 && <h2>Phim có sẵn</h2>}
+                <div className="sources">
+                  {filtered.map((m) => (
+                    <div className="card libraryItem" key={m.id}>
+                      {confirm === m.id ? (
+                        <div className="removeMovie">
+                          <span>Xóa bản lưu “{m.title}”?</span>
+                          <button disabled={deleting} onClick={() => ask('')}>
+                            Hủy
+                          </button>
+                          <button disabled={deleting} className="danger" onClick={() => remove(m)}>
+                            {deleting ? 'Đang xóa…' : 'Xóa'}
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <button className="openMovie" onClick={() => launch(m)} disabled={busy}>
+                            <span className="libIcon">
+                              <Clapperboard />
+                            </span>
+                            <span>
+                              <strong>{m.title}</strong>
+                              <small>
+                                {m.youtube ? 'YouTube' : m.year || fileSize(m.bytes)} · {m.cues.length}{' '}
+                                câu
+                              </small>
+                            </span>
+                            {m.year && <ChevronRight />}
+                          </button>
+                          {m.builtin == null && (
+                            <button
+                              className="icon"
+                              aria-label={'Xóa ' + m.title}
+                              onClick={() => ask(m.id)}
+                            >
+                              <Trash2 />
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </React.Fragment>
+            )
+          })}
+        </>
+      )}
+      <details className="filmCredits">
+        <summary>Nguồn và giấy phép phim</summary>
+        <p>
+          Speakly trích lời thoại gốc, chuyển sang MP3 đơn kênh, cân âm lượng và bổ sung bản dịch cùng
+          mốc từ ước lượng.
+        </p>
+        {builtins.map((m) => (
+          <p key={m.id}>
+            <a target="_blank" rel="noreferrer" href={m.source}>
+              {m.title} ({m.year})
+            </a>
+            {' · '}
+            {m.credit} ·{' '}
+            {m.licenseUrl ? (
+              <a target="_blank" rel="noreferrer" href={m.licenseUrl}>
+                {m.license}
+              </a>
+            ) : (
+              m.license
+            )}
+            {m.releaseUrl && (
+              <>
+                {' '}
+                ·{' '}
+                <a href={m.releaseUrl} rel="noreferrer" target="_blank">
+                  Bản phát hành trên Wikimedia
+                </a>
+              </>
+            )}
+          </p>
+        ))}
+      </details>
+    </div>
+  )
+}

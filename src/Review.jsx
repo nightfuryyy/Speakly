@@ -1,0 +1,334 @@
+import React, { useEffect, useRef, useState } from 'react'
+import {
+  ArrowUpRight,
+  Bookmark,
+  BookmarkMinus,
+  CircleCheck,
+  Clock3,
+  Eye,
+  Lightbulb,
+  Pause,
+  RotateCcw,
+  Volume2,
+} from 'lucide-react'
+import { topics } from './lessons'
+import { topicAudio } from './topicAudio'
+import './review.css'
+
+const storageKey = 'speakly-review'
+const minute = 60_000
+const day = 1_440 * minute
+const dateFormat = new Intl.DateTimeFormat('vi-VN', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+})
+const sentences = Object.fromEntries(
+  topics.flatMap((topic, topicIndex) =>
+    topic.lines.map(([english, ipa, vietnamese, tip], index) => {
+      const id = topicIndex + '-' + index
+      return [id, { id, english, ipa, vietnamese, tip, topic: topic.name }]
+    }),
+  ),
+)
+
+function loadSchedule() {
+  try {
+    const value = JSON.parse(localStorage.getItem(storageKey))
+    return Object.fromEntries(
+      Object.entries(value ?? {}).filter(
+        ([id, entry]) =>
+          Object.hasOwn(sentences, id) &&
+          Number.isFinite(entry?.dueAt) &&
+          entry.dueAt >= 0 &&
+          entry.dueAt <= 8.64e15 &&
+          Number.isInteger(entry.days) &&
+          entry.days >= 0 &&
+          entry.days <= 180,
+      ),
+    )
+  } catch {
+    return {}
+  }
+}
+
+function choices(previousDays) {
+  const medium = Math.min(180, Math.max(1, previousDays * 2))
+  const easy = Math.min(180, Math.max(3, Math.ceil(previousDays * 2.5)))
+  return [
+    { label: 'Khó', detail: '10 phút nữa', days: 0, delay: 10 * minute },
+    {
+      label: 'Vừa',
+      detail: medium + ' ngày nữa',
+      days: medium,
+      delay: medium * day,
+    },
+    { label: 'Dễ', detail: easy + ' ngày nữa', days: easy, delay: easy * day },
+  ]
+}
+
+export function Review({ saved, onOpen, onRemove, listen, off, playing, rate }) {
+  const [schedule, setSchedule] = useState(loadSchedule)
+  const [now, setNow] = useState(Date.now)
+  const ids = [...new Set(saved)].filter((id) => Object.hasOwn(sentences, id))
+  const dueIds = ids.filter((id) => (schedule[id]?.dueAt ?? 0) <= now)
+  const [session, setSession] = useState(() => ({
+    queue: dueIds,
+    completed: 0,
+  }))
+  const [revealedId, setRevealedId] = useState(null)
+  const remaining = session.queue.filter((id) => ids.includes(id))
+  const current = sentences[remaining[0]]
+  const revealed = current?.id === revealedId
+  const playingSample = playing === 'review'
+  const focusTarget = useRef(null)
+  const moveFocus = useRef(false)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(schedule))
+    } catch {}
+  }, [schedule])
+
+  useEffect(() => {
+    const tick = () => setNow(Date.now())
+    const timer = setInterval(tick, minute)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (moveFocus.current) {
+      focusTarget.current?.focus()
+      moveFocus.current = false
+    }
+  }, [current?.id, revealed, session])
+
+  function stopSample() {
+    if (playingSample) off()
+  }
+
+  function start(queue) {
+    stopSample()
+    moveFocus.current = true
+    setRevealedId(null)
+    setSession({ queue, completed: 0 })
+  }
+
+  function grade({ days, delay }) {
+    stopSample()
+    const gradedAt = Date.now()
+    setNow(gradedAt)
+    setSchedule((previous) => ({
+      ...previous,
+      [current.id]: { dueAt: gradedAt + delay, days },
+    }))
+    moveFocus.current = true
+    setRevealedId(null)
+    setSession((previous) => ({
+      queue: remaining.slice(1),
+      completed: previous.completed + 1,
+    }))
+  }
+
+  function open(id) {
+    stopSample()
+    onOpen(id)
+  }
+
+  function remove(id) {
+    if (id === current?.id) {
+      stopSample()
+      moveFocus.current = true
+      setRevealedId(null)
+      setSession((previous) => ({
+        ...previous,
+        queue: previous.queue.filter((item) => item !== id),
+      }))
+    }
+    onRemove(id)
+  }
+
+  if (!ids.length) {
+    return (
+      <section className="sp-review-panel sp-review-empty">
+        <span className="sp-review-state-icon">
+          <Bookmark size={25} />
+        </span>
+        <h2 ref={focusTarget} tabIndex={-1}>
+          Chưa có câu nào được lưu
+        </h2>
+        <p>Nhấn “Lưu câu” trong bài luyện nói để thêm câu vào danh sách ôn tập.</p>
+      </section>
+    )
+  }
+
+  return (
+    <div className="sp-review">
+      <section className="sp-review-panel sp-review-session" aria-label="Phiên ôn tập">
+        <div className="sp-review-session-top">
+          <h2>Ôn câu đã lưu</h2>
+          <span className="sp-review-due" role="status">
+            <Clock3 size={16} /> {dueIds.length} câu đến hạn
+          </span>
+        </div>
+        {current ? (
+          <>
+            <div className="sp-review-progress">
+              <p>
+                Câu {session.completed + 1} / {session.completed + remaining.length}
+              </p>
+              <progress
+                aria-label="Tiến độ ôn tập"
+                value={session.completed}
+                max={session.completed + remaining.length}
+              />
+            </div>
+            <div className="sp-review-card">
+              <span className="sp-review-topic">{current.topic}</span>
+              <h3 ref={revealed ? null : focusTarget} tabIndex={-1}>
+                {current.vietnamese}
+              </h3>
+              {revealed ? (
+                <div className="sp-review-answer">
+                  <h3 lang="en" ref={focusTarget} tabIndex={-1}>
+                    {current.english}
+                  </h3>
+                  <p className="sp-review-ipa">/{current.ipa}/</p>
+                  {current.tip && (
+                    <p className="sp-review-tip">
+                      <Lightbulb size={18} />
+                      <span>{current.tip}</span>
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="sp-review-instruction">
+                  Thử nói câu này bằng tiếng Anh trước khi xem đáp án.
+                </p>
+              )}
+            </div>
+            <div className="sp-review-actions">
+              {revealed ? (
+                <button
+                  type="button"
+                  className="sp-review-button"
+                  onClick={() =>
+                    playingSample
+                      ? off()
+                      : listen('review', current.english, topicAudio(current.id), rate)
+                  }
+                >
+                  {playingSample ? <Pause /> : <Volume2 />}
+                  {playingSample ? 'Dừng phát' : 'Nghe mẫu'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="sp-review-button sp-review-primary"
+                  onClick={() => {
+                    moveFocus.current = true
+                    setRevealedId(current.id)
+                  }}
+                >
+                  <Eye /> Xem đáp án
+                </button>
+              )}
+              <button type="button" className="sp-review-button" onClick={() => open(current.id)}>
+                Mở bài gốc <ArrowUpRight />
+              </button>
+            </div>
+            {revealed && (
+              <div className="sp-review-grading">
+                <p>Bạn nhớ câu này đến mức nào?</p>
+                <div className="sp-review-grades">
+                  {choices(schedule[current.id]?.days ?? 0).map((choice) => (
+                    <button
+                      type="button"
+                      className="sp-review-button sp-review-grade"
+                      key={choice.label}
+                      onClick={() => grade(choice)}
+                    >
+                      <span>{choice.label}</span>
+                      <small>{choice.detail}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="sp-review-empty sp-review-complete">
+            <span className="sp-review-state-icon">
+              <CircleCheck size={25} />
+            </span>
+            <h3 ref={focusTarget} tabIndex={-1}>
+              {session.completed ? 'Hoàn thành phiên ôn tập' : 'Chưa có câu đến hạn'}
+            </h3>
+            <p>
+              {session.completed
+                ? 'Bạn đã ôn ' + session.completed + ' câu. Lịch ôn tiếp theo đã được cập nhật.'
+                : 'Bạn có thể ôn trước lịch bất cứ lúc nào.'}
+            </p>
+            <div className="sp-review-actions">
+              {dueIds.length > 0 && (
+                <button
+                  type="button"
+                  className="sp-review-button sp-review-primary"
+                  onClick={() => start(dueIds)}
+                >
+                  Ôn câu đến hạn
+                </button>
+              )}
+              <button
+                type="button"
+                className={dueIds.length ? 'sp-review-button' : 'sp-review-button sp-review-primary'}
+                onClick={() => start(ids)}
+              >
+                <RotateCcw /> Ôn tất cả
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+      <section className="sp-review-panel sp-review-library" aria-label="Câu đã lưu">
+        <div className="sp-review-library-top">
+          <h2>Câu đã lưu</h2>
+          <span>{ids.length} câu</span>
+        </div>
+        <ul className="sp-review-list">
+          {ids.map((id) => {
+            const sentence = sentences[id]
+            const dueAt = schedule[id]?.dueAt ?? 0
+            return (
+              <li key={id} className="sp-review-item">
+                <div>
+                  <button type="button" className="sp-review-open" onClick={() => open(id)}>
+                    {sentence.vietnamese} <ArrowUpRight size={15} />
+                  </button>
+                  <p>{sentence.topic}</p>
+                  {dueAt <= now ? (
+                    <span className="sp-review-item-due">Đến hạn</span>
+                  ) : (
+                    <span className="sp-review-date">Ôn lại {dateFormat.format(dueAt)}</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="sp-review-remove"
+                  aria-label="Bỏ lưu"
+                  title="Bỏ lưu"
+                  onClick={() => remove(id)}
+                >
+                  <BookmarkMinus />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    </div>
+  )
+}

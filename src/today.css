@@ -1,0 +1,61 @@
+.quickStart {
+  display:grid;
+  grid-template-columns: 1.24fr 1fr;
+  gap:14px;
+  margin-bottom:18px;
+}
+.quickStart .shelfEntry { margin:0; }
+.dailyStart {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  border-radius:16px;
+  padding:15px 20px;
+  text-align:left;
+  color:#fff;
+  background:linear-gradient(111deg,#5334c8,#6a4ee6);
+  font-weight:750;
+  font-size:17px;
+  line-height:1.45;
+}
+.dailyStart:hover { background:#5133bf }
+.dailyStart small {display:block;color:#f0edff;font-size:14px;font-weight:500}
+.dailyStart>svg {margin-left:auto;flex:none}
+.dailyIcon {
+ display:grid;place-items:center;
+ width:42px;height:42px;flex:none;
+ background:#ffffff28;
+ border-radius:50%;
+}
+.keepTake,.taskGoal { font-size:14px; color:#5542aa; font-weight:600; margin:10px 0; }
+.keepTake button {margin-left:10px;text-decoration:underline}
+.navSubset {display:grid;gap:2px}
+header .navbar nav .groupTitle {font-size:13px;font-weight:750;color:#645f7b;}
+header .navbar nav .activeGroup .groupTitle {color:#5235d6;}
+@media(min-width:1100px) {
+ header .navbar {min-height:740px;gap:19px;padding-top:23px}
+ header .navbar nav {gap:12px}
+ header .navbar nav .groupTitle {height:28px;padding:0 13px;letter-spacing:.03em}
+ header .navbar nav .navPage {height:38px;gap:9px;padding:0 13px;font-size:14px}
+ header .navbar nav .navGroup:last-child .groupTitle {height:39px;font-size:15px;width:100%}
+ header .navbar nav .navGroup:last-child.activeGroup .groupTitle {background:#f0edff}
+}
+@media(max-width:1099px){
+ header .navbar nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;height:auto;margin:10px 0}
+ .navGroup {display:contents}
+ header .navbar nav .groupTitle {height:38px; padding:0 3px;border-radius:10px;}
+ header .navbar nav .activeGroup .groupTitle {background:#efedff}
+ .navSubset {display:none}
+ .activeGroup .navSubset {display:flex;grid-row:2;grid-column:1/-1;justify-content:center;gap:clamp(2px,2vw,22px)}
+ header .navbar nav .navPage {height:38px;padding:0 6px;flex-direction:row;gap:5px;font-size:13px}
+}
+@media(max-width:650px){
+ .quickStart {grid-template-columns:1fr;gap:8px;}
+ .dailyStart {padding:13px;gap:10px;font-size:16px}
+ .dailyStart small {font-size:12px}
+ .quickStart .shelfEntry {padding:10px 14px;font-size:14px;}
+ .quickStart .shelfEntry small {display:none}
+ header .navbar nav .navPage svg {display:none}
+ header .navbar nav .navPage {font-size:12px;padding:0 4px}
+ header .navbar nav .groupTitle {font-size:12px}
+}

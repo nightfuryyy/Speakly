@@ -1,0 +1,758 @@
+/* The main navigation stays visible on wider workspaces. */
+@media (min-width: 1100px) {
+  :root {
+    --rail: clamp(188px, 15.7vw, 240px);
+  }
+  #root {
+    padding-left: var(--rail);
+  }
+  header {
+    width: var(--rail);
+    position: fixed;
+    inset: 0 auto 0 0;
+    border-right: 1px solid var(--line);
+    z-index: 2;
+    overflow-y: auto;
+  }
+  header .navbar {
+    width: 100%;
+    height: 100%;
+    min-height: 607px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 34px;
+    padding: 31px 16px 24px;
+  }
+  header .brand {
+    justify-content: flex-start;
+    padding-left: 8px;
+  }
+  header .navbar nav {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    flex: 1;
+    height: auto;
+    margin: 0;
+  }
+  header .navbar nav button {
+    justify-content: flex-start;
+    height: 46px;
+    font-size: 15px;
+    padding: 0 16px;
+    gap: 13px;
+    border-radius: 13px;
+  }
+  .navbar nav button .lucide {
+    width: 20px;
+    height: 20px;
+  }
+  header .navbar nav button:hover {
+    background: #f8f7ff;
+  }
+  header .navbar nav .current {
+    color: #593ce4;
+    background: #f0edff;
+    font-weight: 700;
+  }
+  .navbar nav .current:after {
+    display: none;
+  }
+  .navbar nav button:nth-child(7) {
+    margin-top: 26px;
+  }
+  .navbar nav button:nth-child(7):before {
+    content: '';
+    position: absolute;
+    top: -17px;
+    left: 10px;
+    right: 10px;
+    background: var(--line);
+    height: 1px;
+  }
+  header .user {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 19px;
+  }
+  .user .streak {
+    justify-content: flex-start;
+    padding-left: 16px;
+  }
+  .user .streak:after {
+    content: 'liên tiếp';
+    font-weight: 520;
+    color: #777c95;
+  }
+  .user .ai {
+    height: 45px;
+  }
+  main.wrap {
+    width: min(1120px, 93.5%);
+    padding-top: 32px;
+  }
+}
+@media (min-width: 1100px) and (max-width: 1310px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 18px;
+  }
+  .choices {
+    padding-inline: 11px;
+  }
+  .choices h2 {
+    font-size: 18px;
+  }
+  .topic {
+    gap: 10px;
+  }
+  .heroText {
+    padding-left: 24px;
+  }
+  .hero h2 {
+    font-size: 25px;
+  }
+  .hero .cafe {
+    max-width: 59%;
+    object-fit: cover;
+    object-position: 85% center;
+    mask-image: linear-gradient(90deg, transparent, #000 20%);
+  }
+  .segment i {
+    width: 13px;
+  }
+  .filmHero img {
+    right: -13%;
+  }
+  h3 {
+    font-size: 29px;
+  }
+  .interviewConfig {
+    padding: 17px;
+  }
+  .navbar .brand {
+    font-size: 24px;
+  }
+  .user .streak {
+    padding-left: 6px;
+  }
+}
+@media (max-width: 1099px) {
+  header .navbar {
+    height: auto;
+    padding-top: 12px;
+    flex-wrap: wrap;
+    gap: 0;
+    width: min(94%, 930px);
+  }
+  header .navbar nav {
+    height: 49px;
+    width: 100%;
+    order: 3;
+    justify-content: space-between;
+    gap: 0;
+    margin-top: 7px;
+  }
+  header .navbar nav button {
+    gap: 6px;
+    font-size: 13px;
+    padding: 0 5px;
+  }
+  header .navbar nav button svg {
+    width: 17px;
+  }
+}
+@media (max-width: 875px) {
+  header .navbar nav button {
+    flex-direction: column;
+    font-size: 12px;
+    gap: 4px;
+    padding: 0 4px 7px;
+  }
+  header .navbar nav {
+    margin-top: 13px;
+  }
+}
+@media (max-width: 625px) {
+  header .navbar nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: auto;
+    margin: 11px 0 9px;
+    gap: 3px;
+  }
+  header .navbar nav button {
+    font-size: 12px;
+    flex-direction: row;
+    gap: 5px;
+    border-radius: 9px;
+    height: 34px;
+    padding: 0 3px;
+  }
+  header .navbar nav button.current {
+    background: #efedff;
+  }
+  header .navbar nav button.current:after {
+    display: none;
+  }
+}
+@media (max-width: 388px) {
+  header .navbar nav button {
+    font-size: 11px;
+    gap: 3px;
+  }
+  header .navbar nav button svg {
+    width: 14px;
+  }
+}
+@media (max-width: 351px) {
+  header .navbar nav button svg {
+    display: none;
+  }
+}
+.modelCheck small,
+.interviewNote,
+.interviewConfig small,
+.interviewEnd small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+  margin-top: 10px;
+}
+.modelCheck .bordered {
+  font-size: 13px;
+  padding: 0 10px;
+  height: 35px;
+}
+.interviewHero {
+  background:
+    radial-gradient(circle at 75% 220%, #ede9ff 0 39%, transparent 39.4%),
+    radial-gradient(circle at 93% -80%, #d8d4ff 0 35%, transparent 35.5%),
+    linear-gradient(120deg, #e7e4ff, #e4ebff);
+  padding: 27px 31px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+.interviewHero h2 {
+  font-size: 25px;
+  overflow-wrap: anywhere;
+}
+.interviewHero span,
+.interviewConfig h2,
+.interviewHelp summary,
+.interviewConfig summary,
+.interviewAI,
+.libraryHeading,
+.batchList div,
+.removeMovie {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.interviewHero span {
+  font-weight: 650;
+  color: #5944c3;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.interviewSteps {
+  flex-shrink: 0;
+  color: #594cb2;
+  font-size: 13px;
+  text-align: right;
+}
+.interviewSteps div {
+  display: flex;
+  gap: 4px;
+  margin-top: 9px;
+}
+.interviewSteps i {
+  width: 23px;
+  height: 6px;
+  background: #c7c3ee;
+  border-radius: 6px;
+}
+.interviewSteps i.done {
+  background: var(--accent);
+}
+.interview .exercise {
+  padding: 30px 26px 24px;
+}
+.interview h3 {
+  font-size: 29px;
+}
+.interview h3.long {
+  font-size: 23px;
+}
+.interviewHelp {
+  margin: 16px auto 0;
+  max-width: 510px;
+  font-size: 14px;
+}
+.interviewHelp summary,
+.interviewConfig summary,
+.deepQuestion,
+.interviewAI,
+.interviewConfig h2 svg {
+  color: var(--accent);
+}
+.interviewHelp summary,
+.interviewConfig summary {
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+  justify-content: center;
+}
+.interview summary::-webkit-details-marker {
+  display: none;
+}
+.interviewHelp svg,
+.interviewConfig summary svg {
+  width: 16px;
+}
+.interviewHelp p {
+  margin-top: 9px;
+  text-align: left;
+  line-height: 1.55;
+  color: #515670;
+}
+.interview .recorder {
+  margin-top: 22px;
+}
+.interview .write {
+  margin-top: 13px;
+}
+.interview .foot {
+  padding: 16px 0;
+}
+.interview .skipQ {
+  color: var(--muted);
+  padding: 10px;
+}
+.interview .deepQuestion {
+  margin-top: 16px;
+  background: #f3f1ff;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+.interviewConfig {
+  padding: 23px;
+}
+.interviewConfig h2 {
+  font-size: 19px;
+}
+.interviewConfig h2 svg {
+  width: 20px;
+}
+.interviewConfig fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.interviewConfig fieldset:disabled {
+  opacity: 0.72;
+}
+.interviewConfig label,
+.interviewConfig fieldset > span {
+  font-size: 14px;
+  font-weight: 600;
+  color: #555c79;
+  display: block;
+  margin: 17px 0 0;
+}
+.interviewConfig select,
+.interviewConfig input,
+.libraryPage select {
+  width: 100%;
+  border: 1px solid #dee1ec;
+  padding: 0 10px;
+  height: 42px;
+  background: white;
+  border-radius: 11px;
+  font-weight: 520;
+  color: var(--ink);
+  margin-top: 7px;
+}
+.interviewConfig .modes {
+  margin: 8px 0 12px;
+  width: 100%;
+}
+.interviewConfig .modes button {
+  flex: 1;
+}
+.interviewConfig summary {
+  justify-content: space-between;
+}
+.interviewAI {
+  width: 100%;
+  margin-top: 17px;
+  padding-top: 16px;
+  justify-content: flex-start;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.interviewAI svg:last-child {
+  margin-left: auto;
+}
+.interviewEnd {
+  padding: 30px;
+}
+.interviewEnd details {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+.interviewEnd summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.interviewEnd p,
+.libraryPage p {
+  color: var(--muted);
+  line-height: 1.6;
+  margin-top: 9px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.sessionStats,
+.sources {
+  display: grid;
+  gap: 15px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sessionStats {
+  margin: 20px 0;
+}
+.sessionStats div {
+  padding: 18px;
+  border-radius: 14px;
+  background: #f4f2ff;
+  font-size: 14px;
+  font-weight: 550;
+  color: #555079;
+}
+.sessionStats strong {
+  display: block;
+  color: var(--accent);
+  font-size: 25px;
+  margin-bottom: 5px;
+}
+.interviewEnd .row {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.libraryPage {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.searchLibrary,
+.searchLibrary label,
+.libraryEmpty,
+.libraryItem,
+.openMovie,
+.searchMatch,
+.batchPick,
+.batchPick label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.searchLibrary {
+  padding: 17px 20px;
+  border-radius: 17px;
+}
+.searchLibrary label {
+  flex: 1;
+  color: #8186a0;
+  min-width: 0;
+}
+.searchLibrary input {
+  font-size: 16px;
+  background: none;
+  border: none;
+  width: 100%;
+  min-width: 0;
+  outline: none;
+}
+.searchLibrary:focus-within {
+  border-color: #a097ff;
+}
+.searchLibrary select {
+  margin: 0;
+  width: 220px;
+  font-size: 14px;
+}
+.libraryEmpty,
+.libraryResults {
+  padding: 24px;
+}
+.libraryEmpty > svg {
+  width: 34px;
+  height: 34px;
+  color: var(--accent);
+}
+.libraryItem {
+  padding: 17px 15px;
+  border-radius: 16px;
+  gap: 3px;
+}
+.openMovie {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 12px;
+}
+.openMovie > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+.openMovie strong,
+.openMovie small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.openMovie small,
+.searchMatch small {
+  color: var(--muted);
+  font-size: 13px;
+  display: block;
+  margin-top: 5px;
+  font-weight: 450;
+}
+.libIcon {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  width: 44px;
+  border-radius: 13px;
+  background: #ebe8ff;
+  color: #6849ec;
+  flex: none;
+}
+.libIcon svg {
+  width: 23px;
+}
+.libraryItem:nth-child(3n + 2) .libIcon {
+  background: #ffeddf;
+  color: #be6124;
+}
+.libraryItem:nth-child(3n) .libIcon {
+  background: #d9f6f2;
+  color: #137e79;
+}
+.libraryItem .icon {
+  flex: none;
+}
+.removeMovie {
+  font-size: 13px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.searchMatch {
+  width: 100%;
+  padding: 15px 6px;
+  border-top: 1px solid var(--line);
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 16px;
+}
+.searchMatch:first-of-type {
+  margin-top: 17px;
+}
+.searchMatch span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.searchMatch small {
+  margin: 0 0 5px;
+}
+.searchMatch > svg {
+  color: #7665df;
+}
+.batchPick label {
+  position: relative;
+  justify-content: center;
+  flex: 1;
+  padding: 13px 4px;
+  border: 1px dashed #b3a9ee;
+  background: #f5f3ff;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 12px;
+  gap: 6px;
+}
+.batchPick svg,
+.batchList svg {
+  width: 18px;
+}
+.batchPick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  height: 100%;
+  width: 100%;
+}
+.batchPick label:focus-within {
+  outline: 2px solid var(--accent);
+}
+.batchList {
+  overflow: auto;
+  max-height: 24vh;
+}
+.batchList div,
+.batchDialog p {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.batchList div {
+  padding: 6px 0;
+}
+.batchList svg {
+  color: #198562;
+}
+.batchList p {
+  color: #a24c24;
+}
+.batchDialog .primary {
+  width: 100%;
+}
+@media (max-width: 1180px) {
+  .sources {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .interview .grid {
+    display: block;
+  }
+  .interview {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .interview > * {
+    width: 100%;
+  }
+  .interviewConfig {
+    padding: 18px;
+  }
+}
+@media (max-width: 640px) {
+  .interviewHero,
+  .interviewEnd,
+  .libraryResults {
+    padding: 17px;
+  }
+  .interviewHero h2 {
+    font-size: 19px;
+  }
+  .interviewHero span,
+  .interviewSteps {
+    font-size: 11px;
+  }
+  .interviewSteps i {
+    width: 12px;
+  }
+  .interview .exercise {
+    padding: 22px 14px;
+  }
+  .interview h3 {
+    font-size: 23px;
+  }
+  .interview h3.long {
+    font-size: 20px;
+  }
+  .sessionStats {
+    gap: 7px;
+  }
+  .sessionStats div {
+    padding: 12px 8px;
+    font-size: 12px;
+  }
+  .sources {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .searchLibrary {
+    flex-direction: column;
+    padding: 14px;
+    align-items: stretch;
+  }
+  .searchLibrary input {
+    font-size: 15px;
+    padding: 6px 0;
+  }
+  .searchLibrary select {
+    width: 100%;
+  }
+  .libraryHeading h2 {
+    font-size: 17px;
+  }
+  .libraryHeading button {
+    font-size: 12px;
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .libraryPage {
+    gap: 14px;
+  }
+  .libraryEmpty {
+    padding: 16px;
+  }
+  .batchPick label {
+    font-size: 12px;
+  }
+  .interviewConfig select {
+    font-size: 16px;
+  }
+  .interviewNote {
+    font-size: 12px;
+  }
+}
+.filmCredits {
+  color: #616681;
+  font-size: 14px;
+}
+.filmCredits summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.filmCredits a {
+  color: #593ce4;
+  text-decoration: underline;
+}
+.speakLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+  margin: 3px 0 3px 9px;
+  border-radius: 10px;
+  padding: 5px 9px;
+  background: white;
+  color: #593ce4;
+  font-size: 13px;
+  font-weight: 650;
+}
+.speakLine:hover {
+  background: #e7e2ff;
+}
+
+.probe {
+  display: inline;
+  color: var(--accent);
+  text-decoration: underline;
+  font-size: inherit;
+}

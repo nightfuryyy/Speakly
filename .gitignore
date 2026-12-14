@@ -1,0 +1,15 @@
+node_modules/
+dist/
+test-results/
+.env*
+private-media/
+playwright-report/
+Speakly.html
+Speakly-source.zip
+*.log
+.DS_Store
+
+!.env.example
+Speakly-private.zip
+
+scratch/

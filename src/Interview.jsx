@@ -1,0 +1,564 @@
+import React, { useState, useEffect, useRef } from 'react'
+import {
+  BriefcaseBusiness,
+  ArrowRight,
+  RotateCcw,
+  Volume2,
+  Pause,
+  Lightbulb,
+  Download,
+  Check,
+  MessagesSquare,
+  ChevronDown,
+  Languages,
+  SlidersHorizontal,
+  ChevronRight,
+  Sparkles,
+} from 'lucide-react'
+import { models, hydrogen } from './gemini'
+import { generateInterviewQuestions } from './coach'
+import { VoicePicker } from './Reading'
+import { interviewTracks, interviewLevels } from './interviewBank'
+import './interview.css'
+
+function exportReport(role, entries) {
+  const report = [
+    role,
+    ...entries.map((a, i) =>
+      [
+        i + 1 + '. ' + a.question,
+        a.transcript || a.status,
+        a.content,
+        a.usage,
+        a.pronunciation,
+        a.suggestion,
+        'Gợi ý luyện lại · ' + a.tip,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    ),
+  ].join('\n\n')
+  const url = URL.createObjectURL(new Blob([report], { type: 'text/plain;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'Speakly-interview.txt'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+export function Interview({ Practice, settings, open, listen, off, playing, rate, setRate, onRecord }) {
+  const [model, chooseModel] = useState('')
+  const available = settings.available || models
+  useEffect(() => chooseModel(''), [settings])
+  const primary = available.includes(hydrogen) ? hydrogen : settings.model
+  const interviewSettings =
+    settings.provider === 'gemini'
+      ? { ...settings, model: available.includes(model) ? model : primary }
+      : settings
+  const [preferred, setVoice] = useState(null)
+  const voice = preferred?.settings === settings ? preferred.voice : settings.voice || 'device'
+  const [auto, readAuto] = useState(true)
+  const [trackId, setTrack] = useState('general')
+  const [level, setLevel] = useState(interviewLevels[0])
+  const [currentJob, setCurrentJob] = useState('')
+  const [title, setTitle] = useState('')
+  const [preferences, setPreferences] = useState('')
+  const [job, setJob] = useState('')
+  const [size, setSize] = useState(3)
+  const [generated, setGenerated] = useState(null)
+  const [generating, setGenerating] = useState(false)
+  const [generationError, setGenerationError] = useState('')
+  const [entries, store] = useState([])
+  const [extra, follow] = useState(null)
+  const [step, move] = useState(0)
+  const [session, reset] = useState(0)
+  const generation = useRef(null)
+  const contextPanel = useRef(null)
+  const track = interviewTracks.find((t) => t.id === trackId)
+  const role = title.trim() || track.title
+  const question = extra || (generated || track.questions)[step]
+  const previous = extra ? entries.at(-1) : null
+  const interview = {
+    role,
+    track: track.title,
+    level,
+    currentJob: currentJob.trim(),
+    preferences: preferences.trim(),
+    job: job.trim(),
+    prior: previous && {
+      question: previous.question,
+      answer: previous.transcript,
+    },
+  }
+  const hasContext = Boolean(
+    interview.currentJob || title.trim() || interview.preferences || interview.job,
+  )
+  const geminiReady = settings.provider === 'gemini' && settings.key && settings.confirmed
+  const providerName = settings.provider === 'gemini' ? 'Gemini' : 'OpenRouter'
+
+  useEffect(
+    () => () => {
+      generation.current?.abort()
+      generation.current = null
+    },
+    [],
+  )
+
+  function useQuestionBank() {
+    if (generated) off()
+    setGenerated(null)
+    setGenerationError('')
+  }
+
+  function changeContext(set, value) {
+    set(value)
+    useQuestionBank()
+  }
+
+  async function generate() {
+    if (generation.current) return
+    if (!geminiReady) {
+      open('ai')
+      return
+    }
+    off()
+    const controller = new AbortController()
+    generation.current = controller
+    setGenerating(true)
+    setGenerationError('')
+    try {
+      const questions = await generateInterviewQuestions(interviewSettings, interview, size, controller)
+      if (generation.current === controller) setGenerated(questions)
+    } catch (error) {
+      if (generation.current === controller) setGenerationError(error.message)
+    } finally {
+      if (generation.current === controller) {
+        generation.current = null
+        setGenerating(false)
+      }
+    }
+  }
+
+  function say() {
+    listen(
+      'interviewer',
+      question.en,
+      extra || generated ? null : '/audio/interview/' + track.id + '-' + step + '.mp3',
+      rate,
+      false,
+      { voice },
+    )
+  }
+  useEffect(() => {
+    if (auto && question && entries.length > 0) say()
+  }, [entries])
+  function restart() {
+    off()
+    setGenerationError('')
+    store([])
+    move(0)
+    follow(null)
+    reset((x) => x + 1)
+    window.scrollTo(0, 0)
+  }
+  if (step === size) {
+    const answered = entries.filter((e) => e.answered)
+    return (
+      <section className="card interviewEnd">
+        <div className="row">
+          <h2>Tổng kết buổi phỏng vấn</h2>
+          <button className="bordered" onClick={() => exportReport(role, entries)}>
+            <Download />
+            Tải ghi chú
+          </button>
+        </div>
+        <p>
+          {role} · {level}
+        </p>
+        <div className="sessionStats">
+          {[
+            [answered.length + '/' + entries.length, 'Đã trả lời'],
+            [entries.filter((e) => e.usage).length, 'Lượt AI góp ý'],
+            [entries.length - size, 'Câu hỏi thêm'],
+          ].map(([v, label]) => (
+            <div key={label}>
+              <strong>{v}</strong>
+              {label}
+            </div>
+          ))}
+        </div>
+        {entries.map((a, i) => (
+          <details key={i} open={i === 0}>
+            <summary>
+              {i + 1}. {a.question}
+            </summary>
+            <p>{a.transcript || a.status}</p>
+            {a.content && (
+              <p>
+                <b>Nội dung · </b>
+                {a.content}
+              </p>
+            )}
+            {a.usage && (
+              <p>
+                <b>Diễn đạt · </b>
+                {a.usage}
+              </p>
+            )}
+            {a.pronunciation && (
+              <p>
+                <b>Phát âm · </b>
+                {a.pronunciation}
+              </p>
+            )}
+            {a.suggestion && (
+              <p>
+                <b>Thử nói · </b>
+                {a.suggestion}
+              </p>
+            )}
+            <p>
+              <b>Gợi ý luyện lại · </b>
+              {a.tip}
+            </p>
+          </details>
+        ))}
+        <div className="row">
+          <small>Ghi chú chỉ ở đây cho đến khi bạn rời buổi tập.</small>
+          <button className="primary" onClick={restart}>
+            <RotateCcw />
+            Buổi mới
+          </button>
+        </div>
+      </section>
+    )
+  }
+  return (
+    <Practice
+      key={session + '-' + track.id + '-' + step + '-' + !!extra}
+      {...{ interview, open, listen, off, playing, rate, onRecord }}
+      settings={interviewSettings}
+      voice={voice}
+      chat
+      en={question.en}
+      topic={{ level: 'B1–C1' }}
+    >
+      {({ practice, blocked, result, text, hasClip, writing, spoken }) => {
+        const answered = Boolean(result || text.trim() || hasClip)
+        const locked = blocked || generating || answered || entries.length > 0
+        function advance(deeper = false) {
+          off()
+          const entry = {
+            question: question.en,
+            tip: question.tip,
+            answered,
+            status: answered ? 'Đã ghi âm, không có bản chép lời.' : 'Đã bỏ qua',
+            transcript: result?.transcript || text.trim() || spoken,
+            usage: result?.usage,
+            content: result?.content,
+            pronunciation: result?.pronunciation,
+            suggestion: result?.suggestion,
+          }
+          store((prev) => [...prev, entry])
+          if (deeper)
+            follow({
+              en: result.reply,
+              vi: result.translation,
+              tip: result.hint || 'Trả lời bằng một ví dụ cụ thể và nói rõ phần bạn phụ trách.',
+            })
+          else {
+            follow(null)
+            move(step + 1)
+          }
+          window.scrollTo(0, 0)
+        }
+        return (
+          <div className="grid interview">
+            <section className="card training" inert={generating}>
+              <div className="interviewHero">
+                <div>
+                  <span>
+                    <BriefcaseBusiness size={16} />
+                    {level}
+                  </span>
+                  <h2>{role}</h2>
+                  <button className="interviewContextJump" onClick={() => contextPanel.current?.focus()}>
+                    <SlidersHorizontal size={14} />
+                    Bối cảnh phỏng vấn
+                  </button>
+                </div>
+                <div className="interviewSteps">
+                  <b>
+                    {extra ? 'Hỏi sâu · ' : ''}Câu {step + 1}/{size}
+                  </b>
+                  <div>
+                    {Array.from({ length: size }, (_, i) => (
+                      <i key={i} className={i <= step ? 'done' : ''} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="exercise">
+                <h3 lang="en" className={question.en.length > 58 ? 'long' : ''}>
+                  {question.en}
+                </h3>
+                <div className="tools">
+                  <button className="sample" disabled={blocked} onClick={say}>
+                    {playing === 'interviewer' ? <Pause /> : <Volume2 />}
+                    {playing === 'interviewer' ? 'Dừng phát' : 'Nghe câu hỏi'}
+                  </button>
+                  <label className="rate">
+                    {rate}x<ChevronDown size={15} />
+                    <select
+                      aria-label="Tốc độ câu hỏi"
+                      value={rate}
+                      disabled={blocked}
+                      onChange={(e) => {
+                        off()
+                        setRate(+e.target.value)
+                      }}
+                    >
+                      {[0.5, 0.75, 1, 1.25].map((x) => (
+                        <option value={x} key={x}>
+                          {x}x
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <details className="interviewHelp">
+                  <summary>
+                    <Languages />
+                    Dịch & gợi ý<ChevronDown />
+                  </summary>
+                  <p>
+                    <strong>{question.vi}</strong>
+                  </p>
+                  <p>{question.tip}</p>
+                  {question.example && (
+                    <p lang="en">
+                      <i>{question.example}</i>
+                      <button
+                        lang="vi"
+                        className="keyLink"
+                        disabled={blocked}
+                        onClick={() => listen('example', question.example, null, rate, false, { voice })}
+                      >
+                        <Volume2 size={16} />
+                        {playing === 'example' ? 'Dừng phát' : 'Nghe câu trả lời mẫu'}
+                      </button>
+                    </p>
+                  )}
+                </details>
+                {extra && !result && (
+                  <small className="interviewNote">
+                    Khi nhận xét, AI sẽ xem cả câu hỏi và câu trả lời ngay trước đó.
+                  </small>
+                )}
+                {practice}
+                {result?.reply && !extra && (
+                  <button className="deepQuestion" onClick={() => advance(true)}>
+                    <MessagesSquare />
+                    Luyện câu hỏi tiếp nối
+                    <ChevronRight />
+                  </button>
+                )}
+                {!result && !writing && !hasClip && !blocked && (
+                  <small className="interviewNote">
+                    Tối đa 90 giây mỗi câu · Có thể luyện không cần key
+                  </small>
+                )}
+              </div>
+              <div className="foot row">
+                <button onClick={restart} disabled={blocked}>
+                  <RotateCcw />
+                  Làm lại
+                </button>
+                <button
+                  className={answered ? 'primary' : 'skipQ'}
+                  disabled={blocked}
+                  onClick={() => advance(false)}
+                >
+                  {!answered ? 'Bỏ qua' : step === size - 1 ? 'Xem tổng kết' : 'Câu tiếp'}
+                  <ArrowRight />
+                </button>
+              </div>
+            </section>
+            <aside>
+              <section className="card interviewConfig" ref={contextPanel} tabIndex={-1}>
+                <h2>
+                  <SlidersHorizontal />
+                  Thiết lập phỏng vấn
+                </h2>
+                <fieldset disabled={locked}>
+                  <div className="interviewContext">
+                    <h2>Bối cảnh phỏng vấn</h2>
+                    <small>Các mục dưới đây đều tùy chọn.</small>
+                    <label>
+                      Công việc hiện tại
+                      <input
+                        placeholder="VD. Kế toán, 2 năm kinh nghiệm"
+                        maxLength={240}
+                        value={currentJob}
+                        onChange={(e) => changeContext(setCurrentJob, e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Vị trí ứng tuyển
+                      <input
+                        placeholder="VD. Frontend Developer"
+                        maxLength={90}
+                        value={title}
+                        onChange={(e) => changeContext(setTitle, e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Bạn muốn phỏng vấn như thế nào?
+                      <textarea
+                        placeholder="VD. Vòng HR, hỏi thân thiện và đào sâu lý do chuyển ngành."
+                        maxLength={800}
+                        value={preferences}
+                        onChange={(e) => changeContext(setPreferences, e.target.value)}
+                      />
+                    </label>
+                    <details>
+                      <summary>
+                        Cá nhân hóa với AI
+                        <ChevronDown />
+                      </summary>
+                      <label>
+                        Yêu cầu công việc (JD)
+                        <textarea
+                          placeholder="Kỹ năng, nhiệm vụ chính…"
+                          maxLength={1600}
+                          value={job}
+                          onChange={(e) => changeContext(setJob, e.target.value)}
+                        />
+                      </label>
+                    </details>
+                  </div>
+                  <label>
+                    Chủ đề
+                    <select value={trackId} onChange={(e) => changeContext(setTrack, e.target.value)}>
+                      {interviewTracks.map((t) => (
+                        <option value={t.id} key={t.id}>
+                          {t.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Kinh nghiệm
+                    <select value={level} onChange={(e) => changeContext(setLevel, e.target.value)}>
+                      {interviewLevels.map((v) => (
+                        <option key={v}>{v}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <span>Số câu chính</span>
+                  <div className="modes">
+                    {[3, 6].map((n) => (
+                      <button
+                        key={n}
+                        aria-pressed={size === n}
+                        onClick={() => size !== n && changeContext(setSize, n)}
+                      >
+                        {n} câu
+                      </button>
+                    ))}
+                  </div>
+                  <div className="interviewGenerate">
+                    <button
+                      className="bordered"
+                      disabled={!hasContext}
+                      aria-describedby="interview-context-privacy"
+                      onClick={generate}
+                    >
+                      <Sparkles size={16} />
+                      {generating
+                        ? 'Đang tạo câu hỏi…'
+                        : geminiReady
+                          ? 'Tạo câu hỏi với Gemini'
+                          : 'Cài đặt Gemini để tạo câu hỏi'}
+                    </button>
+                    {generated && (
+                      <button className="keyLink" onClick={useQuestionBank}>
+                        Dùng câu hỏi có sẵn
+                      </button>
+                    )}
+                  </div>
+                </fieldset>
+                <small id="interview-context-privacy">
+                  Khi bạn tạo câu hỏi, Gemini nhận bối cảnh đã điền. Khi bạn yêu cầu nhận xét,{' '}
+                  {providerName} nhận bối cảnh cùng câu trả lời. Tránh nhập thông tin riêng tư.
+                </small>
+                <p className="interviewQuestionSource" aria-live="polite">
+                  {generated ? 'Đang dùng bộ câu hỏi Gemini' : 'Đang dùng bộ câu hỏi có sẵn'}
+                </p>
+                {generationError && (
+                  <p className="interviewGenerationError" role="alert">
+                    {generationError}
+                  </p>
+                )}
+                {locked && !generating && <small>Chọn “Làm lại” để đổi thiết lập.</small>}
+                {settings.key && settings.provider === 'gemini' && (
+                  <details><summary>Tuỳ chọn AI nâng cao</summary><label>
+                    Model cho buổi phỏng vấn
+                    <select
+                      disabled={blocked || generating}
+                      value={model}
+                      onChange={(e) => chooseModel(e.target.value)}
+                    >
+                      <option value="">Mặc định · {primary}</option>
+                      {available
+                        .filter((m) => m !== primary)
+                        .map((m) => (
+                          <option key={m}>{m}</option>
+                        ))}
+                    </select>
+                  </label></details>
+                )}
+                <VoicePicker
+                  {...{ settings, open, voice }}
+                  disabled={blocked || generating}
+                  change={(v) => {
+                    off()
+                    setVoice({ settings, voice: v })
+                  }}
+                />
+                <label className="autoRead">
+                  <input type="checkbox" checked={auto} onChange={(e) => readAuto(e.target.checked)} />
+                  Tự đọc câu hỏi tiếp theo
+                </label>
+                <button
+                  className="interviewAI"
+                  disabled={blocked || generating}
+                  onClick={() => open('ai')}
+                >
+                  {settings.key ? (
+                    <>
+                      <Check />
+                      {settings.provider === 'gemini' ? 'Cài đặt Gemini' : 'OpenRouter Free'}
+                    </>
+                  ) : (
+                    'Cài đặt AI phỏng vấn'
+                  )}
+                  <ChevronRight />
+                </button>
+              </section>
+              <section className="tip">
+                <h2>
+                  <Lightbulb />
+                  Cách trả lời STAR
+                </h2>
+                <p>
+                  Khi kể về một trải nghiệm, hãy nêu bối cảnh, nhiệm vụ, hành động của bạn và kết quả.
+                  Chỉ dùng số liệu bạn biết rõ.
+                </p>
+              </section>
+            </aside>
+          </div>
+        )
+      }}
+    </Practice>
+  )
+}

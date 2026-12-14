@@ -1,0 +1,131 @@
+.dictMistakes {
+  padding: 23px;
+}
+
+.dictMistakes h2,
+.dictReview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dictMistakes h2 {
+  margin-bottom: 12px;
+  font-size: 19px;
+}
+
+.dictMistakes h2 svg {
+  flex: none;
+  width: 21px;
+  color: var(--accent);
+}
+
+.dictMistakes p,
+.dictMistakes li small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.dictMistakes ul {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.dictMistakes ul:last-child {
+  margin-bottom: 0;
+}
+
+.dictMistakes li button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 9px 11px;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: left;
+}
+
+.dictMistakes li button[aria-pressed='true'] {
+  background: #f4f3ff;
+  color: var(--accent);
+  opacity: 1;
+}
+
+.dictMistakes li button span {
+  min-width: 0;
+}
+
+.dictMistakes li strong,
+.dictMistakes li small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.dictMistakes li svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.dictMistakes .dictMastered {
+  margin-bottom: 8px;
+  color: #167454;
+  font-weight: 650;
+}
+
+.dictReview {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  color: var(--accent);
+  font-size: 14px;
+}
+
+.dictReview button,
+.dictCloze button,
+.dictWordHint summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.dictReview button {
+  padding: 5px 0;
+}
+
+.dictWordHint {
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.dictWordHint p {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.dictCloze {
+  margin-bottom: 12px;
+}
+
+.dictCloze button {
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 14px;
+}
+
+.dictClozeText {
+  margin-top: 8px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8f7ff;
+}
+
+.dictClozeText p {
+  color: inherit;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}

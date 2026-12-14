@@ -1,0 +1,261 @@
+import React, { useState } from 'react'
+import {
+  BookOpen,
+  Volume2,
+  Pause,
+  ArrowRight,
+  ArrowLeft,
+  Headphones,
+  Lightbulb,
+  PencilLine,
+  AudioLines,
+} from 'lucide-react'
+import { limitReadingText, passages, readingTextLimit, splitReadingText } from './passages'
+
+export function VoicePicker({ settings, voice, change, open, disabled }) {
+  return (
+    <div className="voicePicker">
+      <label>
+        Giọng đọc
+        <select
+          aria-label="Giọng đọc"
+          disabled={disabled}
+          value={voice}
+          onChange={(e) => change(e.target.value)}
+        >
+          <option value="device">Bản thu sẵn / thiết bị</option>
+          {settings.key && settings.provider === 'gemini' && settings.confirmed && (
+            <option value="gemini">Gemini · {settings.geminiVoice || 'Kore'}</option>
+          )}
+          {settings.groqConfirmed && (
+            <option value="groq">Groq · {settings.groqVoice || 'hannah'}</option>
+          )}
+        </select>
+      </label>
+      <button className="keyLink" disabled={disabled} onClick={() => open('voice')}>
+        <AudioLines size={16} />
+        Giọng AI và tệp .env
+      </button>
+      {voice !== 'device' && (
+        <small>Khi phát, văn bản được gửi tới {voice === 'groq' ? 'Groq Orpheus' : 'Gemini TTS'}.</small>
+      )}
+    </div>
+  )
+}
+export function Reading({ Practice, settings, open, listen, off, playing, rate, setRate, onRecord }) {
+  const [idx, choose] = useState(0),
+    [sentence, pick] = useState(-1)
+  const [draft, edit] = useState(''),
+    [custom, apply] = useState(null)
+  const [preferred, setVoice] = useState(null)
+  const article = idx < 0 ? custom : passages[idx]
+  const voice = preferred?.settings === settings ? preferred.voice
+    : article.deviceVoiceOnly ? 'device' : settings.voice || 'device'
+  const lines = article.lines
+  const all = sentence === -1
+  const target = all ? article.text ?? lines.join(' ') : lines[sentence]
+  const sample = idx < 0 || article.deviceVoiceOnly
+    ? null
+    : '/audio/reading/' + idx + '-' + (all ? 'all' : sentence) + '.mp3'
+  function select(next) {
+    off()
+    pick(next)
+  }
+  function useText() {
+    const text = limitReadingText(draft).trim()
+    const lines = splitReadingText(text)
+    if (!lines.length) return
+    apply({
+      title: 'Đoạn văn của bạn',
+      level: 'Tự chọn',
+      text,
+      lines,
+      tip: 'Thử đọc từng câu, chú ý nhấn từ mang nghĩa và ngắt hơi ở dấu câu.',
+    })
+    choose(-1)
+    select(-1)
+  }
+  return (
+    <Practice
+      key={idx + '-' + sentence + '-' + target}
+      reading
+      voice={voice}
+      sample={target}
+      topic={{ level: article.level }}
+      {...{ settings, open, listen, off, playing, rate, onRecord }}
+    >
+      {({ practice, blocked, clip }) => {
+        const say = (compare = false) =>
+          listen(compare ? 'compare' : 'reader', target, sample, rate, false, {
+            voice,
+            after: compare ? clip?.url : null,
+          })
+        return (
+          <div className="grid reading">
+            <section className="training card">
+              <div className="readingHero">
+                <div>
+                  <span>
+                    <BookOpen size={16} /> {article.level} · {lines.length} câu
+                  </span>
+                  <h2>{article.title}</h2>
+                </div>
+                <AudioLines />
+              </div>
+              <div className="readingBody">
+                <div className="modes">
+                  <button aria-pressed={all} disabled={blocked} onClick={() => select(-1)}>
+                    Cả đoạn
+                  </button>
+                  <button
+                    aria-pressed={!all}
+                    disabled={blocked}
+                    onClick={() => select(all ? 0 : sentence)}
+                  >
+                    Từng câu
+                  </button>
+                </div>
+                <p className="passage" lang="en">
+                  {lines.map((l, i) => (
+                    <React.Fragment key={i}>
+                      <button
+                        disabled={blocked}
+                        className={i === sentence ? 'selected' : ''}
+                        onClick={() => select(i)}
+                      >
+                        {l}
+                      </button>{' '}
+                    </React.Fragment>
+                  ))}
+                </p>
+                {all ? (
+                  <small>Chạm vào một câu để nghe và luyện riêng.{article.deviceVoiceOnly && voice === 'device' ? ' Bài này dùng giọng đọc trên thiết bị.' : ''}</small>
+                ) : (
+                  <div className="lineControl">
+                    <button
+                      aria-label="Câu trước"
+                      disabled={blocked || sentence === 0}
+                      onClick={() => select(sentence - 1)}
+                    >
+                      <ArrowLeft />
+                    </button>
+                    Câu {sentence + 1}/{lines.length}
+                    <button
+                      aria-label="Câu tiếp"
+                      disabled={blocked || sentence === lines.length - 1}
+                      onClick={() => select(sentence + 1)}
+                    >
+                      <ArrowRight />
+                    </button>
+                  </div>
+                )}
+                <div className="tools">
+                  <button className="sample" disabled={blocked} onClick={() => say()}>
+                    {playing === 'reader' ? (
+                      <>
+                        <Pause />
+                        Dừng phát
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 />
+                        Nghe mẫu
+                      </>
+                    )}
+                  </button>
+                  <select
+                    className="readSpeed"
+                    aria-label="Tốc độ đọc"
+                    value={rate}
+                    disabled={blocked}
+                    onChange={(e) => {
+                      off()
+                      setRate(+e.target.value)
+                    }}
+                  >
+                    {[0.5, 0.75, 1, 1.25].map((n) => (
+                      <option key={n} value={n}>
+                        {n}x
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {clip && (
+                  <button className="compareAB" disabled={blocked} onClick={() => say(true)}>
+                    <Headphones size={18} />
+                    {playing === 'compare' ? 'Dừng so sánh' : 'Nghe mẫu rồi nghe mình'}
+                  </button>
+                )}
+                {practice}
+                {!clip && !blocked && (
+                  <small>Ghi tối đa 90 giây · Có thể tự nghe và sửa không cần key</small>
+                )}
+              </div>
+            </section>
+            <aside>
+              <section className="card readingSetup">
+                <h2>
+                  <BookOpen />
+                  Bài đọc
+                </h2>
+                <select
+                  aria-label="Chọn bài đọc"
+                  disabled={blocked}
+                  value={idx}
+                  onChange={(e) => {
+                    choose(+e.target.value)
+                    select(-1)
+                  }}
+                >
+                  {passages.map((p, i) => (
+                    <option key={i} value={i}>
+                      {p.level} · {p.title}
+                    </option>
+                  ))}
+                  {custom && <option value="-1">Đoạn văn của bạn</option>}
+                </select>
+                <label>
+                  <span>
+                    <PencilLine size={16} />
+                    Văn bản riêng
+                  </span>
+                  <textarea
+                    aria-label="Văn bản riêng"
+                    lang="en"
+                    placeholder="Dán đoạn tiếng Anh ở đây…"
+                    maxLength={readingTextLimit}
+                    value={draft}
+                    onChange={(e) => edit(limitReadingText(e.target.value))}
+                  />
+                </label>
+                <div className="row">
+                  <small>
+                    {draft.length}/{readingTextLimit}
+                  </small>
+                  <button className="bordered" onClick={useText} disabled={!draft.trim() || blocked}>
+                    Dùng đoạn này
+                  </button>
+                </div>
+                <VoicePicker
+                  {...{ settings, voice, open }}
+                  disabled={blocked}
+                  change={(v) => {
+                    off()
+                    setVoice({ voice: v, settings })
+                  }}
+                />
+              </section>
+              <section className="tip">
+                <h2>
+                  <Lightbulb />
+                  Mẹo luyện đọc
+                </h2>
+                <p>{article.tip}</p>
+              </section>
+            </aside>
+          </div>
+        )
+      }}
+    </Practice>
+  )
+}
