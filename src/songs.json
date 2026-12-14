@@ -1,0 +1,389 @@
+[
+  {
+    "id": "twinkle-star",
+    "title": "Twinkle, Twinkle, Little Star",
+    "level": "A1",
+    "topic": "Ngắm sao và đặt câu hỏi",
+    "lines": [
+      {
+        "en": "Twinkle, twinkle, little star,",
+        "vi": "Lấp lánh, lấp lánh, ngôi sao nhỏ ơi,"
+      },
+      {
+        "en": "How I wonder what you are!",
+        "vi": "Mình tò mò không biết bạn là gì!"
+      }
+    ],
+    "phrases": [
+      {
+        "en": "twinkle",
+        "vi": "lấp lánh, nhấp nháy"
+      },
+      {
+        "en": "I wonder ...",
+        "vi": "Mình tự hỏi ..."
+      },
+      {
+        "en": "a bright star",
+        "vi": "một ngôi sao sáng"
+      }
+    ],
+    "cloze": [
+      {
+        "lineIndex": 0,
+        "answer": "star",
+        "choices": ["sky", "star", "spark"]
+      },
+      {
+        "lineIndex": 1,
+        "answer": "wonder",
+        "choices": ["wonder", "wander", "whisper"]
+      }
+    ],
+    "promptVI": "Thử nhìn lên bầu trời và đặt một câu với “I wonder ...” để nói điều bạn tò mò.",
+    "audio": {
+      "file": "twinkle.mp3",
+      "source": "https://commons.wikimedia.org/wiki/File:Twinkle_Twinkle_Little_Star_-_sung_with_full_lyrics.ogg",
+      "credit": "Lời: Jane Taylor. Giai điệu dân gian. Giọng hát: Dcoetzee (2012), CC0 1.0. Trích đoạn đầu, chuyển sang MP3.",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "starts": [0, 4.56]
+    }
+  },
+  {
+    "id": "mary-lamb",
+    "title": "Mary Had a Little Lamb",
+    "level": "A1",
+    "topic": "Kể về một con vật",
+    "lines": [
+      {
+        "en": "Mary had a little lamb,",
+        "vi": "Mary có một chú cừu con,"
+      },
+      {
+        "en": "Little lamb, little lamb.",
+        "vi": "Chú cừu con, chú cừu con."
+      }
+    ],
+    "phrases": [
+      {
+        "en": "had",
+        "vi": "đã có, dạng quá khứ của have"
+      },
+      {
+        "en": "lamb",
+        "vi": "cừu con"
+      },
+      {
+        "en": "a little dog",
+        "vi": "một chú chó nhỏ"
+      }
+    ],
+    "cloze": [
+      {
+        "lineIndex": 0,
+        "answer": "had",
+        "choices": ["has", "hid", "had"]
+      }
+    ],
+    "promptVI": "Hãy đổi tên nhân vật và con vật rồi kể lại bằng một câu ở thì quá khứ.",
+    "audio": {
+      "file": "mary.mp3",
+      "source": "https://commons.wikimedia.org/wiki/File:Mary_Had_a_Little_Lamb.ogg",
+      "credit": "Lời: Sarah Josepha Hale. Giọng hát: Celestianpower (2006). Lời, giai điệu và bản thu thuộc phạm vi công cộng. Đã trích đoạn, lọc âm và chuyển sang MP3.",
+      "licenseUrl": "https://commons.wikimedia.org/wiki/File:Mary_Had_a_Little_Lamb.ogg#Licensing",
+      "starts": [0, 3.04]
+    }
+  },
+  {
+    "id": "two-cups-of-tea",
+    "title": "Two Cups of Tea",
+    "level": "A1",
+    "topic": "Gọi đồ uống",
+    "bpm": 104,
+    "lines": [
+      {
+        "en": "Can we get two cups of tea?",
+        "vi": "Cho bọn mình hai tách trà nhé."
+      },
+      {
+        "en": "One for you and one for me.",
+        "vi": "Một tách cho bạn, một tách cho mình."
+      },
+      {
+        "en": "Would you like some honey too?",
+        "vi": "Bạn có muốn thêm mật ong không?"
+      },
+      {
+        "en": "Just a little, please. And you?",
+        "vi": "Cho mình một chút thôi. Còn bạn?"
+      },
+      {
+        "en": "Can we get two cups of tea?",
+        "vi": "Cho bọn mình hai tách trà nhé."
+      },
+      {
+        "en": "One for you and one for me.",
+        "vi": "Một tách cho bạn, một tách cho mình."
+      }
+    ],
+    "melody": [
+      [64, 64, 67, 69, 67, 64, 62, 0],
+      [64, 62, 60, 62, 64, 62, 60, 0],
+      [65, 65, 69, 67, 69, 67, 64, 0],
+      [62, 64, 65, 62, 67, 64, 67, 0],
+      [64, 64, 67, 69, 67, 64, 62, 0],
+      [64, 62, 60, 62, 64, 62, 60, 0]
+    ],
+    "phrases": [
+      {
+        "en": "Can we get ...?",
+        "vi": "Cho bọn mình gọi ... nhé."
+      },
+      {
+        "en": "Would you like ...?",
+        "vi": "Bạn có muốn ... không?"
+      },
+      {
+        "en": "Just a little, please.",
+        "vi": "Cho mình một chút thôi."
+      }
+    ],
+    "cloze": [
+      {
+        "lineIndex": 0,
+        "answer": "cups",
+        "choices": ["bags", "cups", "bowls"]
+      },
+      {
+        "lineIndex": 2,
+        "answer": "honey",
+        "choices": ["honey", "lemon", "sugar"]
+      },
+      {
+        "lineIndex": 3,
+        "answer": "little",
+        "choices": ["few", "lot", "little"]
+      }
+    ],
+    "promptVI": "Hãy gọi hai tách cà phê rồi hỏi người đi cùng có muốn thêm sữa không."
+  },
+  {
+    "id": "garden-gate",
+    "title": "The Garden Gate",
+    "level": "A2",
+    "topic": "Chỉ đường và hẹn gặp",
+    "bpm": 116,
+    "lines": [
+      {
+        "en": "Meet me by the garden gate.",
+        "vi": "Gặp mình ở cổng vườn nhé."
+      },
+      {
+        "en": "I'll be there at half past eight.",
+        "vi": "Tám giờ rưỡi mình sẽ có mặt."
+      },
+      {
+        "en": "Walk straight past the flower shop.",
+        "vi": "Cứ đi thẳng qua cửa hàng hoa."
+      },
+      {
+        "en": "Turn left at the first bus stop.",
+        "vi": "Đến trạm xe buýt đầu tiên thì rẽ trái."
+      },
+      {
+        "en": "Meet me by the garden gate.",
+        "vi": "Gặp mình ở cổng vườn nhé."
+      },
+      {
+        "en": "I'll be there at half past eight.",
+        "vi": "Tám giờ rưỡi mình sẽ có mặt."
+      }
+    ],
+    "melody": [
+      [67, 64, 67, 69, 71, 69, 67, 0],
+      [69, 67, 64, 62, 67, 64, 62, 0],
+      [62, 64, 66, 67, 69, 66, 62, 0],
+      [67, 69, 71, 69, 66, 64, 62, 0],
+      [67, 64, 67, 69, 71, 69, 67, 0],
+      [69, 67, 64, 62, 67, 66, 67, 0]
+    ],
+    "phrases": [
+      {
+        "en": "Meet me by ...",
+        "vi": "Gặp mình ở chỗ ... nhé."
+      },
+      {
+        "en": "half past eight",
+        "vi": "tám giờ rưỡi"
+      },
+      {
+        "en": "Turn left at ...",
+        "vi": "Đến ... thì rẽ trái."
+      }
+    ],
+    "cloze": [
+      {
+        "lineIndex": 1,
+        "answer": "eight",
+        "choices": ["six", "nine", "eight"]
+      },
+      {
+        "lineIndex": 2,
+        "answer": "past",
+        "choices": ["past", "next", "from"]
+      },
+      {
+        "lineIndex": 3,
+        "answer": "left",
+        "choices": ["back", "left", "right"]
+      }
+    ],
+    "promptVI": "Hãy hẹn bạn ở cổng trường lúc 7 giờ rưỡi và dặn bạn rẽ phải ở trạm xe buýt đầu tiên."
+  },
+  {
+    "id": "cards-by-candlelight",
+    "title": "Cards by Candlelight",
+    "level": "A2",
+    "topic": "Kể chuyện tối qua",
+    "bpm": 92,
+    "lines": [
+      {
+        "en": "All the lights went out at eight.",
+        "vi": "Tám giờ tối, cả nhà mất điện."
+      },
+      {
+        "en": "Dad brought out a pack of cards.",
+        "vi": "Bố mang một bộ bài ra."
+      },
+      {
+        "en": "What a game and what a night!",
+        "vi": "Ván bài thật vui, buổi tối thật đáng nhớ!"
+      },
+      {
+        "en": "We played cards by candlelight.",
+        "vi": "Cả nhà chơi bài dưới ánh nến."
+      },
+      {
+        "en": "Grandma won three in a row.",
+        "vi": "Bà thắng liền ba ván."
+      },
+      {
+        "en": "We played cards by candlelight.",
+        "vi": "Cả nhà chơi bài dưới ánh nến."
+      }
+    ],
+    "melody": [
+      [64, 67, 69, 67, 64, 62, 60, 0],
+      [62, 64, 65, 64, 62, 60, 59, 0],
+      [60, 62, 64, 60, 65, 64, 62, 0],
+      [64, 67, 69, 67, 64, 62, 60, 0],
+      [65, 64, 62, 64, 65, 67, 62, 0],
+      [64, 67, 69, 67, 64, 62, 60, 0]
+    ],
+    "phrases": [
+      {
+        "en": "The lights went out.",
+        "vi": "Đèn vụt tắt."
+      },
+      {
+        "en": "a pack of cards",
+        "vi": "một bộ bài"
+      },
+      {
+        "en": "in a row",
+        "vi": "liên tiếp, liền một mạch"
+      }
+    ],
+    "cloze": [
+      {
+        "lineIndex": 0,
+        "answer": "went",
+        "choices": ["go", "went", "gone"]
+      },
+      {
+        "lineIndex": 1,
+        "answer": "brought",
+        "choices": ["brought", "bought", "built"]
+      },
+      {
+        "lineIndex": 4,
+        "answer": "three",
+        "choices": ["two", "four", "three"]
+      }
+    ],
+    "promptVI": "Hãy kể lại bằng hai câu tiếng Anh: chuyện gì xảy ra lúc 8 giờ tối và ai thắng liền ba ván bài?"
+  },
+  {
+    "id": "would-tomorrow-work",
+    "title": "Would Tomorrow Work?",
+    "level": "B1",
+    "topic": "Xin đổi lịch hẹn",
+    "bpm": 96,
+    "lines": [
+      {
+        "en": "My last meeting's running late.",
+        "vi": "Cuộc họp cuối ngày của mình đang kéo dài hơn dự kiến."
+      },
+      {
+        "en": "I don't want to make you wait.",
+        "vi": "Mình không muốn bạn phải đợi."
+      },
+      {
+        "en": "Would tomorrow work for you?",
+        "vi": "Ngày mai bạn có tiện không?"
+      },
+      {
+        "en": "Same café at half past two?",
+        "vi": "Vẫn quán cũ, hai giờ rưỡi nhé?"
+      },
+      {
+        "en": "Would tomorrow work for you?",
+        "vi": "Ngày mai bạn có tiện không?"
+      },
+      {
+        "en": "Same café at half past two?",
+        "vi": "Vẫn quán cũ, hai giờ rưỡi nhé?"
+      }
+    ],
+    "melody": [
+      [64, 69, 72, 71, 69, 67, 64, 0],
+      [62, 65, 69, 67, 65, 64, 62, 0],
+      [64, 67, 72, 71, 69, 67, 69, 0],
+      [65, 64, 67, 64, 62, 64, 60, 0],
+      [64, 67, 72, 71, 69, 67, 69, 0],
+      [65, 64, 67, 64, 62, 64, 60, 0]
+    ],
+    "phrases": [
+      {
+        "en": "run late",
+        "vi": "trễ hơn dự kiến"
+      },
+      {
+        "en": "make someone wait",
+        "vi": "bắt ai đó phải đợi"
+      },
+      {
+        "en": "Would ... work for you?",
+        "vi": "Bạn có tiện vào ... không?"
+      }
+    ],
+    "cloze": [
+      {
+        "lineIndex": 0,
+        "answer": "running",
+        "choices": ["raining", "running", "reading"]
+      },
+      {
+        "lineIndex": 1,
+        "answer": "make",
+        "choices": ["take", "keep", "make"]
+      },
+      {
+        "lineIndex": 2,
+        "answer": "work",
+        "choices": ["work", "wait", "walk"]
+      }
+    ],
+    "promptVI": "Bạn sắp trễ hẹn vì cuộc họp chưa kết thúc. Hãy xin lỗi, giải thích ngắn gọn và hỏi xem 3 giờ chiều mai có tiện cho người kia không."
+  }
+]

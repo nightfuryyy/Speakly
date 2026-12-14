@@ -1,8 +1,10 @@
+import { useUiText } from './UiLanguage.jsx'
 import { MissedCards } from './CardButton'
 import React from 'react'
 import { scoreText, words } from './dictation'
 import { Volume2 } from 'lucide-react'
 export function Recognition({ target, recording, clip, listen, readWord, disabled }) {
+  const ui = useUiText()
   const { text, source, timings } = recording
   const sampleWords = words(target || '')
   const data = sampleWords.length ? scoreText([target], text) : null
@@ -23,13 +25,13 @@ export function Recognition({ target, recording, clip, listen, readWord, disable
       <strong>
         {data
           ? 'Bản chép khớp ' + data.totals.correct + '/' + sampleWords.length + ' từ · ' + data.score + '%'
-          : 'Bản chép tự động'}
+          : ui("Bản chép tự động")}
       </strong>
       <p lang="en">{text}</p>
       {data && (
         <>
           <p>
-            Thiếu {data.totals.missing} · Khác {data.totals.wrong} · Thừa {data.totals.extra}
+            {ui("Thiếu")} {data.totals.missing} {ui("· Khác")} {data.totals.wrong} {ui("· Thừa")} {data.totals.extra}
           </p>
           <div className="edits" lang="en">
             {data.edits.map(({ type, actual, expected }, i) => (
@@ -100,7 +102,7 @@ export function Recognition({ target, recording, clip, listen, readWord, disable
       )}
       {timings.length >= 5 && seconds > 1 && (
         <div className="pace">
-          <b>Nhịp nói</b> · {Math.round((60 * timings.length) / seconds)} từ/phút · {gaps.length} khoảng
+          <b>{ui("Nhịp nói")}</b> · {Math.round((60 * timings.length) / seconds)} từ/phút · {gaps.length} khoảng
           nghỉ từ 0,8 giây
           {gaps.length > 0 && (
             <small>
@@ -112,7 +114,7 @@ export function Recognition({ target, recording, clip, listen, readWord, disable
       )}
       {timings.length > 0 && (
         <details>
-          <summary>Nghe lại từng từ bạn nói</summary>
+          <summary>{ui("Nghe lại từng từ bạn nói")}</summary>
           <div className="wordClips">
             {timings.map(({ word, from, to }, i) => (
               <button

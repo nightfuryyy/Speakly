@@ -9,7 +9,10 @@ const text = (value) => typeof value === 'string'
 const nonempty = (value) => text(value) && value.trim() !== ''
 const id = (value) => nonempty(value) && !['__proto__', 'prototype', 'constructor'].includes(value)
 const sentences = new Set(topics.flatMap((topic, i) => topic.lines.map((_, j) => i + '-' + j)))
-const sentence = (value) => sentences.has(value)
+// Remote-only topic keys stay valid when the catalog is offline. Never
+// reinterpret an unknown key as a local slot or grant arbitrary object keys.
+export const sentence = value => sentences.has(value) ||
+  (text(value) && /^topic:[a-z0-9][a-z0-9_-]{0,119}:(?:0|[1-9]\d?)$/.test(value))
 const day = (value) => text(value) && /^\d{4}-\d{2}-\d{2}$/.test(value)
 const bool = (value) => typeof value === 'boolean'
 const integer = (min, max) => (value) => Number.isSafeInteger(value) && value >= min && value <= max
@@ -43,7 +46,8 @@ const routineStep = (max) =>
 
 // Retain records from versions that stored only part of the profile or filter settings.
 const profile = fields({
-  trackId: optional(oneOf(...interviewTracks.map(({ id }) => id))),
+  trackId: optional(value => interviewTracks.some(t => t.id === value) ||
+    (id(value) && /^[a-z0-9][a-z0-9_-]{0,119}$/.test(value))),
   level: optional(oneOf(...interviewLevels)),
   currentJob: optional((value) => text(value) && value.length <= 240),
   title: optional((value) => text(value) && value.length <= 90),

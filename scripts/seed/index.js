@@ -1,0 +1,49 @@
+// node scripts/seed/index.js [--dry-run | --apply --database NAME | --verify --database NAME]
+import { buildManifest, report } from './manifest.js'
+import { applyManifest, verifyManifest } from './database.js'
+import { connectionOptions } from './connection.js'
+
+const usage = 'npm run content:seed -- [--dry-run | --apply --database NAME | --verify --database NAME]'
+
+async function run(args) {
+  const [mode = '--dry-run', flag, name] = args
+  if (mode === '--help' && args.length === 1) return console.log(usage)
+  const dry = mode === '--dry-run' && args.length <= 1
+  if (!dry && !(['--verify', '--apply'].includes(mode) && args.length === 3 && flag === '--database')) {
+    throw new Error(usage)
+  }
+  const manifest = buildManifest()
+  const summary = report(manifest)
+  if (dry) return console.log(JSON.stringify({ mode: 'dry-run', ...summary }, null, 2))
+
+  const options = connectionOptions(process.env.TIDB_SEED_DATABASE_URL, name)
+  const mysql = await import('mysql2/promise')
+  const db = await mysql.createConnection(options)
+  try {
+    const [[row]] = await db.execute('SELECT DATABASE() AS db_name')
+    if (row.db_name !== name) throw new Error('Unexpected database.')
+    const sync = mode === '--verify' ? verifyManifest : applyManifest
+    const result = await sync(db, manifest)
+    console.log(JSON.stringify({ mode: mode.slice(2), ...summary, ...result }, null, 2))
+  } finally {
+    await db.end()
+  }
+}
+
+run(process.argv.slice(2)).catch((err) => {
+  // Do not print DSNs, database driver messages, raw SQL or source content.
+  const message = err.message
+  if (
+    message === usage ||
+    /^(Expected a matching|Unexpected database|Seed conflict|Missing seed|Invalid built-in)/.test(
+      message,
+    )
+  ) {
+    console.error(message)
+  } else {
+    console.error(
+      'Seed failed. Check local assets, the schema, TLS and the permissions of the seed account.',
+    )
+  }
+  process.exitCode = 1
+})
