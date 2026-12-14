@@ -875,6 +875,7 @@ function Practice({
   const [partial, preview] = useState('')
   const ready = settings.provider === 'gemini' && settings.key && settings.confirmed
   const [listening, recognize] = useState(false)
+  const [regionBlocked, setRegionBlocked] = useState(false)
   const [error, setError] = useState('')
   const [text, setText] = useState(previousAnswer)
   const [writing, edit] = useState(!!previousAnswer)
@@ -890,6 +891,8 @@ function Practice({
   const typed = writing || (!gem && !!clip)
   const hasInput = clip || typed
   const backup = canUseGroqBackup(settings)
+  const needsSpeechRecovery = !!(clip && ready && regionBlocked)
+  const groqSpeechReady = settings.groqConfirmed && settings.groq?.some(Boolean)
   // Invalidate synchronously when committing settings, not on the next
   // animation frame. A transport may ignore abort or finish parsing late.
   useLayoutEffect(() => {
@@ -897,6 +900,7 @@ function Practice({
     recognize(false)
     preview('')
     stream(false)
+    setRegionBlocked(false)
     return () => {
       const pending = request.current
       request.current = null
@@ -1021,7 +1025,8 @@ function Practice({
     feedback(null)
     setError('')
   }
-  async function submit() {
+  async function submit(groqOnly = false) {
+    if (groqOnly && (!needsSpeechRecovery || !groqSpeechReady)) return
     if (!settings.key) {
       open('ai')
       return
@@ -1032,16 +1037,17 @@ function Practice({
     const ctrl = new AbortController()
     request.current = ctrl
     try {
-      const transcript = gem && clip ? spoken || (await recognizeClip(ctrl)) : ''
-      const blob = clip && gem ? await speechUpload(clip.blob) : clip?.blob
+      const transcript = gem && clip ? spoken || (await recognizeClip(ctrl, groqOnly)) : ''
+      const blob = groqOnly ? null : clip && gem ? await speechUpload(clip.blob) : clip?.blob
       ctrl.signal.throwIfAborted()
       const response = await analyze({
         transcript,
         settings,
         interview,
         blob,
-        reference: compare ? reference : null,
-        text: text.trim(),
+        reference: !groqOnly && compare ? reference : null,
+        text: groqOnly ? transcript : text.trim(),
+        groqOnly,
         topic,
         target: sample,
         question: chat ? en : null,
@@ -1050,7 +1056,10 @@ function Practice({
       })
       if (request.current === ctrl && !ctrl.signal.aborted) feedback(response)
     } catch (err) {
-      if (request.current === ctrl) setError(err.message)
+      if (request.current === ctrl) {
+        if (err.cause?.kind === 'region' && err.cause?.model === 'gemini-transcribe-1') setRegionBlocked(true)
+        setError(err.message)
+      }
     } finally {
       if (request.current === ctrl) {
         request.current = null
@@ -1074,6 +1083,7 @@ function Practice({
           : e instanceof TypeError
             ? 'Không kết nối được dịch vụ chép lời.'
             : e.message,
+        { cause: e.cause },
       )
     } finally {
       clearTimeout(timer)
@@ -1089,7 +1099,10 @@ function Practice({
     try {
       await recognizeClip(ctrl, whisper)
     } catch (e) {
-      if (request.current === ctrl) setError(e.message)
+      if (request.current === ctrl) {
+        if (e.cause?.kind === 'region' && e.cause?.model === 'gemini-transcribe-1') setRegionBlocked(true)
+        setError(e.message)
+      }
     } finally {
       if (request.current === ctrl) {
         request.current = null
@@ -1203,7 +1216,7 @@ function Practice({
               {ui("Tải bản ghi WAV")}
             </a>
           )}
-          {clip && ready && (!spoken || recognition.source !== 'Gemini Transcribe 1') && (
+          {clip && ready && !needsSpeechRecovery && (!spoken || recognition.source !== 'Gemini Transcribe 1') && (
             <>
               <button className="sttBtn" disabled={busy} onClick={() => checkWords()}>
                 {listening
@@ -1219,7 +1232,7 @@ function Practice({
               <small>{ui("Google chỉ nhận bản ghi, không xem trước câu mẫu.")}</small>
             </>
           )}
-          {clip && ready && !spoken && error && settings.groqConfirmed && (
+          {clip && ready && !needsSpeechRecovery && !spoken && error && settings.groqConfirmed && (
             <section className="backupSpeech">
               <button className="sttBtn" disabled={busy} onClick={() => checkWords(true)}>
                 {ui("Chép bằng Groq")}
@@ -1251,7 +1264,7 @@ function Practice({
               />
             </label>
           )}
-          {gem && clip && reference && !result && settings.key && (
+          {gem && clip && reference && !result && settings.key && !needsSpeechRecovery && (
             <label className="compare">
               <input
                 type="checkbox"
@@ -1262,12 +1275,25 @@ function Practice({
               {ui("Gửi kèm đoạn thoại gốc để Gemini so sánh phát âm và ngữ điệu")}
             </label>
           )}
-          {!result ? (
+          {!result ? needsSpeechRecovery ? (
+            <section className="backupSpeech">
+              <p>{ui('Gemini từ chối chép lời theo khu vực. Bạn không cần ghi lại.')}</p>
+              <button className="primary" disabled={busy} onClick={() =>
+                groqSpeechReady ? submit(true) : open('ai')}>
+                {ui(groqSpeechReady
+                  ? spoken ? 'Nhận xét bản chép lời bằng Groq' : 'Chép lời và nhận xét bằng Groq'
+                  : 'Cài đặt Groq để tiếp tục')}
+              </button>
+              <small>{ui(spoken
+                ? 'Groq chỉ nhận bản chép lời và ngữ cảnh để nhận xét. Không chấm phát âm.'
+                : 'Chỉ khi bạn bấm nút này, Groq mới nhận bản ghi để chép lời. Nhận xét dựa trên văn bản, không chấm phát âm.')}</small>
+            </section>
+          ) : (
             <>
               <button
                 className="primary"
                 disabled={busy || !!(settings.key && typed && !text.trim())}
-                onClick={submit}
+                onClick={() => submit()}
               >
                 {busy ? <LoaderCircle className="spin" /> : <Sparkles />}
                 {busy && !listening

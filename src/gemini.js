@@ -95,6 +95,17 @@ function groqText(key, prompt, signal) {
   })
 }
 
+// Explicit recovery after Gemini transcription is denied. This path cannot
+// accept audio or call Gemini, even when its credentials remain configured.
+export async function groqCoachRequest(settings, prompt, signal) {
+  return {
+    response: await pooled(settings, 'Groq', groqCoachModel,
+      (key) => groqText(key, prompt, signal), signal, { coaching: true, limit: 1 }),
+    model: groqCoachModel,
+    provider: 'Groq',
+  }
+}
+
 // Only feedback and interview generation allow failover. Probes, captions,
 // audio uploads, Live and TTS remain bound to the user's chosen provider.
 // One action: <= 2 Gemini attempts and <= 3 total, under one caller deadline.

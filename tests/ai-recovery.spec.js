@@ -19,7 +19,9 @@ async function start(page, hash, managed = false) {
       if (address.includes('models?')) return Response.json({
         models: [{ name: 'models/' + model, supportedGenerationMethods: ['generateContent'] }],
       })
-      const body = JSON.parse(init.body)
+      const body = init.body instanceof FormData
+        ? { model: init.body.get('model'), file: init.body.get('file')?.size > 44 }
+        : JSON.parse(init.body)
       const data = relay ? body.data : body
       const endpoint = relay ? body.url : address
       return new Promise(resolve => {
@@ -35,6 +37,12 @@ async function start(page, hash, managed = false) {
               call.finish = value => done({ candidates: [{ content: { parts: [{ text: JSON.stringify(value) }] } }] })
             }),
           }),
+          region: (managed) => resolve(Response.json({
+            error: managed ? { reason: 'region' } : {
+              status: 'FAILED_PRECONDITION', message: 'User location is not supported for the API use.',
+            },
+          }, { status: 400 })),
+          whisper: () => resolve(Response.json({ text: 'Tea please.', words: [{ word: 'Tea', start: 0, end: 0.25 }] })),
           transcript: () => resolve(Response.json({ steps: [{ content: [{ text: 'Tea please.' }] }] })),
         }
         window.aiCalls.push(call)
@@ -192,3 +200,39 @@ test('explicit control help works with configured Groq; answers come directly fr
   await expect(answer).toContainText('Listen back')
   expect(await count(page)).toBe(0)
 })
+
+for (const managed of [false, true]) {
+  test('Gemini region 400 keeps WAV and offers explicit Groq recovery: ' + (managed ? 'relay' : 'direct'), async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await start(page, 'luyen-noi', managed)
+    await page.getByLabel('Dùng tệp ghi âm').setInputFiles('public/audio/0-0.mp3')
+    await click(page, 'Nhận xét với Gemini hoặc Groq')
+    await expect.poll(() => count(page)).toBe(1)
+    await page.evaluate(v => window.aiCalls[0].region(v), managed)
+    const choice = button(page, 'Chép lời và nhận xét bằng Groq')
+    await expect(choice).toBeEnabled()
+    await expect(page.getByRole('alert')).toContainText('Google không hỗ trợ khu vực')
+    await expect(page.getByRole('link', { name: 'Tải bản ghi WAV' })).toBeVisible()
+    await expect(button(page, 'Nhận xét với Gemini hoặc Groq')).toHaveCount(0)
+    expect(await count(page)).toBe(1) // No Groq upload until explicitly selected.
+    await choice.click()
+    await expect.poll(() => count(page)).toBe(2)
+    const asr = await page.evaluate(() => ({ endpoint: window.aiCalls[1].endpoint, data: window.aiCalls[1].data }))
+    expect(asr.endpoint).toContain('/audio/transcriptions')
+    expect(asr.data.model).toBe('whisper-large-v3-turbo')
+    expect(managed ? asr.data.wav?.length : asr.data.file).toBeTruthy()
+    await page.evaluate(() => window.aiCalls[1].whisper())
+    await expect.poll(() => count(page)).toBe(3)
+    const coach = await page.evaluate(() => ({ endpoint: window.aiCalls[2].endpoint, data: window.aiCalls[2].data }))
+    expect(coach.endpoint).toContain('api.groq.com/openai/v1/chat/completions')
+    expect(coach.data.messages[0].content).toContain('Tea please.')
+    expect(JSON.stringify(coach)).not.toMatch(/inlineData|audio\/wav|Listen independently/)
+    await page.evaluate(() => window.aiCalls[2].complete({
+      usage: 'Text-only review', pronunciation: 'Do not show this', focus: 'tea',
+    }))
+    await expect(page.locator('.result')).toContainText('Text-only review')
+    await expect(page.locator('.result')).not.toContainText('Do not show this')
+    await expect(page.getByRole('link', { name: 'Tải bản ghi WAV' })).toBeVisible()
+    expect(await count(page)).toBe(3)
+  })
+}

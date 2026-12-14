@@ -67,7 +67,7 @@ async function google(settings, model, route, body, signal) {
     const explanation = status !== 429 && Object.hasOwn(explanations, kind)
       ? explanations[kind]
       : error.message
-    throw Error(model + ' (HTTP ' + status + '). ' + explanation + keep)
+    throw Error(model + ' (HTTP ' + status + '). ' + explanation + keep, { cause: { kind, model, status } })
   })
   if (!res.ok) {
     const kind = transcriptionReason(await res.json().catch(() => null))
@@ -79,7 +79,7 @@ async function google(settings, model, route, body, signal) {
           : Object.hasOwn(explanations, kind)
             ? explanations[kind]
             : 'Gemini chưa xử lý được yêu cầu này. Chưa xác định được nguyên nhân.'
-    throw Error(model + ' (HTTP ' + res.status + '). ' + reason + keep)
+    throw Error(model + ' (HTTP ' + res.status + '). ' + reason + keep, { cause: { kind, model, status: res.status } })
   }
   return res.json()
 }
