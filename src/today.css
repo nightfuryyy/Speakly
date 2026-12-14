@@ -1,61 +1,412 @@
+/* Quick Start Bento Strip (Nocturnal Featured Card + Warm Stone Tile) */
 .quickStart {
-  display:grid;
+  display: grid;
   grid-template-columns: 1.24fr 1fr;
-  gap:14px;
-  margin-bottom:18px;
+  gap: 16px;
+  margin-bottom: 22px;
 }
-.quickStart .shelfEntry { margin:0; }
+
+.quickStart .shelfEntry {
+  margin: 0;
+}
+
+.dueToday {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.dueToday button {
+  color: var(--accent);
+  font-size: inherit;
+  text-decoration: underline;
+}
+
 .dailyStart {
-  display:flex;
-  align-items:center;
-  gap:14px;
-  border-radius:16px;
-  padding:15px 20px;
-  text-align:left;
-  color:#fff;
-  background:linear-gradient(111deg,#5334c8,#6a4ee6);
-  font-weight:750;
-  font-size:17px;
-  line-height:1.45;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--night-2);
+  padding: 16px 20px;
+  text-align: left;
+  color: var(--night-ink);
+  background:
+    radial-gradient(circle at 90% 15%, rgba(171, 67, 45, 0.34), transparent 58%),
+    var(--night);
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 1.38;
 }
-.dailyStart:hover { background:#5133bf }
-.dailyStart small {display:block;color:#f0edff;font-size:14px;font-weight:500}
-.dailyStart>svg {margin-left:auto;flex:none}
+
+@media (hover: hover) {
+  .dailyStart:hover:not(:disabled) {
+    background:
+      radial-gradient(circle at 90% 15%, rgba(171, 67, 45, 0.45), transparent 62%),
+      #282924;
+    border-color: var(--accent);
+    color: var(--night-ink);
+  }
+}
+
+.dailyStart > span:nth-child(2) {
+  min-width: 0;
+}
+
+.dailyStart small {
+  display: block;
+  color: var(--night-muted);
+  font-size: 13px;
+  font-weight: 400;
+  margin-top: 3px;
+}
+
+.dailyStart > svg {
+  margin-left: auto;
+  flex: none;
+  color: #e7b78a;
+  transition: transform 0.22s var(--ease-expo);
+}
+
+@media (hover: hover) {
+  .dailyStart:hover > svg {
+    transform: translateX(3px);
+  }
+}
+
 .dailyIcon {
- display:grid;place-items:center;
- width:42px;height:42px;flex:none;
- background:#ffffff28;
- border-radius:50%;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  background: var(--accent);
+  color: var(--night-ink);
+  border-radius: var(--r-sm);
 }
-.keepTake,.taskGoal { font-size:14px; color:#5542aa; font-weight:600; margin:10px 0; }
-.keepTake button {margin-left:10px;text-decoration:underline}
-.navSubset {display:grid;gap:2px}
-header .navbar nav .groupTitle {font-size:13px;font-weight:750;color:#645f7b;}
-header .navbar nav .activeGroup .groupTitle {color:#5235d6;}
-@media(min-width:1100px) {
- header .navbar {min-height:740px;gap:19px;padding-top:23px}
- header .navbar nav {gap:12px}
- header .navbar nav .groupTitle {height:28px;padding:0 13px;letter-spacing:.03em}
- header .navbar nav .navPage {height:38px;gap:9px;padding:0 13px;font-size:14px}
- header .navbar nav .navGroup:last-child .groupTitle {height:39px;font-size:15px;width:100%}
- header .navbar nav .navGroup:last-child.activeGroup .groupTitle {background:#f0edff}
+
+.keepTake,
+.taskGoal {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--accent-dark);
+  font-weight: 500;
+  margin: 10px 0;
 }
-@media(max-width:1099px){
- header .navbar nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;height:auto;margin:10px 0}
- .navGroup {display:contents}
- header .navbar nav .groupTitle {height:38px; padding:0 3px;border-radius:10px;}
- header .navbar nav .activeGroup .groupTitle {background:#efedff}
- .navSubset {display:none}
- .activeGroup .navSubset {display:flex;grid-row:2;grid-column:1/-1;justify-content:center;gap:clamp(2px,2vw,22px)}
- header .navbar nav .navPage {height:38px;padding:0 6px;flex-direction:row;gap:5px;font-size:13px}
+
+.keepTake button {
+  margin-left: 10px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
-@media(max-width:650px){
- .quickStart {grid-template-columns:1fr;gap:8px;}
- .dailyStart {padding:13px;gap:10px;font-size:16px}
- .dailyStart small {font-size:12px}
- .quickStart .shelfEntry {padding:10px 14px;font-size:14px;}
- .quickStart .shelfEntry small {display:none}
- header .navbar nav .navPage svg {display:none}
- header .navbar nav .navPage {font-size:12px;padding:0 4px}
- header .navbar nav .groupTitle {font-size:12px}
+
+/* Unified Feuerwerk Two-Tier Top Navigation */
+.headerNavRow nav {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.navGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.navGroup + .navGroup {
+  border-left: 1px solid var(--line);
+  padding-left: 18px;
+}
+
+.headerNavRow button:focus-visible {
+  outline-offset: -3px;
+  border-radius: var(--r-xs);
+}
+
+.navGroup .groupTitle {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--muted);
+  height: 22px;
+  padding: 6px 0 0;
+  margin-bottom: 2px;
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+
+.navGroup.activeGroup .groupTitle {
+  color: var(--accent);
+}
+
+.navSubset {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.navPage {
+  position: relative;
+  height: 36px;
+  padding: 0;
+  font-size: 13.5px;
+  font-weight: 450;
+  color: var(--body);
+  white-space: nowrap;
+  gap: 6px;
+}
+
+.navPage svg {
+  display: none;
+}
+
+@media (hover: hover) {
+  .navPage:hover:not(:disabled) {
+    color: var(--accent);
+  }
+}
+
+.navPage.current {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.navPage.current::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+}
+
+/* Align single-page "Tiến độ" cluster cleanly with the other 3 clusters */
+.navGroup:last-child::before {
+  content: 'TỔNG QUAN';
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--muted);
+  height: 22px;
+  margin-bottom: 2px;
+  display: flex;
+  align-items: flex-end;
+  padding-top: 6px;
+  white-space: nowrap;
+}
+
+.navGroup:last-child.activeGroup::before {
+  color: var(--accent);
+}
+
+.navGroup:last-child .groupTitle {
+  position: relative;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 450;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--body);
+  height: 36px;
+  padding: 0;
+}
+
+@media (hover: hover) {
+  .navGroup:last-child .groupTitle:hover:not(:disabled) {
+    color: var(--accent);
+  }
+}
+
+.navGroup:last-child.activeGroup .groupTitle {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.navGroup:last-child.activeGroup .groupTitle::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+}
+
+@media (max-width: 1180px) and (min-width: 1100px) {
+  .navGroup + .navGroup {
+    padding-left: 12px;
+  }
+  .navSubset {
+    gap: 12px;
+  }
+  .navPage,
+  .navGroup:last-child .groupTitle {
+    font-size: 13px;
+  }
+}
+
+/* Tablet & Mobile Compact 2-Row Editorial Nav */
+@media (max-width: 1099px) {
+  .headerNavRow nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    align-items: stretch;
+  }
+  .navGroup {
+    display: contents;
+  }
+  .navGroup + .navGroup {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .navGroup:last-child::before {
+    display: none;
+  }
+  .navGroup .groupTitle,
+  .navGroup:last-child .groupTitle {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--body);
+    height: 40px;
+    padding: 0 4px;
+    justify-content: center;
+    position: relative;
+  }
+  .navGroup.activeGroup .groupTitle,
+  .navGroup:last-child.activeGroup .groupTitle {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .navGroup.activeGroup .groupTitle::after,
+  .navGroup:last-child.activeGroup .groupTitle::after {
+    content: '';
+    position: absolute;
+    left: 12%;
+    right: 12%;
+    bottom: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+  .navSubset {
+    display: none;
+  }
+  .activeGroup .navSubset {
+    display: flex;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-content: center;
+    gap: clamp(8px, 3vw, 26px);
+    border-top: 1px solid var(--line);
+    padding: 0 2px;
+  }
+  .navPage {
+    height: 38px;
+    font-size: 12.5px;
+    padding: 0 2px;
+  }
+}
+
+@media (max-width: 650px) {
+  /* One compact row so the recorder sits closer to the top on phones. */
+  .quickStart {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .dailyStart {
+    padding: 10px 12px;
+    gap: 10px;
+    font-size: 14px;
+  }
+  .dailyStart small,
+  .dailyStart > svg {
+    display: none;
+  }
+  .dailyIcon {
+    width: 32px;
+    height: 32px;
+  }
+  .quickStart .shelfEntry {
+    padding: 10px 12px;
+    font-size: 14px;
+    gap: 8px;
+  }
+  .quickStart .shelfEntry small {
+    display: none;
+  }
+  .navGroup .groupTitle,
+  .navGroup:last-child .groupTitle {
+    font-size: 12px;
+    height: 36px;
+  }
+  .activeGroup .navSubset {
+    gap: clamp(6px, 2.6vw, 18px);
+  }
+  .navPage {
+    font-size: 11.5px;
+    height: 34px;
+  }
+}
+
+@media (max-width: 360px) {
+  .navGroup .groupTitle,
+  .navGroup:last-child .groupTitle {
+    font-size: 11.5px;
+  }
+  .activeGroup .navSubset {
+    gap: 7px;
+  }
+  .navPage {
+    font-size: 11px;
+  }
+}
+
+/* Progress · data backup card */
+.dataBackup {
+  margin-top: 20px;
+}
+
+.dataBackupActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.dataBackupActions .bordered {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.dataBackupActions label input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dataBackupActions label:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.dataBackupNote {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
 }

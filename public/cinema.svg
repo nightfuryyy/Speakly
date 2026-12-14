@@ -1,33 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 146" width="400" height="146">
 <defs>
- <linearGradient id="night" x1="0" x2="0" y2="1"><stop stop-color="#7772e3"/><stop offset="1" stop-color="#f9b4ac"/></linearGradient>
- <linearGradient id="sky"><stop stop-color="#3a2b81"/><stop offset=".48" stop-color="#3a2b81" stop-opacity="0"/></linearGradient>
- <pattern id="windows" width="15" height="18" patternUnits="userSpaceOnUse"><rect x="4" y="2" width="6" height="11" rx="1" fill="#ffce8b"/></pattern>
- <pattern id="light" width="10" height="6" patternUnits="userSpaceOnUse"><circle cx="5" cy="3" r="2.2" fill="#ffe497"/></pattern>
- <g id="spark"><path fill="#fffede" d="M0-6Q1 0 5 0Q0 1 0 6Q-1 0-5 0Q0-1 0-6"/></g>
+ <linearGradient id="night" x1="0" x2="0" y2="1"><stop stop-color="#20211e"/><stop offset="1" stop-color="#4a382c"/></linearGradient>
+ <linearGradient id="sky"><stop stop-color="#20211e"/><stop offset=".52" stop-color="#20211e" stop-opacity="0"/></linearGradient>
+ <pattern id="windows" width="15" height="18" patternUnits="userSpaceOnUse"><rect x="4" y="2" width="6" height="11" rx="1" fill="#e7b78a"/></pattern>
+ <pattern id="light" width="10" height="6" patternUnits="userSpaceOnUse"><circle cx="5" cy="3" r="2.1" fill="#f5deb3"/></pattern>
+ <g id="spark"><path fill="#fff8ee" d="M0-6Q1 0 5 0Q0 1 0 6Q-1 0-5 0Q0-1 0-6"/></g>
 </defs>
 <path fill="url(#night)" d="M0 0h400v146H0z"/>
-<circle cx="137" cy="48" r="30" fill="#ffdcad"/>
-<path fill="#fff6d9" opacity=".22" d="M113 128 173 0h46zM307 144 350 0h40zm-89-38L103 0H56z"/>
-<path fill="#5752aa" d="M0 146V48h30v29h13V64h33v28h32V54h25v16h25v46h112V63h68V49h14V20h28v36h20v90Z"/>
-<path fill="url(#windows)" opacity=".52" d="M0 146V48h30v29h13V64h33v28h32V54h25v16h25v46h112V63h68V49h14V20h28v36h20v90Z"/>
-<path fill="#3c327d" d="M0 146v-23h72V89h44v25h22V92h37v54zm301 0V96h40V73h40v37h19v36Z"/>
-<path d="M138 146V68h26V40h45V25h24V12h43v13h23v15h36v106" fill="#38265e"/>
-<path d="M146 146V71h23V45h45V30h24V17h33v13h23v15h36v101" fill="#c85373"/>
-<path d="M177 146V52h47V36h22V21h17v15h21v16h38v94" fill="#783770"/>
-<path stroke="#ffa65e" stroke-width="4" d="M190 57h33V35m96 22h-33V35m-54-8v27m45-27v27M249 20v30m10-30v30"/>
-<path fill="#302451" d="M152 92h173v54H152z"/>
-<path fill="#e2615d" d="M189 110h96v36h-96z"/>
-<path fill="#663458" d="M195 112h84v34h-84z"/>
-<path stroke="#ffb76b" stroke-width="3" d="M216 113v33m22-33v33m20-33v33"/>
-<path fill="#ffcf87" d="M158 111h22v28h-22zm136 0h22v28h-22z"/>
-<path fill="#d96263" d="m160 137 13-18 4 18zm137 0 13-18 4 18z"/>
-<path fill="#772e5b" d="m123 60 224 1-15 46H138z"/>
-<path fill="#f76955" d="M126 53h218v46H126z"/>
-<path fill="#ffde94" d="M132 61h206v30H132z"/>
+<circle cx="137" cy="48" r="28" fill="#e7b78a" opacity=".88"/>
+<path fill="#fff8ee" opacity=".12" d="M113 128 173 0h46zM307 144 350 0h40zm-89-38L103 0H56z"/>
+<path fill="#2d2e28" d="M0 146V48h30v29h13V64h33v28h32V54h25v16h25v46h112V63h68V49h14V20h28v36h20v90Z"/>
+<path fill="url(#windows)" opacity=".38" d="M0 146V48h30v29h13V64h33v28h32V54h25v16h25v46h112V63h68V49h14V20h28v36h20v90Z"/>
+<path fill="#23241f" d="M0 146v-23h72V89h44v25h22V92h37v54zm301 0V96h40V73h40v37h19v36Z"/>
+<path d="M138 146V68h26V40h45V25h24V12h43v13h23v15h36v106" fill="#2c2b24"/>
+<path d="M146 146V71h23V45h45V30h24V17h33v13h23v15h36v101" fill="#893423"/>
+<path d="M177 146V52h47V36h22V21h17v15h21v16h38v94" fill="#5b3428"/>
+<path stroke="#e7b78a" stroke-width="3.5" d="M190 57h33V35m96 22h-33V35m-54-8v27m45-27v27M249 20v30m10-30v30"/>
+<path fill="#1d1e1b" d="M152 92h173v54H152z"/>
+<path fill="#ab432d" d="M189 110h96v36h-96z"/>
+<path fill="#3a2a24" d="M195 112h84v34h-84z"/>
+<path stroke="#e7b78a" stroke-width="3" d="M216 113v33m22-33v33m20-33v33"/>
+<path fill="#e7b78a" d="M158 111h22v28h-22zm136 0h22v28h-22z"/>
+<path fill="#ab432d" d="m160 137 13-18 4 18zm137 0 13-18 4 18z"/>
+<path fill="#4a2820" d="m123 60 224 1-15 46H138z"/>
+<path fill="#ab432d" d="M126 53h218v46H126z"/>
+<path fill="#f8f2e4" d="M132 61h206v30H132z"/>
 <path d="M125 54h220v6H125zm0 38h220v6H125z" fill="url(#light)"/>
-<text x="237" y="84" fill="#872e45" font-family="sans-serif" font-weight="bold" font-size="23" letter-spacing="5" text-anchor="middle">CINEMA</text>
-<path fill="#c84c45" d="m149 68 3 6h6l-5 4 2 6-6-4-6 4 2-6-5-4h6zm172 0 3 6h6l-5 4 2 6-6-4-6 4 2-6-5-4h6z"/>
+<text x="237" y="84" fill="#282820" font-family="Georgia,serif" font-weight="normal" font-size="22" letter-spacing="5" text-anchor="middle">CINEMA</text>
+<path fill="#ab432d" d="m149 68 3 6h6l-5 4 2 6-6-4-6 4 2-6-5-4h6zm172 0 3 6h6l-5 4 2 6-6-4-6 4 2-6-5-4h6z"/>
 <path fill="url(#sky)" d="M0 0h400v146H0z"/>
 <use href="#spark" x="88" y="35"/><use href="#spark" x="339" y="21"/><use href="#spark" x="205" y="12"/><use href="#spark" x="39" y="81"/>
 </svg>

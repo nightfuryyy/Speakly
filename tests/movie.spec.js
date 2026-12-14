@@ -146,7 +146,7 @@ test('Gemini comparison only includes selected audio on opt-in', async ({ page: 
   await p.goto('/')
   await click(p, 'Cài đặt AI')
   await p.locator('#key').fill('fake')
-  await p.getByRole('checkbox').check()
+  await p.getByRole('checkbox', { name: /Free Tier/ }).check()
   await click(p, 'Lưu cài đặt')
   await click(p, 'Theo phim')
   await click(p, 'Cụm từ')

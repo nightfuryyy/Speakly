@@ -2,8 +2,8 @@ import React from 'react'
 import { Bus, Hotel, CalendarClock, Stethoscope, GraduationCap, Wrench, PackageSearch, Map } from 'lucide-react'
 
 const extraIcons = [Bus, Hotel, CalendarClock, Stethoscope, GraduationCap, Wrench, PackageSearch, Map]
-const colors = ['#ffdfbd', '#cef0ff', '#dfddff', '#ffd8e8', '#ffe9c1', '#ceefdf']
-export const backgrounds = ['#e4e2ff', '#dbf1ff', '#e5e3ff', '#ffe1ef', '#ffe9d1', '#d8f4ea']
+const colors = ['#f1e8db', '#e8ede9', '#f2e5de', '#eee7dd', '#f3eadb', '#e7ece8']
+export const backgrounds = ['#efede6', '#ebe9e1', '#f1eae3', '#efeae1', '#f2ece0', '#e9ede8']
 const illustrations = [
   <g transform="rotate(9 32 32)">
     <ellipse cx="33" cy="54" rx="21" ry="4" fill="#a75031" opacity=".17" />
@@ -64,7 +64,7 @@ export function Art({ id }) {
   const Icon = extraIcons[id - illustrations.length]
   return (
     <span className="art" style={{ backgroundColor: colors[id % colors.length] }}>
-      {Icon ? <Icon color="#554292" strokeWidth={1.7} aria-hidden="true" /> : (
+      {Icon ? <Icon color="#893423" strokeWidth={1.65} aria-hidden="true" /> : (
         <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">{illustrations[id]}</svg>
       )}
     </span>

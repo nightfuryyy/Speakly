@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Bot, Send, X, Trash2, LocateFixed, HelpCircle } from 'lucide-react'
 import { manual, localAnswer, askGuide, containsKey } from './guide'
@@ -67,6 +67,9 @@ export function Guide({ screen, settings, dialog, open }) {
     [busy, wait] = useState(false)
   const [context, describe] = useState(() => snapshot(screen))
   const [host, setHost] = useState(null)
+  const toggleButton = useRef(null)
+  const chatInput = useRef(null)
+  const restoreToggle = useRef(false)
   const request = useRef(),
     bottom = useRef()
   const online = !!settings.groqConfirmed
@@ -90,6 +93,13 @@ export function Guide({ screen, settings, dialog, open }) {
   useEffect(() => {
     if (active && bottom.current) bottom.current.scrollTop = bottom.current.scrollHeight
   }, [active, log, busy])
+  useLayoutEffect(() => {
+    if (active) chatInput.current?.focus({ preventScroll: true })
+    else if (restoreToggle.current) {
+      restoreToggle.current = false
+      toggleButton.current?.focus({ preventScroll: true })
+    }
+  }, [active])
   useEffect(() => () => request.current?.abort(), [settings])
   const [step, selector, label] = context
   const helpTopic = { ai: 10, voice: 10, import: 14, youtube: 14, batch: 6 }[dialog] ?? screen
@@ -102,10 +112,14 @@ export function Guide({ screen, settings, dialog, open }) {
       batch: tips[6],
     }[dialog] || tips[screen]
   const section = manual[screen][0]
+  function closePanel() {
+    restoreToggle.current = true
+    toggle(false)
+  }
   function point() {
     const el = document.querySelector(selector)
     if (!el) return
-    toggle(false)
+    closePanel()
     el.scrollIntoView({ behavior: 'smooth', block: 'center' })
     el.classList.add('guided')
     setTimeout(() => el.classList.remove('guided'), 2600)
@@ -171,20 +185,39 @@ export function Guide({ screen, settings, dialog, open }) {
   }
   const widget = (
     <div className={'guide ' + (host ? 'guideModal' : '')}>
-      {!active ? (
-        <button className="guideToggle" aria-label="Trợ lý Speakly" onClick={() => toggle(true)}>
-          <Bot size={23} />
-          <span>Trợ lý</span>
-        </button>
-      ) : (
-        <section className="guidePanel" role="region" aria-label="Trợ lý Speakly">
+      <button
+        ref={toggleButton}
+        hidden={active}
+        className="guideToggle"
+        aria-label="Trợ lý Speakly"
+        aria-expanded={active}
+        aria-controls="speakly-guide-panel"
+        onClick={() => toggle(true)}
+      >
+        <Bot size={23} />
+        <span>Trợ lý</span>
+      </button>
+      <div hidden={!active}>
+        <section
+          id="speakly-guide-panel"
+          className="guidePanel"
+          role="region"
+          aria-label="Trợ lý Speakly"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              e.stopPropagation()
+              closePanel()
+            }
+          }}
+        >
           <div className="guideBar">
             <Bot />
             <b>Trợ lý Speakly</b>
             <button aria-label="Xóa trò chuyện" onClick={clear}>
               <Trash2 size={17} />
             </button>
-            <button aria-label="Đóng trợ lý" onClick={() => toggle(false)}>
+            <button aria-label="Đóng trợ lý" onClick={closePanel}>
               <X size={20} />
             </button>
           </div>
@@ -239,6 +272,7 @@ export function Guide({ screen, settings, dialog, open }) {
             }}
           >
             <input
+              ref={chatInput}
               aria-label="Hỏi trợ lý"
               autoComplete="off"
               placeholder="Bạn cần giúp gì?"
@@ -251,7 +285,7 @@ export function Guide({ screen, settings, dialog, open }) {
             </button>
           </form>
         </section>
-      )}
+      </div>
     </div>
   )
   return host ? createPortal(widget, host) : widget

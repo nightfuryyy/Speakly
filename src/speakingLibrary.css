@@ -1,3 +1,4 @@
+/* Speaking Library Catalog — Feuerwerk Editorial Grid */
 .shelfLead,
 .shelfStats,
 .shelfMeta,
@@ -10,193 +11,294 @@
   align-items: center;
   gap: 8px;
 }
+
 .shelfLead,
 .shelfStats {
   justify-content: space-between;
   flex-wrap: wrap;
 }
+
 .shelfLead {
-  padding: 22px 25px;
-  border-radius: 18px;
-  background: linear-gradient(105deg, #eae7ff, #e2ecff);
+  padding: 24px 28px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
+  gap: 16px;
 }
+
 .shelfLead h2 {
-  font-size: 1.45rem;
+  font-size: 1.8rem;
+  letter-spacing: -0.035em;
 }
+
 .shelfLead p,
 .lessonGrid small,
 .shelfStats {
-  font-size: 0.9rem;
-  color: #515b74;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
 }
+
 .shelfLead p {
-  margin: 5px 0;
+  margin: 6px 0 0;
 }
+
 .shelfFilter {
   display: grid;
   grid-template-columns: 2fr repeat(3, minmax(130px, 1fr));
   gap: 10px;
   margin: 18px 0;
 }
+
 .shelfSearch,
 .shelfFilter select {
-  background: white;
-  border: 1px solid #daddeb;
+  background: var(--surface);
+  border: 1px solid var(--field);
   padding: 0 12px;
-  border-radius: 12px;
-  font-size: 0.94rem;
+  border-radius: var(--r-sm);
+  font-size: 14px;
   min-height: 44px;
   min-width: 0;
-  color: #343750;
+  color: var(--ink);
 }
+
 .shelfSearch input {
   width: 100%;
   min-width: 0;
   border: 0;
-  font-size: 1rem;
+  font-size: 14.5px;
   padding: 6px 0;
   outline: none;
+  background: transparent;
 }
+
 .shelfSearch:focus-within {
-  outline: 2px solid var(--accent);
+  border-color: var(--ink);
 }
+
 .shelfStats {
   margin: 18px 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
+
+.shelfStats strong {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.shelfStats label {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  color: var(--body);
+  cursor: pointer;
+}
+
 .shelfStats input {
   accent-color: var(--accent);
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
 }
+
 .lessonGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-  gap: 16px;
+  gap: 18px;
 }
+
 .lessonGrid article {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 20px;
-  border-radius: 18px;
+  border-radius: var(--r-md);
   display: flex;
   align-items: flex-start;
   flex-direction: column;
   overflow-wrap: anywhere;
   min-width: 0;
+  transition: border-color 0.2s var(--ease-expo);
 }
+
+@media (hover: hover) {
+  .lessonGrid article:hover {
+    border-color: var(--line-strong);
+  }
+}
+
 .shelfMeta {
-  font-size: 0.9rem;
-  color: #6244cb;
-  font-weight: 650;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 500;
   width: 100%;
 }
+
 .shelfMeta svg:nth-child(2) {
   margin-left: auto;
-  color: #0b8669;
+  color: var(--emerald);
 }
+
 .lessonGrid h3 {
-  margin-top: 12px;
-  font-size: 1.15rem;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  margin-top: 10px;
+  font-size: 16px;
+  letter-spacing: -0.02em;
   line-height: 1.4;
 }
+
 .lessonGrid p {
-  margin: 9px 0 16px;
-  line-height: 1.5;
-  font-size: 1rem;
+  margin: 8px 0 14px;
+  line-height: 1.55;
+  font-size: 14.5px;
   flex: 1;
-  color: #383f5a;
+  color: var(--body);
 }
+
 .lessonControls {
   flex-wrap: wrap;
-  margin-top: 12px;
+  width: 100%;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
   gap: 6px;
 }
+
 .lessonControls button {
-  color: #5139c6;
-  font-size: 0.875rem;
-  padding: 9px 10px;
-  border-radius: 10px;
-  background: #f3f0ff;
-  font-weight: 650;
+  color: var(--ink);
+  font-size: 13px;
+  padding: 8px 11px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-weight: 550;
   gap: 5px;
 }
+
 .lessonControls button:first-child {
-  background: #e1f6ee;
-  color: #0f725d;
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent-dark);
 }
-.lessonControls button:hover {
-  background: #e4dfff;
+
+@media (hover: hover) {
+  .lessonControls button:hover {
+    background: var(--surface-muted);
+    border-color: var(--ink-soft);
+    color: var(--ink);
+  }
 }
+
+@media (hover: hover) {
+  .lessonControls button:first-child:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+}
+
+/* Warm Stone Quick-Start Tile (Feuerwerk .category-type hover feel) */
 .shelfEntry {
-  padding: 15px 18px;
-  border: 1px solid #d9d4fc;
-  background: #f0efff;
-  color: #5036bd;
-  border-radius: 15px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
+  color: var(--ink);
+  border-radius: var(--r-md);
   text-align: left;
   width: 100%;
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.5;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 0 0 18px;
 }
+
+@media (hover: hover) {
+  .shelfEntry:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent-line);
+    color: var(--accent-dark);
+  }
+}
+
 .shelfEntry small {
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 400;
   display: block;
-  color: #5f6583;
+  color: var(--muted);
+  margin-top: 2px;
 }
+
 .shelfEntry svg {
   flex: none;
-  margin-right: 5px;
+  margin-right: 4px;
+  color: var(--accent);
 }
-.studySwitch {
-  flex-wrap: wrap;
-}
+
 .studyGrid .readingBody .modes {
   width: 100%;
   max-width: 460px;
 }
+
 .studyGrid .modes button {
   padding-inline: 6px;
 }
+
 .miniDict textarea {
   width: 100%;
-  border: 1px solid #cfcfe5;
+  border: 1px solid var(--field);
   min-height: 140px;
   padding: 14px;
-  border-radius: 14px;
-  font-size: 1rem;
+  border-radius: var(--r-sm);
+  font-size: 15px;
   margin: 15px auto;
 }
+
 .miniDict h3 {
-  margin-top: 25px;
+  margin-top: 24px;
+  font-size: 24px;
 }
+
 .miniDict .readingDiff strong {
   display: block;
   margin-bottom: 12px;
 }
+
 .studyGrid .heroInfo {
-  font-size: 0.9rem;
+  font-size: 13.5px;
   display: block;
   margin: 12px auto;
 }
+
+.studyGrid .studyLine {
+  overflow-wrap: anywhere;
+}
+
+.studyGrid .readingSetup > .keyLink {
+  margin: 10px auto 0;
+}
+
 @media (max-width: 860px) {
   .shelfFilter {
     grid-template-columns: repeat(3, 1fr);
   }
   .shelfSearch {
-    grid-column: 1/-1;
+    grid-column: 1 / -1;
   }
 }
+
 @media (max-width: 600px) {
   .shelfFilter {
     grid-template-columns: repeat(2, 1fr);
   }
   .shelfFilter select:last-child {
-    grid-column: 1/-1;
+    grid-column: 1 / -1;
   }
   .studySwitch button {
-    padding-inline: 9px;
+    padding-inline: 10px;
   }
   .shelfLead {
     padding: 18px;
@@ -205,21 +307,9 @@
     height: auto;
   }
   .studyGrid .modes button {
-    min-height: 42px;
+    min-height: 40px;
     height: auto;
     white-space: normal;
-    font-size: 14px;
+    font-size: 13px;
   }
-}
-.shelfEntry {
-  margin: 0 0 18px;
-}
-.shelfEntry:hover {
-  background: #eae6ff;
-}
-.studyGrid .studyLine {
-  overflow-wrap: anywhere;
-}
-.studyGrid .readingSetup > .keyLink {
-  margin: 10px auto 0;
 }

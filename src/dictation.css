@@ -1,12 +1,4 @@
-.navbar nav {
-  gap: clamp(16px, 1.85vw, 29px);
-}
-.navbar {
-  gap: 18px;
-}
-.navbar nav button {
-  white-space: nowrap;
-}
+/* Dictation Practice & Audio Deck */
 .addSource,
 .playerRow,
 .playExtras > div,
@@ -22,46 +14,57 @@
   align-items: center;
   gap: 10px;
 }
+
 .addSource svg {
   flex: none;
 }
+
 .dictBody {
-  padding: 28px 30px 24px;
+  padding: 28px 32px 26px;
 }
+
 .dictPlayer {
-  background: #f4f3ff;
-  border-radius: 17px;
-  padding: 22px 22px 13px;
-  border: 1px solid #e6e3ff;
+  background: var(--surface-muted);
+  border-radius: var(--r-md);
+  padding: 20px 22px 14px;
+  border: 1px solid var(--line);
 }
+
 .playRound {
-  width: 54px;
-  height: 54px;
-  background: linear-gradient(145deg, #806aff, #5038ec);
-  color: white;
+  width: 52px;
+  height: 52px;
+  background: var(--accent);
+  color: var(--night-ink);
   flex: none;
   border-radius: 50%;
-  box-shadow: 0 4px 11px #5837cc33;
+  box-shadow: none;
 }
-.playRound:hover:not(:disabled) {
-  color: white;
-  box-shadow: 0 4px 14px #5837cc61;
+
+@media (hover: hover) {
+  .playRound:hover:not(:disabled) {
+    background: var(--accent-dark);
+    color: var(--night-ink);
+  }
 }
+
 .playRound svg {
-  width: 21px;
-  height: 21px;
+  width: 20px;
+  height: 20px;
 }
+
 .playerRow {
-  gap: 21px;
+  gap: 20px;
 }
+
 .seekBar {
   flex: 1;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 55px;
+  height: 54px;
 }
+
 .seekBar input {
   opacity: 0;
   position: absolute;
@@ -71,283 +74,393 @@
   margin: 0;
   cursor: pointer;
 }
+
 .seekBar:focus-within {
   outline: 2px solid var(--accent);
-  border-radius: 7px;
+  border-radius: var(--r-xs);
 }
+
 .seekBar i {
   width: 0.67%;
-  border-radius: 5px;
-  background: #b5abfb;
+  border-radius: 2px;
+  background: var(--line-strong);
 }
+
 .seekBar i.heard {
-  background: #6143e7;
+  background: var(--accent);
 }
+
 .playExtras {
-  margin-top: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
+
 .playExtras > div {
   gap: 5px;
 }
+
 .playExtras button,
 .playExtras label.rate {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  color: #565278;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-sm);
+  color: var(--ink-soft);
 }
+
+@media (hover: hover) {
+  .playExtras button:hover:not(:disabled) {
+    background: var(--surface);
+    color: var(--accent);
+  }
+}
+
 .playExtras .rate {
   width: auto !important;
-  font-size: 13px;
-  gap: 6px;
-  padding: 0 10px;
-  margin-left: 7px;
+  font-size: 12.5px;
+  gap: 5px;
+  padding: 0 9px;
+  margin-left: 6px;
 }
+
 .playExtras button[aria-pressed='true'] {
-  background: #ded8ff;
-  color: #5736da;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
 }
+
 .playExtras time {
-  font-size: 13px;
-  color: #645f86;
-  font-weight: 550;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+
 .sheet,
 .comparison {
   margin-top: 26px;
 }
+
 .sheet label {
-  font-size: 16px;
-  font-weight: 690;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
 }
+
 .sheet small,
 .sheet p {
   font-size: 13px;
-  color: #6e738a;
+  color: var(--muted);
 }
+
+.sheet small {
+  font-family: var(--font-mono);
+}
+
 .sheet textarea {
-  margin: 12px 0;
+  margin: 10px 0;
   line-height: 1.7;
-  padding: 16px 18px;
-  min-height: 155px;
-  font-weight: 420;
+  padding: 15px 16px;
+  min-height: 150px;
+  font-weight: 400;
 }
+
 .sheet textarea::placeholder {
-  color: #9296ac;
+  color: var(--muted);
 }
+
 .dictMain .foot {
   padding: 18px 0;
 }
+
 .dictOptions,
 .dictHistory,
 .noClips {
-  padding: 23px;
+  padding: 22px;
 }
+
 .dictOptions h2,
 .dictHistory h2 {
-  font-size: 19px;
-  margin-bottom: 19px;
+  font-size: 21px;
+  margin-bottom: 16px;
 }
+
 .dictOptions h2 svg,
 .dictHistory h2 svg,
 .noClips svg {
   color: var(--accent);
-  width: 21px;
+  width: 19px;
 }
+
 .dictOptions label,
 .dictOptions > span {
   font-weight: 600;
-  font-size: 14px;
-  color: #4d536c;
+  font-size: 13.5px;
+  color: var(--ink-soft);
 }
+
 .sourceSelect {
   position: relative;
-  margin: 9px 0 18px;
+  margin: 8px 0 18px;
 }
+
 .sourceSelect select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
-  padding: 0 36px 0 13px;
+  background-image: none;
+  padding: 0 36px 0 12px;
   width: 100%;
-  height: 43px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: #fff;
+  height: 42px;
+  border: 1px solid var(--field);
+  border-radius: var(--r-sm);
+  background-color: var(--surface);
   font-size: 14px;
-  font-weight: 550;
+  font-weight: 500;
   text-overflow: ellipsis;
 }
+
 .sourceSelect svg {
   position: absolute;
   right: 12px;
   top: 13px;
   pointer-events: none;
+  color: var(--muted);
 }
+
 .dictOptions .modes {
-  margin: 9px 0 15px;
+  margin: 8px 0 15px;
   width: 100%;
 }
+
 .dictOptions .modes button {
   flex: 1;
-  padding: 0 5px;
+  padding: 0 6px;
 }
+
 .dictOptions p,
 .dictHistory p,
 .dictHistory .row span,
 .noClips p {
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.6;
   color: var(--muted);
 }
+
 .dictOptions p {
   font-size: 13px;
   gap: 7px;
 }
+
 .dictHistory strong {
-  font-size: 23px;
-  letter-spacing: -1px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 30px;
+  letter-spacing: -0.03em;
   color: var(--accent);
+  font-variant-numeric: tabular-nums;
 }
+
 .dictHistory h2 {
   margin-bottom: 12px;
 }
+
 .recent {
   gap: 6px;
   margin-top: 12px;
   flex-wrap: wrap;
 }
+
 .recent span {
+  font-family: var(--font-mono);
   font-size: 12px;
-  font-weight: 650;
-  color: #6245d5;
-  border-radius: 7px;
-  padding: 6px 7px;
-  background: #f1efff;
+  font-weight: 500;
+  color: var(--accent-dark);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-xs);
+  padding: 4px 7px;
+  background: var(--accent-soft);
 }
+
 .noClips {
   text-align: center;
-  padding: 58px 21px;
+  padding: 54px 22px;
 }
+
 .noClips svg {
   margin: 0 auto 14px;
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
 }
+
 .noClips p {
   max-width: 370px;
   margin: 10px auto;
 }
+
 .preparing {
   justify-content: center;
   margin: 30px 0;
   color: var(--accent);
 }
+
 .scoreSummary {
-  gap: 17px;
+  gap: 18px;
 }
+
 .scoreRing {
   flex: none;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: conic-gradient(var(--accent) var(--score), #efecff 0);
-  width: 76px;
-  height: 76px;
+  background: conic-gradient(var(--accent) var(--score), var(--surface-muted) 0);
+  width: 74px;
+  height: 74px;
 }
+
 .scoreRing span {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: white;
-  width: 64px;
-  height: 64px;
-  font-size: 19px;
-  letter-spacing: -0.8px;
-  color: #5a41d2;
+  background: var(--surface);
+  width: 62px;
+  height: 62px;
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--ink);
 }
+
 .counts,
 .edits {
   gap: 6px;
   flex-wrap: wrap;
   margin-top: 9px;
 }
+
 .counts span,
 .edits span {
-  padding: 4px 7px;
-  border-radius: 7px;
-  font-weight: 620;
-  font-size: 13px;
+  padding: 3px 7px;
+  border-radius: var(--r-xs);
+  font-weight: 550;
+  font-size: 12.5px;
 }
+
+.counts span {
+  font-family: var(--font-mono);
+}
+
 .edits span {
   font-size: 15px;
   max-width: 100%;
   overflow-wrap: anywhere;
-  font-weight: 500;
+  font-weight: 450;
 }
+
 .comparison h4 {
   margin-top: 22px;
-  font-size: 14px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
+
 .comparison .correct {
-  color: #097453;
-  background: #e1f8ee;
+  color: var(--emerald);
+  background: var(--emerald-soft);
 }
+
 .comparison .wrong {
-  color: #b43547;
-  background: #ffedf0;
+  color: var(--danger);
+  background: var(--danger-soft);
 }
+
 .comparison .extra {
-  color: #8e43a2;
-  background: #f6ebff;
+  color: #7c3f4c;
+  background: #f3e4e7;
 }
+
 .comparison .missing {
-  color: #9f5c04;
-  background: #fff2d6;
+  color: var(--amber);
+  background: var(--amber-soft);
 }
+
 .edits ins {
   text-decoration: none;
-  font-weight: 720;
+  font-weight: 650;
 }
+
 .comparison .script {
   margin: 10px 0 0;
-  background: #f6f7fd;
-  padding: 11px 15px;
-  border-radius: 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  padding: 13px 16px;
+  border-radius: var(--r-md);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.script p + p {
+  margin-top: 5px;
+}
+
+.script p::before {
+  content: '— ';
+  color: var(--accent);
+}
+
+.comparison details {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.comparison summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 550;
+}
+
+.comparison details p {
+  margin: 8px 0;
+  white-space: pre-wrap;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-.script p + p {
-  margin-top: 4px;
-}
-.script p::before {
-  content: '– ';
-  color: #8273df;
-}
+
+/* YouTube Player */
 .youtube {
   text-align: center;
   margin: 16px auto 0;
   max-width: 480px;
 }
+
 .dictBody .youtube {
   margin-top: 0;
 }
+
 .frame {
   width: 100%;
-  aspect-ratio: 16/9;
+  aspect-ratio: 16 / 9;
   min-height: 200px;
-  background: #22233a;
-  border-radius: 12px;
+  background: var(--night);
+  border-radius: var(--r-sm);
   overflow: hidden;
+  border: 1px solid var(--line);
 }
+
 .frame iframe {
   width: 100%;
   height: 100%;
   display: block;
   border: 0;
 }
+
 .youtube .tools {
   margin-top: 12px;
 }
+
 .youtube > a,
 .backSource,
 .ytError button {
@@ -356,65 +469,28 @@
   margin-top: 11px;
   gap: 5px;
 }
+
 .backSource {
   margin: 0 0 16px;
 }
+
 .ytError {
   font-size: 14px;
-  color: #a63931;
+  color: var(--danger);
   line-height: 1.5;
   padding: 15px 0 0;
 }
+
 .ytForm textarea {
   min-height: 108px;
   line-height: 1.5;
 }
+
 .ytForm p {
   font-size: 13px;
 }
-@media (min-width: 901px) and (max-width: 1140px) {
-  .navbar nav {
-    gap: 10px;
-  }
-  .navbar nav button {
-    padding: 0 2px;
-    font-size: 14px;
-    gap: 5px;
-  }
-  .navbar .brand {
-    font-size: 24px;
-  }
-  .navbar .user {
-    gap: 11px;
-  }
-  .navbar {
-    gap: 10px;
-  }
-}
-@media (min-width: 901px) and (max-width: 995px) {
-  .navbar nav {
-    gap: 5px;
-  }
-  .navbar nav button {
-    font-size: 13px;
-  }
-  .navbar .ai {
-    padding: 0 10px;
-  }
-  .navbar .user {
-    gap: 9px;
-  }
-  .navbar nav button .lucide {
-    width: 16px;
-  }
-}
+
 @media (max-width: 900px) {
-  .navbar nav {
-    gap: 5px;
-  }
-  .navbar nav button {
-    padding-inline: 4px;
-  }
   .dictation aside {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -425,18 +501,8 @@
     min-width: 0;
   }
 }
+
 @media (max-width: 730px) {
-  .navbar nav {
-    margin-top: 9px;
-    height: 50px;
-    gap: 0;
-  }
-  .navbar nav button {
-    font-size: 12px;
-    flex-direction: column;
-    gap: 2px;
-    padding: 4px 4px 8px;
-  }
   .withSources {
     align-items: flex-start;
     flex-wrap: wrap;
@@ -446,7 +512,7 @@
     gap: 7px;
   }
   .addSource .bordered {
-    height: 35px;
+    height: 36px;
     padding: 0 11px;
     font-size: 13px;
   }
@@ -454,7 +520,7 @@
     padding: 18px;
   }
   .dictPlayer {
-    padding: 14px 14px 9px;
+    padding: 14px 14px 10px;
   }
   .seekBar i {
     width: 0.8%;
@@ -468,7 +534,7 @@
   }
   .sheet,
   .comparison {
-    margin-top: 22px;
+    margin-top: 20px;
   }
   .sheet textarea {
     margin: 10px 0;
@@ -494,22 +560,19 @@
   }
   .counts span {
     font-size: 11px;
-    padding: 4px;
+    padding: 3px 5px;
   }
   .scoreSummary {
     gap: 12px;
   }
   .scoreSummary h2 {
-    font-size: 17px;
+    font-size: 19px;
   }
 }
+
 @media (max-width: 570px) {
   .dictation aside {
     display: flex;
-  }
-  .navbar nav button {
-    font-size: 11px;
-    padding-inline: 3px;
   }
   .withSources {
     flex-direction: column;
@@ -522,30 +585,12 @@
     flex: 1;
   }
   .sheet label {
-    font-size: 15px;
+    font-size: 14.5px;
   }
 }
+
 @media (max-width: 360px) {
-  .navbar nav button {
-    font-size: 10px;
-    padding-inline: 2px;
-  }
   .dictBody {
     padding: 14px;
   }
-}
-.comparison details {
-  margin-top: 12px;
-  font-size: 14px;
-}
-.comparison summary {
-  cursor: pointer;
-  color: var(--accent);
-  font-weight: 550;
-}
-.comparison details p {
-  margin: 8px 0;
-  white-space: pre-wrap;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
 }

@@ -5,7 +5,7 @@
 
 .roleplaySetup,
 .roleplayRecap {
-  padding: clamp(18px, 4vw, 32px);
+  padding: clamp(20px, 4vw, 32px);
 }
 
 .roleplayHeading,
@@ -20,13 +20,14 @@
 
 .roleplayHeading h2,
 .roleplayBanner h2 {
-  font-size: clamp(22px, 3vw, 29px);
+  font-size: clamp(1.5rem, 2.8vw, 2rem);
+  letter-spacing: -0.035em;
 }
 
 .roleplayHeading p,
 .roleplayBanner > div > p {
   margin-top: 6px;
-  color: var(--muted);
+  color: var(--body);
   overflow-wrap: anywhere;
 }
 
@@ -40,15 +41,16 @@
 .roleplay legend,
 .roleplayFields label,
 .roleplayTurnCount {
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .roleplayChoices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
 .roleplayChoices label {
@@ -71,7 +73,16 @@
   min-height: 100%;
   padding: 13px 12px 13px 38px;
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+@media (hover: hover) {
+  .roleplayChoiceText:hover {
+    border-color: var(--line-strong);
+    background: var(--surface-muted);
+  }
 }
 
 .roleplayChoiceText svg {
@@ -94,12 +105,12 @@
 }
 
 .roleplayChoices input:checked + div {
-  border-color: #ab9cff;
-  background: #f3f0ff;
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .roleplayChoices input:focus-visible + div {
-  outline: 3px solid #aaa0ff;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -116,9 +127,9 @@
 
 .roleplayFields input,
 .roleplayTurnCount select {
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--field);
+  border-radius: var(--r-sm);
   min-height: 40px;
   padding: 0 10px;
 }
@@ -127,13 +138,14 @@
   display: block;
   width: 100%;
   margin-top: 5px;
-  font-weight: 450;
+  font-weight: 400;
 }
 
 .roleplayFields input:focus,
 .roleplayTurnCount select:focus {
-  outline: 2px solid #aaa0ff;
-  outline-offset: 1px;
+  border-color: var(--ink);
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 0;
 }
 
 .roleplayTurnCount {
@@ -154,25 +166,27 @@
 }
 
 .roleplayBanner {
-  background: linear-gradient(110deg, #eef1ff, #ece6ff);
-  padding: clamp(18px, 4vw, 30px);
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--line);
+  padding: clamp(20px, 4vw, 30px);
 }
 
 .roleplayBanner > p {
-  font-size: 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
   white-space: nowrap;
-  color: #4630a3;
-  background: #ffffffa0;
-  border-radius: 20px;
-  padding: 6px 12px;
+  color: var(--night-ink);
+  background: var(--ink);
+  border-radius: var(--r-xs);
+  padding: 5px 10px;
 }
 
 .roleplayLive .exercise {
-  padding: 30px clamp(16px, 5vw, 44px) 25px;
+  padding: 32px clamp(16px, 5vw, 44px) 26px;
 }
 
 .roleplayLive h3 {
-  font-size: clamp(22px, 4vw, 31px);
+  font-size: clamp(1.45rem, 3.6vw, 2.05rem);
 }
 
 .roleplayLive .tools {
@@ -195,12 +209,14 @@
 .roleplayPromptHelp summary,
 .roleplayEntries summary {
   cursor: pointer;
-  font-weight: 650;
+  font-weight: 600;
   overflow-wrap: anywhere;
+  color: var(--ink);
 }
 
 .roleplayPromptHelp p {
   margin-top: 6px;
+  color: var(--body);
 }
 
 .roleplayScore {
@@ -214,15 +230,17 @@
 }
 
 .roleplayEntries details {
-  padding: 12px 14px;
+  padding: 13px 15px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-sm);
+  background: var(--bg);
 }
 
 .roleplayEntries p {
   margin-top: 9px;
   line-height: 1.55;
   overflow-wrap: anywhere;
+  color: var(--body);
 }
 
 @media (max-width: 580px) {
@@ -230,7 +248,6 @@
   .roleplayFields {
     grid-template-columns: 1fr;
   }
-
   .roleplayActions > button {
     flex: 1 1 auto;
   }

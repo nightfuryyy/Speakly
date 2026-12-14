@@ -27,7 +27,21 @@ async function google(settings, model, route, body, signal) {
   if (!res.ok) {
     const info = await res.json().catch(() => null)
     const message = String(info?.error?.message || '')
-    const kind = info?.error?.reason || (/location|region|country/i.test(message) ? 'region' : '')
+    const details = Array.isArray(info?.error?.details) ? info.error.details : []
+    const codes = [info?.error?.status, ...details.map((detail) => detail?.reason)]
+    let kind = info?.error?.reason || ''
+    if (
+      message === 'API_KEY_INVALID' ||
+      codes.some((code) => code === 'UNAUTHENTICATED' || /^API_KEY_/.test(code))
+    )
+      kind = 'key'
+    else if (
+      codes.some((code) => /^(RATE_LIMIT_EXCEEDED|RESOURCE_EXHAUSTED)$|QUOTA/.test(code)) ||
+      /\bquota\b/i.test(message)
+    )
+      kind = 'quota'
+    else if (/location|region|country/i.test(message)) kind = 'region'
+    else if (codes.includes('PERMISSION_DENIED')) kind = 'permission'
     const explanations = {
       region: 'Google không hỗ trợ khu vực gửi yêu cầu này. Đổi bản ghi sẽ không giải quyết được lỗi.',
       key: 'Google từ chối thông tin xác thực. Kiểm tra Cài đặt AI.',

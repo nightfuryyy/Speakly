@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import { localClips, scoreText, words, shuffle } from './dictation'
 import { loadAudio, slice } from './movieAudio'
-import { YouTubePlayer } from './YouTube'
+import { YouTubePlayer } from './YouTube.jsx'
 import { clock } from './subtitles'
 import dialogues from './dialogues.json'
 import films from './filmCatalog'
@@ -57,6 +57,10 @@ function loadMistakes() {
         }))
   } catch {}
   return []
+}
+
+export function mistakeCount() {
+  return loadMistakes().length
 }
 
 function missedWordIndexes(edits) {

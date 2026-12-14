@@ -21,6 +21,35 @@ import { VoicePicker } from './Reading'
 import { interviewTracks, interviewLevels } from './interviewBank'
 import './interview.css'
 
+// The learner's own interview profile (CV/JD notes) survives reloads and tab changes.
+const profileKey = 'speakly-interview-profile'
+function loadProfile() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(profileKey)) ?? {}
+    const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '')
+    return {
+      trackId: interviewTracks.some((t) => t.id === saved.trackId) ? saved.trackId : 'general',
+      level: interviewLevels.includes(saved.level) ? saved.level : interviewLevels[0],
+      currentJob: text(saved.currentJob, 240),
+      title: text(saved.title, 90),
+      preferences: text(saved.preferences, 800),
+      job: text(saved.job, 1600),
+      size: [3, 6].includes(saved.size) ? saved.size : 3,
+    }
+  } catch {
+    return loadProfile.defaults
+  }
+}
+loadProfile.defaults = {
+  trackId: 'general',
+  level: interviewLevels[0],
+  currentJob: '',
+  title: '',
+  preferences: '',
+  job: '',
+  size: 3,
+}
+
 function exportReport(role, entries) {
   const report = [
     role,
@@ -57,13 +86,22 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   const [preferred, setVoice] = useState(null)
   const voice = preferred?.settings === settings ? preferred.voice : settings.voice || 'device'
   const [auto, readAuto] = useState(true)
-  const [trackId, setTrack] = useState('general')
-  const [level, setLevel] = useState(interviewLevels[0])
-  const [currentJob, setCurrentJob] = useState('')
-  const [title, setTitle] = useState('')
-  const [preferences, setPreferences] = useState('')
-  const [job, setJob] = useState('')
-  const [size, setSize] = useState(3)
+  const [profile] = useState(loadProfile)
+  const [trackId, setTrack] = useState(profile.trackId)
+  const [level, setLevel] = useState(profile.level)
+  const [currentJob, setCurrentJob] = useState(profile.currentJob)
+  const [title, setTitle] = useState(profile.title)
+  const [preferences, setPreferences] = useState(profile.preferences)
+  const [job, setJob] = useState(profile.job)
+  const [size, setSize] = useState(profile.size)
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        profileKey,
+        JSON.stringify({ trackId, level, currentJob, title, preferences, job, size }),
+      )
+    } catch {}
+  }, [trackId, level, currentJob, title, preferences, job, size])
   const [generated, setGenerated] = useState(null)
   const [generating, setGenerating] = useState(false)
   const [generationError, setGenerationError] = useState('')

@@ -67,7 +67,7 @@ Mở **Phỏng vấn** hoặc `/#phong-van`. Có 24 câu chính chia đều cho 
 
 ## Ôn tập theo lịch
 
-Chọn **Lưu câu** trong **Luyện nói**, rồi vào **Ôn tập** (`/#on-tap`). Thử nói trước khi mở đáp án, nghe mẫu, so sánh phiên âm và tự đánh giá. Lần đầu, **Khó** hẹn lại sau 10 phút, **Vừa** sau một ngày và **Dễ** sau ba ngày. Các lần tiếp theo có thể tăng khoảng cách đến tối đa 180 ngày. Lịch này dành cho 48 câu trong giáo trình. Lịch lưu trong localStorage theo trình duyệt và địa chỉ trang.
+Chọn **Lưu câu** trong **Luyện nói**, rồi vào **Ôn tập** (`/#on-tap`). Thử nói trước khi mở đáp án, nghe mẫu, so sánh phiên âm và tự đánh giá. Lần đầu, **Khó** hẹn lại sau 10 phút, **Vừa** sau một ngày và **Dễ** sau ba ngày. Các lần tiếp theo có thể tăng khoảng cách đến tối đa 180 ngày. Lịch này dành cho 112 câu trong giáo trình. Lịch lưu trong localStorage theo trình duyệt và địa chỉ trang.
 
 ## AI và chi phí
 
@@ -116,7 +116,7 @@ Nếu có Chromium hệ thống, đặt CHROME_BIN thành đường dẫn của 
 
 ## Nội dung
 
-48 câu, 24 câu hỏi hội thoại, 24 câu phỏng vấn và 119 từ riêng. Audio mẫu giọng Mỹ được tổng hợp bằng Piper với giọng en_US-lessac-medium. Phiên âm là cách đọc tham khảo, có thể khác cách nối âm khi nói liền. Xem public/licenses.txt về nguồn tài nguyên và giấy phép thư viện.
+14 chủ đề · 112 câu · 56 câu hỏi hội thoại. Có thêm 24 câu phỏng vấn và 119 từ riêng. 48 câu của 6 chủ đề đầu có audio mẫu giọng Mỹ được tổng hợp bằng Piper với giọng en_US-lessac-medium. Phiên âm là cách đọc tham khảo, có thể khác cách nối âm khi nói liền. Xem public/licenses.txt về nguồn tài nguyên và giấy phép thư viện.
 
 ## Luyện theo phim
 
@@ -127,7 +127,7 @@ Chọn tab **Theo phim** hoặc mở đường dẫn có đuôi `/#phim`. Có 78
 - Nhấn tên phim để chọn phim. Dùng danh sách **Lời thoại** để tìm câu và chọn đoạn.
 - Chọn **Câu** để nghe trọn câu, **Cụm từ** rồi bấm từ đầu và cuối, hoặc **Từ** rồi bấm từ cần luyện. Có thể chạm trực tiếp vào từ khi đang ở chế độ câu.
 - **Nghe thoại gốc** phát phần đã chọn. Nút hai mũi tên bật lặp, nút tải xuống xuất WAV. Đổi tốc độ chỉ tác động đến phát lại. Chọn **Chỉnh đoạn** để xem sóng âm và chỉnh điểm đầu, cuối bằng thanh kéo hoặc từng bước 0,05 giây. Việc chỉnh áp dụng cho lựa chọn hiện tại.
-- Nhấn micrô để ghi âm rồi nghe lại. Nếu có Gemini, bạn có thể đánh dấu **Gửi kèm đoạn thoại gốc** trước khi yêu cầu nhận xét để AI đối chiếu hai đoạn âm thanh. Mặc định không gửi mẫu phim. Phụ đề được gửi khi yêu cầu nhận xét chỉ gồm phần đang luyện. OpenRouter chỉ xử lý văn bản. Lượt ghi âm theo phim được tính vào thống kê, tách riêng với 48 câu giáo trình.
+- Nhấn micrô để ghi âm rồi nghe lại. Nếu có Gemini, bạn có thể đánh dấu **Gửi kèm đoạn thoại gốc** trước khi yêu cầu nhận xét để AI đối chiếu hai đoạn âm thanh. Mặc định không gửi mẫu phim. Phụ đề được gửi khi yêu cầu nhận xét chỉ gồm phần đang luyện. OpenRouter chỉ xử lý văn bản. Lượt ghi âm theo phim được tính vào thống kê, tách riêng với 112 câu giáo trình.
 
 ### Nhập nội dung riêng
 

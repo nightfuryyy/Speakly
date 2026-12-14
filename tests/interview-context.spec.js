@@ -13,7 +13,7 @@ const button = (page, name) => page.getByRole('button', { name, exact: true })
 async function configureGemini(page) {
   await button(page, 'Cài đặt AI').click()
   await page.locator('#key').fill('mockKeyOnly')
-  await page.getByRole('dialog').getByRole('checkbox').check()
+  await page.getByRole('dialog').getByRole('checkbox', { name: /Free Tier/ }).check()
   await button(page, 'Lưu cài đặt').click()
 }
 
@@ -61,7 +61,7 @@ test('interview context shapes the full Gemini question set and coaching on expl
 
   await button(page, 'Tạo câu hỏi với Gemini').click()
   await expect(first).toHaveText(questions[0].en)
-  await page.getByText('Dịch & gợi ý').click()
+  await page.getByText('Dịch & gợi ý', { exact: true }).click()
   await expect(page.getByText(questions[0].vi)).toBeVisible()
   await expect(page.getByText(questions[0].tip)).toBeVisible()
   await button(page, 'Nhập câu trả lời').click()
@@ -88,7 +88,7 @@ test('interview context shapes the full Gemini question set and coaching on expl
   expect(prompts[1]).toContain('I compared daily receipts with inventory reports.')
   expect(prompts[1]).toContain(questions[0].en)
   await page.reload()
-  await expect(page.getByLabel('Công việc hiện tại')).toHaveValue('')
+  await expect(page.getByLabel('Công việc hiện tại')).toHaveValue('Kế toán kho')
   await expect(first).toHaveText(interviewTracks[0].questions[0].en)
 })
 

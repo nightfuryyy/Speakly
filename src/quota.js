@@ -31,17 +31,19 @@ export async function pooled(settings, provider, model, send, signal) {
     throw Error('Hãy thêm key và xác nhận gói miễn phí của ' + provider + ' trong Cài đặt AI.')
   const independent = gem ? settings.geminiSeparate : settings.groqSeparate
   const id = provider + '/' + model
+  const tried = new Set()
   let lastError
   for (let attempt = 0; attempt < Math.min(2, keys.length); attempt++) {
     signal?.throwIfAborted()
     const start = (cursors.get(id) || 0) % keys.length
     const until = (i) => Math.max(blocked.get(id) || 0, blocked.get(id + '/' + i) || 0)
     const order = keys.map((_, i) => (i + start) % keys.length)
-    const i = order.find((i) => until(i) <= Date.now())
+    const i = order.find((i) => !tried.has(i) && until(i) <= Date.now())
     if (i == null) {
       const seconds = Math.ceil((Math.min(...order.map(until)) - Date.now()) / 1000)
       throw lastError || Error('Hãy chờ thêm ' + seconds + ' giây theo yêu cầu của ' + provider + '.')
     }
+    tried.add(i)
     cursors.set(id, (i + 1) % keys.length)
     usage.set(model, calls(model) + 1)
     const res = await send(keys[i])

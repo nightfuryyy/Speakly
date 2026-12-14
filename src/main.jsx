@@ -1,10 +1,16 @@
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
+import '@fontsource-variable/newsreader'
+import '@fontsource-variable/newsreader/wght-italic.css'
+import './style.css'
 import { recordedTopics, topicAudio } from './topicAudio'
 import { MicHelp, FileRecording } from './MicHelp'
 import { fileRecording, speechUpload } from './audio'
-import { Guide } from './Guide'
-import { Flashcards, flashcardSummary } from './Flashcards'
+import { Guide } from './Guide.jsx'
+import { Flashcards, flashcardSummary, flashcardDue } from './Flashcards'
 import { CardButton } from './CardButton'
 import { Roleplay } from './Roleplay'
+import { DataBackup } from './DataBackup'
 import { BookOpen, CopyPlus } from 'lucide-react'
 import { KeySettings } from './KeySettings'
 import { defaults, isSlot } from './provider'
@@ -14,7 +20,7 @@ import { transcribe, transcribeWhisper, liveSession } from './transcription'
 import { Recognition } from './Recognition'
 import { hasDueRoutine } from './fiveMinuteStore'
 import { Study } from './Study'
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useEffectEvent, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Clapperboard,
@@ -57,17 +63,14 @@ import { topics } from './lessons'
 import { Art, HeroArt, backgrounds } from './Art'
 import { analyze } from './coach'
 import { models, calls, compatibleModels, probeModel } from './gemini'
-import { Review } from './Review'
+import { Review, reviewDueCount } from './Review'
 import { Interview } from './Interview'
 import { Library, BatchImport } from './Library'
 import { addTitle, newTitleId } from './libraryStore'
 import { Cinema, FilmImport } from './Cinema'
-import { YouTubeImport } from './YouTube'
-import { Dictation } from './Dictation'
+import { YouTubeImport } from './YouTube.jsx'
+import { Dictation, mistakeCount } from './Dictation.jsx'
 import { record } from './audio'
-import '@fontsource-variable/inter'
-import '@fontsource-variable/manrope'
-import './style.css'
 import './dictation.css'
 import './workspace.css'
 import './reading.css'
@@ -103,9 +106,16 @@ const routes = [
   '#luyen-doc',
   '#flashcard',
 ]
+function screenFromHash() {
+  const { hash } = location
+  return ['#tai-lieu', '#kho-bai-noi', '#nam-phut'].includes(hash)
+    ? 8
+    : Math.max(0, routes.indexOf(hash))
+}
 const levels = { A1: 'Cơ bản', A2: 'Sơ cấp', B1: 'Trung cấp' }
 const wave = [4, 9, 16, 25, 12, 31, 46, 23, 15, 30, 51, 37, 17, 26, 40, 19, 10, 5]
 const initial = { provider: 'gemini', model: models[0], key: '', confirmed: false }
+const settingsStorageKey = 'speakly-settings'
 function useLocal(name, fallback) {
   const [value, set] = useState(() => {
     try {
@@ -134,20 +144,25 @@ function streak(days) {
 }
 function Dialog({ title, close, children }) {
   const ref = useRef()
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current
+    const opener = document.activeElement
     el.showModal()
     document.body.style.overflow = 'hidden'
     return () => {
       el.close()
       document.body.style.overflow = ''
+      if (opener?.isConnected) opener.focus({ preventScroll: true })
     }
   }, [])
   return (
     <dialog
       ref={ref}
       aria-label={title}
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
       onClick={(e) => {
         if (e.target === ref.current) close()
       }}
@@ -215,7 +230,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
     return (
       <KeySettings
         settings={settings}
-        save={(s) => save({ ...s, pending: undefined })}
+        save={(s) => save({ ...s, pending: undefined, remember: value.remember })}
         back={() => manage(false)}
       />
     )
@@ -232,6 +247,10 @@ function AISettings({ settings, save, voiceOnly = false }) {
           save({ ...value, pending: undefined, key: value.key.trim() })
       }}
     >
+      <p className="settingsLead">
+        AI là tùy chọn. Không có key, bạn vẫn nghe mẫu, ghi âm và tự so sánh. Thêm key Gemini miễn phí
+        để nhận nhận xét phát âm và cách dùng từ.
+      </p>
       <button
         type="button"
         className="keyLink keyOpen"
@@ -251,18 +270,18 @@ function AISettings({ settings, save, voiceOnly = false }) {
                 probe.current?.abort()
                 notify('')
                 drafts.current[value.provider] = value
-                set(
-                  drafts.current[p] || {
-                    ...initial,
-                    provider: p,
-                    groq: value.groq,
-                    groqConfirmed: value.groqConfirmed,
-                    groqVoice: value.groqVoice,
-                    groqSeparate: value.groqSeparate,
-                    orpheus: value.orpheus,
-                    voice: value.voice === 'groq' ? 'groq' : 'device',
-                  },
-                )
+                const draft = drafts.current[p] || {
+                  ...initial,
+                  provider: p,
+                  automatic: value.automatic,
+                  groq: value.groq,
+                  groqConfirmed: value.groqConfirmed,
+                  groqVoice: value.groqVoice,
+                  groqSeparate: value.groqSeparate,
+                  orpheus: value.orpheus,
+                  voice: value.voice === 'groq' ? 'groq' : 'device',
+                }
+                set({ ...draft, remember: value.remember })
                 show(false)
               }
             }}
@@ -275,6 +294,16 @@ function AISettings({ settings, save, voiceOnly = false }) {
         {gem
           ? 'Gemini nghe bản ghi, góp ý phát âm và sửa cách dùng từ. Khi nhập câu, bạn chỉ nhận góp ý về văn bản.'
           : 'OpenRouter chỉ nhận văn bản. Nhập lời bạn nói hoặc dùng micrô trên bàn phím để nhận góp ý về từ vựng và ngữ pháp.'}
+      </p>
+      <p className="note">
+        <LockKeyhole size={17} />
+        {value.automatic
+          ? 'Tự nạp cấu hình cá nhân khi mở trang. Chỉ sử dụng dự án Free Tier chưa bật thanh toán.'
+          : value.remember
+            ? 'Khi bạn lưu cài đặt, key sẽ được lưu trên trình duyệt này.'
+            : 'Key bạn nhập chỉ ở trong bộ nhớ đến khi tải lại trang.'}{' '}
+        Khi dùng AI, dữ liệu được gửi tới nhà cung cấp. Tránh chia sẻ thông tin riêng tư. Khi hết hạn
+        mức, Speakly tuân theo thời gian chờ của nhà cung cấp.
       </p>
       <label>
         Mô hình
@@ -369,6 +398,14 @@ function AISettings({ settings, save, voiceOnly = false }) {
           </span>
         </label>
       )}
+      <label className="agree">
+        <input
+          type="checkbox"
+          checked={!!value.remember}
+          onChange={(e) => patch({ remember: e.target.checked })}
+        />
+        Nhớ cài đặt và key trên trình duyệt này (chỉ dùng trên máy riêng)
+      </label>
       {gem && (
         <div className="modelCheck">
           <div className="row">
@@ -404,14 +441,6 @@ function AISettings({ settings, save, voiceOnly = false }) {
           </small>
         </div>
       )}
-      <p className="note">
-        <LockKeyhole size={17} />
-        {value.automatic
-          ? 'Tự nạp cấu hình cá nhân khi mở trang. Chỉ sử dụng dự án Free Tier chưa bật thanh toán.'
-          : 'Key bạn nhập chỉ ở trong bộ nhớ đến khi tải lại trang.'}{' '}
-        Khi dùng AI, dữ liệu được gửi tới nhà cung cấp. Tránh chia sẻ thông tin riêng tư. Khi hết hạn
-        mức, Speakly tuân theo thời gian chờ của nhà cung cấp.
-      </p>
       <div className="row">
         {(settings.key || settings.groqConfirmed || settings.pending) && (
           <button type="button" className="danger" onClick={() => save(initial)}>
@@ -500,6 +529,7 @@ function Progress({ stats, onSelect }) {
           )
         })}
       </section>
+      <DataBackup />
     </>
   )
 }
@@ -635,8 +665,8 @@ function Training({
                           type="button"
                           key={i}
                           className={playing === 'word-' + word ? 'word sounding' : 'word'}
-                          title={'Nghe “' + word + '”'}
                           aria-label={'Nghe từ ' + word}
+                          title={'Nghe “' + word + '”'}
                           disabled={blocked}
                           onClick={() => readWord(word)}
                         >
@@ -649,20 +679,18 @@ function Training({
               </h3>
               {!chat && <div className="ipa">/{ipa}/</div>}
               <p className="translation">{chat ? question.vi : vi}</p>
+              {!chat && <p className="wordHint">Chạm vào một từ để nghe riêng từ đó.</p>}
               <div className="tools">
                 <button
                   className="sample"
                   disabled={blocked}
-                  onClick={() =>
-                    listen(
-                      'model',
-                      en,
-                      question?.custom
-                        ? null
-                        : topicAudio(id + '-' + (chat ? 'q' : '') + index),
-                      rate,
-                    )
-                  }
+                  onClick={() => {
+                    const recording = question?.custom
+                      ? null
+                      : topicAudio(id + '-' + (chat ? 'q' : '') + index)
+                    // Lines without a shipped MP3 use the configured AI voice, then fall back to the device.
+                    listen('model', en, recording, rate, false, recording ? {} : { voice: settings.voice })
+                  }}
                 >
                   {playing === 'model' ? <Pause size={19} /> : <Volume2 size={20} />}{' '}
                   {playing === 'model' ? 'Dừng phát' : 'Nghe mẫu'}
@@ -1268,11 +1296,10 @@ function Practice({
 }
 function App() {
   const [roleplay, role] = useState(false)
-  const [screen, navigate] = useState(() =>
-    ['#tai-lieu', '#kho-bai-noi', '#nam-phut'].includes(location.hash)
-      ? 8
-      : Math.max(0, routes.indexOf(location.hash)),
-  )
+  const [screen, navigate] = useState(screenFromHash)
+  useEffect(() => {
+    document.title = `${nav[screen][0]} · Speakly`
+  }, [screen])
   const [revision, refresh] = useState(0)
   const [libNotice, say] = useState('')
   useEffect(() => {
@@ -1284,12 +1311,34 @@ function App() {
   const [id, setId] = useState(0)
   const [index, move] = useState(0)
   const [dialog, modal] = useState('')
-  const [settings, setSettings] = useState(initial)
+  const [settings, setSettings] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(settingsStorageKey))
+      if (
+        saved &&
+        Object.getPrototypeOf(saved) === Object.prototype &&
+        saved.remember === true &&
+        ['gemini', 'router'].includes(saved.provider) &&
+        typeof saved.key === 'string'
+      ) {
+        return { ...initial, ...saved }
+      }
+    } catch {}
+    return initial
+  })
   function config(value) {
     if (settings.key !== value.key || settings.groq !== value.groq || settings.spares !== value.spares)
       clearPools()
     clearVoice()
     setSettings(value)
+    try {
+      if (value.remember && !value.automatic && !value.pending) {
+        const { pending, automatic, ...saved } = value
+        localStorage.setItem(settingsStorageKey, JSON.stringify(saved))
+      } else {
+        localStorage.removeItem(settingsStorageKey)
+      }
+    } catch {}
   }
   useEffect(() => {
     const controller = new AbortController()
@@ -1378,6 +1427,7 @@ function App() {
         audio.currentTime = options.from
         let cutoff
         audio.onplaying = () => {
+          clearTimeout(cutoff)
           cutoff = setTimeout(
             () => {
               if (active()) {
@@ -1469,21 +1519,37 @@ function App() {
         )
     }
   }
-  function go(page, topicId = id, sentence = 0, hash = routes[page]) {
+  function showScreen(page, topicId, sentence) {
     off()
     close()
     warn('')
-    try {
-      window.history.replaceState(null, '', location.pathname + location.search + hash)
-    } catch {}
     role(false)
     navigate(page)
     setId(topicId)
     move(sentence)
     change([])
     restart((n) => n + 1)
+  }
+  function go(page, topicId = id, sentence = 0, hash = routes[page]) {
+    const url = location.pathname + location.search + hash
+    try {
+      if (page !== screen) window.history.pushState(null, '', url)
+      else if (hash !== location.hash) window.history.replaceState(null, '', url)
+    } catch {}
+    showScreen(page, topicId, sentence)
     window.scrollTo(0, 0)
   }
+  const restoreScreen = useEffectEvent(() => {
+    if (location.hash === '#main-content') return
+    const page = screenFromHash()
+    // Study chooses its initial view from the hash when it mounts.
+    if (page !== screen || page === 8) showScreen(page, id, 0)
+  })
+  useEffect(() => {
+    const onPopState = () => restoreScreen()
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
   function select(i) {
     if (i === id && screen !== 2) {
       close()
@@ -1530,40 +1596,56 @@ function App() {
     'Luyện đọc tiếng Anh',
     'Flashcard',
   ][screen]
+  const eyebrowNum = ['01', '02', '10', '06', '07', '03', '04', '08', '05', '09'][screen]
+  // Show where the page sits in the menu instead of repeating the heading.
+  const eyebrowLabel = groups.find(([, pages]) => pages.includes(screen))?.[0]
   const tip = topic.lines[index][3]
   const count = topic.lines.filter((_, j) => stats.done.includes(id + '-' + j)).length
+  const showQuickStart = [0, 7].includes(screen)
+  const now = Date.now()
+  const cardsDue = showQuickStart ? flashcardDue(now).due : 0
+  const sentencesDue = showQuickStart ? reviewDueCount(saved, now) : 0
+  const routineDue = showQuickStart && hasDueRoutine()
+  const dictationsDue = showQuickStart ? mistakeCount() : 0
+  const dueItems = [
+    cardsDue && [`${cardsDue} thẻ`, () => go(9)],
+    sentencesDue && [`${sentencesDue} câu ôn`, () => go(7)],
+    routineDue && ['Lộ trình 5 phút', () => go(8, id, 0, '#nam-phut')],
+    dictationsDue && [`${dictationsDue} đoạn nghe chép`, () => go(4)],
+  ].filter(Boolean)
   return (
     <>
+      <a
+        className="skipLink"
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault()
+          document.getElementById('main-content')?.focus()
+        }}
+      >
+        Bỏ qua đến nội dung chính
+      </a>
       <header>
-        <div className="wrap navbar">
+        <div className="wrap headerTop">
           <button className="brand" aria-label="Speakly" onClick={() => go(0, 0)}>
-            <img width="40" src="/logo.svg" alt="" />
-            Speakly
+            <img width="36" height="36" src="/logo.svg" alt="" />
+            <span className="brandText">
+              <strong>Speakly</strong>
+              <small>Luyện nói tiếng Anh</small>
+            </span>
           </button>
-          <nav aria-label="Điều hướng">
-            {groups.map(([name, pages])=>{
-              const current = pages.includes(screen)
-              return <div key={name} className={'navGroup'+(current?' activeGroup':'')}>
-                <button className="groupTitle" aria-current={current?'true':undefined} onClick={()=>{if(screen!==pages[0])go(pages[0])}}>{name}</button>
-                {pages.length>1 && <div className="navSubset">{pages.map(i=>{
-                  const [label,Icon]=nav[i]
-                  return <button key={label} className={'navPage '+(screen===i?'current':'')} aria-current={screen===i?'page':undefined} onClick={()=>{if(i!==screen)go(i)}}><Icon/>{i===7?'Ôn câu đã lưu':label}</button>
-                })}</div>}
-              </div>
-            })}
-          </nav>
           <div className="user">
             <button
               className="streak"
               onClick={() => go(2)}
               aria-label={'Chuỗi ' + streak(stats.days) + ' ngày'}
             >
-              <svg viewBox="0 0 24 28" width="23" height="26" aria-hidden="true">
+              <svg viewBox="0 0 24 28" width="18" height="20" aria-hidden="true">
                 <path
-                  fill="#ff872f"
+                  fill="#ab432d"
                   d="M10 1c5 9-6 9-4 15-2-1-2-3-2-5-7 10 1 16 8 16 10 0 14-11 7-19 0 2-1 4-2 5C19 8 15 3 10 1Z"
                 />
-                <path fill="#ffda64" d="M12 12c0 6-6 7-5 11 2 5 10 4 10-2 0-4-3-6-5-9Z" />
+                <path fill="#e7b78a" d="M12 12c0 6-6 7-5 11 2 5 10 4 10-2 0-4-3-6-5-9Z" />
               </svg>
               {streak(stats.days)} ngày
             </button>
@@ -1572,15 +1654,60 @@ function App() {
               className="bordered ai"
               onClick={() => open('ai')}
             >
-              <Settings size={18} />
+              <Settings size={16} />
               Cài đặt AI{(settings.key || settings.pending || settings.groqConfirmed) && <i />}
             </button>
           </div>
         </div>
+        <div className="headerNavRow">
+          <nav className="wrap" aria-label="Điều hướng">
+            {groups.map(([name, pages]) => {
+              const current = pages.includes(screen)
+              return (
+                <div key={name} className={'navGroup' + (current ? ' activeGroup' : '')}>
+                  <button
+                    className="groupTitle"
+                    aria-current={current ? 'true' : undefined}
+                    onClick={() => {
+                      if (screen !== pages[0]) go(pages[0])
+                    }}
+                  >
+                    {name}
+                  </button>
+                  {pages.length > 1 && (
+                    <div className="navSubset">
+                      {pages.map((i) => {
+                        const [label, Icon] = nav[i]
+                        return (
+                          <button
+                            key={label}
+                            className={'navPage ' + (screen === i ? 'current' : '')}
+                            aria-current={screen === i ? 'page' : undefined}
+                            onClick={() => {
+                              if (i !== screen) go(i)
+                            }}
+                          >
+                            <Icon />
+                            {i === 7 ? 'Ôn câu đã lưu' : label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </nav>
+        </div>
       </header>
-      <main className="wrap">
+      <main id="main-content" className="wrap" tabIndex={-1}>
         <div className={'pageTitle row ' + ([3, 4, 6].includes(screen) ? 'withSources' : '')}>
-          <h1>{screen===8 ? 'Luyện đọc và nói' : heading}</h1>
+          <div className="pageTitleHeading">
+            <span className="eyebrow">
+              <b>{eyebrowNum}</b> {eyebrowLabel}
+            </span>
+            <h1>{screen === 8 ? 'Luyện đọc và nói' : heading}</h1>
+          </div>
           {[3, 4, 6].includes(screen) && (
             <div className="addSource">
               <button className="bordered" onClick={() => open('youtube')}>
@@ -1620,10 +1747,10 @@ function App() {
             Đã nạp .env trên máy · Xác nhận để dùng AI
           </button>
         )}
-        {[0,7].includes(screen) && <div className="quickStart">
+        {showQuickStart && <div className="quickStart">
           <button className="dailyStart" onClick={()=>go(8,id,0,'#nam-phut')}>
             <span className="dailyIcon"><Play size={20} fill="currentColor"/></span>
-            <span>Luyện tiếp 5 phút<small>{hasDueRoutine()?'Đến lượt ôn · Nhắc lại bài đã học':'Nghe mẫu · Sửa một điểm · Tự trả lời'}</small></span>
+            <span>Luyện tiếp 5 phút<small>{routineDue?'Đến lượt ôn · Nhắc lại bài đã học':'Nghe mẫu · Sửa một điểm · Tự trả lời'}</small></span>
             <ArrowRight size={20}/>
           </button>
           {screen === 7 ? (
@@ -1631,6 +1758,18 @@ function App() {
           ) : (
             <button className="shelfEntry" onClick={()=>go(8,id,0,'#kho-bai-noi')}><BookOpen size={22}/><span>Kho bài nói<small>Giao tiếp · IELTS · Nghe chép</small></span></button>
           )}
+          <p className="dueToday">
+            {dueItems.length ? (
+              <>
+                Đến hạn: {dueItems.map(([label, onClick], i) => (
+                  <React.Fragment key={label}>
+                    {i > 0 && ' · '}
+                    <button type="button" onClick={onClick}>{label}</button>
+                  </React.Fragment>
+                ))}
+              </>
+            ) : 'Không có bài đến hạn. Học bài mới nhé.'}
+          </p>
         </div>}
         {screen === 9 ? (
           <Flashcards {...{ listen, off, playing, rate }} />
@@ -1648,6 +1787,7 @@ function App() {
         ) : screen === 7 ? (
           <Review
             {...{ saved, listen, off, playing, rate }}
+            voice={settings.voice}
             onRemove={(id) => store((prev) => prev.filter((s) => s !== id))}
             onOpen={(k) => {
               const [t, n] = k.split('-').map(Number)
@@ -1708,7 +1848,7 @@ function App() {
           <Progress stats={stats} onSelect={select} />
         ) : (
           <>
-            <button className="mobileTopics bordered" onClick={() => open('topics')}>
+            <button className="mobileTopics bordered" aria-haspopup="dialog" onClick={() => open('topics')}>
               <List />
               Chọn chủ đề
               <ChevronDown />
@@ -1765,6 +1905,39 @@ function App() {
           </>
         )}
       </main>
+      <footer className="siteFooter">
+        <div className="wrap">
+          <div className="siteFooterMain">
+            <div>
+              <div className="siteFooterBrand">
+                <img width="28" height="28" src="/logo.svg" alt="" />
+                <span>Speakly</span>
+              </div>
+              <p className="siteFooterQuote">
+                Mỗi ngày một câu, <em>rõ ràng hơn.</em>
+              </p>
+              <p className="siteFooterNote">
+                Ứng dụng luyện phát âm, hội thoại, nghe chép và phỏng vấn tiếng Anh cho người Việt.
+                Tiến độ lưu trên thiết bị. Bản ghi chỉ được gửi khi bạn chọn chép lời (kể cả “Chép trực tiếp · Google”) hoặc nhận xét bằng AI.
+              </p>
+            </div>
+            <div className="siteFooterCol">
+              <span className="eyebrow">
+                <b>00</b> Quyền riêng tư & vận hành
+              </span>
+              <ul className="siteFooterList">
+                <li>Bản ghi chỉ gửi tới AI khi bạn chọn chép lời hoặc nhận xét</li>
+                <li>Khóa API nhập tay chỉ nằm trong bộ nhớ của phiên, trừ khi bạn bật Nhớ trên trình duyệt này. Chế độ cục bộ hoặc cá nhân đọc khóa từ .env.</li>
+                <li>Thư viện phim và flashcard lưu trực tiếp trên trình duyệt</li>
+              </ul>
+            </div>
+          </div>
+          <div className="siteFooterBar">
+            <span>Speakly · Luyện giao tiếp tiếng Anh</span>
+            <span>Không theo dõi</span>
+          </div>
+        </div>
+      </footer>
       <Guide {...{ screen, settings, dialog, open }} />
       {error && (
         <button className="toast" onClick={() => warn('')}>

@@ -13,7 +13,7 @@ async function setup(p, inspect = false) {
   await click(p, 'Cài đặt AI')
   await p.locator('#key').fill('mockKeyOnly')
   await expect(button(p, 'Kiểm tra model')).toBeDisabled()
-  await p.getByRole('dialog').getByRole('checkbox').check()
+  await p.getByRole('dialog').getByRole('checkbox', { name: /Free Tier/ }).check()
   if (inspect) {
     await click(p, 'Kiểm tra model')
     await expect(p.getByRole('status')).toContainText('2 model')
@@ -42,7 +42,7 @@ test('interview prompts, recorded practice, transcript and summary work without 
   }
   await click(p, 'Nghe câu hỏi')
   await click(p, 'Dừng phát')
-  await p.getByText('Dịch & gợi ý').click()
+  await p.getByText('Dịch & gợi ý', { exact: true }).click()
   await expect(p.getByText(interviewTracks.at(-1).questions[0].tip)).toBeVisible()
   await click(p, 'Ghi âm')
   await expect(p.locator('.recorder')).toContainText('1:30')
@@ -101,8 +101,9 @@ test('models list stays within free allowlist, custom interview model and follow
   await p.goto('/#phong-van')
   await setup(p, true)
   await p.getByLabel('Chủ đề').selectOption('software')
+  await p.getByText('Tuỳ chọn AI nâng cao', { exact: true }).click()
   await p.getByLabel('Model cho buổi phỏng vấn').selectOption('gemini-3.6-flash')
-  await p.getByText('Cá nhân hóa với AI').click()
+  await p.getByText('Cá nhân hóa với AI', { exact: true }).click()
   await p.getByPlaceholder('VD. Frontend Developer').fill('Frontend Developer')
   await p.getByPlaceholder('Kỹ năng, nhiệm vụ chính…').fill('React and accessibility')
   await click(p, 'Nhập câu trả lời')
@@ -127,8 +128,9 @@ test('models list stays within free allowlist, custom interview model and follow
   await click(p, 'Bỏ qua')
   await expect(p.locator('.sessionStats')).toContainText('2/4')
   expect(await p.evaluate(() => JSON.stringify(localStorage))).not.toMatch(
-    /mockKeyOnly|accessibility|I develop/,
+    /mockKeyOnly|I develop/,
   )
+  expect(await p.evaluate(() => localStorage.getItem('speakly-interview-profile'))).toContain('Frontend Developer')
 })
 test('rate limit blocks repeat requests while preserving the answer', async ({ page: p }) => {
   let calls = 0
@@ -171,6 +173,7 @@ test('store, search and reopen a local film, then delete it', async ({ page: p }
   await expect(p.locator('.sentence')).toContainText('Another line')
   await click(p, 'Nghe thoại gốc')
   await click(p, 'Thư viện')
+  await p.getByLabel('Tìm trong thư viện').fill('')
   await click(p, 'Xóa Episode1')
   await click(p, 'Xóa')
   await expect(p.locator('.removeMovie')).toHaveCount(0)
@@ -244,7 +247,7 @@ test('explicit text probe, unlisted models blocked, key cleared on reload', asyn
   await p.goto('/')
   await click(p, 'Cài đặt AI')
   await p.locator('#key').fill('mockKeyOnly')
-  await p.getByRole('dialog').getByRole('checkbox').check()
+  await p.getByRole('dialog').getByRole('checkbox', { name: /Free Tier/ }).check()
   await click(p, 'Kiểm tra model')
   await expect(button(p, 'Lưu cài đặt')).toBeDisabled()
   await expect(p.getByRole('status')).toContainText('không liệt kê')

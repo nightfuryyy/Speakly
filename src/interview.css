@@ -1,14 +1,16 @@
 .interviewConfig .interviewContext {
-  margin-top: 17px;
+  margin-top: 16px;
   padding: 15px;
-  border: 1px solid #e4e0f8;
-  border-radius: 13px;
-  background: #f9f7ff;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-muted);
 }
 
 .interviewConfig .interviewContext h2 {
-  color: #4d3b8c;
-  font-size: 16px;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
   line-height: 1.3;
 }
 
@@ -24,15 +26,15 @@
   display: block;
   width: 100%;
   margin-top: 7px;
-  padding: 9px 10px;
+  padding: 9px 11px;
   min-height: 73px;
   resize: vertical;
-  border: 1px solid #dee1ec;
-  border-radius: 11px;
-  background: white;
+  border: 1px solid var(--field);
+  border-radius: var(--r-sm);
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-weight: 520;
+  font-weight: 450;
 }
 
 .interviewConfig .interviewContext details {
@@ -46,11 +48,20 @@
 
 .interviewGenerate .bordered {
   justify-content: center;
-  min-height: 40px;
+  min-height: 42px;
   height: auto;
-  padding: 8px 10px;
-  background: #f5f2ff;
-  color: var(--accent);
+  padding: 8px 12px;
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent-dark);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .interviewGenerate .bordered:hover:not(:disabled) {
+    background: #ebd7cc;
+    border-color: var(--accent);
+  }
 }
 
 .interviewGenerate .keyLink {
@@ -65,12 +76,14 @@
 }
 
 .interviewQuestionSource {
-  color: #4d3b8c;
-  font-weight: 650;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-weight: 500;
 }
 
 .interviewGenerationError {
-  color: #9d281d;
+  color: var(--danger);
 }
 
 .interviewContextJump {
@@ -81,8 +94,9 @@
   .interviewContextJump {
     display: inline-flex;
     margin-top: 7px;
-    padding: 8px 0;
-    color: #5944c3;
+    padding: 6px 0;
+    color: var(--accent);
     font-size: 13px;
+    font-weight: 550;
   }
 }

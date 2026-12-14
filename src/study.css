@@ -1,73 +1,130 @@
 .studySwitch {
   display: flex;
-  gap: 6px;
-  margin: 0 0 18px;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
 }
+
 .studySwitch button {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 10px 15px;
-  border-radius: 12px;
-  font-weight: 650;
-  font-size: 14px;
-  color: #62667e;
+  padding: 9px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-weight: 500;
+  font-size: 13.5px;
+  color: var(--body);
 }
+
+@media (hover: hover) {
+  .studySwitch button:hover:not(:disabled) {
+    border-color: var(--line-strong);
+    color: var(--ink);
+    background: var(--surface-muted);
+  }
+}
+
 .studySwitch button[aria-pressed='true'] {
-  background: #e8e4ff;
-  color: #5435cd;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--night-ink);
+  font-weight: 600;
 }
+
+@media (hover: hover) {
+  .studySwitch button[aria-pressed='true']:hover:not(:disabled) {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--night-ink);
+    font-weight: 600;
+  }
+}
+
 .studyLine {
-  font-weight: 650;
-  font-size: clamp(19px, 2vw, 25px);
-  line-height: 1.55;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.3rem, 2.2vw, 1.75rem);
+  line-height: 1.48;
   letter-spacing: -0.02em;
   margin: 24px auto 10px;
+  max-width: 52ch;
   overflow-wrap: anywhere;
+  color: var(--ink);
 }
+
 .studyGrid .readingSetup p,
 .studyGrid .readingSetup a {
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
+
 .studyGrid .readingSetup a svg {
   flex: none;
 }
+
 .studyGrid .readingSetup select {
   max-width: 100%;
   text-overflow: ellipsis;
 }
+
 .studyGrid .readingBody .modes {
   width: 290px;
 }
+
 .studyTerm {
-  padding: 14px;
-  background: #f3f1ff;
-  border-radius: 12px;
-  font-size: 15px;
+  padding: 14px 15px;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  font-size: 14.5px;
   line-height: 1.55;
   overflow-wrap: anywhere;
+  margin-top: 14px;
 }
+
 .studyTerm .addToCards {
-  padding: 0;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
 }
+
 .studyBottom {
   display: flex;
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 22px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
+
 .studyGrid .studyImport {
   position: relative;
   text-align: center;
-  padding: 8px;
+  padding: 9px 10px;
+  margin-top: 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-sm);
   color: var(--accent);
   font-size: 13px;
+  font-weight: 550;
   cursor: pointer;
 }
+
+@media (hover: hover) {
+  .studyGrid .studyImport:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+}
+
 .studyImport input {
   position: absolute;
   inset: 0;
@@ -75,30 +132,44 @@
   width: 100%;
   cursor: pointer;
 }
+
 .studyImport:focus-within {
   outline: 2px solid var(--accent);
 }
+
 .studyGrid .readingSetup > small {
   display: flex;
   align-items: center;
   gap: 5px;
   margin: 0 0 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
+
 .studyGrid .readingSetup > h2 {
   margin-bottom: 6px;
 }
+
 .studyGrid .readingSetup > p {
   margin: 14px 0 4px;
+  color: var(--body);
 }
-.studyTerm {
-  margin-top: 12px;
-}
+
 @media (max-width: 680px) {
+  .studySwitch {
+    gap: 6px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+  }
+  .studySwitch button {
+    padding: 7px 10px;
+    font-size: 12.5px;
+  }
   .studyGrid .readingBody {
-    padding-inline: 19px;
+    padding-inline: 18px;
   }
   .studyGrid .studyLine {
-    font-size: 18px;
-    line-height: 1.5;
+    font-size: 1.2rem;
+    line-height: 1.48;
   }
 }

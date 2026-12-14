@@ -21,7 +21,7 @@ import {
   Plus,
   Minus,
 } from 'lucide-react'
-import { YouTubePlayer } from './YouTube'
+import { YouTubePlayer } from './YouTube.jsx'
 import { WatchShelf } from './WatchShelf'
 import films from './filmCatalog'
 import { clock, parseSubs, align, joinFragments } from './subtitles'

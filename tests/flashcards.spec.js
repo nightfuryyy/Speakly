@@ -75,7 +75,7 @@ test('personal cards support creation, duplicate detection, search, editing, and
 
 test('save a lesson, restore the deck and schedule with no duplicates', async ({ page }) => {
   await page.goto('/')
-  await page.getByText('Tạo flashcard').click()
+  await page.getByText('Tạo flashcard', { exact: true }).click()
   await page.getByText('Đã thêm vào Thẻ của tôi').waitFor()
   await page.locator('nav').getByText('Flashcard').click()
   await page.getByRole('button', { name: /Thẻ của tôi/ }).click()

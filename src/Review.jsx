@@ -51,6 +51,14 @@ function loadSchedule() {
   }
 }
 
+function dueSentenceIds(ids, schedule, now) {
+  return ids.filter((id) => Object.hasOwn(sentences, id) && (schedule[id]?.dueAt ?? 0) <= now)
+}
+
+export function reviewDueCount(saved, now = Date.now()) {
+  return dueSentenceIds([...new Set(saved)], loadSchedule(), now).length
+}
+
 function choices(previousDays) {
   const medium = Math.min(180, Math.max(1, previousDays * 2))
   const easy = Math.min(180, Math.max(3, Math.ceil(previousDays * 2.5)))
@@ -66,11 +74,11 @@ function choices(previousDays) {
   ]
 }
 
-export function Review({ saved, onOpen, onRemove, listen, off, playing, rate }) {
+export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, voice }) {
   const [schedule, setSchedule] = useState(loadSchedule)
   const [now, setNow] = useState(Date.now)
   const ids = [...new Set(saved)].filter((id) => Object.hasOwn(sentences, id))
-  const dueIds = ids.filter((id) => (schedule[id]?.dueAt ?? 0) <= now)
+  const dueIds = dueSentenceIds(ids, schedule, now)
   const [session, setSession] = useState(() => ({
     queue: dueIds,
     completed: 0,
@@ -218,7 +226,14 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate }) 
                   onClick={() =>
                     playingSample
                       ? off()
-                      : listen('review', current.english, topicAudio(current.id), rate)
+                      : listen(
+                          'review',
+                          current.english,
+                          topicAudio(current.id),
+                          rate,
+                          false,
+                          topicAudio(current.id) ? {} : { voice },
+                        )
                   }
                 >
                   {playingSample ? <Pause /> : <Volume2 />}

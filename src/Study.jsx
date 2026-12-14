@@ -6,6 +6,8 @@ import { FiveMinute } from './FiveMinute'
 import './study.css'
 import { SpeakingLibrary, QuickDictation, defaultFilters } from './SpeakingLibrary'
 
+const filtersKey = 'speakly-library-filters'
+
 // Original exercises. A personal learning pack can supply extra audio and source links.
 const lessons = [
   [
@@ -101,8 +103,13 @@ function pack(data, personal = false) {
       throw Error()
     if (audio && !/^data:audio\/mpeg;base64,[A-Za-z0-9+/=]+$/.test(audio)) throw Error()
     if (url && !/^https:\/\/(drive|docs)\.google\.com\//.test(url)) throw Error()
+    const content = JSON.stringify([title, question, text])
+    let hash = 2166136261
+    for (let j = 0; j < content.length; j++) {
+      hash = Math.imul(hash ^ content.charCodeAt(j), 16777619)
+    }
     return {
-      id: 'item' + i + '-' + title,
+      id: 'item-' + (hash >>> 0).toString(36) + '-' + i,
       category: typeof item.category === 'string' ? item.category : 'Công việc',
       level: ['A2', 'B1', 'B2'].includes(item.level) ? item.level : 'B1',
       title,
@@ -128,7 +135,20 @@ export function Study(props) {
   const [routine, setRoutine] = useState(location.hash === '#nam-phut')
   const [mode, change] = useState(['#tai-lieu', '#kho-bai-noi', '#nam-phut'].includes(location.hash))
   const [browse, show] = useState(location.hash === '#kho-bai-noi')
-  const [filters, setFilters] = useState(defaultFilters)
+  const [filters, setFilters] = useState(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(filtersKey))
+      const validated = { ...defaultFilters }
+      for (const [field, fallback] of Object.entries(defaultFilters)) {
+        const value = stored?.[field]
+        if (typeof value === typeof fallback && (typeof value !== 'string' || value.length <= 100))
+          validated[field] = value
+      }
+      return validated
+    } catch {
+      return defaultFilters
+    }
+  })
   const [sequence, queue] = useState([])
   const [loading, waiting] = useState(routine && personalEndpoint)
   const [failed, setFailed] = useState(false)
@@ -146,6 +166,11 @@ export function Study(props) {
     return []
   })
   const { Practice, settings, listen, off, playing, rate, setRate, open, onRecord } = props
+  useEffect(() => {
+    try {
+      localStorage.setItem(filtersKey, JSON.stringify(filters))
+    } catch {}
+  }, [filters])
   useEffect(() => {
     if (!mode || items !== lessons || !personalEndpoint) return
     const ctrl = new AbortController()

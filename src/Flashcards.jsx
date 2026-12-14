@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ArrowLeftRight,
   BookOpen,
@@ -102,6 +102,12 @@ function cardCounts(list, schedule, now) {
 export function flashcardSummary(now = Date.now()) {
   const { cards, schedule } = read()
   return cardCounts([...starter, ...cards], schedule, now).label
+}
+
+export function flashcardDue(now = Date.now()) {
+  const { cards, schedule } = read()
+  const { fresh, due } = cardCounts([...starter, ...cards], schedule, now)
+  return { fresh, due }
 }
 
 function write(data) {
@@ -268,8 +274,14 @@ function CardEditor({ card, onClose, onSave, onDelete }) {
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
 
-  useEffect(() => {
-    dialog.current.showModal()
+  useLayoutEffect(() => {
+    const el = dialog.current
+    const opener = document.activeElement
+    el.showModal()
+    return () => {
+      el.close()
+      if (opener?.isConnected) opener.focus({ preventScroll: true })
+    }
   }, [])
 
   function submit(event) {
@@ -283,7 +295,15 @@ function CardEditor({ card, onClose, onSave, onDelete }) {
   }
 
   return (
-    <dialog className="fc-dialog" ref={dialog} aria-labelledby="fc-editor-title" onCancel={onClose}>
+    <dialog
+      className="fc-dialog"
+      ref={dialog}
+      aria-labelledby="fc-editor-title"
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+    >
       <form className="fc-form" onSubmit={submit}>
         <div className="fc-panel-header">
           <h2 id="fc-editor-title">{card ? 'Sửa thẻ' : 'Thêm thẻ mới'}</h2>

@@ -33,7 +33,7 @@ export async function record(signal, onLevel, onDone, maxSeconds = 45, onSamples
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext)
     throw Error('Hãy mở trang qua HTTPS bằng Safari hoặc Chrome có hỗ trợ micrô.')
   const context = new AudioContext()
-  let stream, processor, timer
+  let stream, processor, timer, startupError
   function release() {
     clearTimeout(timer)
     stream?.getTracks().forEach((t) => t.stop())
@@ -64,7 +64,10 @@ export async function record(signal, onLevel, onDone, maxSeconds = 45, onSamples
       }),
     ])
     clearTimeout(timer)
-    if (!ready || context.state !== 'running') throw Error('Không khởi động được âm thanh.')
+    if (!ready || context.state !== 'running') {
+      startupError = Error('Không khởi động được âm thanh.')
+      throw startupError
+    }
     if (signal.aborted) {
       release()
       return
@@ -103,6 +106,7 @@ export async function record(signal, onLevel, onDone, maxSeconds = 45, onSamples
     return finish
   } catch (err) {
     release()
+    if (startupError && err === startupError) throw err
     const messages = {
       NotAllowedError: 'Chưa có quyền dùng micrô.',
       SecurityError: 'Trình duyệt đang chặn quyền dùng micrô.',

@@ -203,7 +203,7 @@ test('public Youtube link via configured Gemini sends only clean URL and selecte
   await p.getByLabel('Link YouTube').fill(sample + '&foo=private')
   await click(p, 'Cài đặt Gemini')
   await p.locator('#key').fill('fake-key')
-  await p.getByRole('checkbox').check()
+  await p.getByRole('checkbox', { name: /Free Tier/ }).check()
   await click(p, 'Lưu cài đặt')
   await click(p, 'Tạo bài với Gemini')
   await expect(button(p, 'Phát đoạn')).toBeEnabled()

@@ -28,12 +28,12 @@ export function WatchShelf() {
           {filtered.map(({ url, title, source, situation, access, task, level }) => (
             <li key={url}>
               <p className="watchSourceMeta">{level} · {source}</p>
-              <h3>{title}</h3>
+              <h3 lang="en">{title}</h3>
               <p>{situation}</p>
               <p className="watchSourceTask" lang="en">{task}</p>
               <p className="watchSourceMeta">{access}</p>
               <a href={url} target="_blank" rel="noopener noreferrer">
-                Mở {title} trên trang gốc <ExternalLink size={15} aria-hidden="true" />
+                Mở <span lang="en">{title}</span> trên trang gốc <ExternalLink size={15} aria-hidden="true" />
               </a>
             </li>
           ))}
