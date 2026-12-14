@@ -23,7 +23,9 @@ export function reportError(code, operation = 'app', transport = 'browser', stat
     sent.add(body)
     fetch('/__speakly/error', {
       method: 'POST', mode: 'same-origin', credentials: 'omit',
-      referrerPolicy: 'no-referrer', redirect: 'error', cache: 'no-store',
+      // Suppress Referer, not Origin: no-referrer policy on a same-origin
+      // POST would turn Origin into "null" and fail our server-side guard.
+      referrer: '', referrerPolicy: 'strict-origin', redirect: 'error', cache: 'no-store',
       headers: { 'Content-Type': 'application/json', 'x-speakly': 'personal' },
       body, signal: AbortSignal.timeout?.(4000),
     }).catch(() => {})

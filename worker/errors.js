@@ -119,7 +119,12 @@ export async function providerFailure(trace, response) {
 export function validProviderBody(bytes, key, audio) {
   const text = new TextDecoder().decode(bytes)
   if (text.includes(key)) return false
-  if (audio) return bytes.byteLength >= 44 && text.startsWith('RIFF') && text.slice(8, 12) === 'WAVE'
+  if (audio) {
+    // The binary RIFF size is not text. UTF-8 decoding it can shift WAVE.
+    const wav = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+    return wav.length >= 44 && String.fromCharCode(...wav.subarray(0, 4)) === 'RIFF' &&
+      String.fromCharCode(...wav.subarray(8, 12)) === 'WAVE'
+  }
   try {
     const value = JSON.parse(text)
     return !!value && typeof value === 'object' && !Array.isArray(value)

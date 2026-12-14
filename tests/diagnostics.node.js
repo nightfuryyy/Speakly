@@ -5,7 +5,7 @@ import { transcribe } from '../src/transcription.js'
 import { analyze } from '../src/coach.js'
 import { models } from '../src/gemini.js'
 import { record } from '../src/audio.js'
-import { startTrace, finishTrace, providerTrace, providerFailure } from '../worker/errors.js'
+import { startTrace, finishTrace, providerTrace, providerFailure, validProviderBody } from '../worker/errors.js'
 
 const fixture = 'private-fixture-not-for-log'
 
@@ -73,7 +73,8 @@ test('client sends only bounded codes; no exception fields, private content, can
     assert.equal(options.credentials, 'omit')
     assert.equal(options.redirect, 'error')
     assert.equal(options.mode, 'same-origin')
-    assert.equal(options.referrerPolicy, 'no-referrer')
+    assert.equal(options.referrer, '')
+    assert.equal(options.referrerPolicy, 'strict-origin')
     assert.ok(options.body.length < 192)
     assert.deepEqual(options.headers, { 'Content-Type': 'application/json', 'x-speakly': 'personal' })
   }
@@ -100,4 +101,15 @@ test('private relay errors use server IDs and recognized codes only, not provide
   assert.equal(error.reason, 'region')
   assert.equal(failure.error.reason, 'region')
   assert.equal(JSON.stringify([failure, lines]).includes(fixture), false)
+})
+
+test('relay response validation checks binary WAV offsets in Worker and Node', () => {
+  const wav = Buffer.alloc(0x80c4 + 8)
+  wav.write('RIFF')
+  wav.writeUInt32LE(wav.length - 8, 4) // C4 80 decodes to a single UTF-8 character.
+  wav.write('WAVE', 8)
+  assert(validProviderBody(wav, fixture, true))
+  assert(validProviderBody(wav.buffer, fixture, true))
+  wav.write('FAIL', 8)
+  assert(!validProviderBody(wav, fixture, true))
 })
