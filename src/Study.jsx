@@ -60,9 +60,8 @@ function pack(data, personal = false) {
 }
 export function Study(props) {
   const ui = useUiText()
-  const { lesson: lessons, remote } = useContent()
-  const hosted = location.hostname.endsWith('.chatgpt.site')
-  const personalEndpoint = !remote && (hosted || ['http://127.0.0.1:4174', 'http://127.0.0.1:4184'].includes(location.origin))
+  const { lesson: lessons } = useContent()
+  const [personalEndpoint, setPersonalEndpoint] = useState(false)
   const [routine, setRoutine] = useState(location.hash === '#nam-phut')
   const [mode, change] = useState(['#tai-lieu', '#kho-bai-noi', '#nam-phut'].includes(location.hash))
   const [browse, show] = useState(location.hash === '#kho-bai-noi')
@@ -81,7 +80,7 @@ export function Study(props) {
     }
   })
   const [sequence, queue] = useState([])
-  const [loading, waiting] = useState(routine && personalEndpoint)
+  const [loading, waiting] = useState(false)
   const [failed, setFailed] = useState(false)
   const [usePublicRoutine, setUsePublicRoutine] = useState(false)
   const [attempt, retry] = useState(0)
@@ -110,36 +109,47 @@ export function Study(props) {
     if (done.some((id) => ids.has(id))) saveDone([...new Set(done.map(id => ids.get(id) ?? id))])
   }, [items, done])
   useEffect(() => {
-    if (!mode || items !== lessons || !personalEndpoint || (routine && usePublicRoutine)) return
+    if (!mode || personal || (routine && usePublicRoutine) || location.protocol === 'file:' || window.speaklyAudio) return
     const ctrl = new AbortController()
-    setFailed(false)
-    waiting(true)
-    fetch('/__speakly/study', {
-      method: 'POST',
+    const options = {
       headers: { 'x-speakly': 'personal' },
       credentials: 'same-origin',
+      referrerPolicy: 'no-referrer',
       redirect: 'error',
       cache: 'no-store',
       signal: ctrl.signal,
-    })
-      .then((r) => {
-        if (!r.ok) throw Error()
-        return r.json()
-      })
-      .then((data) => {
+    }
+    setFailed(false)
+    setPersonalEndpoint(false)
+    async function loadPersonalStudy() {
+      // Built-in lessons stay visible until the server explicitly offers a private pack.
+      const available = await fetch('/speakly-capabilities.json', options)
+        .then((r) => r.ok && /^application\/json\b/i.test(r.headers.get('content-type') || '') && r.json())
+        .then((caps) => caps?.personalStudy === true)
+        .catch(() => false)
+      if (!available || ctrl.signal.aborted) return
+      setPersonalEndpoint(true)
+      waiting(true)
+      try {
+        const response = await fetch('/__speakly/study', { ...options, method: 'POST' })
+        if (!response.ok) throw Error()
+        const data = pack(await response.json(), true)
         if (!ctrl.signal.aborted) {
-          load(pack(data, true))
-          waiting(false)
+          pick(0)
+          queue([])
+          speak(false)
+          transcribe(false)
+          load(data)
         }
-      })
-      .catch(() => {
+      } catch {
         if (!ctrl.signal.aborted) setFailed(true)
-      })
-      .finally(() => {
+      } finally {
         if (!ctrl.signal.aborted) waiting(false)
-      })
+      }
+    }
+    void loadPersonalStudy()
     return () => ctrl.abort()
-  }, [mode, items, attempt, personalEndpoint, routine, usePublicRoutine])
+  }, [mode, personal, attempt, routine, usePublicRoutine])
   function switchMode(value, library = false) {
     setRoutine(false)
     show(library)
@@ -174,7 +184,7 @@ export function Study(props) {
       warn('')
       speak(false)
     } catch {
-      warn('Hãy chọn đúng gói bài học Speakly dạng JSON, tối đa 16 MB.')
+      warn(ui('Hãy chọn đúng gói bài học Speakly dạng JSON, tối đa 16 MB.'))
     }
   }
   const item = items[index] || items[0]
@@ -307,12 +317,12 @@ export function Study(props) {
       {({ practice, blocked, clip }) => (
         <>
           {tabs}
-          <div className="grid reading studyGrid">
+          <div className="grid reading studyGrid" data-guide-key={[!!personal, index, answer, dictation].join(':')}>
             <section className="card training">
               <div className="readingHero">
                 <div>
                   <span>
-                    {item.level || 'B1'} · {item.category || 'Công việc'} · Bài {index + 1}/
+                    {item.level || 'B1'} · {item.category || ui('Công việc')} · {ui('Bài')} {index + 1}/
                     {items.length}
                   </span>
                   <h2>{dictation ? ui("Nghe chép từ tài liệu") : item.title}</h2>
@@ -406,7 +416,7 @@ export function Study(props) {
                     </div>
                     {voice !== 'device' && (
                       <small>
-                        {ui("Giọng đọc")} {voice === 'gemini' ? 'Gemini' : 'Groq'} nhận văn bản khi bấm nghe.
+                        {ui('{provider} nhận văn bản khi bấm nghe.', { provider: voice === 'gemini' ? 'Gemini' : 'Groq' })}
                       </small>
                     )}
                     {clip && !answer && (
@@ -453,7 +463,7 @@ export function Study(props) {
                 <h2>{items === lessons ? ui("Lộ trình công việc") : ui("Gói bài học cá nhân")}</h2>
                 <small>
                   <Check size={14} /> {items.filter((v) => done.includes(v.id)).length}/{items.length}{' '}
-                  bài đã hoàn tất
+                  {ui("bài đã hoàn tất")}
                 </small>
                 <select
                   aria-label={ui("Chọn bài từ tài liệu")}

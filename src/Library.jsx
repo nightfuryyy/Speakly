@@ -122,8 +122,7 @@ export function BatchImport({ onAdded, close }) {
         </>
       )}
       <p>
-        Bản sao tệp và lời thoại được lưu trong trình duyệt này. Xóa dữ liệu trang có thể làm mất bản
-        sao. Hãy giữ tệp gốc.
+        {ui("Bản sao tệp và lời thoại được lưu trong trình duyệt này. Xóa dữ liệu trang có thể làm mất bản sao. Hãy giữ tệp gốc.")}
       </p>
       {finished ? (
         <button className="primary" onClick={close}>
@@ -306,7 +305,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
               <span>
                 <small>
                   {song
-                    ? song.title + ' · Dòng ' + (index + 1)
+                    ? song.title + ' · ' + ui('Dòng {line}', { line: index + 1 })
                     : item ? item.title + ' · ' + clock(start) : topics[lesson].name}
                 </small>
                 <span lang="en">{text}</span>
@@ -340,7 +339,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
               <span className="libIcon"><Music2 /></span>
               <span>
                 <strong>{ui("Học tiếng Anh qua bài hát")}</strong>
-                <small>{songs.length} bài · Nghe từng dòng, tự nhớ và điền từ</small>
+                <small>{ui('{count} bài · Nghe từng dòng, tự nhớ và điền từ', { count: songs.length })}</small>
               </span>
             </button>
           )}
@@ -357,8 +356,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
               <div>
                 <strong>{ui("Lưu một lần, luyện nhiều lần")}</strong>
                 <p>
-                  Chọn “Lưu vào thư viện” khi thêm phim hoặc YouTube. Tìm một cụm từ để mở đúng câu trong
-                  bài luyện.
+                  {ui("Chọn “Lưu vào thư viện” khi thêm phim hoặc YouTube. Tìm một cụm từ để mở đúng câu trong bài luyện.")}
                 </p>
               </div>
             </section>
@@ -428,8 +426,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
       <details className="filmCredits" hidden={source === 'songs'}>
         <summary>{ui("Nguồn và giấy phép phim")}</summary>
         <p>
-          Speakly trích lời thoại gốc, chuyển sang MP3 đơn kênh, cân âm lượng và bổ sung bản dịch cùng
-          mốc từ ước lượng.
+          {ui("Speakly trích lời thoại gốc, chuyển sang MP3 đơn kênh, cân âm lượng và bổ sung bản dịch cùng mốc từ ước lượng.")}
         </p>
         {builtins.map((m) => (
           <p key={m.id}>

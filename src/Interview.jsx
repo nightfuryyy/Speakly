@@ -53,7 +53,7 @@ loadProfile.defaults = {
   remember: false,
 }
 
-function exportReport(role, entries) {
+function exportReport(role, entries, ui) {
   const report = [
     role,
     ...entries.map((a, i) =>
@@ -64,7 +64,7 @@ function exportReport(role, entries) {
         a.usage,
         a.pronunciation,
         a.suggestion,
-        'Gợi ý luyện lại · ' + a.tip,
+        ui('Gợi ý luyện lại') + ' · ' + a.tip,
       ]
         .filter(Boolean)
         .join('\n'),
@@ -231,7 +231,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
       <section className="card interviewEnd">
         <div className="row">
           <h2>{ui("Tổng kết buổi phỏng vấn")}</h2>
-          <button className="bordered" onClick={() => exportReport(role, entries)}>
+          <button className="bordered" onClick={() => exportReport(role, entries, ui)}>
             <Download />
             {ui("Tải ghi chú")}
           </button>
@@ -247,7 +247,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
           ].map(([v, label]) => (
             <div key={label}>
               <strong>{v}</strong>
-              {label}
+              {ui(label)}
             </div>
           ))}
         </div>
@@ -259,36 +259,36 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
             <p>{a.transcript || a.status}</p>
             {a.content && (
               <p>
-                <b>Nội dung · </b>
+                <b>{ui("Nội dung")} · </b>
                 {a.content}
               </p>
             )}
             {a.usage && (
               <p>
-                <b>Diễn đạt · </b>
+                <b>{ui("Diễn đạt")} · </b>
                 {a.usage}
               </p>
             )}
             {a.pronunciation && (
               <p>
-                <b>Phát âm · </b>
+                <b>{ui("Phát âm")} · </b>
                 {a.pronunciation}
               </p>
             )}
             {a.suggestion && (
               <p>
-                <b>Thử nói · </b>
+                <b>{ui("Thử nói")} · </b>
                 {a.suggestion}
               </p>
             )}
             <p>
-              <b>Gợi ý luyện lại · </b>
+              <b>{ui("Gợi ý luyện lại")} · </b>
               {a.tip}
             </p>
           </details>
         ))}
         <div className="row">
-          <small>Ghi chú chỉ ở đây cho đến khi bạn rời buổi tập.</small>
+          <small>{ui("Ghi chú chỉ ở đây cho đến khi bạn rời buổi tập.")}</small>
           <button className="primary" onClick={restart}>
             <RotateCcw />
             {ui("Buổi mới")}
@@ -316,7 +316,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
             question: question.en,
             tip: question.tip,
             answered,
-            status: answered ? 'Đã ghi âm, không có bản chép lời.' : 'Đã bỏ qua',
+            status: answered ? ui('Đã ghi âm, không có bản chép lời.') : ui('Đã bỏ qua'),
             transcript: result?.transcript || text.trim() || spoken,
             usage: result?.usage,
             content: result?.content,
@@ -337,7 +337,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
           window.scrollTo(0, 0)
         }
         return (
-          <div className="grid interview">
+          <div className="grid interview" data-guide-key={[session, track.id, size, step, !!extra, !!generated].join(':')}>
             <section className="card training" inert={generating}>
               <div className="interviewHero">
                 <div>
@@ -353,7 +353,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                 </div>
                 <div className="interviewSteps">
                   <b>
-                    {extra ? 'Hỏi sâu · ' : ''}{ui("Câu")} {step + 1}/{size}
+                    {extra ? ui('Hỏi sâu') + ' · ' : ''}{ui("Câu")} {step + 1}/{size}
                   </b>
                   <div>
                     {Array.from({ length: size }, (_, i) => (
@@ -416,7 +416,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                 </details>
                 {extra && !result && (
                   <small className="interviewNote">
-                    Khi nhận xét, AI sẽ xem cả câu hỏi và câu trả lời ngay trước đó.
+                    {ui("Khi nhận xét, AI sẽ xem cả câu hỏi và câu trả lời ngay trước đó.")}
                   </small>
                 )}
                 {practice}
@@ -429,7 +429,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                 )}
                 {!result && !writing && !hasClip && !blocked && (
                   <small className="interviewNote">
-                    Tối đa 90 giây mỗi câu · Có thể luyện không cần key
+                    {ui("Tối đa 90 giây mỗi câu · Có thể luyện không cần key")}
                   </small>
                 )}
               </div>
@@ -439,6 +439,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                   {ui("Làm lại")}
                 </button>
                 <button
+                  data-interview-action={answered ? step === size - 1 ? 'summary' : 'next' : undefined}
                   className={answered ? 'primary' : 'skipQ'}
                   disabled={blocked}
                   onClick={() => advance(false)}
@@ -461,7 +462,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                     <label>
                       {ui("Công việc hiện tại")}
                       <input
-                        placeholder="VD. Kế toán, 2 năm kinh nghiệm"
+                        placeholder={ui("VD. Kế toán, 2 năm kinh nghiệm")}
                         maxLength={240}
                         value={currentJob}
                         onChange={(e) => changeContext(setCurrentJob, e.target.value)}
@@ -470,16 +471,16 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                     <label>
                       {ui("Vị trí ứng tuyển")}
                       <input
-                        placeholder="VD. Frontend Developer"
+                        placeholder={ui("VD. Frontend Developer")}
                         maxLength={90}
                         value={title}
                         onChange={(e) => changeContext(setTitle, e.target.value)}
                       />
                     </label>
                     <label>
-                      Bạn muốn phỏng vấn như thế nào?
+                      {ui("Bạn muốn phỏng vấn như thế nào?")}
                       <textarea
-                        placeholder="VD. Vòng HR, hỏi thân thiện và đào sâu lý do chuyển ngành."
+                        placeholder={ui("VD. Vòng HR, hỏi thân thiện và đào sâu lý do chuyển ngành.")}
                         maxLength={800}
                         value={preferences}
                         onChange={(e) => changeContext(setPreferences, e.target.value)}
@@ -556,7 +557,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                         ? ui("Đang tạo câu hỏi…")
                         : geminiReady
                           ? ui("Tạo câu hỏi với Gemini")
-                          : 'Cài đặt Gemini để tạo câu hỏi'}
+                          : ui('Cài đặt Gemini để tạo câu hỏi')}
                     </button>
                     {generated && (
                       <button className="keyLink" onClick={useQuestionBank}>
@@ -566,8 +567,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                   </div>
                 </fieldset>
                 <small id="interview-context-privacy">
-                  Khi bạn tạo câu hỏi, Gemini nhận bối cảnh đã điền. Khi bạn yêu cầu nhận xét,{' '}
-                  {providerName} nhận bối cảnh cùng câu trả lời. Tránh nhập thông tin riêng tư.
+                  {ui('Khi bạn tạo câu hỏi, Gemini nhận bối cảnh đã điền. Khi bạn yêu cầu nhận xét, {provider} nhận bối cảnh cùng câu trả lời. Tránh nhập thông tin riêng tư.', { provider: providerName })}
                 </small>
                 <p className="interviewQuestionSource" aria-live="polite">
                   {generated ? ui("Đang dùng bộ câu hỏi Gemini") : ui("Đang dùng bộ câu hỏi có sẵn")}
@@ -580,13 +580,13 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                 {locked && !generating && <small>{ui("Chọn “Làm lại” để đổi thiết lập.")}</small>}
                 {settings.key && settings.provider === 'gemini' && (
                   <label>
-                    Model cho buổi phỏng vấn
+                    {ui("Model cho buổi phỏng vấn")}
                     <select
                       disabled={blocked || generating}
                       value={model}
                       onChange={(e) => chooseModel(e.target.value)}
                     >
-                      <option value="">Mặc định · {primary}</option>
+                      <option value="">{ui("Mặc định")} · {primary}</option>
                       {available
                         .filter((m) => m !== primary)
                         .map((m) => (
@@ -629,8 +629,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                   {ui("Cách trả lời STAR")}
                 </h2>
                 <p>
-                  Khi kể về một trải nghiệm, hãy nêu bối cảnh, nhiệm vụ, hành động của bạn và kết quả.
-                  Chỉ dùng số liệu bạn biết rõ.
+                  {ui("Khi kể về một trải nghiệm, hãy nêu bối cảnh, nhiệm vụ, hành động của bạn và kết quả. Chỉ dùng số liệu bạn biết rõ.")}
                 </p>
               </section>
             </aside>

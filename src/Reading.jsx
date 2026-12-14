@@ -37,10 +37,10 @@ export function VoicePicker({ settings, voice, change, open, disabled }) {
       </label>
       <button className="keyLink" disabled={disabled} onClick={() => open('voice')}>
         <AudioLines size={16} />
-        Giọng AI và tệp .env
+        {ui("Giọng AI và tệp .env")}
       </button>
       {voice !== 'device' && (
-        <small>Khi phát, văn bản được gửi tới {voice === 'groq' ? 'Groq Orpheus' : 'Gemini TTS'}.</small>
+        <small>{ui('Khi phát, văn bản được gửi tới {provider}.', { provider: voice === 'groq' ? 'Groq Orpheus' : 'Gemini TTS' })}</small>
       )}
     </div>
   )
@@ -57,7 +57,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
   const voice = preferred?.settings === settings ? preferred.voice
     : article.deviceVoiceOnly ? 'device' : settings.voice || 'device'
   const lines = article.lines
-  const all = sentence === -1
+  const all = sentence === -1 || !lines[sentence]
   const target = all ? article.text ?? lines.join(' ') : lines[sentence]
   const sample = idx < 0 || article.deviceVoiceOnly
     ? null
@@ -96,7 +96,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
             after: compare ? clip?.url : null,
           })
         return (
-          <div className="grid reading">
+          <div className="grid reading" data-guide-key={[idx, sentence].join(':')}>
             <section className="training card">
               <div className="readingHero">
                 <div>

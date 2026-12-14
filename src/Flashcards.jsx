@@ -203,22 +203,18 @@ function Backup({ onImport }) {
       }
       write(data)
       status(
-        'Đã thêm ' +
-          added +
-          ' thẻ và khôi phục ' +
-          restored +
-          ' lịch ôn.' +
-          (volatile ? ' Trình duyệt hết chỗ lưu, chỉ giữ trong phiên này.' : ''),
+        ui('Đã thêm {added} thẻ và khôi phục {restored} lịch ôn.', { added, restored }) +
+          (volatile ? ' ' + ui('Trình duyệt hết chỗ lưu, chỉ giữ trong phiên này.') : ''),
       )
       onImport()
     } catch {
-      status('Hãy chọn tệp sao lưu flashcard Speakly dạng JSON, tối đa 10 MB.')
+      status(ui('Hãy chọn tệp sao lưu flashcard Speakly dạng JSON, tối đa 10 MB.'))
     }
   }
   return (
     <details className="fc-backup">
       <summary>{ui("Sao lưu và nhập thẻ")}</summary>
-      <p>Tệp chứa thẻ cá nhân và lịch ôn. Khi nhập, giữ nguyên thẻ và lịch hiện có.</p>
+      <p>{ui("Tệp chứa thẻ cá nhân và lịch ôn. Khi nhập, giữ nguyên thẻ và lịch hiện có.")}</p>
       <button className="fc-btn" onClick={download}>
         {ui("Tải bản sao")}
       </button>
@@ -284,10 +280,10 @@ function CardEditor({ card, onClose, onSave, onDelete }) {
     event.preventDefault()
     const fields = extract(Object.fromEntries(new FormData(event.currentTarget)))
     if (!fields.front || !fields.back) {
-      setError('Nhập nội dung cho cả hai mặt thẻ.')
+      setError(ui('Nhập nội dung cho cả hai mặt thẻ.'))
       return
     }
-    if (!onSave(fields)) setError('Thẻ này đã có trong bộ của bạn.')
+    if (!onSave(fields)) setError(ui('Thẻ này đã có trong bộ của bạn.'))
   }
 
   return (
@@ -316,11 +312,11 @@ function CardEditor({ card, onClose, onSave, onDelete }) {
           <input name="back" defaultValue={card?.back} required maxLength={400} />
         </label>
         <label>
-          {ui("Ví dụ bằng tiếng Anh")} <span>(tuỳ chọn)</span>
+          {ui("Ví dụ bằng tiếng Anh")} <span>{ui("(tuỳ chọn)")}</span>
           <textarea name="example" defaultValue={card?.example} rows={2} maxLength={600} />
         </label>
         <label>
-          Nguồn <span>(tuỳ chọn)</span>
+          {ui("Nguồn")} <span>{ui("(tuỳ chọn)")}</span>
           <input name="source" defaultValue={card?.source} maxLength={140} />
         </label>
         {error && (
@@ -328,7 +324,7 @@ function CardEditor({ card, onClose, onSave, onDelete }) {
             {error}
           </p>
         )}
-        {confirming && <p role="status">Xóa thẻ này cùng lịch ôn của thẻ?</p>}
+        {confirming && <p role="status">{ui("Xóa thẻ này cùng lịch ôn của thẻ?")}</p>}
         <div className="fc-dialog-actions">
           {card &&
             (confirming ? (
@@ -468,7 +464,7 @@ export function Flashcards({ listen, off, playing, rate }) {
   }
 
   return (
-    <div className="fc-root">
+    <div className="fc-root" data-guide-key={[deck, view, mode, reverse, session.seen.length].join(':')}>
       <aside className="fc-sidebar" aria-label={ui("Bộ flashcard")}>
         <div className="fc-panel fc-decks">
           <div className="fc-panel-header">
@@ -496,9 +492,9 @@ export function Flashcards({ listen, off, playing, rate }) {
                 <Icon size={19} />
               </span>
               <span>
-                <strong>{label}</strong>
+                <strong>{ui(label)}</strong>
                 <small>
-                  {total ? (count.fresh === total ? count.label : total + ' thẻ · ' + count.label) : '0 thẻ'}
+                  {total ? (count.fresh === total ? count.label : ui('{count} thẻ', { count: total }) + ' · ' + count.label) : ui('{count} thẻ', { count: 0 })}
                 </small>
               </span>
               <ChevronRight size={16} className="fc-deck-arrow" />
@@ -517,7 +513,7 @@ export function Flashcards({ listen, off, playing, rate }) {
           />
         </div>
       </aside>
-      <section className="fc-panel fc-main" aria-label="Flashcard">
+      <section className="fc-panel fc-main" aria-label={ui("Flashcard")}>
         <div className="fc-view">
           <button type="button" aria-pressed={view === 'study'} onClick={() => setView('study')}>
             <Sparkles size={18} /> {ui("Luyện thẻ")}
@@ -538,7 +534,7 @@ export function Flashcards({ listen, off, playing, rate }) {
           <div className="fc-library">
             <div className="fc-panel-header">
               <h2>{deck === 'starter' ? ui("Giao tiếp cơ bản") : ui("Thẻ của tôi")}</h2>
-              <span className="fc-muted">{filtered.length} thẻ</span>
+              <span className="fc-muted">{ui('{count} thẻ', { count: filtered.length })}</span>
             </div>
             <label className="fc-search">
               <Search size={19} />
@@ -565,7 +561,7 @@ export function Flashcards({ listen, off, playing, rate }) {
                       <small>
                         {[
                           card.source,
-                          !schedule[card.id] ? 'Thẻ mới' : available(card) ? 'Đến hạn' : 'Ôn lại ' + dateFormat.format(schedule[card.id].dueAt),
+                          !schedule[card.id] ? ui('Thẻ mới') : available(card) ? ui('Đến hạn') : ui('Ôn lại') + ' ' + dateFormat.format(schedule[card.id].dueAt),
                         ]
                           .filter(Boolean)
                           .join(' · ')}
@@ -575,7 +571,7 @@ export function Flashcards({ listen, off, playing, rate }) {
                       <button
                         type="button"
                         className="fc-icon-btn"
-                        aria-label={'Sửa thẻ: ' + card.front}
+                        aria-label={ui('Sửa thẻ') + ': ' + card.front}
                         onClick={() => setEditor({ card })}
                       >
                         <Pencil />
@@ -593,7 +589,7 @@ export function Flashcards({ listen, off, playing, rate }) {
         ) : (
           <div className="fc-study">
             <div className="fc-toolbar">
-              <div className="fc-modes" aria-label="Chế độ luyện">
+              <div className="fc-modes" aria-label={ui("Chế độ luyện")}>
                 <button
                   type="button"
                   aria-pressed={mode === 'flip'}
@@ -632,10 +628,10 @@ export function Flashcards({ listen, off, playing, rate }) {
               <>
                 <div className="fc-progress">
                   <span>
-                    Thẻ {session.seen.length + 1} / {session.seen.length + pending.length}
+                    {ui("Thẻ")} {session.seen.length + 1} / {session.seen.length + pending.length}
                   </span>
                   <progress
-                    aria-label="Tiến độ luyện thẻ"
+                    aria-label={ui("Tiến độ luyện thẻ")}
                     value={session.seen.length}
                     max={session.seen.length + pending.length}
                   />
@@ -686,7 +682,7 @@ export function Flashcards({ listen, off, playing, rate }) {
                       }
                     }}
                   >
-                    <label htmlFor="fc-recall">Gõ đáp án bằng tiếng {reverse ? 'Anh' : 'Việt'}</label>
+                    <label htmlFor="fc-recall">{ui(reverse ? 'Gõ đáp án bằng tiếng Anh' : 'Gõ đáp án bằng tiếng Việt')}</label>
                     <div>
                       <input
                         id="fc-recall"
@@ -741,7 +737,7 @@ export function Flashcards({ listen, off, playing, rate }) {
                 </div>
                 {revealed && (
                   <div className="fc-grade">
-                    <p>Mức độ ghi nhớ của bạn</p>
+                    <p>{ui("Mức độ ghi nhớ của bạn")}</p>
                     <div className="fc-grade-options">
                       {intervals(schedule[current.id]?.days).map((grade) => (
                         <button
@@ -759,7 +755,7 @@ export function Flashcards({ listen, off, playing, rate }) {
                 )}
               </>
             ) : (
-              <div className="fc-empty">
+              <div className="fc-empty" data-complete={session.seen.length > 0}>
                 <span className="fc-deck-icon">
                   <Layers3 size={24} />
                 </span>
@@ -772,10 +768,10 @@ export function Flashcards({ listen, off, playing, rate }) {
                 </h3>
                 <p>
                   {!list.length
-                    ? 'Thêm từ hoặc cụm từ bạn muốn ghi nhớ.'
+                    ? ui('Thêm từ hoặc cụm từ bạn muốn ghi nhớ.')
                     : session.seen.length
-                      ? 'Bạn đã cập nhật lịch ôn cho ' + session.graded + ' thẻ.'
-                      : 'Bạn có thể luyện trước lịch.'}
+                      ? ui('Bạn đã cập nhật lịch ôn cho {count} thẻ.', { count: session.graded })
+                      : ui('Bạn có thể luyện trước lịch.')}
                 </p>
                 <div className="fc-study-actions">
                   {!list.length ? (

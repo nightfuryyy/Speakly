@@ -246,3 +246,18 @@
     display: none;
   }
 }
+
+.guideIntro p {
+  margin: 0.35rem 0;
+}
+
+.guideProgressConsent {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+}
+
+.guideProgressConsent input {
+  margin: 0.15rem 0 0;
+}

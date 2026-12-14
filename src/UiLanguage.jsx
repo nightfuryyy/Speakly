@@ -20,7 +20,8 @@ export function UiLanguageProvider({ children }) {
   }, [language])
   useEffect(() => {
     function sync(event) {
-      if (event.key === UI_LANGUAGE_KEY) setCurrent(normalizeUiLanguage(event.newValue))
+      if (event.key === null) setCurrent(DEFAULT_UI_LANGUAGE)
+      else if (event.key === UI_LANGUAGE_KEY) setCurrent(normalizeUiLanguage(event.newValue))
     }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
@@ -39,6 +40,10 @@ export function UiLanguageProvider({ children }) {
     text: (phrase, values) => uiText(language, phrase, values),
   }), [language])
   return <languageContext.Provider value={value}>{children}</languageContext.Provider>
+}
+
+export function useUiLanguage() {
+  return useContext(languageContext).language
 }
 
 export function useUiText() {

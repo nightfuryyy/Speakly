@@ -113,8 +113,8 @@ export function Roleplay({
                   <div className="roleplayChoiceText">
                     <Icon size={19} aria-hidden="true" />
                     <span>
-                      <strong>{title}</strong>
-                      <small>{summary}</small>
+                      <strong>{id === 'custom' ? ui(title) : title}</strong>
+                      <small>{id === 'custom' ? ui(summary) : summary}</small>
                     </span>
                   </div>
                 </label>
@@ -130,7 +130,7 @@ export function Roleplay({
                   onChange={(event) => setGoal(event.target.value)}
                   maxLength={240}
                   required
-                  placeholder="VD. Mượn sách ở thư viện"
+                  placeholder={ui("VD. Mượn sách ở thư viện")}
                 />
               </label>
               <label>
@@ -140,7 +140,7 @@ export function Roleplay({
                   onChange={(event) => setRole(event.target.value)}
                   maxLength={160}
                   required
-                  placeholder="VD. Nhân viên thư viện"
+                  placeholder={ui("VD. Nhân viên thư viện")}
                 />
               </label>
               <label>
@@ -175,8 +175,8 @@ export function Roleplay({
           </div>
           <p className="roleplayNote">
             {settings.key
-              ? 'Chọn nhận xét AI sau mỗi câu trả lời để nhận câu hỏi tiếp nối theo nội dung bạn nói.'
-              : 'Bạn có thể ghi âm hoặc nhập câu trả lời. Câu hỏi soạn sẵn dùng được khi không có AI.'}
+              ? ui('Chọn nhận xét AI sau mỗi câu trả lời để nhận câu hỏi tiếp nối theo nội dung bạn nói.')
+              : ui('Bạn có thể ghi âm hoặc nhập câu trả lời. Câu hỏi soạn sẵn dùng được khi không có AI.')}
           </p>
         </form>
       </section>
@@ -202,7 +202,7 @@ export function Roleplay({
           </button>
         </div>
         <p className="roleplayScore">
-          {answered}/{session.size} lượt đã trả lời · {reviewed} lượt có góp ý AI
+          {ui('{answered}/{total} lượt đã trả lời · {reviewed} lượt có góp ý AI', { answered, total: session.size, reviewed })}
         </p>
         <div className="roleplayEntries">
           {entries.map((entry, index) => (
@@ -211,7 +211,7 @@ export function Roleplay({
               {entry.answer ? (
                 <p lang="en">{entry.answer}</p>
               ) : (
-                <p>{entry.answered ? 'Đã ghi âm. Chưa có bản chép lời.' : 'Đã bỏ qua lượt này.'}</p>
+                <p>{entry.answered ? ui('Đã ghi âm. Chưa có bản chép lời.') : ui('Đã bỏ qua lượt này.')}</p>
               )}
               {entry.usage && (
                 <p>
@@ -294,7 +294,7 @@ export function Roleplay({
         }
 
         return (
-          <section className="card roleplay roleplayLive" aria-label={ui("Luyện hội thoại nhập vai")}>
+          <section className="card roleplay roleplayLive" data-guide-key={step} aria-label={ui("Luyện hội thoại nhập vai")}>
             <div className="roleplayBanner">
               <div>
                 <h2>{session.title}</h2>

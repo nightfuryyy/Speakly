@@ -127,15 +127,17 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
     )
   }
 
-  function nextButton(label, disabled = false) {
+  function nextButton(label, disabled = false, values) {
     return <button className="primary" disabled={disabled} onClick={() => advance()}>
-      {ui(label)} <ArrowRight size={17} />
+      {ui(label, values)} <ArrowRight size={17} />
     </button>
   }
 
   const completed = !item || step === 4
   return (
-    <section className="card fiveMinute" aria-label={ui("Buổi luyện nói 5 phút")}>
+    <section className="card fiveMinute" aria-label={ui("Buổi luyện nói 5 phút")}
+      data-guide-key={[prompts.indexOf(item), !!items[0]?.legacyId, hints, heard].join(':')}
+      data-guide-step={completed ? 'complete' : recall ? 'recall' : ['listen', 'record', 'respond', 'schedule'][step]}>
       <div className="fiveMinuteHeader">
         <Clock size={19} aria-hidden="true" />
         <span>{ui("Buổi luyện nói 5 phút")}</span>
@@ -171,8 +173,8 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
             </p>
             <h2 aria-live="polite">{ui(recall ? "Tự nhớ lại" : steps[step])}</h2>
             <p>{recall
-              ? 'Thử nói lại câu trả lời của bạn bằng tiếng Anh. Nếu chưa nhớ, hãy mở bài mẫu để luyện lại.'
-              : item.goal && step === 2 ? 'Nghe câu trả lời của người đối thoại rồi tự ứng biến.'
+              ? ui('Thử nói lại câu trả lời của bạn bằng tiếng Anh. Nếu chưa nhớ, hãy mở bài mẫu để luyện lại.')
+              : item.goal && step === 2 ? ui('Nghe câu trả lời của người đối thoại rồi tự ứng biến.')
               : ui(instructions[step])}</p>
             {recall && (
               <>
@@ -213,7 +215,7 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
                         <p className="fiveMinuteTip">
                           {item.phrase?.trim() && item.line.toLowerCase().includes(item.phrase.trim().toLowerCase())
                             ? item.tip
-                            : 'Chọn một cụm ngắn ngay trong câu này. Nghe mẫu, đọc lại cụm đó, rồi thử cả câu.'}
+                            : ui('Chọn một cụm ngắn ngay trong câu này. Nghe mẫu, đọc lại cụm đó, rồi thử cả câu.')}
                         </p>
                         {clip && (
                           <button className="compareAB" disabled={blocked} onClick={() =>
@@ -237,7 +239,7 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
                             </button>
                             {hints < 3 && <button className="bordered" disabled={blocked}
                               onClick={() => save({...state, active:{...current, hints:hints+1}})}>
-                              {['Gợi ý bằng tiếng Việt', 'Gợi ý mở đầu', 'Xem câu trả lời mẫu'][hints]}
+                              {ui(['Gợi ý bằng tiếng Việt', 'Gợi ý mở đầu', 'Xem câu trả lời mẫu'][hints])}
                             </button>}
                           </div>
                           {hints > 0 && <p className="fiveMinuteTip" aria-live="polite">
@@ -254,8 +256,8 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
             )}
             {step === 3 && <>
               {item.goal && <p className="fiveMinuteTip">{ui("Tự đối chiếu ·")} {item.goal}</p>}
-              {hints > 0 && <p>Bạn đã dùng gợi ý. Ngày mai hãy thử lại mà không mở gợi ý.</p>}
-              {nextButton(delay===1?'Hẹn ôn ngày mai':'Hẹn ôn sau '+delay+' ngày')}
+              {hints > 0 && <p>{ui("Bạn đã dùng gợi ý. Ngày mai hãy thử lại mà không mở gợi ý.")}</p>}
+              {nextButton(delay === 1 ? 'Hẹn ôn ngày mai' : 'Hẹn ôn sau {count} ngày', false, { count: delay })}
               {delay > 1 && <button className="bordered" onClick={() => advance(1)}>{ui("Chưa nhớ, ôn ngày mai")}</button>}
             </>}
           </div>

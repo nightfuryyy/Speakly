@@ -186,13 +186,13 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
         <h2 ref={focusTarget} tabIndex={-1}>
           {ui("Chưa có câu nào được lưu")}
         </h2>
-        <p>Nhấn “Lưu câu” trong bài luyện nói để thêm câu vào danh sách ôn tập.</p>
+        <p>{ui("Nhấn “Lưu câu” trong bài luyện nói để thêm câu vào danh sách ôn tập.")}</p>
       </section>
     )
   }
 
   return (
-    <div className="sp-review">
+    <div className="sp-review" data-guide-key={session.completed}>
       <section className="sp-review-panel sp-review-session" aria-label={ui("Phiên ôn tập")}>
         <div className="sp-review-session-top">
           <h2>{ui("Ôn câu đã lưu")}</h2>
@@ -294,7 +294,7 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
             )}
           </>
         ) : (
-          <div className="sp-review-empty sp-review-complete">
+          <div className="sp-review-empty sp-review-complete" data-complete={session.completed > 0}>
             <span className="sp-review-state-icon">
               <CircleCheck size={25} />
             </span>
@@ -303,7 +303,7 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
             </h3>
             <p>
               {session.completed
-                ? 'Bạn đã ôn ' + session.completed + ' câu. Lịch ôn tiếp theo đã được cập nhật.'
+                ? ui('Bạn đã ôn {count} câu. Lịch ôn tiếp theo đã được cập nhật.', { count: session.completed })
                 : ui("Bạn có thể ôn trước lịch bất cứ lúc nào.")}
             </p>
             <div className="sp-review-actions">

@@ -5,7 +5,7 @@ import { buildManifest } from '../scripts/seed/manifest.js'
 import worker from '../worker/catalog.js'
 import { readContentPage } from '../worker/content.js'
 import { kinds } from '../src/contentContract.js'
-import { mergePage, requestPage, sentenceIndex, sentenceKey } from '../src/content.js'
+import { mergePage, requestPage, resolveDialogues, sentenceIndex, sentenceKey } from '../src/content.js'
 import { topics } from '../src/lessons.js'
 import { isValidGroup } from '../src/backup.js'
 import { topicAudio } from '../src/topicAudio.js'
@@ -95,7 +95,7 @@ test('keysets use a deterministic tie break and bound scalar parameters, never o
 })
 
 test('stable IDs keep existing schedule slots and reject malformed replacements', () => {
-  const fresh = { ...topics[0], name: 'Mới' }
+  const fresh = { ...topics[1], name: 'Mới' }
   const page = mergePage('topic', topics, { items: [
     { id: 'topic:another', exercise: fresh },
     { id: 'topic:topic-1', exercise: fresh },
@@ -121,4 +121,28 @@ test('upstream failures do not expose errors or poison cache; static HTML is not
   assert.equal(fetch.mock.callCount(), 2)
   fetch.mock.mockImplementation(async () => new Response('<html></html>'))
   await assert.rejects(requestPage('lesson'), /not_configured/)
+})
+
+test('legacy bookmarks survive same-length reorders and changed base English', () => {
+  for (const lines of [
+    topics[0].lines.toReversed(),
+    topics[0].lines.map((line, i) => i ? line : ['Another sentence.', ...line.slice(1)]),
+  ]) {
+    const page = mergePage('topic', topics, { items: [
+      { id: 'topic:topic-0', exercise: { ...topics[0], lines } },
+    ] })
+    assert.equal(page.skipped, 1)
+    assert.equal(page.content[0], topics[0])
+    assert.equal(sentenceIndex(page.content)['0-0'].english, topics[0].lines[0][0])
+  }
+})
+
+test('film parent IDs survive page order; unresolved numeric slots never point at a remote film', () => {
+  const offline = [{ title: 'A' }]
+  const original = [{ film: 0 }]
+  const rows = [...original, { filmId: 'film:other', film: 0 }, { film: 1 }]
+  assert.deepEqual(resolveDialogues(offline, rows, offline, original), original)
+  const films = [...offline, { catalogId: 'film:x' }, { catalogId: 'film:other' }]
+  assert.deepEqual(resolveDialogues(films, rows, offline, original).map(d => d.film), [0, 2])
+  assert.deepEqual(resolveDialogues(offline, [{ filmId: 'film:missing' }], offline, original), original)
 })

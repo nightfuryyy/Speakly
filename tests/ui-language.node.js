@@ -29,3 +29,9 @@ test('variables are formatted as text and missing dictionary entries remain as p
   assert.equal(uiText('en', 'Tải thêm {kind}'), 'Load more {kind}')
   assert.equal(uiText('en', 'constructor'), 'constructor')
 })
+
+test('English controls interpolate review delays, song lines and destructive backup counts', () => {
+  assert.equal(uiText('en', 'Hẹn ôn sau {count} ngày', { count: 7 }), 'Schedule review in 7 days')
+  assert.equal(uiText('en', 'Dừng dòng {line}', { line: 3 }), 'Stop line 3')
+  assert.match(uiText('en', 'Khôi phục sẽ thay thế {count} nhóm dữ liệu học hiện có trên trình duyệt này. Tiếp tục?', { count: 4 }), /replace 4 existing study data groups/)
+})

@@ -27,16 +27,16 @@ export function DataBackup() {
     try {
       const { count, skipped } = downloadBackup({ includeProfile })
       const summary = count
-        ? 'Đã tải bản sao lưu gồm ' + count + ' nhóm dữ liệu.'
-        : 'Chưa có dữ liệu học hợp lệ để sao lưu.'
+        ? ui('Đã tải bản sao lưu gồm {count} nhóm dữ liệu.', { count })
+        : ui('Chưa có dữ liệu học hợp lệ để sao lưu.')
       const warning = skipped.length
-        ? ' Đã bỏ qua dữ liệu không đọc được (' + skipped.map((key) => groupNames[key]).join(', ') + ').'
+        ? ' ' + ui('Đã bỏ qua dữ liệu không đọc được ({groups}).', { groups: skipped.map((key) => ui(groupNames[key])).join(', ') })
         : ''
       fail(Boolean(skipped.length))
       say(summary + warning)
     } catch {
       fail(true)
-      say('Không tạo được bản sao lưu.')
+      say(ui('Không tạo được bản sao lưu.'))
     }
   }
 
@@ -45,14 +45,14 @@ export function DataBackup() {
     event.target.value = ''
     if (!file) return
     try {
-      if (file.size > 20_000_000) throw Error('Tệp sao lưu quá lớn (tối đa 20 MB).')
+      if (file.size > 20_000_000) throw Error(ui('Tệp sao lưu quá lớn (tối đa 20 MB).'))
       const options = { includeProfile }
       const entries = readBackup(await file.text(), options)
       if (
         !window.confirm(
-          'Khôi phục sẽ thay thế ' +
-            entries.length +
-            ' nhóm dữ liệu học hiện có trên trình duyệt này. Tiếp tục?',
+          ui('Khôi phục sẽ thay thế {count} nhóm dữ liệu học hiện có trên trình duyệt này. Tiếp tục?', {
+            count: entries.length,
+          }),
         )
       )
         return
@@ -60,7 +60,10 @@ export function DataBackup() {
       location.reload()
     } catch (e) {
       fail(true)
-      say(e instanceof SyntaxError ? 'Tệp sao lưu không đọc được.' : e.message)
+      const invalid = /^Dữ liệu không hợp lệ trong nhóm (.+)\.$/.exec(e.message)
+      say(invalid
+        ? ui('Dữ liệu không hợp lệ trong nhóm {group}.', { group: ui(groupNames[invalid[1]] || invalid[1]) })
+        : ui(e instanceof SyntaxError ? 'Tệp sao lưu không đọc được.' : e.message))
     }
   }
 
@@ -68,8 +71,7 @@ export function DataBackup() {
     <section className="card detail dataBackup">
       <h2>{ui("Sao lưu dữ liệu học")}</h2>
       <p>
-        Gồm chuỗi ngày, câu đã lưu, lịch ôn, flashcard, lỗi nghe chép, lộ trình 5 phút, bài đã hoàn tất
-        và bộ lọc kho bài. Không gồm API key, cài đặt AI và tệp phim đã nhập.
+        {ui("Gồm chuỗi ngày, câu đã lưu, lịch ôn, flashcard, lỗi nghe chép, lộ trình 5 phút, bài đã hoàn tất và bộ lọc kho bài. Không gồm API key, cài đặt AI và tệp phim đã nhập.")}
       </p>
       <label className="agree">
         <input
@@ -77,7 +79,7 @@ export function DataBackup() {
           checked={includeProfile}
           onChange={(event) => setIncludeProfile(event.target.checked)}
         />
-        Xuất hoặc khôi phục kèm hồ sơ phỏng vấn cá nhân
+        {ui("Xuất hoặc khôi phục kèm hồ sơ phỏng vấn cá nhân")}
       </label>
       <div className="dataBackupActions">
         <button type="button" className="bordered" onClick={save}>
