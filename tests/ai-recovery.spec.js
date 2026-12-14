@@ -41,7 +41,7 @@ async function start(page, hash, managed = false) {
             error: managed ? { reason: 'region' } : {
               status: 'FAILED_PRECONDITION', message: 'User location is not supported for the API use.',
             },
-          }, { status: 400 })),
+          }, { status: 400, headers: managed ? { 'X-Speakly-Request-Id': '77343381-495d-41d4-9871-59d9453a4430' } : {} })),
           whisper: () => resolve(Response.json({ text: 'Tea please.', words: [{ word: 'Tea', start: 0, end: 0.25 }] })),
           transcript: () => resolve(Response.json({ steps: [{ content: [{ text: 'Tea please.' }] }] })),
         }
@@ -212,6 +212,8 @@ for (const managed of [false, true]) {
     const choice = button(page, 'Chép lời và nhận xét bằng Groq')
     await expect(choice).toBeEnabled()
     await expect(page.getByRole('alert')).toContainText('Google không hỗ trợ khu vực')
+    if (managed) await expect(page.getByRole('alert')).toContainText('77343381-495d-41d4-9871-59d9453a4430')
+    else await expect(page.getByRole('alert')).not.toContainText('Mã đối chiếu')
     await expect(page.getByRole('link', { name: 'Tải bản ghi WAV' })).toBeVisible()
     await expect(button(page, 'Nhận xét với Gemini hoặc Groq')).toHaveCount(0)
     expect(await count(page)).toBe(1) // No Groq upload until explicitly selected.
@@ -236,3 +238,23 @@ for (const managed of [false, true]) {
     expect(await count(page)).toBe(3)
   })
 }
+
+test('explicit remembered Groq recording preference avoids calling Gemini after reload', async ({ page }) => {
+  await start(page, 'luyen-noi', true)
+  await click(page, 'Cài đặt AI')
+  await page.getByRole('checkbox', { name: /Dùng Groq mặc định khi nhận xét bản ghi/ }).check()
+  await click(page, 'Lưu cài đặt')
+  await page.reload()
+  await page.getByLabel('Dùng tệp ghi âm').setInputFiles('public/audio/0-0.mp3')
+  await expect(button(page, 'Chép lời và nhận xét bằng Groq')).toBeEnabled()
+  expect(await count(page)).toBe(0)
+  await click(page, 'Chép lời và nhận xét bằng Groq')
+  await expect.poll(() => count(page)).toBe(1)
+  expect(await page.evaluate(() => window.aiCalls[0].endpoint)).toContain('api.groq.com/openai/v1/audio/transcriptions')
+  await page.evaluate(() => window.aiCalls[0].whisper())
+  await expect.poll(() => count(page)).toBe(2)
+  expect(await page.evaluate(() => window.aiCalls[1].endpoint)).toContain('api.groq.com/openai/v1/chat/completions')
+  await page.evaluate(() => window.aiCalls[1].complete({ usage: 'Groq only' }))
+  await expect(page.locator('.result')).toContainText('Groq only')
+  expect(await count(page)).toBe(2)
+})

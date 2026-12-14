@@ -5,8 +5,10 @@ import { readFileSync } from 'node:fs'
 import { sendStudyCapability, studyPackPath } from './scripts/study-capabilities.mjs'
 import { readKeys } from './src/env.js'
 import { models } from './src/gemini.js'
-import { geminiQuotaScope } from './src/quota.js'
-import { transcriptionReason } from './src/transcription.js'
+import { Readable } from 'node:stream'
+import {
+  startTrace, providerTrace, finishTrace, idHeader, providerFailure, validProviderBody, receiveClientError,
+} from './worker/errors.js'
 const origin = process.env.SPEAKLY_PREVIEW_ORIGIN
 if (
   !/^https:\/\/[a-z0-9-]+--3000--preview\.chatgpt\.site$/.test(origin) &&
@@ -41,7 +43,7 @@ function allowed(provider, url, data) {
     )
   return models.some((m) => url === api + 'models/' + m + ':generateContent')
 }
-async function relay(req, res) {
+async function relay(req, res, trace) {
   const chunks = []
   let bytes = 0
   for await (const chunk of req) {
@@ -80,6 +82,7 @@ async function relay(req, res) {
     form.append('response_format', 'verbose_json')
     form.append('timestamp_granularities[]', 'word')
   }
+  providerTrace(trace, url, data?.model)
   const response = await fetch(url, {
     method: data ? 'POST' : 'GET',
     redirect: 'error',
@@ -90,37 +93,20 @@ async function relay(req, res) {
     },
     body: form || (data ? JSON.stringify(data) : undefined),
   })
+  trace.upstreamStatus = response.status
   const retry = response.headers.get('retry-after')
   if (retry) res.setHeader('Retry-After', retry)
   if (!response.ok) {
-    const info = await response.json().catch(() => null)
-    const detail = info?.error?.details?.find?.((v) => /^\d+(\.\d+)?s$/.test(v?.retryDelay))
-    const message = /terms acceptance/i.test(info?.error?.message)
-      ? 'terms acceptance'
-      : /API_KEY_INVALID|API key not valid/.test(JSON.stringify(info))
-        ? 'API_KEY_INVALID'
-        : 'Provider request failed'
-    const transcription = url === api + 'auth_tokens' ||
-      (url === api + 'interactions' && data?.model === 'gemini-transcribe-1')
-    const reason = transcription ? transcriptionReason(info) : undefined
-    const quotaScope = response.status === 429 && provider === 'gemini' && url.endsWith(':generateContent')
-      ? geminiQuotaScope(info, url.slice((api + 'models/').length, -':generateContent'.length))
-      : undefined
+    const failure = await providerFailure(trace, response)
     res.writeHead(response.status, { 'Content-Type': 'application/json' })
-    res.end(
-      JSON.stringify({
-        error: { message, reason, quotaScope, details: detail ? [{ retryDelay: detail.retryDelay }] : [] },
-      }),
-    )
+    res.end(JSON.stringify(failure))
     return
   }
+  trace.stage = 'decode'
   const buffer = Buffer.from(await response.arrayBuffer())
-  if (buffer.includes(key)) throw Error('Invalid provider response')
-  res.writeHead(200, {
-    'Content-Type': response.headers.get('content-type')?.startsWith('audio/')
-      ? 'audio/wav'
-      : 'application/json',
-  })
+  const audio = response.headers.get('content-type')?.startsWith('audio/')
+  if (!validProviderBody(buffer, key, audio)) throw Error('Invalid provider response')
+  res.writeHead(200, { 'Content-Type': audio ? 'audio/wav' : 'application/json' })
   res.end(buffer)
 }
 await preview({
@@ -143,6 +129,9 @@ await preview({
           if (!sendStudyCapability(req, res, true)) next()
         })
         server.middlewares.use('/__speakly', async (req, res) => {
+          const trace = startTrace(req.url.slice(1).split('?')[0])
+          res.setHeader(idHeader, trace.requestId)
+          res.once('finish', () => finishTrace(trace, res.statusCode))
           res.setHeader('Cache-Control', 'no-store')
           res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
           res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -157,7 +146,10 @@ await preview({
             return
           }
           try {
-            if (req.url === '/study') {
+            if (req.url === '/error') {
+              res.writeHead(await receiveClientError(trace, req.headers['content-type'], Readable.toWeb(req)))
+              res.end()
+            } else if (req.url === '/study') {
               let data
               try {
                 data = readFileSync(studyPackPath)
@@ -177,13 +169,15 @@ await preview({
                   orpheus: keys.orpheus,
                 }),
               )
-            } else if (req.url === '/provider') await relay(req, res)
+            } else if (req.url === '/provider') await relay(req, res, trace)
             else {
               res.writeHead(404)
               res.end()
             }
-          } catch {
-            if (!res.headersSent) res.writeHead(502)
+          } catch (error) {
+            trace.reason = trace.stage === 'request' ? 'bad_request' :
+              error?.name === 'TimeoutError' ? 'timeout' : trace.stage === 'decode' ? 'decode' : 'network'
+            if (!res.headersSent) res.writeHead(trace.stage === 'request' ? 400 : 502)
             res.end()
           }
         })

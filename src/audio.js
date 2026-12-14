@@ -1,3 +1,5 @@
+import { reportError } from './clientErrors.js'
+
 // Mono, 16-bit PCM keeps both playback and the Gemini input independent of browser codecs.
 export function wav(chunks, sampleRate) {
   const length = chunks.reduce((n, chunk) => n + chunk.length, 0)
@@ -27,11 +29,15 @@ export function wav(chunks, sampleRate) {
 
 export async function record(signal, onLevel, onDone, maxSeconds = 45, onSamples) {
   const policy = document.permissionsPolicy || document.featurePolicy
-  if (policy?.allowsFeature?.('microphone') === false)
+  if (policy?.allowsFeature?.('microphone') === false) {
+    reportError('denied', 'microphone')
     throw Error('Trang đang chặn quyền dùng micrô. Hãy mở Speakly ở tab riêng.')
+  }
   if (!window.isSecureContext) throw Error('Ghi âm cần trang HTTPS hoặc localhost.')
-  if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext)
+  if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
+    reportError('unavailable', 'microphone')
     throw Error('Hãy mở trang qua HTTPS bằng Safari hoặc Chrome có hỗ trợ micrô.')
+  }
   if (signal.aborted) return
   let context, stream, processor, timer, startupError, resolveStartup
   function release() {
@@ -104,6 +110,7 @@ export async function record(signal, onLevel, onDone, maxSeconds = 45, onSamples
       if (finished || signal.aborted) return
       finished = true
       release()
+      reportError('interrupted', 'microphone')
       onDone(null)
     }
     timer = setTimeout(finish, maxSeconds * 1000)
@@ -111,6 +118,7 @@ export async function record(signal, onLevel, onDone, maxSeconds = 45, onSamples
   } catch (err) {
     release()
     if (signal.aborted) return
+    reportError(['NotAllowedError', 'SecurityError'].includes(err?.name) ? 'denied' : 'unavailable', 'microphone')
     if (startupError && err === startupError) throw err
     if (!context) throw Error('Không khởi động được âm thanh. Hãy thử lại hoặc dùng tệp ghi âm.')
     const messages = {
@@ -131,8 +139,10 @@ export async function fileRecording(file, limit) {
   if (!file.size || file.size > 20 * 1024 * 1024) throw Error('Chọn một bản ghi âm tối đa 20 MB.')
   const ctx = new OfflineAudioContext(1, 1, 16000)
   const buffer = await ctx.decodeAudioData(await file.arrayBuffer()).catch(() => null)
-  if (!buffer)
+  if (!buffer) {
+    reportError('decode', 'audio')
     throw Error('Trình duyệt không đọc được âm thanh. Hãy dùng tệp WAV, MP3 hoặc M4A được hỗ trợ.')
+  }
   if (buffer.duration > limit + 0.02)
     throw Error('Bản ghi vượt quá ' + limit + ' giây. Cắt đoạn cần luyện rồi thử lại.')
   const output = new Float32Array(buffer.length)

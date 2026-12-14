@@ -850,5 +850,7 @@
   "Chép lời và nhận xét bằng Groq": "Transcribe and review with Groq",
   "Cài đặt Groq để tiếp tục": "Set up Groq to continue",
   "Groq chỉ nhận bản chép lời và ngữ cảnh để nhận xét. Không chấm phát âm.": "Groq reviews only the transcript and its context. Pronunciation is not scored.",
-  "Chỉ khi bạn bấm nút này, Groq mới nhận bản ghi để chép lời. Nhận xét dựa trên văn bản, không chấm phát âm.": "Groq receives the recording for transcription only when you select this button. Feedback is text-only and does not score pronunciation."
+  "Chỉ khi bạn bấm nút này, Groq mới nhận bản ghi để chép lời. Nhận xét dựa trên văn bản, không chấm phát âm.": "Groq receives the recording for transcription only when you select this button. Feedback is text-only and does not score pronunciation.",
+  "Dùng Groq mặc định khi nhận xét bản ghi. Chỉ gửi âm thanh khi bạn bấm nút chép lời và nhận xét; không chấm phát âm.": "Use Groq by default for recorded feedback. Audio is sent only when you select Transcribe and review; pronunciation is not scored.",
+  "Bạn đã chọn Groq cho bản ghi. Bước này không gọi Gemini.": "You selected Groq for recordings. This action does not call Gemini."
 }
