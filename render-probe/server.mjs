@@ -21,40 +21,73 @@ function reason(status, payload) {
   if (status===400 && /(?:user location|country|region).*(?:not supported|not available|unsupported)/i.test(payload?.error?.message || "")) return "region";
   return ({400:"invalid_request",401:"key",403:"permission",404:"model",429:"quota",503:"unavailable"})[status] || (status>=500?"upstream":"http");
 }
+const MAX_AUDIO=800044;
+function validWav(b) {
+  return b.length>=3244&&b.length<=MAX_AUDIO&&b.length%2===0&&
+    b.toString("ascii",0,4)==="RIFF"&&b.toString("ascii",8,16)==="WAVEfmt "&&
+    b.toString("ascii",36,40)==="data"&&b.readUInt32LE(4)===b.length-8&&
+    b.readUInt32LE(16)===16&&b.readUInt16LE(20)===1&&b.readUInt16LE(22)===1&&
+    b.readUInt32LE(24)===16000&&b.readUInt32LE(28)===32000&&b.readUInt16LE(32)===2&&
+    b.readUInt16LE(34)===16&&b.readUInt32LE(40)===b.length-44;
+}
+function googleText(body) {
+  const direct=typeof body?.output_text==="string"?body.output_text.trim():"";
+  if(direct)return direct.slice(0,6000);
+  const steps=Array.isArray(body?.steps)?body.steps.filter(s=>s?.type==="model_output"||s?.role==="model").flatMap(s=>Array.isArray(s.content)?s.content:[]):[];
+  const other=Array.isArray(body?.steps)?body.steps.flatMap(s=>Array.isArray(s?.content)?s.content:[]):[];
+  const collect=(items)=>items.filter(x=>!x?.thought&&x?.type!=="thought").map(x=>typeof x?.text==="string"?x.text.trim():typeof x?.transcript==="string"?x.transcript.trim():"").filter(Boolean).join("\n");
+  return (collect(Array.isArray(body?.outputs)?body.outputs:[])||collect(steps)||collect(other)).slice(0,6000);
+}
 async function handler(req,res) {
   if(req.url==="/healthz"&&req.method==="GET") return send(res,200,{ok:true,service:"speakly-gemini-probe"});
-  if(req.url!=="/probe"||req.method!=="POST") return send(res,404,{error:"not_found"});
+  const canary=req.url==="/canary";
+  if((req.url!=="/probe"&&!canary)||req.method!=="POST") return send(res,404,{error:"not_found"});
   if (!authorised(req)) return send(res,403,{error:"forbidden"});
-  if (req.headers["transfer-encoding"]||Number(req.headers["content-length"]||0)!==0) return send(res,400,{error:"body_not_allowed"});
+  if (!canary && (req.headers["transfer-encoding"]||Number(req.headers["content-length"]||0)!==0)) return send(res,400,{error:"body_not_allowed"});
+  if(canary&&req.headers["content-type"]!=="audio/wav")return send(res,415,{error:"invalid_audio"});
+  if(canary&&Number(req.headers["content-length"]||0)>MAX_AUDIO)return send(res,413,{error:"audio_too_large"});
   const key=process.env.GEMINI_API_KEY?.trim();
   if (!key) return send(res,503,{error:"gemini_key_not_configured"});
   if (busy||Date.now()<nextProbe) return send(res,429,{error:"cooldown"},{"Retry-After":"10"});
   busy=true;nextProbe=Date.now()+10000;
   const started=Date.now();
   const id=randomUUID();
+  let transcript="";
   let summary={status:null,reason:"network",hasOutput:false};
   const controller=new AbortController();
+  const onClose=()=>controller.abort();res.once("close",onClose);
   const timer=setTimeout(()=>controller.abort(),14000);
   try {
+    let wav=fixedWav;
+    if(canary){
+      const parts=[];let size=0;
+      for await(const part of req){
+        size+=part.length;
+        if(size>MAX_AUDIO)return send(res,413,{error:"audio_too_large",id});
+        parts.push(part);
+      }
+      const audio=Buffer.concat(parts,size);
+      if(!validWav(audio))return send(res,400,{error:"invalid_audio",id});
+      wav=audio.toString("base64");
+    }
     const upstream=await fetch(endpoint,{
       method:"POST", redirect:"error", signal:controller.signal,
       headers:{"Content-Type":"application/json","x-goog-api-key":key},
-      body:JSON.stringify({model,store:false,input:[{type:"audio",mime_type:"audio/wav",data:fixedWav}],
+      body:JSON.stringify({model,store:false,input:[{type:"audio",mime_type:"audio/wav",data:wav}],
         generation_config:{transcription_config:{language_codes:["en-US"],mode:{type:"verbatim"},timestamp_granularities:["word"]}}}),
     });
     const body=await upstream.json().catch(()=>null);
-    const candidateSteps=Array.isArray(body?.steps)?body.steps.filter(step=>step != null).flatMap(step=>Array.isArray(step?.content)?step.content:[]):[];
-    const entries=Array.isArray(body?.outputs)?body.outputs:candidateSteps;
-    const hasOutput=entries.some(item=>typeof item?.text==="string"&&item.text.trim() || typeof item?.transcript==="string"&&item.transcript.trim()) || typeof body?.output_text==="string"&&!!body.output_text.trim();
+    transcript=upstream.ok?googleText(body):"";
+    const hasOutput=Boolean(transcript);
     summary={status:upstream.status,reason:upstream.ok?(hasOutput?"ok":"empty"):reason(upstream.status,body),hasOutput};
   } catch {
     summary.reason=controller.signal.aborted?"timeout":"network";
   } finally {
-    clearTimeout(timer);busy=false;
+    clearTimeout(timer);res.off("close",onClose);busy=false;
   }
   const out={id,model,elapsedMs:Date.now()-started,...summary};
-  console.log(JSON.stringify({event:"speakly.render_probe",...out}));
-  return send(res,200,out);
+  console.log(JSON.stringify({event:canary?"speakly.render_canary":"speakly.render_probe",...out}));
+  return send(res,200,canary&&summary.hasOutput?{...out,transcript}:out);
 }
 const server=createServer((req,res)=>void handler(req,res).catch(()=>{if(!res.headersSent)send(res,500,{error:"internal"});else res.destroy()}));
 server.requestTimeout=20000;
