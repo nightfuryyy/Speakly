@@ -24,12 +24,12 @@ import { interviewTracks as bundledTracks, interviewLevels } from './interviewBa
 import './interview.css'
 
 const profileKey = 'speakly-interview-profile'
-function loadProfile(interviewTracks) {
+function loadProfile() {
   try {
     const saved = JSON.parse(localStorage.getItem(profileKey)) ?? {}
     const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '')
     return {
-      trackId: interviewTracks.some((t) => t.id === saved.trackId) ? saved.trackId : 'general',
+      trackId: text(saved.trackId, 180) || 'general',
       level: interviewLevels.includes(saved.level) ? saved.level : interviewLevels[0],
       currentJob: text(saved.currentJob, 240),
       title: text(saved.title, 90),
@@ -91,7 +91,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   const [preferred, setVoice] = useState(null)
   const voice = preferred?.settings === settings ? preferred.voice : settings.voice || 'device'
   const [auto, readAuto] = useState(true)
-  const [profile] = useState(() => loadProfile(interviewTracks))
+  const [profile] = useState(loadProfile)
   const [trackId, setTrack] = useState(profile.trackId)
   const [level, setLevel] = useState(profile.level)
   const [currentJob, setCurrentJob] = useState(profile.currentJob)
@@ -119,7 +119,10 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   const [session, reset] = useState(0)
   const generation = useRef(null)
   const contextPanel = useRef(null)
-  const track = interviewTracks.find((t) => t.id === trackId)
+  // The catalog fallback never changes the saved preference or a session in progress.
+  const [sessionTrack, pinTrack] = useState(null)
+  const track = sessionTrack ?? interviewTracks.find((t) => t.id === trackId)
+    ?? interviewTracks.find((t) => t.id === 'general') ?? bundledTracks[0]
   const role = title.trim() || track.title
   const question = step < size ? extra || (generated || track.questions)[step] : null
   const previous = extra ? entries.at(-1) : null
@@ -185,6 +188,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
       return
     }
     off()
+    pinTrack(track)
     const controller = new AbortController()
     generation.current = controller
     setGenerating(true)
@@ -219,6 +223,8 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   function restart() {
     off()
     setGenerationError('')
+    if (generated && sessionTrack?.id !== trackId) setGenerated(null)
+    pinTrack(null)
     store([])
     move(0)
     follow(null)
@@ -338,7 +344,8 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
         }
         return (
           <div className="grid interview" data-guide-key={[session, track.id, size, step, !!extra, !!generated].join(':')}>
-            <section className="card training" inert={generating}>
+            <section className="card training" inert={generating}
+              onClickCapture={() => pinTrack(track)} onChangeCapture={() => pinTrack(track)}>
               <div className="interviewHero">
                 <div>
                   <span>
@@ -517,7 +524,12 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                   </div>
                   <label>
                     {ui("Chủ đề")}
-                    <select value={trackId} onChange={(e) => changeContext(setTrack, e.target.value)}>
+                    <select value={track.id} onChange={(e) => {
+                      pinTrack(null)
+                      changeContext(setTrack, e.target.value)
+                    }}>
+                      {!interviewTracks.some((t) => t.id === track.id) &&
+                        <option value={track.id}>{track.title}</option>}
                       {interviewTracks.map((t) => (
                         <option value={t.id} key={t.id}>
                           {t.title}

@@ -11,6 +11,7 @@ import {
   PencilLine,
   AudioLines,
 } from 'lucide-react'
+import { PronunciationPanel } from './PronunciationPanel.jsx'
 import { useContent } from './Curriculum'
 import { limitReadingText, readingTextLimit, splitReadingText } from './passages'
 
@@ -192,6 +193,11 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                   </button>
                 )}
                 {practice}
+                <PronunciationPanel
+                  text={idx >= 0 && !all ? target : null}
+                  {...{ clip, blocked }}
+                  replay={() => listen('reader', target, sample, rate, false, { voice: 'device' })}
+                />
                 {!clip && !blocked && (
                   <small>{ui("Ghi tối đa 90 giây · Có thể tự nghe và sửa không cần key")}</small>
                 )}

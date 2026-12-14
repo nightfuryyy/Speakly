@@ -13,7 +13,7 @@ const instructions = [
   'Lần ôn tới, hãy thử nói lại câu của mình trước khi nghe mẫu.',
 ]
 
-export function FiveMinute({ items, Practice, settings, listen, off, playing, rate, setRate, open, onRecord }) {
+export function FiveMinute({ items, Practice, settings, listen, off, playing, rate, setRate, open, onRecord, offerPack }) {
   const ui = useUiText()
   const { situation: situations } = useContent()
   const prompts = useMemo(() => routinePrompts(items, situations), [items, situations])
@@ -143,6 +143,7 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
         <span>{ui("Buổi luyện nói 5 phút")}</span>
       </div>
       {temporary && <p role="status">{ui("Chỉ lưu trong phiên này. Trình duyệt không lưu được lịch ôn.")}</p>}
+      {(completed || step === 0 || step === 3) && offerPack?.()}
       {completed ? (
         <div className="fiveMinuteBody">
           <CalendarCheck className="fiveMinuteCalendar" aria-hidden="true" />
@@ -208,6 +209,7 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
               >
                 {({ practice, blocked, clip, text }) => (
                   <>
+                    {offerPack?.(blocked)}
                     {picker(blocked, !!clip || !!text)}
                     {step === 1 ? (
                       <>
