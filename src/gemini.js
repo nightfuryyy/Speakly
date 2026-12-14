@@ -63,21 +63,50 @@ function generate(model, key, body, signal) {
 export async function geminiRequest(settings, body, signal) {
   check(settings)
   const model = settings.model
-  return pooled(settings, 'Gemini', model, (key) => generate(model, key, body, signal), signal)
+  return pooled(settings, 'Gemini', model, (key) => generate(model, key, body, signal), signal, {
+    generation: true,
+  })
 }
 
-// Only feedback and interview generation allow model failover. Keep probes,
-// captioning, speech and live/transcription bound to their original models.
-export async function coachRequest(settings, parts, signal) {
+export const groqCoachModel = 'qwen/qwen3.8-27b'
+
+export function canUseGroqBackup(settings) {
+  return Boolean(settings.provider === 'gemini' && settings.confirmed && settings.key &&
+    settings.groqConfirmed && settings.groq?.some(Boolean) && settings.groqFallback !== false)
+}
+
+// Separate text-only request. Do not pass the Gemini parts, audio, video,
+// progress, guide context or the user's preferred model to Groq.
+function groqText(key, prompt, signal) {
+  return providerFetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    credentials: 'omit',
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+    signal,
+    body: JSON.stringify({
+      model: groqCoachModel,
+      messages: [{ role: 'user', content: prompt }],
+      response_format: { type: 'json_object' },
+      temperature: 0.25,
+      reasoning_effort: 'none',
+      max_completion_tokens: 2048,
+    }),
+  })
+}
+
+// Only feedback and interview generation allow failover. Probes, captions,
+// audio uploads, Live and TTS remain bound to the user's chosen provider.
+// One action: <= 2 Gemini attempts and <= 3 total, under one caller deadline.
+export async function coachRequest(settings, parts, signal, textPrompt) {
   check(settings)
+  signal?.throwIfAborted()
   const eligible = models.filter((m) => !settings.available || settings.available.includes(m))
   if (!eligible.includes(settings.model))
     throw Error('Không tìm thấy mô hình khả dụng. Hãy kiểm tra cài đặt nhà cung cấp.')
   const fallback = eligible.find((m) => m !== settings.model)
-  let sends = 0,
-    keyIndex
-  for (const model of [settings.model, fallback]) {
-    // Build the config for the actual model, not the original preference.
+  let sends = 0, keyIndex
+  for (const model of [settings.model, fallback].filter(Boolean)) {
     const body = {
       contents: [{ role: 'user', parts }],
       generationConfig: {
@@ -87,9 +116,7 @@ export async function coachRequest(settings, parts, signal) {
     }
     try {
       const response = await pooled(
-        settings,
-        'Gemini',
-        model,
+        settings, 'Gemini', model,
         (key, index) => {
           keyIndex = index
           sends++
@@ -98,11 +125,20 @@ export async function coachRequest(settings, parts, signal) {
         signal,
         { coaching: true, limit: 2 - sends, keyIndex },
       )
-      return { response, model }
+      return { response, model, provider: 'Gemini' }
     } catch (error) {
       signal?.throwIfAborted()
-      // Across all projects and models: at most two sends for one action.
-      if (error.cause?.scope !== 'model' || !fallback || model === fallback || sends >= 2) throw error
+      const { scope, status } = error.cause || {}
+      if (![429, 503].includes(status) || !['model', 'project', 'global'].includes(scope)) throw error
+      if (scope === 'model' && fallback && model !== fallback && sends < 2) continue
+      if (!canUseGroqBackup(settings) || typeof textPrompt !== 'string' || !textPrompt.trim()) throw error
+      const response = await pooled(
+        settings, 'Groq', groqCoachModel,
+        (key) => groqText(key, textPrompt, signal),
+        signal,
+        { coaching: true, limit: 3 - sends },
+      )
+      return { response, model: groqCoachModel, provider: 'Groq' }
     }
   }
 }

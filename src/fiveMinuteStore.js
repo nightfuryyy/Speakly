@@ -1,3 +1,4 @@
+import { saveProgressGroup } from './progress.js'
 import { splitReadingText } from './passages.js'
 import { situations } from './situations.js'
 
@@ -62,7 +63,7 @@ export function readRoutine() {
 
 export function writeRoutine(state) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(state))
+    saveProgressGroup(storageKey, state)
     pending = undefined
     return true
   } catch {

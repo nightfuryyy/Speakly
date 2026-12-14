@@ -1,9 +1,11 @@
+import { saveProgressGroup } from './progress.js'
 import { useUiText } from './UiLanguage.jsx'
 import React, { useState, useEffect, useRef } from 'react'
 import { BookOpen, Play, Pause, Check, ExternalLink, ArrowRight } from 'lucide-react'
 import { CardButton } from './CardButton'
 import { Reading } from './Reading'
 import { FiveMinute } from './FiveMinute'
+import { useLessonPosition } from './lessonPosition'
 import { useContent } from './Curriculum'
 import './study.css'
 import { SpeakingLibrary, QuickDictation, defaultFilters } from './SpeakingLibrary'
@@ -95,6 +97,12 @@ export function Study(props) {
   const items = personal ?? lessons
   const [index, pick] = useState(0)
   const [answer, speak] = useState(false)
+  useLessonPosition(mode && !routine && !browse ? 'lesson' : null, lessons, personal ? -1 : index,
+    Number(answer), props.catalogPending, (slot, isAnswer) => {
+      engaged.current = true
+      pick(slot)
+      speak(Boolean(isAnswer))
+    })
   const [error, warn] = useState('')
   const [done, mark] = useState(() => {
     try {
@@ -222,7 +230,7 @@ export function Study(props) {
   function saveDone(ids) {
     mark(ids)
     try {
-      localStorage.setItem(doneKey, JSON.stringify(ids))
+      saveProgressGroup(doneKey, ids)
     } catch {}
   }
   function complete() {

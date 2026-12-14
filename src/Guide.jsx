@@ -3,6 +3,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Bot, Send, X, Trash2, LocateFixed, HelpCircle } from 'lucide-react'
 import { manual, guideAdvice, askGuide, containsKey } from './guide'
+import { speakingHelp } from './guideStudy.js'
 import { guideFocus, guideLabel, safeGuideContext, recommendGuideStep } from './guideContext.js'
 import './guide.css'
 
@@ -207,14 +208,15 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     applyConsent(share)
     const rawContext = currentContext(share)
     const state = safeGuideContext(rawContext, language)
-    const message = { role: 'user', content: q, section, online, shared: share }
+    const direct = speakingHelp(q, language)
+    const message = { role: 'user', content: q, section, online: online && !direct, shared: share }
     const controller = new AbortController()
     request.current = { controller, message, signature: signature() }
     append((old) => [...old.slice(-15), message])
     type('')
     wait(true)
     let answer, note = ''
-    if (online) {
+    if (online && !direct) {
       // Aborting the network request alone cannot guarantee a reply when the
       // transport (or response body) stalls. Also settle the pending UI turn.
       const { signal } = controller
@@ -236,7 +238,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     if (request.current.signature !== signature()) return cancelRequest()
     request.current = null
     const local = !answer
-    if (local) answer = guideAdvice(q, helpTopic, state, language)
+    if (local) answer = direct || guideAdvice(q, helpTopic, state, language)
     append((old) => [...old, { role: 'assistant', content: answer, local, note, online: !local, shared: share }])
     wait(false)
   }

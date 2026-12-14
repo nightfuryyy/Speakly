@@ -1,5 +1,5 @@
 import { useUiText } from './UiLanguage.jsx'
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react'
 import {
   BriefcaseBusiness,
   ArrowRight,
@@ -16,7 +16,7 @@ import {
   ChevronRight,
   Sparkles,
 } from 'lucide-react'
-import { models, hydrogen } from './gemini'
+import { models, hydrogen, canUseGroqBackup } from './gemini'
 import { generateInterviewQuestions } from './coach'
 import { VoicePicker } from './Reading'
 import { useContent } from './Curriculum'
@@ -84,10 +84,12 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   const available = settings.available || models
   useEffect(() => chooseModel(''), [settings])
   const primary = available.includes(hydrogen) ? hydrogen : settings.model
-  const interviewSettings =
-    settings.provider === 'gemini'
-      ? { ...settings, model: available.includes(model) ? model : primary }
-      : settings
+  const chosen = available.includes(model) ? model : primary
+  const interviewSettings = useMemo(() =>
+    settings.provider === 'gemini' ? { ...settings, model: chosen } : settings,
+    [settings, chosen],
+  )
+  const backup = canUseGroqBackup(interviewSettings)
   const [preferred, setVoice] = useState(null)
   const voice = preferred?.settings === settings ? preferred.voice : settings.voice || 'device'
   const [auto, readAuto] = useState(true)
@@ -144,13 +146,14 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   const geminiReady = settings.provider === 'gemini' && settings.key && settings.confirmed
   const providerName = settings.provider === 'gemini' ? 'Gemini' : 'OpenRouter'
 
-  useEffect(
-    () => () => {
-      generation.current?.abort()
+  useLayoutEffect(() => {
+    setGenerating(false)
+    return () => {
+      const pending = generation.current
       generation.current = null
-    },
-    [],
-  )
+      pending?.abort()
+    }
+  }, [interviewSettings])
 
   function useQuestionBank() {
     if (generated) off()
@@ -195,7 +198,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
     setGenerationError('')
     try {
       const questionSet = await generateInterviewQuestions(interviewSettings, interview, size, controller)
-      if (generation.current === controller) setGenerated(questionSet)
+      if (generation.current === controller && !controller.signal.aborted) setGenerated(questionSet)
     } catch (error) {
       if (generation.current === controller) setGenerationError(error.message)
     } finally {
@@ -567,7 +570,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                       {generating
                         ? ui("Đang tạo câu hỏi…")
                         : geminiReady
-                          ? ui("Tạo câu hỏi với Gemini")
+                          ? ui(backup ? "Tạo câu hỏi với Gemini hoặc Groq" : "Tạo câu hỏi với Gemini")
                           : ui('Cài đặt Gemini để tạo câu hỏi')}
                     </button>
                     {generated && (
@@ -578,10 +581,14 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                   </div>
                 </fieldset>
                 <small id="interview-context-privacy">
-                  {ui('Khi bạn tạo câu hỏi, Gemini nhận bối cảnh đã điền. Khi bạn yêu cầu nhận xét, {provider} nhận bối cảnh cùng câu trả lời. Tránh nhập thông tin riêng tư.', { provider: providerName })}
+                  {backup
+                    ? ui('Gemini nhận bối cảnh khi tạo câu hỏi, kèm câu trả lời khi nhận xét. Nếu Gemini bận hoặc hết lượt, Groq có thể nhận cùng nội dung dạng văn bản. Tắt dự phòng trong Cài đặt AI. Tránh nhập thông tin riêng tư.')
+                    : ui('Khi bạn tạo câu hỏi, Gemini nhận bối cảnh đã điền. Khi bạn yêu cầu nhận xét, {provider} nhận bối cảnh cùng câu trả lời. Tránh nhập thông tin riêng tư.', { provider: providerName })}
                 </small>
                 <p className="interviewQuestionSource" aria-live="polite">
-                  {generated ? ui("Đang dùng bộ câu hỏi Gemini") : ui("Đang dùng bộ câu hỏi có sẵn")}
+                  {generated
+                    ? ui(generated.provider === 'Groq' ? "Đang dùng bộ câu hỏi Groq" : "Đang dùng bộ câu hỏi Gemini")
+                    : ui("Đang dùng bộ câu hỏi có sẵn")}
                   {generated && (
                     <><br />{generated.model === generated.requestedModel
                       ? ui('Mô hình: {model}', generated)

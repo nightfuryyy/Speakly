@@ -26,6 +26,7 @@ export function KeySettings({ settings, save, back }) {
     groqVoice: settings.groqVoice || 'hannah',
     geminiSeparate: !!settings.geminiSeparate,
     groqSeparate: !!settings.groqSeparate,
+    groqFallback: settings.groqFallback !== false,
   })
   const gemini = distinct(group.gemini),
     groq = distinct(group.groq)
@@ -196,6 +197,16 @@ export function KeySettings({ settings, save, back }) {
       <small>
         {ui("Key thay phiên theo lượt. Hạn mức dùng chung theo dự án Gemini hoặc tổ chức Groq. Khi gặp 429, cả nhóm chờ theo phản hồi của dịch vụ.")}
       </small>
+      {!!gemini.length && !!groq.length && (
+        <label className="agree">
+          <input
+            type="checkbox"
+            checked={prefs.groqFallback}
+            onChange={(e) => patch({ ...prefs, groqFallback: e.target.checked })}
+          />
+          {ui('Dùng Groq dự phòng khi Gemini bận hoặc hết lượt. Groq chỉ nhận văn bản, gồm bản chép lời và bối cảnh phỏng vấn nếu có.')}
+        </label>
+      )}
       <label>
         {ui("Giọng đọc mặc định")}
         <select value={prefs.voice} onChange={(e) => patch({ ...prefs, voice: e.target.value })}>

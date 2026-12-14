@@ -10,6 +10,20 @@ export function clearPools() {
   blocked.clear()
 }
 
+// A settings change may reorder slots. Drop obsolete auth failures, but
+// don't let moving/re-entering a key bypass a pending provider cooldown.
+// Without retaining credentials we can't identify the old slot after a
+// reorder, so temporarily hold its group instead.
+export function resetKeyOrder(provider) {
+  for (const id of cursors.keys()) if (id.startsWith(provider + '/')) cursors.delete(id)
+  for (const [id, state] of blocked) {
+    if (!id.startsWith(provider + '/') || !/\/\d+$/.test(id)) continue
+    blocked.delete(id)
+    const group = id.replace(/\/\d+$/, '')
+    if (state.status === 429 && state.until > until(group)) blocked.set(group, state)
+  }
+}
+
 function retrySeconds(response, info) {
   const raw = response.headers.get('retry-after')
   const header = raw && Number.isFinite(+raw) ? +raw : (Date.parse(raw) - Date.now()) / 1000
@@ -74,9 +88,9 @@ function pause(signal) {
 }
 
 const until = (id) => blocked.get(id)?.until || 0
-function block(id, delay, scope) {
+function block(id, delay, scope, status) {
   const deadline = Date.now() + delay * 1000
-  if (deadline > until(id)) blocked.set(id, { until: deadline, scope })
+  if (deadline > until(id)) blocked.set(id, { until: deadline, scope, status })
 }
 
 export async function pooled(settings, provider, model, send, signal, options = {}) {
@@ -91,30 +105,39 @@ export async function pooled(settings, provider, model, send, signal, options = 
     throw Error('Hãy thêm key và xác nhận gói miễn phí của ' + provider + ' trong Cài đặt AI.')
   const independent = gem ? settings.geminiSeparate : settings.groqSeparate
   const id = provider + '/' + model
-  const group = options.coaching ? 'Gemini/generation' : id
+  // All generateContent callers (including probes and YouTube) must both
+  // read and write the same group. Speech/Live use different APIs.
+  const generation = gem && (options.generation || options.coaching)
+  const group = generation ? 'Gemini/generation' : id
+  function cooldown(i) {
+    const ids = [provider, group, group + '/' + i, id, id + '/' + i]
+    if (isSlot(keys[i])) ids.push('relay')
+    return ids.map((bucket) => blocked.get(bucket)).filter(Boolean)
+      .sort((a, b) => b.until - a.until)[0]
+  }
   const tried = new Set()
   let lastError
   for (let attempt = 0; attempt < Math.min(2, keys.length, options.limit ?? 2); attempt++) {
     if (options.coaching && (attempt || options.keyIndex != null)) await pause(signal)
     signal?.throwIfAborted()
     const start = (cursors.get(id) || 0) % keys.length
-    const readyAt = (i) => Math.max(until(group), until(group + '/' + i), until(id), until(id + '/' + i))
+    const readyAt = (i) => cooldown(i)?.until || 0
     const order =
       options.keyIndex == null ? keys.map((_, i) => (i + start) % keys.length) : [options.keyIndex]
     const i = order.find((i) => !tried.has(i) && readyAt(i) <= Date.now())
     if (i == null) {
-      const seconds = Math.ceil((Math.min(...order.map(readyAt)) - Date.now()) / 1000)
-      const scope = until(id) > Date.now() ? blocked.get(id).scope : undefined
       if (lastError) throw lastError
+      const next = order.map(cooldown).sort((a, b) => a.until - b.until)[0]
+      const seconds = Math.max(1, Math.ceil((next.until - Date.now()) / 1000))
       throw Error('Hãy chờ thêm ' + seconds + ' giây theo yêu cầu của ' + provider + '.', {
-        cause: { scope },
+        cause: { scope: next.scope, status: next.status },
       })
     }
     tried.add(i)
     cursors.set(id, (i + 1) % keys.length)
     usage.set(model, calls(model) + 1)
     const res = await send(keys[i], i)
-    if (options.coaching) signal?.throwIfAborted()
+    signal?.throwIfAborted()
     if (res.ok) return res
     const outage = options.coaching && res.status === 503
     if (!outage && ![400, 401, 403, 429].includes(res.status)) return res
@@ -122,19 +145,20 @@ export async function pooled(settings, provider, model, send, signal, options = 
       .clone()
       .json()
       .catch(() => null)
+    signal?.throwIfAborted()
     if (res.status === 429 || outage) {
       const delay = retrySeconds(res, data)
-      const scope = outage
-        ? 'model'
-        : options.coaching
-          ? generationScope(data, model, keys[i])
-          : undefined
-      const rotate = !outage && independent === true && scope !== 'global' && keys.length > 1
-      const bucket = scope === 'model' ? id : group
-      block(rotate ? bucket + '/' + i : bucket, delay, scope)
+      // A throttle at our shared relay applies to *both* providers. It
+      // must not trigger retries through another slot or a Groq request.
+      const relay = isSlot(keys[i]) && data?.error?.message === 'Rate limit'
+      const scope = relay ? 'relay' : outage ? 'model'
+        : generation ? generationScope(data, model, keys[i]) : undefined
+      const rotate = !outage && independent === true && !['global', 'relay'].includes(scope) && keys.length > 1
+      const bucket = relay ? 'relay' : scope === 'global' ? provider : scope === 'model' ? id : group
+      block(rotate ? bucket + '/' + i : bucket, delay, scope, res.status)
       lastError = Error(
         outage
-          ? 'Gemini đang bận (503). Thử lại sau ' + delay + ' giây.'
+          ? provider + ' đang bận (503). Thử lại sau ' + delay + ' giây.'
           : 'Đã chạm giới hạn ' +
               provider +
               '. Thử lại sau ' +

@@ -1,3 +1,4 @@
+import { saveProgressGroup } from './progress.js'
 import { UiLanguagePicker, UiLanguageProvider, useUiText } from './UiLanguage.jsx'
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
@@ -11,11 +12,12 @@ import { Guide } from './Guide.jsx'
 import { Flashcards, useCardCounts } from './Flashcards'
 import { CardButton } from './CardButton'
 import { Roleplay } from './Roleplay'
+import { ProgressSync, useProgressSync } from './ProgressSync.jsx'
 import { DataBackup } from './DataBackup'
 import { BookOpen, CopyPlus } from 'lucide-react'
 import { KeySettings } from './KeySettings'
 import { defaults, isSlot } from './provider'
-import { clearPools } from './quota'
+import { resetKeyOrder } from './quota'
 import { speech, clearVoice } from './voice'
 import { transcribe, transcribeWhisper, liveSession } from './transcription'
 import { Recognition } from './Recognition'
@@ -62,10 +64,11 @@ import {
   MessageCircle,
 } from 'lucide-react'
 import { Curriculum, SourcePicker, useContent, useCurriculum } from './Curriculum'
+import { useLessonPosition } from './lessonPosition'
 import { sentenceKey } from './content'
 import { Art, HeroArt, backgrounds } from './Art'
 import { analyze } from './coach'
-import { models, calls, compatibleModels, probeModel } from './gemini'
+import { models, calls, compatibleModels, probeModel, canUseGroqBackup } from './gemini'
 import { Review, useReviewSchedule, reviewDueCount } from './Review'
 import { Interview } from './Interview'
 import { Library, BatchImport } from './Library'
@@ -123,6 +126,8 @@ const levels = { A1: 'Cơ bản', A2: 'Sơ cấp', B1: 'Trung cấp', B2: 'Trung
 const wave = [4, 9, 16, 25, 12, 31, 46, 23, 15, 30, 51, 37, 17, 26, 40, 19, 10, 5]
 const initial = { provider: 'gemini', model: models[0], key: '', confirmed: false }
 const settingsStorageKey = 'speakly-settings'
+const groqOptOut = 'speakly-groq-fallback-off'
+const sameKeys = (a = [], b = []) => a.length === b.length && a.every((key, i) => key === b[i])
 function preferences(value) {
   return {
     remember: true,
@@ -145,7 +150,7 @@ function useLocal(name, fallback) {
     if (previous.current === value) return
     previous.current = value
     try {
-      localStorage.setItem(name, JSON.stringify(value))
+      saveProgressGroup(name, value)
     } catch {}
   }, [name, value])
   return [value, set]
@@ -208,7 +213,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
   const [checking, check] = useState(false)
   const [notice, notify] = useState('')
   const probe = useRef()
-  useEffect(() => () => probe.current?.abort(), [])
+  useLayoutEffect(() => () => probe.current?.abort(), [])
   async function inspect(test = false) {
     check(true)
     notify('')
@@ -218,6 +223,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
     try {
       if (test) {
         await probeModel(value, controller.signal)
+        if (controller.signal.aborted) return
         notify(ui('{model} đã phản hồi yêu cầu văn bản. Hạn mức có thể thay đổi.', { model: value.model }))
         return
       }
@@ -296,6 +302,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
                   automatic: value.automatic,
                   groq: value.groq,
                   groqConfirmed: value.groqConfirmed,
+                  groqFallback: value.groqFallback,
                   groqVoice: value.groqVoice,
                   groqSeparate: value.groqSeparate,
                   orpheus: value.orpheus,
@@ -423,6 +430,16 @@ function AISettings({ settings, save, voiceOnly = false }) {
         />
         {ui("Nhớ model và người đọc trên thiết bị này (không lưu key)")}
       </label>
+      {gem && value.groqConfirmed && (
+        <label className="agree">
+          <input
+            type="checkbox"
+            checked={value.groqFallback !== false}
+            onChange={(e) => patch({ groqFallback: e.target.checked })}
+          />
+          {ui('Dùng Groq dự phòng khi Gemini bận hoặc hết lượt. Groq chỉ nhận văn bản, gồm bản chép lời và bối cảnh phỏng vấn nếu có.')}
+        </label>
+      )}
       {gem && (
         <div className="modelCheck">
           <div className="row">
@@ -504,7 +521,7 @@ function TopicList({ active, onSelect, all = false }) {
     </div>
   )
 }
-function Progress({ stats, onSelect }) {
+function Progress({ stats, onSelect, sync }) {
   const ui = useUiText()
   const { topic: topics } = useContent()
   const total = Object.values(stats.days).reduce((sum, n) => sum + n, 0)
@@ -551,6 +568,7 @@ function Progress({ stats, onSelect }) {
           )
         })}
       </section>
+      <ProgressSync sync={sync} />
       <DataBackup />
     </>
   )
@@ -871,10 +889,24 @@ function Practice({
   const gem = settings.provider === 'gemini'
   const typed = writing || (!gem && !!clip)
   const hasInput = clip || typed
-  useEffect(
+  const backup = canUseGroqBackup(settings)
+  // Invalidate synchronously when committing settings, not on the next
+  // animation frame. A transport may ignore abort or finish parsing late.
+  useLayoutEffect(() => {
+    wait(false)
+    recognize(false)
+    preview('')
+    stream(false)
+    return () => {
+      const pending = request.current
+      request.current = null
+      pending?.abort()
+      recorder.current?.live?.abort()
+    }
+  }, [settings])
+  useLayoutEffect(
     () => () => {
       recorder.current?.control.abort()
-      request.current?.abort()
       off()
     },
     [],
@@ -916,7 +948,10 @@ function Practice({
     preview('')
     let session
     const control = new AbortController()
-    recorder.current = { control }
+    // Revoking AI stops streaming without discarding an ongoing local take.
+    const liveControl = live && ready ? new AbortController() : null
+    control.signal.addEventListener('abort', () => liveControl?.abort(), { once: true })
+    recorder.current = { control, live: liveControl }
     try {
       const stop = await record(
         control.signal,
@@ -931,11 +966,11 @@ function Practice({
             return
           }
           acceptRecording(blob)
-          if (session) {
+          if (session && !liveControl.signal.aborted) {
             wait(true)
             recognize(true)
             session.end().then((res) => {
-              if (control.signal.aborted) return
+              if (liveControl.signal.aborted) return
               if (res.error || !res.text)
                 setError(res.error || 'Live chưa nhận được lời. Hãy chép lại bằng Transcribe 1.')
               else heard(res)
@@ -946,12 +981,13 @@ function Practice({
           }
         },
         interview || reading ? 90 : 45,
-        live && ready
+        liveControl
           ? (samples, sampleRate) => {
+              if (liveControl.signal.aborted) return
               if (!session) {
-                session = liveSession(settings, control.signal, preview)
+                session = liveSession(settings, liveControl.signal, preview)
                 session.result.then((res) => {
-                  if (res.error && !control.signal.aborted) setError(res.error)
+                  if (res.error && !liveControl.signal.aborted) setError(res.error)
                 })
               }
               session.push(samples, sampleRate)
@@ -993,27 +1029,33 @@ function Practice({
     off()
     setError('')
     wait(true)
-    request.current = new AbortController()
+    const ctrl = new AbortController()
+    request.current = ctrl
     try {
-      const transcript = gem && clip ? spoken || (await recognizeClip(request.current)) : ''
+      const transcript = gem && clip ? spoken || (await recognizeClip(ctrl)) : ''
+      const blob = clip && gem ? await speechUpload(clip.blob) : clip?.blob
+      ctrl.signal.throwIfAborted()
       const response = await analyze({
         transcript,
         settings,
         interview,
-        blob: clip && gem ? await speechUpload(clip.blob) : clip?.blob,
+        blob,
         reference: compare ? reference : null,
         text: text.trim(),
         topic,
         target: sample,
         question: chat ? en : null,
         history,
-        signal: request.current,
+        signal: ctrl,
       })
-      feedback(response)
+      if (request.current === ctrl && !ctrl.signal.aborted) feedback(response)
     } catch (err) {
-      setError(err.message)
+      if (request.current === ctrl) setError(err.message)
     } finally {
-      wait(false)
+      if (request.current === ctrl) {
+        request.current = null
+        wait(false)
+      }
     }
   }
   async function recognizeClip(ctrl, whisper = false) {
@@ -1035,7 +1077,7 @@ function Practice({
       )
     } finally {
       clearTimeout(timer)
-      recognize(false)
+      if (request.current === ctrl) recognize(false)
     }
   }
   async function checkWords(whisper = false) {
@@ -1047,9 +1089,12 @@ function Practice({
     try {
       await recognizeClip(ctrl, whisper)
     } catch (e) {
-      setError(e.message)
+      if (request.current === ctrl) setError(e.message)
     } finally {
-      wait(false)
+      if (request.current === ctrl) {
+        request.current = null
+        wait(false)
+      }
     }
   }
   function readWord(word) {
@@ -1228,9 +1273,16 @@ function Practice({
                 {busy && !listening
                   ? ui("Đang phân tích…")
                   : settings.key
-                    ? ui('Nhận xét với {provider}', { provider: gem ? 'Gemini' : 'OpenRouter' })
+                    ? backup
+                      ? ui('Nhận xét với Gemini hoặc Groq')
+                      : ui('Nhận xét với {provider}', { provider: gem ? 'Gemini' : 'OpenRouter' })
                     : ui("Cài đặt AI để nhận xét")}
               </button>
+              {backup && (
+                <small>
+                  {ui('Nếu Gemini bận hoặc hết lượt, Groq chỉ nhận văn bản của lượt này, gồm ngữ cảnh và câu trả lời hoặc bản chép lời. Không gửi âm thanh dự phòng. Có thể tắt trong Cài đặt AI.')}
+                </small>
+              )}
               <small>
                 {gem && clip && settings.key && !spoken
                   ? ui('Gemini chép lời rồi nghe bản ghi để nhận xét (2 yêu cầu, chưa tính lần thử lại).') +
@@ -1302,9 +1354,11 @@ function Practice({
               {chat && last && result.reply && <p>{result.reply}</p>}
               {result.model && (
                 <small>
-                  {result.model === result.requestedModel
-                    ? ui('Mô hình: {model}', result)
-                    : ui('Đã dùng {model} thay cho {requestedModel}.', result)}
+                  {result.provider === 'Groq'
+                    ? ui('Groq · {model} · Chỉ nhận xét văn bản, không chấm phát âm.', result)
+                    : result.model === result.requestedModel
+                      ? ui('Mô hình: {model}', result)
+                      : ui('Đã dùng {model} thay cho {requestedModel}.', result)}
                 </small>
               )}
             </div>
@@ -1335,6 +1389,7 @@ function Practice({
 }
 function App() {
   const ui = useUiText()
+  const sync = useProgressSync()
   const [roleplay, role] = useState(false)
   const [screen, navigate] = useState(screenFromHash)
   const catalog = useCurriculum(screen)
@@ -1358,16 +1413,18 @@ function App() {
   const [index, move] = useState(0)
   const [dialog, modal] = useState('')
   const [settings, setSettings] = useState(() => {
+    const defaults = { ...initial }
     try {
+      defaults.groqFallback = localStorage.getItem(groqOptOut) !== '1'
       const saved = JSON.parse(localStorage.getItem(settingsStorageKey))
       if (saved?.remember === true) {
         const prefs = preferences(saved)
         // Migrate earlier versions that persisted credentials in plain text.
         localStorage.setItem(settingsStorageKey, JSON.stringify(prefs))
-        return { ...initial, ...prefs }
+        return { ...defaults, ...prefs }
       }
     } catch {}
-    return initial
+    return defaults
   })
   const [disabledAI, setDisabledAI] = useState(() => {
     try { return sessionStorage.getItem('speakly-ai-off') === '1' } catch { return false }
@@ -1380,12 +1437,14 @@ function App() {
     } catch {}
   }
   function config(value) {
-    if (settings.key !== value.key || settings.groq !== value.groq || settings.spares !== value.spares)
-      clearPools()
+    if (settings.key !== value.key || !sameKeys(settings.spares, value.spares)) resetKeyOrder('Gemini')
+    if (!sameKeys(settings.groq, value.groq)) resetKeyOrder('Groq')
     clearVoice()
     toggleAI(value === initial)
-    setSettings(value)
+    setSettings(value === initial ? { ...initial, groqFallback: settings.groqFallback } : value)
     try {
+      if (value.groqFallback === false) localStorage.setItem(groqOptOut, '1')
+      if (value.groqFallback === true) localStorage.removeItem(groqOptOut)
       if (value.remember && !value.automatic && !value.pending) {
         localStorage.setItem(settingsStorageKey, JSON.stringify(preferences(value)))
       } else {
@@ -1421,6 +1480,12 @@ function App() {
   const [localMovie, setMovie] = useState(null)
   const [position, setPosition] = useState({ movie: 0, index: 0, offset: 0 })
   useEffect(() => () => localMovie?.media?.close?.(), [localMovie])
+  useLessonPosition(screen === 0 ? 'topic' : screen === 3 ? 'film' : null,
+    screen === 0 ? topics : film, screen === 0 ? id : position.movie,
+    screen === 0 ? index : position.index, catalog.pending, (slot, line) => {
+      if (screen === 0) { setId(slot); move(line) }
+      else setPosition({ movie: slot, index: line, offset: 0 })
+    })
   const [results, saveResults] = useLocal('speakly-dictation', [])
   const [bookmarks, store] = useLocal('speakly-stars', [])
   const saved = bookmarks.filter(key => Object.hasOwn(sentences, key))
@@ -1617,7 +1682,7 @@ function App() {
     const url = location.pathname + location.search + hash
     try {
       if (page !== screen) {
-        window.history.replaceState({ topicId: id, remoteId: topic.progressId, sentence: index }, '', location.href)
+        window.history.replaceState({ ...window.history.state, topicId: id, remoteId: topic.progressId, sentence: index }, '', location.href)
         window.history.pushState({ topicId, remoteId: topics[topicId].progressId, sentence }, '', url)
       }
       else if (hash !== location.hash) window.history.replaceState(null, '', url)
@@ -1923,7 +1988,7 @@ function App() {
             onExit={() => role(false)}
           />
         ) : screen === 8 ? (
-          <Study key={session}
+          <Study key={session} catalogPending={catalog.pending}
             {...{ Practice, settings, open, listen, off, playing, rate, setRate }}
             onRecord={recorded}
           />
@@ -1987,7 +2052,7 @@ function App() {
             onRecord={recorded}
           />
         ) : screen === 2 ? (
-          <Progress stats={{ ...stats, done: stats.done.filter(k => Object.hasOwn(sentences, k)) }} onSelect={select} />
+          <Progress sync={sync} stats={{ ...stats, done: stats.done.filter(k => Object.hasOwn(sentences, k)) }} onSelect={select} />
         ) : (
           <>
             <button className="mobileTopics bordered" aria-haspopup="dialog" onClick={() => open('topics')}>

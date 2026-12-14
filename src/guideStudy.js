@@ -11,11 +11,33 @@ const skills = [
   ['beginner', /\b(mat goc|moi bat dau|tu dau|tu con so 0|beginners?|from scratch)\b/],
 ]
 
+const normalize = (question) => question.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
+  .replace(/[^a-z0-9]+/g, ' ').replace(/\b(?:nguoi|tieng) viet\b/g, '').trim()
+
+// Known controls have fixed, verifiable instructions. Save a provider call
+// and don't let an unrelated current screen or a learning tip override them.
+export function speakingHelp(question, language) {
+  const q = normalize(question)
+  if (/\b(luu (?:lai )?cau|(?:save|bookmark) (?:(?:a|the|this|my) )?sentence)\b/.test(q)
+    && !/\b(cau tra loi|phong van|interview|conversation|hoi thoai|bai hat|songs?|flashcards?|phim|films?)\b/.test(q)) {
+    return language === 'en'
+      ? 'Open Today → Speaking. Choose your sentence and select Save sentence below it. When it says Saved, open Review → Review saved sentences to find it. Select Saved again to remove it.'
+      : 'Vào Hôm nay → Luyện nói. Chọn câu rồi bấm “Lưu câu” bên dưới. Khi nút đổi thành “Đã lưu”, mở Ôn tập → Ôn câu đã lưu để xem lại. Bấm “Đã lưu” lần nữa để bỏ lưu.'
+  }
+  if (/\b(luyen noi|in speaking|on speaking|speaking (?:page|tab|practice))\b/.test(q)
+    && /\b(ghi am|thu am|micro|record|microphone)\b/.test(q)) {
+    return language === 'en'
+      ? 'In Today → Speaking, choose a sentence and press Record. Allow microphone access, speak, then press Stop recording and Listen back.'
+      : 'Vào Hôm nay → Luyện nói, chọn một câu rồi bấm Ghi âm. Cho phép dùng micrô, nói xong bấm Dừng ghi âm rồi chọn Nghe lại.'
+  }
+}
+
 export function studyIntent(question) {
-  const q = question.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
-    .replace(/[^a-z0-9]+/g, ' ').replace(/\b(?:nguoi|tieng) viet\b/g, '').trim()
+  const q = normalize(question)
   // Keep control help, next steps and named exercise shortcuts on the handbook path.
-  if (/\b(bam|nhan nut|nut nao|thao tac|cai dat|mo muc|o dau|tiep theo|doi ngon ngu|dien tu|chep loi|nghe mau|giong doc|luyen tung tu)\b/.test(q)) return
+  if (/\b(bam|nhan nut|nut nao|thao tac|cai dat|mo muc|tiep theo|doi ngon ngu|dien tu|chep loi|nghe mau|giong doc|luyen tung tu)\b/.test(q)) return
+  if (/\bo dau\b/.test(q) && !/\bbat dau (?:tu |hoc )?o dau\b/.test(q)) return
+  if (/\b(luu|ghi am|thu am|tai ve|xoa|tao the|tao flashcard|record|save|bookmark|download|delete)\b/.test(q)) return
   if (/\b(click|tap the|button|settings|switch to|next step|import|subtitles?|individual words)\b/.test(q)) return
   if (/^(luyen noi|luyen doc|speaking practice|reading practice)$/.test(q)) return
   const method = /\b(phuong phap|cach hoc|tu hoc|meo hoc|bi quyet|hieu qua|methods?|strateg(?:y|ies)|techniques?|tips|effective(?:ly)?)\b/.test(q)
