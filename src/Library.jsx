@@ -9,9 +9,11 @@ import {
   LoaderCircle,
   Files,
   LibraryBig,
+  Music2,
   Check,
 } from 'lucide-react'
 import films from './filmCatalog'
+import songs from './songs.json'
 import { topics } from './lessons'
 import { clock } from './subtitles'
 import { matchFiles, readPair } from './batch'
@@ -136,7 +138,7 @@ export function BatchImport({ onAdded, close }) {
     </div>
   )
 }
-export function Library({ revision, onLaunch, onDelete, onSentence, open }) {
+export function Library({ revision, onLaunch, onDelete, onSentence, openSong, open }) {
   const [list, setList] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, fail] = useState('')
@@ -202,6 +204,14 @@ export function Library({ revision, onLaunch, onDelete, onSentence, open }) {
             matches.push({ lesson: i, index, text, vi })
         })
       })
+    if (source === 'all' || source === 'songs')
+      songs.forEach((song) => {
+        const wholeSong = folded(song.title).includes(q) || folded(song.topic).includes(q)
+        song.lines.forEach(({ en, vi }, index) => {
+          if (wholeSong || folded(en).includes(q) || folded(vi).includes(q))
+            matches.push({ song, index, text: en, vi })
+        })
+      })
     return matches
   }, [lookup, q, source])
   async function launch(item, index = 0) {
@@ -244,7 +254,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, open }) {
           <input
             type="search"
             aria-label="Tìm trong thư viện"
-            placeholder="Tìm lời thoại Anh, Việt, chủ đề hoặc tên phim…"
+            placeholder="Tìm lời Anh, Việt, chủ đề, tên phim hoặc bài hát…"
             value={query}
             onChange={(e) => updateFilters({ query: e.target.value, limit: 30 })}
           />
@@ -256,6 +266,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, open }) {
         >
           <option value="all">Tất cả nguồn</option>
           <option value="lessons">Bài luyện nói</option>
+          <option value="songs">Bài hát</option>
           {movies.map((m) => (
             <option key={m.id} value={m.id}>
               {m.title}
@@ -278,16 +289,24 @@ export function Library({ revision, onLaunch, onDelete, onSentence, open }) {
         <section className="card libraryResults">
           <h2>{found.length} kết quả</h2>
           {!found.length && <p>Thử từ ngắn hơn hoặc chọn tất cả nguồn.</p>}
-          {found.slice(0, limit).map(({ item, index, text, vi, start, lesson }, i) => (
+          {found.slice(0, limit).map(({ item, index, text, vi, start, lesson, song }, i) => (
             <button
               className="searchMatch"
               key={i}
               disabled={busy}
-              onClick={() => (item ? launch(item, index) : onSentence(lesson, index))}
+              onClick={() => {
+                if (song) openSong(song.id, index)
+                else if (item) launch(item, index)
+                else onSentence(lesson, index)
+              }}
             >
-              <Play />
+              {song ? <Music2 /> : <Play />}
               <span>
-                <small>{item ? item.title + ' · ' + clock(start) : topics[lesson].name}</small>
+                <small>
+                  {song
+                    ? song.title + ' · Dòng ' + (index + 1)
+                    : item ? item.title + ' · ' + clock(start) : topics[lesson].name}
+                </small>
                 <span lang="en">{text}</span>
                 {vi && <small lang="vi">{vi}</small>}
               </span>
@@ -300,8 +319,29 @@ export function Library({ revision, onLaunch, onDelete, onSentence, open }) {
             </button>
           )}
         </section>
+      ) : source === 'songs' ? (
+        <div className="sources">
+          {songs.map((song) => (
+            <button key={song.id} className="card libraryItem librarySong" onClick={() => openSong(song.id)}>
+              <span className="libIcon"><Music2 /></span>
+              <span>
+                <strong lang="en">{song.title}</strong>
+                <small>{song.level} · {song.audio ? 'Trích đoạn có giọng hát' : 'Giai điệu không lời'}</small>
+              </span>
+            </button>
+          ))}
+        </div>
       ) : (
         <>
+          {source === 'all' && (
+            <button className="card libraryItem librarySong" onClick={() => openSong(songs[0].id)}>
+              <span className="libIcon"><Music2 /></span>
+              <span>
+                <strong>Học tiếng Anh qua bài hát</strong>
+                <small>{songs.length} bài · Nghe từng dòng, tự nhớ và điền từ</small>
+              </span>
+            </button>
+          )}
           <div className="row libraryHeading">
             <h2>Nguồn học của bạn</h2>
             <button className="bordered" onClick={() => open('batch')}>
@@ -383,7 +423,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, open }) {
           })}
         </>
       )}
-      <details className="filmCredits">
+      <details className="filmCredits" hidden={source === 'songs'}>
         <summary>Nguồn và giấy phép phim</summary>
         <p>
           Speakly trích lời thoại gốc, chuyển sang MP3 đơn kênh, cân âm lượng và bổ sung bản dịch cùng

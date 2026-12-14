@@ -373,6 +373,14 @@
   }
 }
 
+@media (max-width: 420px) {
+  .activeGroup .navSubset:has(.navPage:nth-child(5)) {
+    justify-content: space-between;
+    gap: 2px;
+    padding-inline: 0;
+  }
+}
+
 /* Progress · data backup card */
 .dataBackup {
   margin-top: 20px;

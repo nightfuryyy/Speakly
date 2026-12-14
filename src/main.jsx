@@ -26,6 +26,7 @@ import {
   Clapperboard,
   BriefcaseBusiness,
   LibraryBig,
+  Music2,
   Layers,
   Headphones,
   Volume2,
@@ -66,6 +67,7 @@ import { models, calls, compatibleModels, probeModel } from './gemini'
 import { Review, useReviewSchedule, reviewDueCount } from './Review'
 import { Interview } from './Interview'
 import { Library, BatchImport } from './Library'
+import { Songs } from './Songs'
 import { addTitle, newTitleId } from './libraryStore'
 import { Cinema, FilmImport } from './Cinema'
 import { YouTubeImport } from './YouTube.jsx'
@@ -87,10 +89,11 @@ const nav = [
   ['Ôn tập', Layers],
   ['Luyện đọc', BookOpen],
   ['Flashcard', CopyPlus],
+  ['Bài hát', Music2],
 ]
 const groups = [
   ['Hôm nay', [0,1,5]],
-  ['Kho bài', [6,8,3,4]],
+  ['Kho bài', [6,8,3,10,4]],
   ['Ôn tập', [7,9]],
   ['Tiến độ', [2]],
 ]
@@ -105,9 +108,11 @@ const routes = [
   '#on-tap',
   '#luyen-doc',
   '#flashcard',
+  '#bai-hat',
 ]
 function screenFromHash() {
   const { hash } = location
+  if (hash.startsWith('#bai-hat/')) return 10
   return ['#tai-lieu', '#kho-bai-noi', '#nam-phut'].includes(hash)
     ? 8
     : Math.max(0, routes.indexOf(hash))
@@ -1443,8 +1448,12 @@ function App() {
       current.current = audio
       audio.loop = loop
       audio.playbackRate = src === options.after ? 1 : speed
+      if (options.onTime)
+        audio.ontimeupdate = () => {
+          if (active()) options.onTime(audio.currentTime)
+        }
+      if (options.from) audio.currentTime = options.from
       if (options.to) {
-        audio.currentTime = options.from
         let cutoff
         audio.onplaying = () => {
           clearTimeout(cutoff)
@@ -1567,11 +1576,14 @@ function App() {
     showScreen(page, topicId, sentence)
     window.scrollTo(0, 0)
   }
+  function openSong(songId, line = 0) {
+    go(10, id, 0, '#bai-hat/' + songId + (line ? '/' + (line + 1) : ''))
+  }
   const restoreScreen = useEffectEvent(() => {
     if (location.hash === '#main-content') return
     const page = screenFromHash()
-    // Study chooses its initial view from the hash when it mounts.
-    if (page !== screen || page === 8) {
+    // Study and Songs choose their initial view from the hash when they mount.
+    if (page !== screen || page === 8 || page === 10) {
       const state = window.history.state
       const topicId = Number.isInteger(state?.topicId) && topics[state.topicId] ? state.topicId : id
       const sentence = page === 0 && Number.isInteger(state?.sentence) &&
@@ -1631,8 +1643,9 @@ function App() {
     'Ôn tập',
     'Luyện đọc tiếng Anh',
     'Flashcard',
+    'Học tiếng Anh qua bài hát',
   ][screen]
-  const eyebrowNum = ['01', '02', '10', '06', '07', '03', '04', '08', '05', '09'][screen]
+  const eyebrowNum = String(groups.flatMap(([, pages]) => pages).indexOf(screen) + 1).padStart(2, '0')
   // Show where the page sits in the menu instead of repeating the heading.
   const eyebrowLabel = groups.find(([, pages]) => pages.includes(screen))?.[0]
   const tip = topic.lines[index][3]
@@ -1808,7 +1821,9 @@ function App() {
             ) : 'Không có bài đến hạn. Học bài mới nhé.'}
           </p>
         </div>}
-        {screen === 9 ? (
+        {screen === 10 ? (
+          <Songs key={session} {...{ listen, playing, off, openSong }} />
+        ) : screen === 9 ? (
           <Flashcards {...{ listen, off, playing, rate }} />
         ) : chat && roleplay ? (
           <Roleplay
@@ -1833,7 +1848,7 @@ function App() {
           />
         ) : screen === 6 ? (
           <Library
-            {...{ revision, open }}
+            {...{ revision, open, openSong }}
             onDelete={(id) => {
               if (localMovie?.id === id) {
                 setMovie(null)

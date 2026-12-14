@@ -43,6 +43,7 @@ const base = [
   ['.sp-review-panel', 'Ôn câu đã lưu'],
   ['.readingSetup', 'Chọn bài đọc'],
   ['.fc-add', 'Thêm thẻ'],
+  ['.songBanner .primary', 'Nghe bài hát'],
 ]
 const tips = [
   'Luyện từng từ thế nào?',
@@ -55,6 +56,7 @@ const tips = [
   'Khi nào cần ôn lại?',
   'Làm sao so giọng mình với mẫu?',
   'Cách học thẻ theo hai chiều?',
+  'Luyện nghe qua bài hát thế nào?',
 ]
 function snapshot(screen) {
   const known = scenes.find(([selector]) => document.querySelector(selector))
@@ -102,7 +104,7 @@ export function Guide({ screen, settings, dialog, open }) {
   }, [active])
   useEffect(() => () => request.current?.abort(), [settings])
   const [step, selector, label] = context
-  const helpTopic = { ai: 10, voice: 10, import: 14, youtube: 14, batch: 6 }[dialog] ?? screen
+  const helpTopic = { ai: 11, voice: 11, import: 15, youtube: 15, batch: 6 }[dialog] ?? screen
   const question =
     {
       ai: 'Nạp tệp .env thế nào?',
