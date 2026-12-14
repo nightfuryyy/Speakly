@@ -124,7 +124,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   const track = sessionTrack ?? interviewTracks.find((t) => t.id === trackId)
     ?? interviewTracks.find((t) => t.id === 'general') ?? bundledTracks[0]
   const role = title.trim() || track.title
-  const question = step < size ? extra || (generated || track.questions)[step] : null
+  const question = step < size ? extra || (generated?.questions || track.questions)[step] : null
   const previous = extra ? entries.at(-1) : null
   const interview = {
     role,
@@ -194,8 +194,8 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
     setGenerating(true)
     setGenerationError('')
     try {
-      const questions = await generateInterviewQuestions(interviewSettings, interview, size, controller)
-      if (generation.current === controller) setGenerated(questions)
+      const questionSet = await generateInterviewQuestions(interviewSettings, interview, size, controller)
+      if (generation.current === controller) setGenerated(questionSet)
     } catch (error) {
       if (generation.current === controller) setGenerationError(error.message)
     } finally {
@@ -248,7 +248,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
         <div className="sessionStats">
           {[
             [answered.length + '/' + entries.length, 'Đã trả lời'],
-            [entries.filter((e) => e.usage).length, 'Lượt AI góp ý'],
+            [entries.filter((e) => e.reviewed).length, 'Lượt AI góp ý'],
             [entries.length - size, 'Câu hỏi thêm'],
           ].map(([v, label]) => (
             <div key={label}>
@@ -324,6 +324,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
             answered,
             status: answered ? ui('Đã ghi âm, không có bản chép lời.') : ui('Đã bỏ qua'),
             transcript: result?.transcript || text.trim() || spoken,
+            reviewed: Boolean(result),
             usage: result?.usage,
             content: result?.content,
             pronunciation: result?.pronunciation,
@@ -402,9 +403,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                     <Languages />
                     {ui("Dịch & gợi ý")}<ChevronDown />
                   </summary>
-                  <p>
-                    <strong>{question.vi}</strong>
-                  </p>
+                  {question.vi && <p><strong>{question.vi}</strong></p>}
                   <p>{question.tip}</p>
                   {question.example && (
                     <p lang="en">
@@ -583,10 +582,15 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                 </small>
                 <p className="interviewQuestionSource" aria-live="polite">
                   {generated ? ui("Đang dùng bộ câu hỏi Gemini") : ui("Đang dùng bộ câu hỏi có sẵn")}
+                  {generated && (
+                    <><br />{generated.model === generated.requestedModel
+                      ? ui('Mô hình: {model}', generated)
+                      : ui('Đã dùng {model} thay cho {requestedModel}.', generated)}</>
+                  )}
                 </p>
                 {generationError && (
                   <p className="interviewGenerationError" role="alert">
-                    {generationError}
+                    {ui(generationError)}
                   </p>
                 )}
                 {locked && !generating && <small>{ui("Chọn “Làm lại” để đổi thiết lập.")}</small>}

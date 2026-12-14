@@ -49,24 +49,62 @@ export async function compatibleModels(settings, signal) {
   } while (token)
   return models.filter((m) => available.has('models/' + m))
 }
+function generate(model, key, body, signal) {
+  return providerFetch(base + '/' + model + ':generateContent', {
+    method: 'POST',
+    credentials: 'omit',
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify(body),
+    signal,
+  })
+}
+
 export async function geminiRequest(settings, body, signal) {
   check(settings)
-  const m = settings.model
-  return pooled(
-    settings,
-    'Gemini',
-    m,
-    (key) =>
-      providerFetch(base + '/' + m + ':generateContent', {
-        method: 'POST',
-        credentials: 'omit',
-        redirect: 'error',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify(body),
+  const model = settings.model
+  return pooled(settings, 'Gemini', model, (key) => generate(model, key, body, signal), signal)
+}
+
+// Only feedback and interview generation allow model failover. Keep probes,
+// captioning, speech and live/transcription bound to their original models.
+export async function coachRequest(settings, parts, signal) {
+  check(settings)
+  const eligible = models.filter((m) => !settings.available || settings.available.includes(m))
+  if (!eligible.includes(settings.model))
+    throw Error('Không tìm thấy mô hình khả dụng. Hãy kiểm tra cài đặt nhà cung cấp.')
+  const fallback = eligible.find((m) => m !== settings.model)
+  let sends = 0,
+    keyIndex
+  for (const model of [settings.model, fallback]) {
+    // Build the config for the actual model, not the original preference.
+    const body = {
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        ...(model === hydrogen ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}),
+      },
+    }
+    try {
+      const response = await pooled(
+        settings,
+        'Gemini',
+        model,
+        (key, index) => {
+          keyIndex = index
+          sends++
+          return generate(model, key, body, signal)
+        },
         signal,
-      }),
-    signal,
-  )
+        { coaching: true, limit: 2 - sends, keyIndex },
+      )
+      return { response, model }
+    } catch (error) {
+      signal?.throwIfAborted()
+      // Across all projects and models: at most two sends for one action.
+      if (error.cause?.scope !== 'model' || !fallback || model === fallback || sends >= 2) throw error
+    }
+  }
 }
 
 export async function probeModel(settings, signal) {

@@ -186,7 +186,7 @@ export function Roleplay({
   const step = entries.length
   if (step === session.size) {
     const answered = entries.filter((entry) => entry.answered).length
-    const reviewed = entries.filter((entry) => entry.usage).length
+    const reviewed = entries.filter((entry) => entry.reviewed).length
     return (
       <section className="card roleplay roleplayRecap" aria-label={ui("Tổng kết hội thoại")}>
         <div className="roleplayHeading">
@@ -212,6 +212,11 @@ export function Roleplay({
                 <p lang="en">{entry.answer}</p>
               ) : (
                 <p>{entry.answered ? ui('Đã ghi âm. Chưa có bản chép lời.') : ui('Đã bỏ qua lượt này.')}</p>
+              )}
+              {entry.meaning && (
+                <p>
+                  <strong>{ui("Mục tiêu giao tiếp")}</strong> {entry.meaning}
+                </p>
               )}
               {entry.usage && (
                 <p>
@@ -283,6 +288,8 @@ export function Roleplay({
               question: en,
               answer,
               answered,
+              reviewed: Boolean(result),
+              meaning: result?.meaning,
               usage: result?.usage,
               pronunciation: result?.pronunciation,
               suggestion: result?.suggestion,

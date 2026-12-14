@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { sendStudyCapability, studyPackPath } from './scripts/study-capabilities.mjs'
 import { readKeys } from './src/env.js'
 import { models } from './src/gemini.js'
+import { geminiQuotaScope } from './src/quota.js'
 import { transcriptionReason } from './src/transcription.js'
 const origin = process.env.SPEAKLY_PREVIEW_ORIGIN
 if (
@@ -102,10 +103,13 @@ async function relay(req, res) {
     const transcription = url === api + 'auth_tokens' ||
       (url === api + 'interactions' && data?.model === 'gemini-transcribe-1')
     const reason = transcription ? transcriptionReason(info) : undefined
+    const quotaScope = response.status === 429 && provider === 'gemini' && url.endsWith(':generateContent')
+      ? geminiQuotaScope(info, url.slice((api + 'models/').length, -':generateContent'.length))
+      : undefined
     res.writeHead(response.status, { 'Content-Type': 'application/json' })
     res.end(
       JSON.stringify({
-        error: { message, reason, details: detail ? [{ retryDelay: detail.retryDelay }] : [] },
+        error: { message, reason, quotaScope, details: detail ? [{ retryDelay: detail.retryDelay }] : [] },
       }),
     )
     return

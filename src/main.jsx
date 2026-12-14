@@ -455,6 +455,9 @@ function AISettings({ settings, save, voiceOnly = false }) {
           <small>
             {ui('{count} yêu cầu tới model này trong phiên · Không tự chuyển sang model tính phí.', { count: calls(value.model) })}
           </small>
+          <small>
+            {ui('Khi nhận xét hoặc tạo câu hỏi, nếu model bận hay hết hạn mức riêng, Speakly có thể thử thêm một lần với model Gemini Free Tier khác.')}
+          </small>
         </div>
       )}
       <div className="row">
@@ -698,7 +701,9 @@ function Training({
                     )}
               </h3>
               {!chat && <div className="ipa">/{ipa}/</div>}
-              <p className="translation" lang="vi">{chat ? question.vi : vi}</p>
+              {(!chat || question.vi) && (
+                <p className="translation" lang="vi">{chat ? question.vi : vi}</p>
+              )}
               {!chat && <p className="wordHint">{ui("Chạm vào một từ để nghe riêng từ đó.")}</p>}
               <div className="tools">
                 <button
@@ -735,13 +740,13 @@ function Training({
                 </label>
               </div>
               <CardButton key={en} front={en} back={chat ? question.vi : vi} source={topic.name} />
-              {chat && (
+              {chat && hint && (
                 <div className="prompt">
                   <button onClick={() => toggle(!showHint)}>
                     <Lightbulb />
                     {showHint ? ui("Ẩn gợi ý") : ui("Gợi ý trả lời")}
                   </button>
-                  {showHint && <p>{hint || topic.lines[topic.questions[index].hint][0]}</p>}
+                  {showHint && <p>{hint}</p>}
                 </div>
               )}
               {practice}
@@ -1228,7 +1233,7 @@ function Practice({
               </button>
               <small>
                 {gem && clip && settings.key && !spoken
-                  ? ui('Gemini chép lời rồi nghe bản ghi để nhận xét (2 yêu cầu).') +
+                  ? ui('Gemini chép lời rồi nghe bản ghi để nhận xét (2 yêu cầu, chưa tính lần thử lại).') +
                     (compare ? ' ' + ui('Gửi cả mẫu phim khi nhận xét.') : '')
                   : !settings.key
                     ? ui('Bạn có thể tự so sánh với mẫu hoặc nhập API key miễn phí.')
@@ -1272,8 +1277,12 @@ function Practice({
                   <p>{result.content}</p>
                 </>
               )}
-              <strong>{ui("Cách dùng từ")}</strong>
-              <p>{result.usage}</p>
+              {result.usage && (
+                <>
+                  <strong>{ui("Cách dùng từ")}</strong>
+                  <p>{result.usage}</p>
+                </>
+              )}
               {result.suggestion && (
                 <>
                   <strong>{ui("Gợi ý diễn đạt")}</strong>
@@ -1291,6 +1300,13 @@ function Practice({
                 </>
               )}
               {chat && last && result.reply && <p>{result.reply}</p>}
+              {result.model && (
+                <small>
+                  {result.model === result.requestedModel
+                    ? ui('Mô hình: {model}', result)
+                    : ui('Đã dùng {model} thay cho {requestedModel}.', result)}
+                </small>
+              )}
             </div>
           )}
         </div>

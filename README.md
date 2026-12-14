@@ -6,6 +6,8 @@ Bản web cá nhân cho người Việt luyện nói tiếng Anh. Giao diện Re
 
 Mở **Trợ lý Speakly** để xem **Bước gợi ý** hoặc hỏi “Tôi nên học gì tiếp?”. Hướng dẫn dựa trên màn hình, thao tác đang mở và bước Luyện 5 phút thật. Có thể ưu tiên bài đang dở, câu và thẻ đến hạn, hoặc đoạn nghe chép cần ôn. Lời khuyên giúp chọn việc làm tiếp theo, không chấm trình độ từ chuỗi ngày hay số bản ghi.
 
+Bạn cũng có thể hỏi “Phương pháp học tiếng Anh cho người mất gốc?” hoặc “Tôi có 15 phút mỗi ngày, luyện nghe thế nào?”. Nếu chưa bật Groq, dịch vụ trả về câu trống, gặp lỗi hoặc chờ quá 10 giây, trợ lý dùng bài tập có sẵn trên máy. Câu hỏi về thao tác và bước tiếp theo vẫn dựa trên màn hình đang mở.
+
 Khi bật Groq và chủ động gửi, trợ lý gửi câu hỏi, tối đa bốn tin gần nhất và một bản tóm tắt giới hạn của giao diện. Bỏ chọn **Dùng thống kê học và lịch ôn để cá nhân hóa** để không gửi các số liệu học, đồng thời xóa đoạn hội thoại đang giữ trên thiết bị trong phiên. Không tự gửi bản ghi, transcript, tệp, hồ sơ phỏng vấn, địa chỉ các tệp hay API key. Không có Groq hoặc khi Groq lỗi, trợ lý đưa gợi ý từ quy tắc trên thiết bị và sổ tay Speakly.
 
 ## Ngôn ngữ giao diện
@@ -54,7 +56,7 @@ Mở **Flashcard** (`/#flashcard`). Thử bộ 12 thẻ **Giao tiếp cơ bản*
 ## Nhập vai và trợ lý
 
 - **Hội thoại → Nhập vai theo mục tiêu** có quán cà phê, đổi chuyến bay, báo tiến độ và tình huống tự đặt. Chọn 3–5 lượt, nói hoặc gõ. Nhờ AI nhận xét để câu tiếp theo phản hồi theo nội dung bạn nói. Nếu không gọi AI, câu tiếp theo theo kịch bản. Xem tổng kết trước khi rời trang.
-- Mở nút **Trợ lý** ở góc dưới bên phải. Nút định vị cuộn tới và làm nổi bật một điều khiển trong màn hình hiện tại. Khi chưa cấu hình Groq, trợ lý tra sổ tay trên máy. Khi đã xác nhận Groq, chỉ khi gửi câu hỏi thì Qwen 3.8 27B nhận sổ tay, tên màn hình, mô tả trạng thái, câu hỏi và tối đa 4 tin nhắn trực tuyến gần nhất. Trợ lý không tự đọc bài viết, bản ghi hay tệp key của bạn. Đừng dán dữ liệu nhạy cảm vào chat. Nếu hết hạn mức sẽ dùng sổ tay. Có thể xóa hội thoại bằng biểu tượng thùng rác.
+- Mở nút **Trợ lý** ở góc dưới bên phải. Nút định vị cuộn tới và làm nổi bật một điều khiển trong màn hình hiện tại. Khi chưa cấu hình Groq, trợ lý tra sổ tay trên máy. Khi đã xác nhận Groq, chỉ khi gửi câu hỏi thì Qwen 3.8 27B nhận hướng dẫn học hoặc sổ tay thao tác, tên màn hình, mô tả trạng thái, câu hỏi và tối đa 4 tin nhắn trực tuyến gần nhất. Trợ lý không tự đọc bài viết, bản ghi hay tệp key của bạn. Đừng dán dữ liệu nhạy cảm vào chat. Nếu hết hạn mức sẽ dùng sổ tay. Có thể xóa hội thoại bằng biểu tượng thùng rác.
 
 ## Cấu hình cá nhân
 
@@ -74,7 +76,7 @@ Mở **Phỏng vấn** hoặc `/#phong-van`. Có 24 câu chính chia đều cho 
 
 - Bấm **Nghe câu hỏi**, thử trả lời bằng giọng nói hoặc nhập văn bản. **Dịch & gợi ý** hiển thị bản dịch, cách tiếp cận và ví dụ tiếng Anh. Có thể ghi âm, nghe lại, trả lời và xem tổng kết khi chưa có key.
 - Trong **Cá nhân hóa với AI**, chỉ ghi các yêu cầu quan trọng, bỏ thông tin định danh. Khi có key Gemini, bạn có thể chọn model riêng cho buổi phỏng vấn. Ứng dụng ưu tiên Gemini 4 Hydrogen nếu khả dụng. Bối cảnh được gửi khi bấm tạo câu hỏi hoặc xin nhận xét. Chỉ bật lưu hồ sơ phỏng vấn trên thiết bị riêng. Bạn có thể xóa hồ sơ trong phần thiết lập. Có thể tắt tự đọc câu hỏi tiếp theo. Với Gemini, nhận xét phát âm cần có bản ghi.
-- AI góp ý về nội dung, cách dùng từ, gợi ý diễn đạt và có thể đặt một câu hỏi nối tiếp theo câu trả lời. Với câu hỏi hành vi, thử trình bày theo STAR gồm bối cảnh, nhiệm vụ, hành động và kết quả. Khi xin nhận xét ở câu hỏi nối tiếp, câu hỏi gốc và phần trả lời tương ứng giúp AI hiểu bối cảnh.
+- AI góp ý về nội dung, cách dùng từ, gợi ý diễn đạt và có thể đặt một câu hỏi nối tiếp theo câu trả lời. Speakly chỉ hiện các mục có nội dung. Nếu không có góp ý về cách dùng từ, các nhận xét khác vẫn được tính vào tổng kết. Với câu hỏi hành vi, thử trình bày theo STAR gồm bối cảnh, nhiệm vụ, hành động và kết quả. Khi xin nhận xét ở câu hỏi nối tiếp, câu hỏi gốc và phần trả lời tương ứng giúp AI hiểu bối cảnh.
 - Cuối buổi, bấm **Tải ghi chú** để lưu bản tổng kết dạng văn bản. Lời đáp chỉ ở bộ nhớ trang. Hồ sơ được lưu khi bạn chọn lưu trên thiết bị. Ứng dụng không chép lời tự động khi luyện ngoại tuyến. Tệp tải về do bạn quản lý và có thể chứa dữ liệu cá nhân.
 
 ## Ôn tập theo lịch
@@ -91,12 +93,13 @@ Chọn **Lưu câu** trong **Luyện nói**, rồi vào **Ôn tập** (`/#on-tap
 
 ### Kiểm tra Gemini
 
-Đối chiếu [bảng giá](https://ai.google.dev/gemini-api/docs/pricing) ngày 12/12/2026, ứng dụng ưu tiên `gemini-3.5-flash-lite`, đồng thời hỗ trợ `gemini-3.6-flash`, `gemini-3.8-flash`, `gemini-3.1-flash-lite` và `gemini-4-hydrogen`. Các tên này được giới hạn bằng danh sách trong mã. Cần kiểm tra lại bảng giá khi cập nhật. Danh sách có thể khác tùy tài khoản và khu vực.
+Đối chiếu [bảng giá](https://ai.google.dev/gemini-api/docs/pricing) ngày 14/12/2026, ứng dụng ưu tiên `gemini-3.5-flash-lite`, đồng thời hỗ trợ `gemini-3.6-flash`, `gemini-3.8-flash`, `gemini-3.1-flash-lite` và `gemini-4-hydrogen`. Các tên này được giới hạn bằng danh sách trong mã. Cần kiểm tra lại bảng giá khi cập nhật. Danh sách có thể khác tùy tài khoản và khu vực.
 
 1. Dùng dự án chưa bật thanh toán. Trong **Cài đặt AI**, nhập key và xác nhận đã kiểm tra dự án. Nếu từng gửi key trong tin nhắn hoặc đưa lên kho mã, hãy thu hồi và tạo key mới.
 2. **Kiểm tra model** gọi API danh sách của Google, giữ lại những model thuộc danh sách trên và hỗ trợ `generateContent`. **Thử model đã chọn** là bước tùy chọn, gửi câu mẫu ngắn bằng văn bản và tốn một lượt. Phản hồi thành công không đảm bảo còn đủ lượt để xử lý ghi âm hoặc video.
-3. [Hạn mức Gemini](https://aistudio.google.com/docs/rate-limits) tính theo dự án. Có giới hạn yêu cầu mỗi phút, token đầu vào mỗi phút và yêu cầu mỗi ngày. Xem số liệu thực trong Google AI Studio. Bộ đếm trong app chỉ tính lần gửi yêu cầu tạo nội dung từ trang hiện tại, gồm cả lượt thử. Nếu gặp lỗi 429, ứng dụng dừng và chờ theo thời gian Google trả về nếu có. Bạn có thể tiếp tục dùng bài mẫu.
-4. Chỉ nhập key trên phiên bản đáng tin cậy. Trang gửi key Gemini qua header đến Google. Ai có quyền thay đổi mã của trang hoặc tiện ích trình duyệt có thể tiếp cận dữ liệu trong phiên. Không đưa key vào mã, biến Vite công khai, ảnh chụp hoặc báo lỗi.
+3. [Hạn mức Gemini](https://aistudio.google.com/docs/rate-limits) tính theo dự án. Có giới hạn yêu cầu mỗi phút, token đầu vào mỗi phút và yêu cầu mỗi ngày. Xem số liệu thực trong Google AI Studio. Bộ đếm trong app chỉ tính lần gửi yêu cầu tạo nội dung từ trang hiện tại, gồm cả lượt thử. Khi gặp 429, Speakly tạm ngưng các yêu cầu bị giới hạn theo thời gian Google trả về, mặc định 60 giây. Bạn có thể tiếp tục dùng bài mẫu.
+4. Khi **nhận xét** hoặc **tạo câu hỏi**, nếu model bận (503) hoặc Google xác nhận giới hạn riêng theo model (429), Speakly có thể gửi lại cùng nội dung tới một model Gemini Free Tier khác trong danh sách phù hợp. Nếu Hydrogen bận, ưu tiên 3.5 Flash-Lite. Không tự đổi nhà cung cấp hay thay đổi lựa chọn đã lưu. Màn hình kết quả cho biết model thực tế. Với 429, chỉ thử thêm key khi đã xác nhận các dự án độc lập; không thử tiếp nếu máy chủ giới hạn chung. Mỗi thao tác tạo nội dung gửi tối đa hai yêu cầu trong 45 giây, không tính bước chép lời riêng.
+5. Chỉ nhập key trên phiên bản đáng tin cậy. Trang gửi key Gemini qua header đến Google. Ai có quyền thay đổi mã của trang hoặc tiện ích trình duyệt có thể tiếp cận dữ liệu trong phiên. Không đưa key vào mã, biến Vite công khai, ảnh chụp hoặc báo lỗi.
 
 ## Sao lưu
 
