@@ -12,14 +12,11 @@ import {
   Music2,
   Check,
 } from 'lucide-react'
-import films from './filmCatalog'
-import songs from './songs.json'
-import { topics } from './lessons'
+import { useContent } from './Curriculum'
 import { clock } from './subtitles'
 import { matchFiles, readPair } from './batch'
 import { catalog, addTitle, loadTitle, removeTitle, pairIdentity } from './libraryStore'
 
-const builtins = films.map((f, i) => ({ ...f, builtin: i, id: 'builtin' + i }))
 let libraryFilters = { query: '', source: 'all', limit: 30 }
 const folded = (s = '') =>
   s
@@ -139,6 +136,8 @@ export function BatchImport({ onAdded, close }) {
   )
 }
 export function Library({ revision, onLaunch, onDelete, onSentence, openSong, open }) {
+  const { film: films, song: songs, topic: topics } = useContent()
+  const builtins = useMemo(() => films.map((f, i) => ({ ...f, builtin: i, id: 'builtin' + i })), [films])
   const [list, setList] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, fail] = useState('')
@@ -168,7 +167,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
       live = false
     }
   }, [revision])
-  const movies = useMemo(() => [...list, ...builtins], [list])
+  const movies = useMemo(() => [...list, ...builtins], [list, builtins])
   const lookup = useMemo(
     () =>
       movies.map((item) => ({
@@ -213,7 +212,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
         })
       })
     return matches
-  }, [lookup, q, source])
+  }, [lookup, q, source, topics, songs])
   async function launch(item, index = 0) {
     if (busy) return
     if (item.builtin != null) {

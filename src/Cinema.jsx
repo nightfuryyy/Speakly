@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { YouTubePlayer } from './YouTube.jsx'
 import { WatchShelf } from './WatchShelf'
-import films from './filmCatalog'
+import { useContent } from './Curriculum'
 import { clock, parseSubs, align, joinFragments } from './subtitles'
 import { openMedia, loadAudio, slice } from './movieAudio'
 import './cinema.css'
@@ -585,6 +585,7 @@ function Transcript({ movie, index, move, offset, shift }) {
 }
 export function Cinema({ localMovie, position, setPosition, ...props }) {
   const [mode, setMode] = useState(0)
+  const { film: films } = useContent()
   const movie = position.movie === -1 ? localMovie : films[position.movie]
   const cue = movie.cues[position.index]
   function move(index) {

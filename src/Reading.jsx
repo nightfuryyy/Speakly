@@ -10,7 +10,8 @@ import {
   PencilLine,
   AudioLines,
 } from 'lucide-react'
-import { limitReadingText, passages, readingTextLimit, splitReadingText } from './passages'
+import { useContent } from './Curriculum'
+import { limitReadingText, readingTextLimit, splitReadingText } from './passages'
 
 export function VoicePicker({ settings, voice, change, open, disabled }) {
   return (
@@ -43,6 +44,7 @@ export function VoicePicker({ settings, voice, change, open, disabled }) {
   )
 }
 export function Reading({ Practice, settings, open, listen, off, playing, rate, setRate, onRecord }) {
+  const { passage: passages } = useContent()
   const [idx, choose] = useState(0),
     [sentence, pick] = useState(-1)
   const [draft, edit] = useState(''),

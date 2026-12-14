@@ -18,8 +18,8 @@ import { clearPools } from './quota'
 import { speech, clearVoice } from './voice'
 import { transcribe, transcribeWhisper, liveSession } from './transcription'
 import { Recognition } from './Recognition'
-import { hasDueRoutine } from './fiveMinuteStore'
-import { Study, publicRoutineIds } from './Study'
+import { hasDueRoutine, routinePrompts } from './fiveMinuteStore'
+import { Study } from './Study'
 import React, { useState, useRef, useEffect, useEffectEvent, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -60,7 +60,8 @@ import {
   List,
   MessageCircle,
 } from 'lucide-react'
-import { topics } from './lessons'
+import { Curriculum, SourcePicker, useContent, useCurriculum } from './Curriculum'
+import { sentenceKey } from './content'
 import { Art, HeroArt, backgrounds } from './Art'
 import { analyze } from './coach'
 import { models, calls, compatibleModels, probeModel } from './gemini'
@@ -71,7 +72,7 @@ import { Songs } from './Songs'
 import { addTitle, newTitleId } from './libraryStore'
 import { Cinema, FilmImport } from './Cinema'
 import { YouTubeImport } from './YouTube.jsx'
-import { Dictation, mistakeCount } from './Dictation.jsx'
+import { Dictation, dictationBank, mistakeCount } from './Dictation.jsx'
 import { record } from './audio'
 import './dictation.css'
 import './workspace.css'
@@ -475,6 +476,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
   )
 }
 function TopicList({ active, onSelect, all = false }) {
+  const { topic: topics } = useContent()
   const ids = all ? topics.map((_, i) => i) : [0, 1, 2, 3, active > 4 ? active : 4]
   return (
     <div className="topicList">
@@ -499,6 +501,7 @@ function TopicList({ active, onSelect, all = false }) {
   )
 }
 function Progress({ stats, onSelect }) {
+  const { topic: topics } = useContent()
   const total = Object.values(stats.days).reduce((sum, n) => sum + n, 0)
   return (
     <>
@@ -524,7 +527,7 @@ function Progress({ stats, onSelect }) {
           và luyện theo phim.
         </p>
         {topics.map((t, i) => {
-          const n = t.lines.filter((_, j) => stats.done.includes(i + '-' + j)).length
+          const n = t.lines.filter((_, j) => stats.done.includes(sentenceKey(t, i, j))).length
           return (
             <button className="progressItem" key={i} onClick={() => onSelect(i)}>
               <Art id={i} />
@@ -584,6 +587,7 @@ function Training({
   previousAnswer,
   onRespond,
 }) {
+  const { topic: topics } = useContent()
   const topic = topics[id],
     [sample, ipa, vi] = topic.lines[index]
   const en = chat ? question.en : sample
@@ -702,7 +706,7 @@ function Training({
                   onClick={() => {
                     const recording = question?.custom
                       ? null
-                      : topicAudio(id + '-' + (chat ? 'q' : '') + index)
+                      : topicAudio(id + '-' + (chat ? 'q' : '') + index, en)
                     // Lines without a shipped MP3 use the configured AI voice, then fall back to the device.
                     listen('model', en, recording, rate, false, recording ? {} : { voice: settings.voice })
                   }}
@@ -1314,6 +1318,12 @@ function Practice({
 function App() {
   const [roleplay, role] = useState(false)
   const [screen, navigate] = useState(screenFromHash)
+  const catalog = useCurriculum(screen)
+  const { topic: topics, sentences, film, dialogue, lesson, situation } = catalog.data
+  const dictation = React.useMemo(() => dictationBank(film, dialogue), [film, dialogue])
+  const publicRoutineIds = React.useMemo(
+    () => routinePrompts(lesson, situation).map(({ id }) => id), [lesson, situation],
+  )
   useEffect(() => {
     document.title = `${nav[screen][0]} · Speakly`
   }, [screen])
@@ -1393,7 +1403,8 @@ function App() {
   const [position, setPosition] = useState({ movie: 0, index: 0, offset: 0 })
   useEffect(() => () => localMovie?.media?.close?.(), [localMovie])
   const [results, saveResults] = useLocal('speakly-dictation', [])
-  const [saved, store] = useLocal('speakly-stars', [])
+  const [bookmarks, store] = useLocal('speakly-stars', [])
+  const saved = bookmarks.filter(key => Object.hasOwn(sentences, key))
   const [stats, update] = useLocal('speakly-stats', { days: {}, done: [] })
   const [rate, setRate] = useLocal('speakly-rate', 1)
   const [playing, play] = useState('')
@@ -1403,7 +1414,7 @@ function App() {
   const current = useRef()
   const chat = screen === 1,
     topic = topics[id],
-    key = id + '-' + index
+    key = sentenceKey(topic, id, index)
   const question = chat ? turns[index - 1]?.next || topic.questions[index] : null
   const playback = useRef(null)
   function off() {
@@ -1527,6 +1538,15 @@ function App() {
     modal(name)
   }
   const close = () => modal('')
+  function chooseSource(source) {
+    off()
+    // This action is available only in the library. Keep local uploads,
+    // progress and bookmarks, but forget indexes into the old remote lists.
+    if (topics[id].progressId) setId(0)
+    move(0)
+    if (position.movie !== -1) setPosition({ movie: 0, index: 0, offset: 0 })
+    catalog.choose(source)
+  }
   function launchTitle(movie, number, index) {
     if (movie) setMovie(movie)
     setPosition({ movie: number, index, offset: 0 })
@@ -1568,8 +1588,8 @@ function App() {
     const url = location.pathname + location.search + hash
     try {
       if (page !== screen) {
-        window.history.replaceState({ topicId: id, sentence: index }, '', location.href)
-        window.history.pushState({ topicId, sentence }, '', url)
+        window.history.replaceState({ topicId: id, remoteId: topic.progressId, sentence: index }, '', location.href)
+        window.history.pushState({ topicId, remoteId: topics[topicId].progressId, sentence }, '', url)
       }
       else if (hash !== location.hash) window.history.replaceState(null, '', url)
     } catch {}
@@ -1585,7 +1605,8 @@ function App() {
     // Study and Songs choose their initial view from the hash when they mount.
     if (page !== screen || page === 8 || page === 10) {
       const state = window.history.state
-      const topicId = Number.isInteger(state?.topicId) && topics[state.topicId] ? state.topicId : id
+      const restored = state?.remoteId ? topics.findIndex(t => t.progressId === state.remoteId) : state?.topicId
+      const topicId = Number.isInteger(restored) && topics[restored] ? restored : id
       const sentence = page === 0 && Number.isInteger(state?.sentence) &&
         topics[topicId].lines[state.sentence] ? state.sentence : 0
       showScreen(page, topicId, sentence)
@@ -1601,7 +1622,7 @@ function App() {
       close()
       return
     }
-    const todo = topics[i].lines.findIndex((_, j) => !stats.done.includes(i + '-' + j))
+    const todo = topics[i].lines.findIndex((_, j) => !stats.done.includes(sentenceKey(topics[i], i, j)))
     go(chat ? 1 : 0, i, chat ? 0 : Math.max(0, todo))
   }
   function flip(k) {
@@ -1649,14 +1670,14 @@ function App() {
   // Show where the page sits in the menu instead of repeating the heading.
   const eyebrowLabel = groups.find(([, pages]) => pages.includes(screen))?.[0]
   const tip = topic.lines[index][3]
-  const count = topic.lines.filter((_, j) => stats.done.includes(id + '-' + j)).length
+  const count = topic.lines.filter((_, j) => stats.done.includes(sentenceKey(topic, id, j))).length
   const showQuickStart = [0, 7].includes(screen)
   const { schedule, gradeSentence, now } = useReviewSchedule(showQuickStart)
   const cardCounts = useCardCounts(showQuickStart, now)
   const cardsDue = cardCounts?.due
   const sentencesDue = showQuickStart ? reviewDueCount(saved, schedule, now) : 0
   const routineDue = showQuickStart && hasDueRoutine(publicRoutineIds)
-  const dictationsDue = showQuickStart ? mistakeCount(localMovie, position.movie === -1 ? position.offset : 0) : 0
+  const dictationsDue = showQuickStart ? mistakeCount(localMovie, position.movie === -1 ? position.offset : 0, dictation) : 0
   const dueItems = [
     cardsDue && [`${cardsDue} thẻ`, () => go(9)],
     sentencesDue && [`${sentencesDue} câu ôn`, () => go(7)],
@@ -1664,7 +1685,7 @@ function App() {
     dictationsDue && [`${dictationsDue} đoạn nghe chép`, () => go(4)],
   ].filter(Boolean)
   return (
-    <>
+    <Curriculum.Provider value={{ ...catalog.data, dictation }}>
       <a
         className="skipLink"
         href="#main-content"
@@ -1786,6 +1807,8 @@ function App() {
             </button>
           )}
         </div>
+        <SourcePicker catalog={catalog} library={screen === 6} onChange={chooseSource}
+          openLibrary={() => go(6)} />
         {playing.startsWith('loading:') && (
           <button className="loadingVoice" onClick={off}>
             <LoaderCircle className="spin" />
@@ -1821,7 +1844,7 @@ function App() {
             ) : 'Không có bài đến hạn. Học bài mới nhé.'}
           </p>
         </div>}
-        {screen === 10 ? (
+        {catalog.pending && screen !== 6 ? null : screen === 10 ? (
           <Songs key={session} {...{ listen, playing, off, openSong }} />
         ) : screen === 9 ? (
           <Flashcards {...{ listen, off, playing, rate }} />
@@ -1842,8 +1865,7 @@ function App() {
             voice={settings.voice}
             onRemove={(id) => store((prev) => prev.filter((s) => s !== id))}
             onOpen={(k) => {
-              const [t, n] = k.split('-').map(Number)
-              go(0, t, n)
+              go(0, sentences[k].slot, sentences[k].line)
             }}
           />
         ) : screen === 6 ? (
@@ -1897,7 +1919,7 @@ function App() {
             onRecord={recorded}
           />
         ) : screen === 2 ? (
-          <Progress stats={stats} onSelect={select} />
+          <Progress stats={{ ...stats, done: stats.done.filter(k => Object.hasOwn(sentences, k)) }} onSelect={select} />
         ) : (
           <>
             <button className="mobileTopics bordered" aria-haspopup="dialog" onClick={() => open('topics')}>
@@ -2044,9 +2066,12 @@ function App() {
       )}
       {dialog === 'saved' && (
         <Dialog title="Câu đã lưu" close={close}>
+          {bookmarks.length > saved.length && (
+            <p>{bookmarks.length - saved.length} câu đã lưu thuộc các bài TiDB chưa tải.</p>
+          )}
           {saved.length ? (
             saved.map((k) => {
-              const [i, j] = k.split('-').map(Number)
+              const { slot: i, line: j } = sentences[k]
               return (
                 <div className="book" key={k}>
                   <button onClick={() => go(0, i, j)}>
@@ -2061,7 +2086,7 @@ function App() {
                 </div>
               )
             })
-          ) : (
+          ) : bookmarks.length ? null : (
             <div className="empty">
               <Bookmark />
               Chưa có câu nào được lưu.<p>Nhấn “Lưu câu” để ôn lại những câu bạn thích.</p>
@@ -2119,7 +2144,7 @@ function App() {
           </div>
         </Dialog>
       )}
-    </>
+    </Curriculum.Provider>
   )
 }
 createRoot(document.getElementById('root')).render(<App />)

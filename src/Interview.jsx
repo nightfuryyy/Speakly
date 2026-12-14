@@ -18,11 +18,12 @@ import {
 import { models, hydrogen } from './gemini'
 import { generateInterviewQuestions } from './coach'
 import { VoicePicker } from './Reading'
-import { interviewTracks, interviewLevels } from './interviewBank'
+import { useContent } from './Curriculum'
+import { interviewTracks as bundledTracks, interviewLevels } from './interviewBank'
 import './interview.css'
 
 const profileKey = 'speakly-interview-profile'
-function loadProfile() {
+function loadProfile(interviewTracks) {
   try {
     const saved = JSON.parse(localStorage.getItem(profileKey)) ?? {}
     const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '')
@@ -76,6 +77,7 @@ function exportReport(role, entries) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 export function Interview({ Practice, settings, open, listen, off, playing, rate, setRate, onRecord }) {
+  const { interview: interviewTracks } = useContent()
   const [model, chooseModel] = useState('')
   const available = settings.available || models
   useEffect(() => chooseModel(''), [settings])
@@ -87,7 +89,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   const [preferred, setVoice] = useState(null)
   const voice = preferred?.settings === settings ? preferred.voice : settings.voice || 'device'
   const [auto, readAuto] = useState(true)
-  const [profile] = useState(loadProfile)
+  const [profile] = useState(() => loadProfile(interviewTracks))
   const [trackId, setTrack] = useState(profile.trackId)
   const [level, setLevel] = useState(profile.level)
   const [currentJob, setCurrentJob] = useState(profile.currentJob)
@@ -202,7 +204,8 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
     listen(
       'interviewer',
       question.en,
-      extra || generated ? null : '/audio/interview/' + track.id + '-' + step + '.mp3',
+      extra || generated || bundledTracks.find(t => t.id === track.id)?.questions[step]?.en !== question.en
+        ? null : '/audio/interview/' + track.id + '-' + step + '.mp3',
       rate,
       false,
       { voice },

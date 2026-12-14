@@ -20,14 +20,9 @@ import { localClips, scoreText, words, shuffle } from './dictation'
 import { loadAudio, slice } from './movieAudio'
 import { YouTubePlayer } from './YouTube.jsx'
 import { clock } from './subtitles'
-import dialogues from './dialogues.json'
-import films from './filmCatalog'
+import { useContent } from './Curriculum'
 import './mistakes.css'
 
-const examples = dialogues.map((d) => ({ ...d, title: films[d.film].title }))
-const singles = films.flatMap((f, film) =>
-  f.cues.map((c) => ({ ...c, film, title: f.title, lines: [c.text] })),
-)
 const mistakesKey = 'speakly-dictation-mistakes'
 const mistakesLimit = 12
 
@@ -35,14 +30,21 @@ function exerciseKey(clip, movie, dialogue) {
   return JSON.stringify([movie?.id ?? null, dialogue, movie ? clip.index : clip.url])
 }
 
-const bundledExercises = new Map(
-  [
-    [true, examples],
-    [false, singles],
-  ].flatMap(([dialogue, clips]) =>
-    clips.map((clip) => [exerciseKey(clip, null, dialogue), { clip, movie: null, dialogue }]),
-  ),
-)
+export function dictationBank(films, dialogues) {
+  const examples = dialogues.map((d) => ({ ...d, title: films[d.film].title }))
+  const singles = films.flatMap((f, film) =>
+    f.cues.map((c) => ({ ...c, film, title: f.title, lines: [c.text] })),
+  )
+  const bundledExercises = new Map(
+    [
+      [true, examples],
+      [false, singles],
+    ].flatMap(([dialogue, clips]) =>
+      clips.map((clip) => [exerciseKey(clip, null, dialogue), { clip, movie: null, dialogue }]),
+    ),
+  )
+  return { examples, singles, bundledExercises }
+}
 
 function loadMistakes() {
   try {
@@ -59,10 +61,10 @@ function loadMistakes() {
   return []
 }
 
-export function mistakeCount(movie, offset) {
+export function mistakeCount(movie, offset, bank) {
   const mistakes = loadMistakes()
   if (!mistakes.length) return 0
-  const exercises = availableExercises(movie, offset)
+  const exercises = availableExercises(movie, offset, bank.bundledExercises)
   return mistakes.filter(({ key }) => exercises.has(key)).length
 }
 
@@ -325,6 +327,7 @@ function Round({
   review,
   onGrade,
 }) {
+  const { film: films } = useContent()
   const [answer, type] = useState('')
   const [result, grade] = useState(null)
   const input = useRef()
@@ -480,7 +483,7 @@ function missedWords(clip, wordIndexes) {
   return [...new Set(wordIndexes.map((index) => expected[index]).filter(Boolean))]
 }
 
-function availableExercises(localMovie, offset) {
+function availableExercises(localMovie, offset, bundledExercises) {
   if (!localMovie) return bundledExercises
   const available = new Map(bundledExercises)
   for (const dialogue of [false, true]) {
@@ -544,6 +547,7 @@ function MistakeReview({ mistakes, exercises, selected, onReview, mastered }) {
 }
 
 export function Dictation({ localMovie, offset, results, ...props }) {
+  const { film: films, dictation: { examples, singles, bundledExercises } } = useContent()
   const [source, setSource] = useState(localMovie ? 'local' : 'all')
   const [dialogue, change] = useState(
     () => !localMovie || localClips(localMovie, offset, true).length > 0,
@@ -557,9 +561,9 @@ export function Dictation({ localMovie, offset, results, ...props }) {
       movie
         ? localClips(movie, offset, dialogue)
         : (dialogue ? examples : singles).filter((d) => source === 'all' || d.film === +source),
-    [movie, offset, source, dialogue],
+    [movie, offset, source, dialogue, singles, examples],
   )
-  const exercises = useMemo(() => availableExercises(localMovie, offset), [localMovie, offset])
+  const exercises = useMemo(() => availableExercises(localMovie, offset, bundledExercises), [localMovie, offset, bundledExercises])
   const review = exercises.get(selected)
   const reviewMistake = mistakes.find(({ key }) => key === selected)
 

@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react'
 import { ArrowRight, CalendarCheck, Check, Clock, Pause, Play } from 'lucide-react'
 import { migrateRoutine, readRoutine, routineDay, routinePrompts, routineTomorrow, writeRoutine } from './fiveMinuteStore'
 import './fiveMinute.css'
-import { situations } from './situations'
+import { useContent } from './Curriculum'
 
 const steps = ['Nghe mẫu', 'Ghi âm và sửa', 'Nói câu mới', 'Hẹn ôn lại']
 const instructions = [
@@ -13,7 +13,8 @@ const instructions = [
 ]
 
 export function FiveMinute({ items, Practice, settings, listen, off, playing, rate, setRate, open, onRecord }) {
-  const prompts = useMemo(() => routinePrompts(items), [items])
+  const { situation: situations } = useContent()
+  const prompts = useMemo(() => routinePrompts(items, situations), [items, situations])
   const [saved, setState] = useState(readRoutine)
   const [heard, setHeard] = useState(false)
   const [temporary, setTemporary] = useState(false)

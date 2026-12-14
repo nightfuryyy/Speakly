@@ -8,13 +8,18 @@
     "build": "vite build",
     "start": "vite preview --host 0.0.0.0 --port 3000",
     "portable": "vite build --mode portable && node portable.js",
-    "local": "npm run build && node local.js"
+    "local": "npm run build && node local.js",
+    "content:seed": "node scripts/seed/index.js",
+    "test:seed": "node --test tests/content-seed.node.js",
+    "test:content": "node --test tests/content.node.js",
+    "build:worker": "node scripts/build-content-worker.mjs"
   },
   "type": "module",
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@fontsource-variable/newsreader": "^5.3.1",
+    "@tidbcloud/serverless": "0.3.0",
     "lucide-react": "^1.91.0",
     "mediabunny": "^1.66.7",
     "react": "^19.3.1",
@@ -23,6 +28,7 @@
   "private": true,
   "devDependencies": {
     "@playwright/test": "^1.66.0",
+    "mysql2": "3.26.6",
     "prettier": "^3.10.2",
     "vite": "^8.4.2"
   }

@@ -13,59 +13,16 @@ import {
 } from 'lucide-react'
 import './roleplay.css'
 
-const scenarios = [
-  {
-    id: 'cafe',
-    icon: Coffee,
-    title: 'Gọi món ở quán cà phê',
-    summary: 'Hỏi về sữa yến mạch và gọi đồ mang đi.',
-    role: 'A barista at a busy neighbourhood cafe',
-    goal: 'Order a drink with oat milk and take it to go.',
-    prompts: [
-      'Hi there! What can I get started for you?',
-      'What kind of milk would you like in that?',
-      'Is that for here or to go?',
-      'Would you like anything to eat with your drink?',
-      'What name should I put on the order?',
-    ],
-  },
-  {
-    id: 'travel',
-    icon: Plane,
-    title: 'Đổi chuyến bay',
-    summary: 'Tìm chuyến bay khác để vẫn kịp lịch hẹn.',
-    role: 'An airline agent helping with a missed connection',
-    goal: 'Find an alternative flight that arrives in time for an appointment.',
-    prompts: [
-      'Hi, I can help you rebook. Where are you trying to go?',
-      'What time do you need to be there?',
-      'There is one seat this evening. Would a window seat work for you?',
-      'Did you check any bags on your first flight?',
-      'Where should I send your new boarding pass?',
-    ],
-  },
-  {
-    id: 'work',
-    icon: BriefcaseBusiness,
-    title: 'Báo tiến độ với đồng nghiệp',
-    summary: 'Giải thích một vướng mắc và thống nhất bước tiếp theo.',
-    role: 'A colleague checking in on a shared project',
-    goal: 'Share a progress update, explain a blocker, and agree on the next step.',
-    prompts: [
-      'How is the project going so far?',
-      'What is getting in your way right now?',
-      'Is there anything I can take off your plate?',
-      'What can we finish by Friday?',
-      'When should we check in again?',
-    ],
-  },
-  {
-    id: 'custom',
-    icon: MessageCircle,
-    title: 'Tự tạo tình huống',
-    summary: 'Chọn mục tiêu, vai của đối phương và câu mở đầu.',
-  },
-]
+import { roleplayPresets } from './studyLessons'
+import { useContent } from './Curriculum'
+
+const icons = [Coffee, Plane, BriefcaseBusiness]
+const customScenario = {
+  id: 'custom',
+  icon: MessageCircle,
+  title: 'Tự tạo tình huống',
+  summary: 'Chọn mục tiêu, vai của đối phương và câu mở đầu.',
+}
 
 const customFollowUps = [
   'Could you tell me a little more about that?',
@@ -86,6 +43,10 @@ export function Roleplay({
   onRecord,
   onExit,
 }) {
+  const { topic } = useContent()
+  const scenarios = roleplayPresets.map((preset, i) => ({
+    ...(topic[i].preset || preset), icon: icons[i], id: preset.id,
+  })).concat(customScenario)
   const [scenarioId, setScenarioId] = useState('cafe')
   const [size, setSize] = useState(4)
   const [goal, setGoal] = useState('')

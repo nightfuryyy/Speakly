@@ -3,89 +3,12 @@ import { BookOpen, Play, Pause, Check, ExternalLink, ArrowRight } from 'lucide-r
 import { CardButton } from './CardButton'
 import { Reading } from './Reading'
 import { FiveMinute } from './FiveMinute'
-import { routinePrompts } from './fiveMinuteStore'
+import { useContent } from './Curriculum'
 import './study.css'
 import { SpeakingLibrary, QuickDictation, defaultFilters } from './SpeakingLibrary'
 
 const filtersKey = 'speakly-library-filters'
 const doneKey = 'speakly-drills'
-
-// Original exercises. A personal learning pack can supply extra audio and source links.
-const lessons = [
-  [
-    'Công việc hiện tại',
-    'What does a typical day at work look like for you?',
-    'I start my day by checking what needs to be done. Then I meet with my team to agree on priorities.',
-    'Nêu nhiệm vụ chính rồi lấy một ví dụ trong tuần này. Nhấn “start”, “team” và “priorities”.',
-    'agree on priorities',
-    'thống nhất việc cần ưu tiên',
-  ],
-  [
-    'Một quyết định khó',
-    'Tell me about a difficult choice you made at work.',
-    'We had to choose between fixing the issue right away and waiting for more information. I weighed up the pros and cons before making a decision.',
-    'Nêu hai lựa chọn, tiêu chí quan trọng nhất và kết quả. Ngắt nhẹ sau “information”.',
-    'weigh up the pros and cons',
-    'cân nhắc ưu và nhược điểm',
-  ],
-  [
-    'Phối hợp với đồng nghiệp',
-    'How did you help a teammate meet a deadline?',
-    'A colleague was struggling to finish a report. I took over the final checks so we could send it on time.',
-    'Kể cụ thể mình đã làm gì. Chú ý các âm cuối trong “checks” và “send”.',
-    'meet a deadline',
-    'hoàn thành đúng hạn',
-  ],
-  [
-    'Giải thích công nghệ',
-    'Which tool makes your job easier, and how does it help?',
-    'We used to copy the numbers by hand. Now a simple tool checks each entry and flags mistakes for us.',
-    'Giải thích cho người ngoài chuyên môn bằng một ví dụ trước và sau khi dùng công cụ.',
-    'by hand',
-    'bằng tay, thủ công',
-  ],
-  [
-    'Học từ sai lầm',
-    'What would you do differently if you faced the same problem again?',
-    'I once sent the wrong file to a client. I called her to explain the mistake and sent the correct version. Now I check each attachment before I hit send.',
-    'Kể sự việc, cách khắc phục và thay đổi sau đó. Đọc rõ âm cuối của “sent”.',
-    'the correct version',
-    'phiên bản chính xác',
-  ],
-  [
-    'Điểm mạnh có dẫn chứng',
-    'What is a strength your teammates value in you?',
-    'I stay calm under pressure. Last week, I helped two teammates settle a disagreement by asking each of them what mattered most.',
-    'Dùng một phẩm chất và một ví dụ thật. Nhấn “calm”, “pressure” và “most”.',
-    'stay calm under pressure',
-    'giữ bình tĩnh khi chịu áp lực',
-  ],
-  [
-    'Động lực ứng tuyển',
-    'Why are you interested in working for this company?',
-    'I like the way your team listens to customers. In my current role, I turn customer feedback into small changes that make our service easier to use.',
-    'Liên hệ một điểm cụ thể của công ty với đóng góp bạn có thể mang lại.',
-    'in my current role',
-    'trong công việc hiện tại',
-  ],
-  [
-    'Khi nghe chưa rõ',
-    'How did you handle a misunderstanding in English?',
-    'I thought the meeting was on Thursday, but I wasn’t sure. I asked the client to confirm the date and repeated it back to her.',
-    'Kể lại một lần cần làm rõ ý. Tập phân biệt “thought” và “Thursday”.',
-    'confirm the date',
-    'xác nhận ngày',
-  ],
-].map(([title, question, text, tip, phrase, meaning], i) => ({
-  id: 'work' + i,
-  title,
-  question,
-  text,
-  tip,
-  phrase,
-  meaning,
-}))
-export const publicRoutineIds = routinePrompts(lessons).map(({ id }) => id)
 
 function pack(data, personal = false) {
   if (
@@ -135,8 +58,9 @@ function pack(data, personal = false) {
   })
 }
 export function Study(props) {
+  const { lesson: lessons, remote } = useContent()
   const hosted = location.hostname.endsWith('.chatgpt.site')
-  const personalEndpoint = hosted || ['http://127.0.0.1:4174', 'http://127.0.0.1:4184'].includes(location.origin)
+  const personalEndpoint = !remote && (hosted || ['http://127.0.0.1:4174', 'http://127.0.0.1:4184'].includes(location.origin))
   const [routine, setRoutine] = useState(location.hash === '#nam-phut')
   const [mode, change] = useState(['#tai-lieu', '#kho-bai-noi', '#nam-phut'].includes(location.hash))
   const [browse, show] = useState(location.hash === '#kho-bai-noi')
@@ -160,7 +84,8 @@ export function Study(props) {
   const [usePublicRoutine, setUsePublicRoutine] = useState(false)
   const [attempt, retry] = useState(0)
   const [dictation, transcribe] = useState(false)
-  const [items, load] = useState(lessons)
+  const [personal, load] = useState(null)
+  const items = personal ?? lessons
   const [index, pick] = useState(0)
   const [answer, speak] = useState(false)
   const [error, warn] = useState('')

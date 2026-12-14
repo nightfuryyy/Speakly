@@ -16,7 +16,8 @@ import {
   Volume2,
   X,
 } from 'lucide-react'
-import { topics } from './lessons'
+import { useContent } from './Curriculum'
+import { starterExamples } from './studyLessons.js'
 import './flashcards.css'
 
 const key = 'speakly-flashcards'
@@ -27,23 +28,15 @@ const day = 1_440 * minute
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
 let volatile
 
-const starter = [
-  [0, 0, 'Could I get an iced tea, please?'],
-  [0, 7, 'Can I pay in cash?'],
-  [1, 0, 'Where can I check in for my flight?'],
-  [1, 4, 'Could I have an aisle seat?'],
-  [2, 0, 'Are you free tomorrow morning?'],
-  [2, 1, "Let's schedule a meeting for Monday."],
-  [3, 0, 'How much is this jacket?'],
-  [3, 3, 'I like this coat. Can I try it on?'],
-  [4, 2, 'What do you recommend for dessert?'],
-  [4, 7, 'That was delicious. Could we get the check, please?'],
-  [5, 0, "Hi, I'm Alex. It's nice to meet you."],
-  [5, 7, "Let's keep in touch after the trip."],
-].map(([topic, line, example]) => {
-  const [front, , back] = topics[topic].lines[line]
-  return { id: 'starter-' + topic + '-' + line, front, back, example, source: topics[topic].name }
-})
+function useStarter() {
+  const { topic: topics } = useContent()
+  return useMemo(() => starterExamples.map(([slot, line, sample]) => {
+    const topic = topics[slot]
+    const [front, , back] = topic.lines[line]
+    const example = topic.examples?.[line] || sample
+    return { id: 'starter-' + slot + '-' + line, front, back, example, source: topic.name }
+  }), [topics])
+}
 
 function asText(value) {
   return typeof value === 'string' ? value.trim() : ''
@@ -100,11 +93,12 @@ function cardCounts(list, schedule, now) {
 }
 
 export function useCardCounts(active, now) {
+  const starter = useStarter()
   const raw = useSyncExternalStore(subscribe, active ? getRaw : () => empty, () => empty)
   const data = useMemo(() => read(raw), [raw])
   return useMemo(() => active
     ? cardCounts([...starter, ...data.cards], data.schedule, now)
-    : null, [data, active, now])
+    : null, [data, active, now, starter])
 }
 
 function write(data) {
@@ -159,6 +153,7 @@ function cardId() {
   )
 }
 function Backup({ onImport }) {
+  const starter = useStarter()
   const [message, status] = useState('')
   function download() {
     const link = document.createElement('a')
@@ -360,6 +355,7 @@ function CardEditor({ card, onClose, onSave, onDelete }) {
 }
 
 export function Flashcards({ listen, off, playing, rate }) {
+  const starter = useStarter()
   const raw = useSyncExternalStore(subscribe, getRaw, () => empty)
   const { cards, schedule } = useMemo(() => read(raw), [raw])
   const [now, setNow] = useState(Date.now)

@@ -11,7 +11,8 @@ import {
   RotateCcw,
   Volume2,
 } from 'lucide-react'
-import { topics } from './lessons'
+import { useContent } from './Curriculum'
+import { sentence as validSentence } from './backup'
 import { topicAudio } from './topicAudio'
 import './review.css'
 
@@ -22,22 +23,13 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', {
   dateStyle: 'medium',
   timeStyle: 'short',
 })
-const sentences = Object.fromEntries(
-  topics.flatMap((topic, topicIndex) =>
-    topic.lines.map(([english, ipa, vietnamese, tip], index) => {
-      const id = topicIndex + '-' + index
-      return [id, { id, english, ipa, vietnamese, tip, topic: topic.name }]
-    }),
-  ),
-)
-
 function loadSchedule() {
   try {
     const value = JSON.parse(localStorage.getItem(storageKey))
     return Object.fromEntries(
       Object.entries(value ?? {}).filter(
         ([id, entry]) =>
-          Object.hasOwn(sentences, id) &&
+          validSentence(id) &&
           Number.isFinite(entry?.dueAt) &&
           entry.dueAt >= 0 &&
           entry.dueAt <= 8.64e15 &&
@@ -52,7 +44,7 @@ function loadSchedule() {
 }
 
 function dueSentenceIds(ids, schedule, now) {
-  return ids.filter((id) => Object.hasOwn(sentences, id) && (schedule[id]?.dueAt ?? 0) <= now)
+  return ids.filter((id) => (schedule[id]?.dueAt ?? 0) <= now)
 }
 
 export function reviewDueCount(saved, schedule, now) {
@@ -117,6 +109,7 @@ export function useReviewSchedule(active) {
 }
 
 export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, voice, schedule, gradeSentence, now }) {
+  const { sentences } = useContent()
   const ids = [...new Set(saved)].filter((id) => Object.hasOwn(sentences, id))
   const dueIds = dueSentenceIds(ids, schedule, now)
   const [session, setSession] = useState(() => ({
@@ -252,10 +245,10 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
                       : listen(
                           'review',
                           current.english,
-                          topicAudio(current.id),
+                          topicAudio(current.id, current.english),
                           rate,
                           false,
-                          topicAudio(current.id) ? {} : { voice },
+                          topicAudio(current.id, current.english) ? {} : { voice },
                         )
                   }
                 >

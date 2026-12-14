@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
 import { ExternalLink } from 'lucide-react'
-import { watchSources } from './watchSources'
+import { useContent } from './Curriculum'
 
 export function WatchShelf() {
+  const { watch: watchSources } = useContent()
   const [kind, select] = useState('all')
   const filtered = kind === 'all'
     ? watchSources

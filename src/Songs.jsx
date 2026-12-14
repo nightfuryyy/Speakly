@@ -13,12 +13,13 @@ import {
 } from 'lucide-react'
 import { CardButton } from './CardButton'
 import { lineStarts, melodyAudio } from './songAudio'
-import songs from './songs.json'
+import { useContent } from './Curriculum'
 import './songs.css'
 
 const modes = ['Xem lời', 'Tự nhớ', 'Điền từ']
 
 function Playlist({ song, openSong, testing }) {
+  const { song: songs } = useContent()
   const label = (item) => (item === song && testing ? item.topic : item.title)
   return (
     <>
@@ -93,6 +94,7 @@ function SongPhrases({ song }) {
 }
 
 export function Songs({ listen, playing, off, openSong }) {
+  const { song: songs } = useContent()
   const [, id, number] = location.hash.split('/')
   const song = songs.find((item) => item.id === id) || songs[0]
   const { lines, audio, cloze } = song
