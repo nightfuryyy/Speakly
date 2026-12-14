@@ -41,6 +41,10 @@ export function UiLanguageProvider({ children }) {
   return <languageContext.Provider value={value}>{children}</languageContext.Provider>
 }
 
+export function useUiLanguage() {
+  return useContext(languageContext).language
+}
+
 export function useUiText() {
   return useContext(languageContext).text
 }

@@ -19,7 +19,7 @@ import { clearPools } from './quota'
 import { speech, clearVoice } from './voice'
 import { transcribe, transcribeWhisper, liveSession } from './transcription'
 import { Recognition } from './Recognition'
-import { hasDueRoutine, routinePrompts } from './fiveMinuteStore'
+import { hasDueRoutine, readRoutine, routinePrompts } from './fiveMinuteStore'
 import { Study } from './Study'
 import React, { useState, useRef, useEffect, useEffectEvent, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -1679,9 +1679,9 @@ function App() {
   const tip = topic.lines[index][3]
   const count = topic.lines.filter((_, j) => stats.done.includes(sentenceKey(topic, id, j))).length
   const showQuickStart = [0, 7].includes(screen)
-  const { schedule, gradeSentence, now } = useReviewSchedule(showQuickStart)
-  const cardCounts = useCardCounts(showQuickStart, now)
-  const cardsDue = cardCounts?.due
+  const { schedule, gradeSentence, now } = useReviewSchedule(true)
+  const cardCounts = useCardCounts(true, now)
+  const cardsDue = showQuickStart ? cardCounts?.due : 0
   const sentencesDue = showQuickStart ? reviewDueCount(saved, schedule, now) : 0
   const routineDue = showQuickStart && hasDueRoutine(publicRoutineIds)
   const dictationsDue = showQuickStart ? mistakeCount(localMovie, position.movie === -1 ? position.offset : 0, dictation) : 0
@@ -1691,6 +1691,44 @@ function App() {
     routineDue && [ui('Lộ trình 5 phút'), () => go(8, id, 0, '#nam-phut')],
     dictationsDue && [ui('{count} đoạn nghe chép', { count: dictationsDue }), () => go(4)],
   ].filter(Boolean)
+  function guideLearningState(sharePlan) {
+    // Only these coarse, allow-listed fields may cross to the guide. Never pass
+    // the catalog, settings, content, URLs, transcripts, answers, or storage objects.
+    const route = screen === 1 && roleplay ? 'roleplay'
+      : screen !== 8 ? undefined
+      : location.hash === '#nam-phut' ? 'five_minute'
+      : location.hash === '#kho-bai-noi' ? 'speaking_library'
+      : location.hash === '#tai-lieu' ? 'personal_study' : undefined
+    const view = {
+      route,
+      topicName: (screen === 0 || screen === 1) && !roleplay ? topic.name : undefined,
+      lessonLevel: topic.level,
+      lessonPosition: index + 1,
+      lessonTotal: screen === 1 ? topic.questions.length : topic.lines.length,
+      lessonRecorded: sharePlan ? count : undefined,
+      source: catalog.remote ? 'tidb_selected' : 'built_in',
+      sourceStatus: catalog.remote
+        ? catalog.pending ? 'loading'
+          : catalog.visible.some((kind) => catalog.pages[kind]?.loaded?.size) ? 'available' : 'fallback'
+        : 'available',
+    }
+    if (!sharePlan) return view
+    const routine = readRoutine().active
+    return {
+      ...view,
+      streakDays: streak(stats.days),
+      savedSentences: bookmarks.length,
+      savedNotLoaded: bookmarks.length - saved.length,
+      pendingRoutine: routine && publicRoutineIds.includes(routine.id)
+        ? ['listen', 'record', 'respond', 'schedule'][routine.step] : undefined,
+      due: {
+        sentences: reviewDueCount(saved, schedule, Date.now()),
+        flashcards: cardCounts?.due,
+        dictationClips: mistakeCount(null, 0, dictation),
+        fiveMinuteAvailable: hasDueRoutine(publicRoutineIds),
+      },
+    }
+  }
   return (
     <Curriculum.Provider value={{ ...catalog.data, dictation }}>
       <a
@@ -2020,7 +2058,8 @@ function App() {
           </div>
         </div>
       </footer>
-      <Guide {...{ screen, settings, dialog, open }} />
+      <Guide {...{ screen, settings, dialog, open }} getLearningState={guideLearningState}
+        viewKey={screen + ':' + id + ':' + index + ':' + session + ':' + roleplay} />
       {error && (
         <button className="toast" onClick={() => warn('')}>
           {ui(error)}

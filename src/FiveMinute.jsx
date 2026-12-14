@@ -135,7 +135,8 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
 
   const completed = !item || step === 4
   return (
-    <section className="card fiveMinute" aria-label={ui("Buổi luyện nói 5 phút")}>
+    <section className="card fiveMinute" aria-label={ui("Buổi luyện nói 5 phút")}
+      data-guide-step={completed ? 'complete' : recall ? 'recall' : ['listen', 'record', 'respond', 'schedule'][step]}>
       <div className="fiveMinuteHeader">
         <Clock size={19} aria-hidden="true" />
         <span>{ui("Buổi luyện nói 5 phút")}</span>

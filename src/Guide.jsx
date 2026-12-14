@@ -1,51 +1,11 @@
-import { useUiText } from './UiLanguage.jsx'
+import { useUiLanguage, useUiText } from './UiLanguage.jsx'
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Bot, Send, X, Trash2, LocateFixed, HelpCircle } from 'lucide-react'
-import { manual, localAnswer, askGuide, containsKey } from './guide'
+import { manual, guideAdvice, askGuide, containsKey } from './guide'
+import { guideFocus, guideLabel, safeGuideContext, recommendGuideStep } from './guideContext.js'
 import './guide.css'
 
-// Use only fixed state descriptions. No user input, HTML or media is scraped.
-const scenes = [
-  ['dialog .keys', 'Đang nạp key và chọn giọng', 'dialog .loadEnv', 'Nạp .env'],
-  ['dialog .ytForm', 'Thêm YouTube', 'dialog .ytForm input', 'Link YouTube'],
-  ['dialog .filmInput', 'Nhập tệp phim', 'dialog .filmInput label', 'Chọn tệp'],
-  ['dialog .batchDialog', 'Nhập hàng loạt', 'dialog .batchDialog label', 'Chọn thư mục'],
-  ['dialog .settings', 'Đang cài đặt AI', 'dialog .keyOpen', 'Cấu hình nhiều key'],
-  ['dialog .modalTitle', 'Đang mở hộp thoại', 'dialog .modalTitle button', 'Đóng hộp thoại'],
-  ['.micHelp', 'Micrô không khả dụng', '.micHelp', 'Xử lý lỗi micrô'],
-  ['.recorder.live', 'Đang ghi âm', '.mic', 'Dừng ghi âm'],
-  ['.interviewEnd', 'Tổng kết phỏng vấn', '.interviewEnd .bordered', 'Tải ghi chú'],
-  ['.roleplaySetup', 'Chọn vai và mục tiêu', '.roleplayChoices', 'Chọn tình huống'],
-  ['.roleplayRecap', 'Tổng kết nhập vai', '.roleplayRecap', 'Xem lại'],
-  ['.deepQuestion', 'Đã có nhận xét phỏng vấn', '.deepQuestion', 'Câu hỏi tiếp nối'],
-  ['.result', 'Đã có nhận xét AI', '.result', 'Xem nhận xét'],
-  ['.readingDiff', 'Đã có bản chép lời', '.readingDiff', 'Xem đối chiếu'],
-  ['.sttBtn', 'Đã ghi xong, có thể chép lời', '.sttBtn', 'Chép lời'],
-  ['.answer textarea', 'Đang nhập câu trả lời', '.answer textarea', 'Nhập câu trả lời'],
-  ['.review .actions', 'Đã ghi âm', '.review .actions button', 'Nghe lại'],
-  ['.comparison', 'Đã chấm nghe chép', '.edits', 'Đối chiếu từng từ'],
-  ['.shelf', 'Kho bài nói', '.shelfFilter', 'Tìm và lọc bài'],
-  ['.studyGrid', 'Luyện từ tài liệu', '.studyGrid .readingSetup', 'Chọn bài từ tài liệu'],
-  ['.fc-grade', 'Đã lật thẻ', '.fc-grade', 'Chọn lịch ôn'],
-  ['.fc-recall', 'Đang gõ đáp án flashcard', '.fc-recall input', 'Gõ đáp án'],
-  ['.fc-library', 'Danh sách thẻ', '.fc-search', 'Tìm thẻ'],
-  ['.sp-review-grades', 'Đã xem đáp án', '.sp-review-grades', 'Tự đánh giá'],
-  ['.roleplayLive', 'Đang nhập vai', '.roleplayLive .sample', 'Nghe lời thoại'],
-]
-const base = [
-  ['.sample', 'Nghe mẫu'],
-  ['.tryRole', 'Nhập vai theo mục tiêu'],
-  ['.stats', 'Thống kê'],
-  ['.filmSelect', 'Chọn phim'],
-  ['.dictOptions', 'Tùy chọn bài nghe'],
-  ['.interviewConfig', 'Thiết lập phỏng vấn'],
-  ['.libraryHeading button', 'Nhập hàng loạt'],
-  ['.sp-review-panel', 'Ôn câu đã lưu'],
-  ['.readingSetup', 'Chọn bài đọc'],
-  ['.fc-add', 'Thêm thẻ'],
-  ['.songBanner .primary', 'Nghe bài hát'],
-]
 const tips = [
   'Luyện từng từ thế nào?',
   'Tôi muốn tự chọn tình huống.',
@@ -59,17 +19,24 @@ const tips = [
   'Cách học thẻ theo hai chiều?',
   'Luyện nghe qua bài hát thế nào?',
 ]
-function snapshot(screen) {
-  const known = scenes.find(([selector]) => document.querySelector(selector))
-  return known ? known.slice(1) : ['Đang luyện', ...base[screen]]
-}
-export function Guide({ screen, settings, dialog, open }) {
+const planKey = 'speakly-guide-share-plan'
+export function Guide({ screen, settings, dialog, open, getLearningState, viewKey }) {
   const ui = useUiText()
+  const language = useUiLanguage()
+  const [sharePlan, setShare] = useState(() => {
+    try { return localStorage.getItem(planKey) !== 'off' } catch { return true }
+  })
+  function setSharePlan(value) {
+    setShare(value)
+    // Older remote messages may quote progress. Discard them on opt-out.
+    if (!value) clear()
+    try { localStorage.setItem(planKey, value ? 'on' : 'off') } catch {}
+  }
   const [active, toggle] = useState(false),
     [text, type] = useState(''),
     [log, append] = useState([]),
     [busy, wait] = useState(false)
-  const [context, describe] = useState(() => snapshot(screen))
+  const [context, describe] = useState(() => guideFocus(document, screen))
   const [host, setHost] = useState(null)
   const toggleButton = useRef(null)
   const chatInput = useRef(null)
@@ -80,19 +47,24 @@ export function Guide({ screen, settings, dialog, open }) {
   useEffect(() => {
     setHost(dialog ? document.querySelector('dialog') : null)
     const current = () => {
-      const next = snapshot(screen)
-      describe((prev) => (prev.join() === next.join() ? prev : next))
+      const next = guideFocus(document, screen)
+      describe((prev) => (Object.keys(next).every(key => prev[key] === next[key]) &&
+        Object.keys(prev).length === Object.keys(next).length ? prev : next))
     }
     current()
     if (!active) return
-    const observer = new MutationObserver(current)
+    let frame
+    const observer = new MutationObserver(() => {
+      if (frame != null) return
+      frame = requestAnimationFrame(() => { frame = undefined; current() })
+    })
     observer.observe(document.body, {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['class'],
+      attributeFilter: ['class', 'data-guide-step', 'hidden', 'inert'],
     })
-    return () => observer.disconnect()
+    return () => { observer.disconnect(); if (frame != null) cancelAnimationFrame(frame) }
   }, [screen, dialog, active])
   useEffect(() => {
     if (active && bottom.current) bottom.current.scrollTop = bottom.current.scrollHeight
@@ -104,8 +76,14 @@ export function Guide({ screen, settings, dialog, open }) {
       toggleButton.current?.focus({ preventScroll: true })
     }
   }, [active])
-  useEffect(() => () => request.current?.abort(), [settings])
-  const [step, selector, label] = context
+  useEffect(() => {
+    if (!request.current) return
+    request.current.abort()
+    request.current = null
+    wait(false)
+  }, [settings, viewKey, dialog, context.id, context.routine])
+  useEffect(() => () => request.current?.abort(), [])
+  const { name: step, selector, label } = context
   const helpTopic = { ai: 11, voice: 11, import: 15, youtube: 15, batch: 6 }[dialog] ?? screen
   const question =
     {
@@ -115,7 +93,20 @@ export function Guide({ screen, settings, dialog, open }) {
       import: 'Cần phụ đề nào để thêm phim?',
       batch: tips[6],
     }[dialog] || tips[screen]
-  const section = manual[screen][0]
+  const section = guideLabel(language, screen === 7 ? 'Ôn câu đã lưu' : manual[screen][0])
+  function currentContext() {
+    // Re-read only approved UI flags at the moment user sends a message.
+    const focus = guideFocus(document, screen)
+    return {
+      ...getLearningState?.(sharePlan),
+      sharePlan,
+      screen,
+      dialog,
+      phase: focus.id,
+      routineStep: focus.routine,
+      geminiConfigured: Boolean(settings.key && settings.provider === 'gemini' && settings.confirmed),
+    }
+  }
   function closePanel() {
     restoreToggle.current = true
     toggle(false)
@@ -144,18 +135,13 @@ export function Guide({ screen, settings, dialog, open }) {
         ...old,
         {
           role: 'assistant',
-          content: 'Mình đã chặn tin nhắn có vẻ chứa key. Nhập key trong Cài đặt AI.',
+          content: ui('Mình đã chặn tin nhắn có vẻ chứa thông tin xác thực. Đừng gửi key hoặc mật khẩu trong trợ lý.'),
         },
       ])
       return
     }
-    const state =
-      step +
-      '. Bước có thể chỉ vị trí: ' +
-      label +
-      '. Gemini ' +
-      (settings.key && settings.provider === 'gemini' ? 'đã cấu hình' : 'chưa cấu hình') +
-      '.'
+    const rawContext = currentContext()
+    const state = safeGuideContext(rawContext, language)
     const message = { role: 'user', content: q, section, online }
     const controller = new AbortController()
     request.current = controller
@@ -170,20 +156,21 @@ export function Guide({ screen, settings, dialog, open }) {
       if (online)
         answer = await askGuide(
           settings,
-          screen,
-          state,
+          rawContext,
+          language,
           log.filter((t) => t.online),
           q,
           controller.signal,
         )
     } catch (err) {
       local = true
-      note = err.message?.includes('giây') ? err.message : 'Trợ lý AI tạm thời không phản hồi.'
+      note = language === 'vi' && err.message?.includes('giây') ? err.message : ui('Trợ lý AI tạm thời không phản hồi.')
     } finally {
       clearTimeout(timer)
     }
     if (request.current !== controller) return
-    if (!answer) answer = localAnswer(q, helpTopic)
+    request.current = null
+    if (!answer) answer = guideAdvice(q, helpTopic, state, language)
     append((old) => [...old, { role: 'assistant', content: answer, local, note, online: !local }])
     wait(false)
   }
@@ -226,10 +213,16 @@ export function Guide({ screen, settings, dialog, open }) {
             </button>
           </div>
           <div className="guideState">
-            <strong>{section}</strong> · {step}
+            <strong>{section}</strong> · {guideLabel(language, step)}
           </div>
           <div className="guideLog" ref={bottom} aria-live="polite">
-            {!log.length && <div className="guideIntro">{manual[helpTopic][1]}</div>}
+            {!log.length && <div className="guideIntro">
+              <b>{ui('Bước gợi ý')}</b>
+              <p>{recommendGuideStep(safeGuideContext(currentContext(), language), language)}</p>
+              <button className="keyLink" type="button" onClick={() => ask(ui('Tôi nên học gì tiếp?'))}>
+                {ui('Tôi nên học gì tiếp?')}
+              </button>
+            </div>}
             {log.map((m, i) => (
               <div key={i} className={'guideLine ' + m.role}>
                 {m.note && <small>{m.note}</small>}
@@ -242,16 +235,22 @@ export function Guide({ screen, settings, dialog, open }) {
           <div className="guideActions">
             <button onClick={point}>
               <LocateFixed size={15} />
-              {ui(label)}
+              {guideLabel(language, label)}
             </button>
-            <button disabled={busy} onClick={() => ask(question)}>
+            <button disabled={busy} onClick={() => ask(ui(question))}>
               <HelpCircle size={15} />
               {ui(question)}
             </button>
           </div>
           <div className="guideNote">
             {online ? (
-              'Qwen 3.8 · Groq nhận câu hỏi, tối đa 4 tin nhắn gần nhất và trạng thái thao tác. Không gửi key trong chat.'
+              <>
+                {ui('Khi gửi, Groq nhận câu hỏi, tối đa 4 tin nhắn gần nhất và trạng thái thao tác. Không tự gửi bản ghi hay nội dung bài riêng.')}
+                <label className="guideProgressConsent">
+                  <input type="checkbox" checked={sharePlan} onChange={(e) => setSharePlan(e.target.checked)} />
+                  {ui('Dùng thống kê học và lịch ôn để cá nhân hóa')}
+                </label>
+              </>
             ) : (
               <>
                 {ui("Đang dùng sổ tay trên máy.")}{' '}
