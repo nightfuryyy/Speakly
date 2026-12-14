@@ -40,7 +40,76 @@ function googleText(body) {
   const collect=(items)=>items.filter(x=>!x?.thought&&x?.type!=="thought").map(x=>typeof x?.text==="string"?x.text.trim():typeof x?.transcript==="string"?x.transcript.trim():"").filter(Boolean).join("\n");
   return (collect(Array.isArray(body?.outputs)?body.outputs:[])||collect(steps)||collect(other)).slice(0,6000);
 }
+
+const captionCache=new Map();
+let captionBusy=false, captionNext=0;
+async function nativeCaptions(req,res) {
+  if(req.method!=="POST") return send(res,405,{error:"method"});
+  if(!authorised(req)) return send(res,403,{error:"forbidden"});
+  if(!/^application\/json(?:;|$)/i.test(req.headers["content-type"]||"")) return send(res,415,{error:"invalid"});
+  let input;
+  try {
+    let bytes=0; const chunks=[];
+    for await(const chunk of req){
+      if((bytes+=chunk.length)>512) return send(res,413,{error:"invalid"});
+      chunks.push(chunk);
+    }
+    input=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch { return send(res,400,{error:"invalid"}); }
+  const {id,start}=input||{};
+  if(!/^[\w-]{11}$/.test(id||"")||typeof id!=="string"||!Number.isInteger(start)||start<0||start>604800)
+    return send(res,400,{error:"invalid"});
+  const key=process.env.SUPADATA_API_KEY?.trim();
+  if(!key)return send(res,503,{error:"not_configured"});
+  const cacheId=id+":"+start;
+  const now=Date.now(),cached=captionCache.get(cacheId);
+  if(cached?.until>now)return send(res,cached.status,cached.body);
+  if(captionBusy||now<captionNext)return send(res,429,{error:"limited"},{"Retry-After":String(Math.max(2,Math.ceil((captionNext-now)/1000)))});
+  const href=new URL("https://api.supadata.ai/v1/transcript");
+  href.search=new URLSearchParams({url:"https://www.youtube.com/watch?v="+id,lang:"en",text:"false",mode:"native"});
+  const started=Date.now();
+  let status=502,body={error:"unavailable"};
+  captionBusy=true;
+  try {
+    const r=await fetch(href,{headers:{"x-api-key":key},redirect:"error",signal:AbortSignal.timeout(16000)});
+    const reader=r.body?.getReader(),chunks=[];let length=0;
+    if(!reader)throw Error();
+    for(;;){const {value,done}=await reader.read();if(done)break;if((length+=value.length)>4*1024*1024){await reader.cancel();throw Error();}chunks.push(value);}
+    const b=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if(r.status===429||r.status===402){
+      const delay=Math.min(3600,Math.max(30,Number(r.headers.get("retry-after"))||0));
+      captionNext=Date.now()+delay*1000;status=429;body={error:"limited"};
+    } else if(b?.error==="transcript-unavailable"){
+      status=404;body={error:"no_captions"};
+    } else if(r.status===200&&Array.isArray(b?.content)&&typeof b.lang==="string"){
+      if(!/^en(?:-|$)/i.test(b.lang)){status=404;body={error:"no_english"};}
+      else {
+        const rows=[];
+        for(const c of b.content){
+          if(!Number.isFinite(c?.offset)||!Number.isFinite(c?.duration)||c.offset<0||c.duration<=0||typeof c.text!=="string"||
+            (typeof c.lang==="string"&&!/^en(?:-|$)/i.test(c.lang)))continue;
+          const a=Math.max(start,c.offset/1000),z=Math.min(start+120,(c.offset+c.duration)/1000);
+          const line=c.text.trim().replace(/\s+/g," ").slice(0,500);
+          if(z>a && line && !line.includes(key))rows.push({start:a,end:z,text:line});
+          if(rows.length===200)break;
+        }
+        status=rows.length?200:404;
+        body=rows.length?{rows,lang:b.lang,source:"supadata"}:{error:"empty_range"};
+      }
+    }
+    if(status===200||status===404){
+      if(captionCache.size>=120)captionCache.delete(captionCache.keys().next().value);
+      captionCache.set(cacheId,{status,body,until:Date.now()+10*60_000});
+    }
+  } catch {} finally {
+    captionBusy=false;captionNext=Math.max(captionNext,Date.now()+1100);
+    console.log(JSON.stringify({event:"speakly.captions",status,result:body.error||"ok",durationMs:Date.now()-started}));
+  }
+  return send(res,status,body,status===429?{"Retry-After":String(Math.ceil((captionNext-Date.now())/1000))}:{});
+}
+
 async function handler(req,res) {
+  if(req.url==="/gateway/captions")return nativeCaptions(req,res);
   if(req.url==="/gateway")return gateway(req,res,send,authorised);
   if(req.url==="/gateway/live-ticket")return liveTicket(req,res,send,authorised);
   if(req.url==="/healthz"&&req.method==="GET") return send(res,200,{ok:true,service:"speakly-gemini-probe"});
