@@ -31,9 +31,9 @@ const sources = {
 }
 const manifest = buildManifest()
 const counts = {
-  content_items: 102,
-  content_segments: 321,
-  content_exercises: 160,
+  content_items: 142,
+  content_segments: 449,
+  content_exercises: 248,
   media_assets: 338,
   content_media: 398,
 }

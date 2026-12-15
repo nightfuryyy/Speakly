@@ -103,10 +103,10 @@
   text-underline-offset: 3px;
 }
 
-/* Keep the four destinations in place; only render the active group's pages. */
+/* Keep destinations in place; only render the active group's pages. */
 .headerNavRow nav {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .headerNavRow button:focus-visible {

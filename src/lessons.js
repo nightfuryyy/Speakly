@@ -290,4 +290,181 @@ I can look into a few options tonight.|aɪ kən lʊk ˈɪntu ə fjuː ˈɑːpʃ�
       ['Who can check out some places to stay?', 'Ai có thể tìm hiểu vài chỗ nghỉ?', 7],
     ],
   ),
+  // Append only. Topic slots and line numbers also identify saved practice.
+  lesson(
+    'Mua trái cây ở chợ',
+    'A1',
+    'a fruit seller',
+    `
+I'd like some mangoes, please.|aɪd laɪk səm ˈmæŋɡoʊz pliːz|Cho mình mua ít xoài nhé.|Nhấn âm đầu của “mangoes”. Kết thúc bằng /z/ có rung.
+How much are they?|haʊ mʌtʃ ɑːr ðeɪ|Xoài giá bao nhiêu vậy?|Nối “much” với “are”, rồi đưa nhẹ đầu lưỡi ra giữa hai hàm răng để đọc “they”.
+Just two, please.|dʒʌst tuː pliːz|Chỉ hai quả thôi ạ.|Khi nói “just two”, giữ lưỡi ở vị trí /t/ rồi bật một lần ở đầu “two”.
+Are these ripe?|ɑːr ðiːz raɪp|Mấy quả này chín chưa ạ?|Khép hai môi ở cuối “ripe”. Đừng thêm nguyên âm sau /p/.
+One for today and one for tomorrow.|wʌn fər təˈdeɪ ən wʌn fər təˈmɑːroʊ|Một quả để ăn hôm nay, một quả để mai.|Đọc nhẹ “for”, nhấn vào hai thời điểm “today” và “tomorrow”.
+I'll take these two.|aɪl teɪk ðiːz tuː|Mình lấy hai quả này.|Giữ /iː/ trong “these” dài hơn /ɪ/ trong “this”.
+I have my own bag.|aɪ hæv maɪ oʊn bæɡ|Mình có mang túi rồi.|Lướt từ “my” sang “own”, không ngắt hơi giữa hai từ.
+That's all, thanks.|ðæts ɔːl θæŋks|Vậy thôi, cảm ơn nhé.|Âm đầu của “that’s” có rung, còn âm đầu của “thanks” chỉ có hơi.`,
+    [
+      ['Hi! What would you like today?', 'Chào bạn! Hôm nay bạn muốn mua gì?', 0],
+      ['Sure. How many do you need?', 'Được rồi. Bạn cần mấy quả?', 2],
+      ['When do you want to eat them?', 'Bạn định ăn khi nào?', 4],
+      ['How about these? This one is softer.', 'Hai quả này nhé? Quả này mềm hơn đấy.', 5],
+      ['Do you need a bag?', 'Bạn có cần túi không?', 6],
+      ['Anything else today?', 'Bạn còn lấy gì nữa không?', 7],
+    ],
+  ),
+  lesson(
+    'Hẹn nhau ở nhà ga',
+    'A1',
+    'a friend at the station',
+    `
+I'm at the station.|aɪm æt ðə ˈsteɪʃən|Mình đến ga rồi.|Nói liền /st/ ở đầu “station”, rồi chu môi nhẹ cho /ʃ/ ở âm tiết sau.
+Where are you now?|wɛr ɑːr ju naʊ|Giờ bạn ở đâu?|Đọc liền “where are” và nhấn “now”.
+I'm outside the main entrance.|aɪm ˌaʊtˈsaɪd ðə meɪn ˈɛntrəns|Mình đang ở ngoài cửa chính.|Nhấn âm cuối của “outside” nhưng nhấn âm đầu của “entrance”.
+I can see a red bus.|aɪ kən siː ə rɛd bʌs|Mình nhìn thấy một chiếc xe buýt màu đỏ.|Đọc nhẹ “can” thành /kən/ để làm nổi bật “red bus”.
+I'm wearing a white hat.|aɪm ˈwɛrɪŋ ə waɪt hæt|Mình đội mũ trắng.|Thổi hơi nhẹ ở đầu “hat”. Phân biệt “hat” với “at”.
+Wait for me there.|weɪt fər mi ðɛr|Bạn đợi mình ở đó nhé.|Khép tròn môi ở đầu “wait”, rồi mở môi cho /eɪ/.
+I'll walk over to you.|aɪl wɔːk ˈoʊvɚ tə ju|Để mình đi bộ sang chỗ bạn.|Không đọc chữ l trong “walk”. Nối /k/ sang “over”.
+I see you now!|aɪ siː ju naʊ|Mình thấy bạn rồi!|Kéo dài /iː/ trong “see”, rồi chuyển thẳng sang “you”.`,
+    [
+      ['Hi! Are you still on the train?', 'Chào bạn! Bạn còn ở trên tàu à?', 0],
+      ['Are you inside or outside?', 'Bạn đang ở trong hay ngoài ga?', 2],
+      ['What can you see from there?', 'Từ chỗ đó bạn thấy gì?', 3],
+      ['There are lots of people. What are you wearing?', 'Đông người quá. Bạn mặc gì vậy?', 4],
+      ["I'm by the ticket office. Should I come to you?", 'Mình đang ở quầy vé. Để mình qua chỗ bạn nhé?', 6],
+      ["I'm waving. Can you see me?", 'Mình đang vẫy tay đây. Bạn thấy mình chưa?', 7],
+    ],
+  ),
+  lesson(
+    'Khi cuộc gọi bị rè',
+    'A2',
+    'a colleague on a video call',
+    `
+Can you hear me now?|kən ju hɪr mi naʊ|Giờ bạn nghe thấy mình chưa?|Đọc nhẹ “can you” rồi nhấn “hear” và “now”.
+Your voice keeps cutting out.|jʊr vɔɪs kiːps ˈkʌtɪŋ aʊt|Mình nghe tiếng bạn lúc được lúc mất.|Nối “cutting” với “out” và nhấn “out”. “Cutting out” là âm thanh bị ngắt quãng.
+I missed the time.|aɪ mɪst ðə taɪm|Mình không nghe rõ giờ hẹn.|Đọc “missed” gọn một nhịp với đuôi /st/, không thêm âm tiết.
+Could you put it in the chat?|kʊd ju pʊt ɪt ɪn ðə tʃæt|Bạn gõ vào khung chat giúp mình nhé?|Đọc liền “put it in”, rồi bật rõ /tʃ/ ở đầu “chat”.
+Let me turn off my camera.|lɛt mi tɝːn ɔːf maɪ ˈkæmərə|Để mình tắt camera nhé.|Nối /n/ của “turn” với “off”. Nhấn âm đầu của “camera”.
+That's much better.|ðæts mʌtʃ ˈbɛtɚ|Giờ rõ hơn nhiều rồi.|Nhấn “much” để diễn tả mức độ thay đổi, rồi hạ giọng ở “better”.
+So we're meeting at half past two?|soʊ wɪr ˈmiːtɪŋ æt hæf pæst tuː|Vậy hai rưỡi mình họp đúng không?|Chữ l trong “half” không phát âm. Lên giọng nhẹ ở “two” để xác nhận.
+I'll send the link again.|aɪl sɛnd ðə lɪŋk əˈɡɛn|Mình sẽ gửi lại đường link.|Giữ âm mũi /ŋ/ trước /k/ trong “link”, rồi nối sang “again”.`,
+    [
+      ['I can see you. Can you hear me clearly?', 'Mình thấy bạn rồi. Bạn nghe rõ mình không?', 1],
+      ['Did you catch the meeting time?', 'Bạn có nghe rõ giờ họp không?', 2],
+      ['Should I say it again or type it somewhere?', 'Để mình nhắc lại hay gõ ra nhé?', 3],
+      ["I've typed it in the chat. What time do you see?", 'Mình gõ vào khung chat rồi. Bạn thấy mấy giờ?', 6],
+      ["That's right. I've switched off my video. How's the sound?", 'Đúng rồi. Mình vừa tắt video. Âm thanh thế nào rồi?', 5],
+      ['Great. I lost the meeting link. Can you help?', 'Tốt rồi. Mình bị mất đường link họp, bạn giúp được không?', 7],
+    ],
+  ),
+  lesson(
+    'Đổi ca với đồng nghiệp',
+    'A2',
+    'a coworker arranging a shift swap',
+    `
+Could we swap shifts on Friday?|kʊd wi swɑːp ʃɪfts ɑːn ˈfraɪdeɪ|Thứ Sáu mình đổi ca với nhau được không?|Nói chậm “shift”, rồi thêm /s/ để thành “shifts”. Đừng chèn nguyên âm vào /fts/.
+I have a driving test that morning.|aɪ hæv ə ˈdraɪvɪŋ tɛst ðæt ˈmɔːrnɪŋ|Sáng hôm đó mình thi lái xe.|Nói liền /dr/ ở đầu “driving”, giữ âm cuối /st/ trong “test”.
+I start at eight.|aɪ stɑːrt æt eɪt|Mình bắt đầu làm lúc tám giờ.|Nối “start at eight” thành một cụm, nhấn rõ “eight”.
+I can cover your evening shift.|aɪ kən ˈkʌvɚ jʊr ˈiːvnɪŋ ʃɪft|Mình có thể làm thay ca tối của bạn.|Nhấn âm đầu của “cover”. Ở đây “cover” là làm thay cho người khác.
+Does that work for you?|dʌz ðæt wɝːk fər ju|Như vậy có tiện cho bạn không?|Giữ âm /z/ cuối “does” trước khi chuyển sang /ð/ của “that”.
+I can be there by five.|aɪ kən bi ðɛr baɪ faɪv|Muộn nhất là năm giờ mình sẽ có mặt.|Nhấn “by five”. “By” chỉ hạn cuối, còn “at” chỉ một thời điểm.
+I'll check with our manager.|aɪl tʃɛk wɪð aʊr ˈmænɪdʒɚ|Để mình hỏi lại quản lý nhé.|Nhấn âm đầu của “manager”, giữ âm /dʒ/ như trong “job”.
+I'll text you tonight.|aɪl tɛkst ju təˈnaɪt|Tối nay mình sẽ nhắn cho bạn.|Tập nói “text” với cụm /kst/ thật chậm trước khi ghép với “you”.`,
+    [
+      ['You wanted to ask me something?', 'Bạn định hỏi mình gì à?', 0],
+      ["Sure. What's happening on Friday?", 'Được chứ. Thứ Sáu có chuyện gì vậy?', 1],
+      ['What time does your shift start?', 'Ca của bạn bắt đầu lúc nào?', 2],
+      ['I can do the morning. What about my shift?', 'Mình làm ca sáng được. Thế còn ca của mình thì sao?', 3],
+      ['We open for dinner at five. Can you get here by then?', 'Năm giờ quán bắt đầu phục vụ bữa tối. Bạn đến kịp không?', 5],
+      ['That works. Who will ask for approval?', 'Được đấy. Ai sẽ xin phép quản lý nhỉ?', 6],
+    ],
+  ),
+  lesson(
+    'Đổi hàng đã mua online',
+    'B1',
+    'a returns assistant at a shoe shop',
+    `
+I'd like to exchange these shoes.|aɪd laɪk tə ɪksˈtʃeɪndʒ ðiːz ʃuːz|Tôi muốn đổi đôi giày này.|Nhấn phần “change” trong “exchange”. Kết thúc “shoes” bằng /z/, không phải /s/.
+They're a little tight around the toes.|ðɛr ə ˈlɪtəl taɪt əˈraʊnd ðə toʊz|Phần mũi giày hơi chật.|Nối /t/ trong “tight” sang “around”, rồi nhấn “toes”.
+I ordered them online last week.|aɪ ˈɔːrdɚd ðəm ˌɑːnˈlaɪn læst wiːk|Tôi đặt mua trên mạng tuần trước.|Đuôi “-ed” của “ordered” là /d/. Đọc nhẹ “them” thành /ðəm/.
+I've only worn them indoors.|aɪv ˈoʊnli wɔːrn ðəm ˌɪnˈdɔːrz|Tôi mới đi thử trong nhà thôi.|Giữ âm /v/ trong “I’ve” và nối sang “only” để người nghe không bỏ lỡ ý này.
+Here's the receipt on my phone.|hɪrz ðə rɪˈsiːt ɑːn maɪ foʊn|Hóa đơn trong điện thoại của tôi đây.|Chữ p trong “receipt” không phát âm. Nhấn /siːt/ rồi nối với “on”.
+Could I go up half a size?|kʊd aɪ ɡoʊ ʌp hæf ə saɪz|Tôi đổi lên nửa cỡ được không?|Nối “go up” và “half a” thành hai cụm ngắn. Nhấn “half”.
+Is the same color still in stock?|ɪz ðə seɪm ˈkʌlɚ stɪl ɪn stɑːk|Còn hàng đúng màu này không ạ?|Giữ /st/ ở đầu cả “still” và “stock”. “In stock” nghĩa là còn hàng.
+Could you let me know when it's back in stock?|kʊd ju lɛt mi noʊ wɛn ɪts bæk ɪn stɑːk|Khi nào có hàng lại, bạn báo giúp tôi được không?|Ngắt nhẹ sau “know”. Nối /k/ của “back” với “in” trong cụm cuối.`,
+    [
+      ['Hello. How can I help you today?', 'Chào bạn. Hôm nay bạn cần hỗ trợ gì ạ?', 0],
+      ["What's wrong with the fit?", 'Bạn đi thấy không vừa ở chỗ nào?', 1],
+      ['When and where did you buy them?', 'Bạn mua khi nào và ở đâu ạ?', 2],
+      ['Have you worn them outside at all?', 'Bạn đã đi đôi này ra ngoài lần nào chưa?', 3],
+      ['Which size would you like to try instead?', 'Bạn muốn thử đổi sang cỡ nào?', 5],
+      ['That size is sold out in this color. Would you like to wait?', 'Cỡ đó màu này hết hàng rồi. Bạn có muốn đợi không?', 7],
+    ],
+  ),
+  lesson(
+    'Phỏng vấn vị trí kiểm thử',
+    'B1',
+    'an interviewer hiring a junior software tester',
+    `
+I started out in customer support.|aɪ ˈstɑːrtɪd aʊt ɪn ˈkʌstəmɚ səˈpɔːrt|Ban đầu tôi làm ở bộ phận hỗ trợ khách hàng.|Đọc “started” thành hai âm tiết vì đuôi “-ed” đứng sau /t/. Nối /d/ với “out”.
+I kept seeing the same complaint.|aɪ kɛpt ˈsiːɪŋ ðə seɪm kəmˈpleɪnt|Tôi liên tục gặp cùng một phản ánh.|Nhấn âm sau của “complaint”. Khép môi cho /m/ rồi mới bật /p/.
+Customers couldn't reset their passwords.|ˈkʌstəmɚz ˈkʊdənt riːˈsɛt ðɛr ˈpæswɝːdz|Khách hàng không đặt lại được mật khẩu.|Nhấn “couldn’t” để làm rõ ý phủ định, rồi nhấn âm sau của động từ “reset”.
+I tried the link on two different phones.|aɪ traɪd ðə lɪŋk ɑːn tuː ˈdɪfrənt foʊnz|Tôi thử đường link trên hai điện thoại khác nhau.|Nối âm cuối /k/ trong “link” với “on”, nhấn rõ số “two”.
+It only failed on older devices.|ɪt ˈoʊnli feɪld ɑːn ˈoʊldɚ dɪˈvaɪsɪz|Lỗi chỉ xảy ra trên các thiết bị đời cũ.|Đọc “failed” trong một nhịp, còn “devices” có ba âm tiết với âm cuối /ɪz/.
+I wrote down the steps to reproduce the issue.|aɪ roʊt daʊn ðə stɛps tə ˌriːprəˈduːs ði ˈɪʃuː|Tôi ghi lại các bước để tái hiện lỗi.|Chia thành hai cụm sau “steps”. Nhấn âm cuối của “reproduce”.
+I tested the fix before the next release.|aɪ ˈtɛstɪd ðə fɪks bɪˈfɔːr ðə nɛkst rɪˈliːs|Tôi kiểm tra lại bản sửa trước đợt phát hành tiếp theo.|Đọc “tested” thành hai nhịp rồi giữ rõ cụm /ks/ cuối “fix”.
+That's what got me interested in testing.|ðæts wʌt ɡɑːt mi ˈɪntrəstɪd ɪn ˈtɛstɪŋ|Chính trải nghiệm đó khiến tôi thích công việc kiểm thử.|Nhấn “that’s” để nối với câu chuyện vừa kể. Kết thúc “testing” bằng âm mũi /ŋ/.`,
+    [
+      ['What was your first role in the company?', 'Vị trí đầu tiên của bạn ở công ty là gì?', 0],
+      ['Can you describe a problem customers reported?', 'Bạn kể về một lỗi mà khách hàng từng phản ánh được không?', 2],
+      ['How did you check what was happening?', 'Bạn đã kiểm tra sự việc như thế nào?', 3],
+      ['Did you notice a pattern?', 'Bạn có nhận thấy điểm chung nào không?', 4],
+      ['What did you share with the developers?', 'Bạn đã cung cấp thông tin gì cho nhóm lập trình?', 5],
+      ['What did you do after the team fixed it?', 'Sau khi nhóm sửa lỗi, bạn đã làm gì?', 6],
+    ],
+  ),
+  lesson(
+    'Góp ý với hàng xóm',
+    'B2',
+    'a neighbor who practices music at home',
+    `
+Do you have a minute to talk about the piano?|du ju hæv ə ˈmɪnɪt tə tɔːk əˈbaʊt ðə piˈænoʊ|Bạn có chút thời gian để mình trao đổi về chuyện tập đàn không?|Giữ “do you have a” nhẹ để lời mở đầu thân thiện. Nhấn âm giữa của “piano”.
+The sound carries through the wall.|ðə saʊnd ˈkæriz θruː ðə wɔːl|Tiếng đàn vọng xuyên qua tường.|Chuyển từ /θ/ sang /r/ trong “through” mà không thêm nguyên âm ở giữa.
+It's mostly an issue after nine.|ɪts ˈmoʊstli ən ˈɪʃuː ˈæftɚ naɪn|Chủ yếu là sau chín giờ tối thì hơi bất tiện.|Nhấn “after nine” thay vì “issue” để làm rõ thời điểm cần điều chỉnh.
+I work early shifts during the week.|aɪ wɝːk ˈɝːli ʃɪfts ˈdʊrɪŋ ðə wiːk|Các ngày trong tuần mình đi làm ca sớm.|Ngắt nhẹ sau “shifts”, rồi đọc liền “during the week”.
+I wouldn't ask you to stop playing.|aɪ ˈwʊdənt æsk ju tə stɑːp ˈpleɪɪŋ|Mình không có ý bảo bạn ngừng tập đâu.|Nhấn “wouldn’t” để trấn an người nghe. “Playing” có hai âm tiết.
+Would you mind finishing a little earlier?|wʊd ju maɪnd ˈfɪnɪʃɪŋ ə ˈlɪtəl ˈɝːliɚ|Bạn có thể tập xong sớm hơn một chút được không?|Nói “would you mind” thành một cụm. Sau “mind”, dùng động từ đuôi “-ing”.
+Weekends are much more flexible.|ˈwiːkɛndz ɑːr mʌtʃ mɔːr ˈflɛksəbəl|Cuối tuần thì mình thoải mái hơn nhiều.|Nhấn “weekends” để đối chiếu với ngày thường. Giữ /z/ trước “are”.
+Let's try that for a week and see how it goes.|lɛts traɪ ðæt fər ə wiːk ən siː haʊ ɪt ɡoʊz|Mình thử như vậy một tuần rồi xem thế nào nhé.|Ngắt sau “week”. Đọc nhẹ “it” trong “see how it goes”.`,
+    [
+      ["I didn't realize you could hear me play. Is it that loud?", 'Mình không biết bạn nghe thấy tiếng đàn. To đến thế à?', 1],
+      ['When does it bother you most?', 'Lúc nào thì tiếng đàn làm phiền bạn nhất?', 2],
+      ['Do you have to get up early?', 'Bạn phải dậy sớm à?', 3],
+      ['I could use the practice room across town. Is there a simpler option?', 'Mình có thể sang phòng tập bên kia thành phố. Có cách nào đơn giản hơn không?', 5],
+      ['I can finish by eight on weekdays. What about Saturdays?', 'Ngày thường mình có thể tập xong trước tám giờ. Còn thứ Bảy thì sao?', 6],
+      ['How about eight on weekdays and ten on weekends?', 'Vậy ngày thường đến tám giờ, cuối tuần đến mười giờ nhé?', 7],
+    ],
+  ),
+  lesson(
+    'Đề xuất ra mắt từng bước',
+    'B2',
+    'a team lead planning a product launch',
+    `
+I'd like to flag a risk before we commit.|aɪd laɪk tə flæɡ ə rɪsk bɪˈfɔːr wi kəˈmɪt|Trước khi chốt, mình muốn nêu một rủi ro.|Đọc liền “flag a risk”. Nhấn âm cuối “commit”, không nhấn âm đầu.
+Most of our feedback came from regular users.|moʊst əv aʊr ˈfiːdbæk keɪm frəm ˈrɛɡjəlɚ ˈjuːzɚz|Phần lớn phản hồi đến từ những người đã dùng thường xuyên.|Nhấn “regular” để làm rõ nhóm người dùng. Cả hai âm /z/ trong “users” đều có rung.
+We may be missing what new users find confusing.|wi meɪ bi ˈmɪsɪŋ wʌt nuː ˈjuːzɚz faɪnd kənˈfjuːzɪŋ|Có thể mình chưa thấy được những điểm khiến người mới bối rối.|Nhấn “new” để đối chiếu với người dùng cũ. Đặt trọng âm vào “fus” trong “confusing”.
+What if we rolled it out in stages?|wʌt ɪf wi roʊld ɪt aʊt ɪn ˈsteɪdʒɪz|Hay là mình triển khai theo từng đợt?|Nối “rolled it out”, không bỏ âm /d/. “In stages” là theo từng giai đoạn.
+We could start with a small group on Monday.|wi kʊd stɑːrt wɪð ə smɔːl ɡruːp ɑːn ˈmʌndeɪ|Thứ Hai mình có thể cho một nhóm nhỏ dùng trước.|Đọc nhẹ “could” rồi nhấn vào quy mô và thời điểm: “small group”, “Monday”.
+I'd track how many people finish signing up.|aɪd træk haʊ ˈmɛni ˈpiːpəl ˈfɪnɪʃ ˈsaɪnɪŋ ʌp|Mình sẽ theo dõi xem có bao nhiêu người hoàn tất đăng ký.|Trong “signing”, chữ g đầu không phát âm. Nối /ŋ/ cuối từ sang “up”.
+If that number drops, we can pause the rollout.|ɪf ðæt ˈnʌmbɚ drɑːps wi kən pɔːz ðə ˈroʊlaʊt|Nếu con số đó giảm, mình có thể tạm dừng triển khai.|Dừng nhẹ sau “drops”. Nhấn âm đầu của danh từ “rollout”, khác với động từ “roll out”.
+I'll share the results by Thursday afternoon.|aɪl ʃɛr ðə rɪˈzʌlts baɪ ˈθɝːzdeɪ ˌæftɚˈnuːn|Muộn nhất chiều thứ Năm mình sẽ gửi kết quả.|Đặt đầu lưỡi nhẹ giữa hai hàm răng cho /θ/ của “Thursday”, rồi nhấn “noon”.`,
+    [
+      ['You mentioned a gap in our research. Who gave us feedback?', 'Bạn có nhắc đến điểm còn thiếu trong khảo sát. Ai đã góp ý cho mình nhỉ?', 1],
+      ['Why does that matter for the launch?', 'Điều đó ảnh hưởng thế nào đến việc ra mắt?', 2],
+      ['How would you reduce that risk without delaying the launch?', 'Bạn sẽ giảm rủi ro đó thế nào mà không hoãn ra mắt?', 3],
+      ['What would you measure during the trial?', 'Trong đợt thử nghiệm, bạn sẽ theo dõi chỉ số nào?', 5],
+      ['What if fewer people complete the process?', 'Nếu số người hoàn tất quy trình giảm thì sao?', 6],
+      ['When can we review the results?', 'Khi nào chúng ta có thể xem kết quả?', 7],
+    ],
+  ),
 ]

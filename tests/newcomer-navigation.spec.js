@@ -187,12 +187,13 @@ test('desktop navigation only offers the active group and the flashcard deck is 
     ['Hôm nay', ['Luyện nói', 'Hội thoại', 'Phỏng vấn']],
     ['Kho bài', ['Thư viện', 'Luyện đọc', 'Theo phim', 'Bài hát', 'Nghe chép']],
     ['Tiến độ', []],
+    ['Nâng cao', []],
     ['Ôn tập', ['Ôn câu đã lưu', 'Flashcard']],
   ]) {
     const tab = button(nav(page), name)
     await tab.click()
     await expect(tab).toHaveAttribute('aria-current', 'true')
-    await expect(nav(page).getByRole('button')).toHaveCount(4 + labels.length)
+    await expect(nav(page).getByRole('button')).toHaveCount(5 + labels.length)
     if (labels.length) {
       const choices = nav(page).getByRole('group', { name })
       await expect(choices.getByRole('button')).toHaveText(labels)

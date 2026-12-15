@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { starterExamples } from '../src/studyLessons.js'
+
+const freshLabel = (used = 0) => (starterExamples.length - used) + ' thẻ mới'
 
 test('flashcards reveal lesson phrases, reverse typing practice, and retain the review schedule', async ({
   page,
@@ -12,7 +15,7 @@ test('flashcards reveal lesson phrases, reverse typing practice, and retain the 
   ).toBeVisible()
   await expect(study.getByText('Could I get an iced tea, please?')).toBeVisible()
   await study.getByRole('button', { name: 'Nhớ rồi' }).click()
-  await expect(study.getByText('11 thẻ mới', { exact: true })).toBeVisible()
+  await expect(study.getByText(freshLabel(1), { exact: true })).toBeVisible()
 
   await page.reload()
   await expect(study.getByRole('heading', { name: 'Can I pay by card?' })).toBeVisible()
@@ -23,7 +26,7 @@ test('flashcards reveal lesson phrases, reverse typing practice, and retain the 
   await study.getByRole('button', { name: 'Kiểm tra' }).click()
   await expect(study.getByText('Khớp với đáp án mẫu.')).toBeVisible()
   await study.getByRole('button', { name: 'Học lại' }).click()
-  await expect(study.getByText('10 thẻ mới', { exact: true })).toBeVisible()
+  await expect(study.getByText(freshLabel(2), { exact: true })).toBeVisible()
 })
 
 test('personal cards support creation, duplicate detection, search, editing, and deletion', async ({
@@ -100,7 +103,7 @@ test('save a lesson, restore the deck and schedule with no duplicates', async ({
 
 test('new, scheduled and due cards have distinct counts', async ({ page }) => {
   await page.goto('/#on-tap')
-  await expect(page.locator('.shelfEntry')).toContainText('12 thẻ mới')
+  await expect(page.locator('.shelfEntry')).toContainText(freshLabel())
   await page.evaluate(() => localStorage.setItem('speakly-flashcards', JSON.stringify({
     cards: [],
     schedule: {
@@ -109,7 +112,7 @@ test('new, scheduled and due cards have distinct counts', async ({ page }) => {
     },
   })))
   await page.reload()
-  await expect(page.locator('.shelfEntry')).toContainText('10 thẻ mới · 1 thẻ đến hạn')
+  await expect(page.locator('.shelfEntry')).toContainText(freshLabel(2) + ' · 1 thẻ đến hạn')
   await page.locator('.shelfEntry').click()
-  await expect(page.locator('.fc-progress')).toContainText('10 thẻ mới · 1 thẻ đến hạn')
+  await expect(page.locator('.fc-progress')).toContainText(freshLabel(2) + ' · 1 thẻ đến hạn')
 })
