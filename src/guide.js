@@ -10,7 +10,7 @@ export const manual = [
   ],
   [
     'Hội thoại',
-    'Nghe câu hỏi, thử đáp bằng micrô hoặc Nhập câu trả lời. Nếu chưa có AI, hãy so câu trả lời với Câu mẫu rồi chọn Lượt tiếp. Nhập vai theo mục tiêu cho chọn quán cà phê, đổi chuyến bay, báo tiến độ hoặc Tự tạo tình huống. Nhập mục tiêu, vai đối phương, câu mở đầu tiếng Anh, chọn 3–5 lượt, Bắt đầu. Lượt tiếp theo, rồi Xem tổng kết.',
+    'Nghe câu hỏi, thử đáp bằng micrô hoặc Nhập câu trả lời. Nếu chưa có AI, hãy so câu trả lời với Câu mẫu rồi chọn Lượt tiếp. Nhập vai theo mục tiêu cho chọn quán cà phê, đổi chuyến bay, báo tiến độ hoặc Tự tạo tình huống. Nhập mục tiêu, vai đối phương, câu mở đầu tiếng Anh, chọn 3–5 lượt, Bắt đầu. Lượt tiếp theo, rồi Xem tổng kết. Tạo hội thoại với AI cho phép mô tả tình huống, chọn trình độ và số lượt, tạo bản song ngữ rồi xem trước. Chọn Lưu hội thoại để luyện lại trong Hội thoại của tôi trên trình duyệt này.',
   ],
   [
     'Tiến độ',
@@ -26,7 +26,7 @@ export const manual = [
   ],
   [
     'Phỏng vấn',
-    'Chọn chủ đề, kinh nghiệm và 3 hoặc 6 câu. Ở Bối cảnh phỏng vấn, nhập Công việc hiện tại, Vị trí ứng tuyển và Bạn muốn phỏng vấn như thế nào? Thêm JD trong Cá nhân hóa với AI. Bỏ thông tin nhạy cảm. Bấm Tạo câu hỏi với Gemini để đổi cả bộ. Nghe câu hỏi. Dịch & gợi ý có ví dụ. Trả lời, xin nhận xét, Luyện câu hỏi tiếp nối hoặc Câu tiếp. Mặc định Gemini 4 Hydrogen nếu có. Với Groq dự phòng, câu hỏi và nhận xét có thể dùng Groq khi Gemini bận hay hết lượt. Chỉ gửi văn bản (gồm bối cảnh và bản chép nếu có), không tự chuyển bản ghi. Tự đọc câu hỏi tiếp theo bật tắt được. Tải ghi chú cuối buổi trước khi rời trang.',
+    'Chọn chủ đề, kinh nghiệm và 3 hoặc 6 câu. Ở Bối cảnh phỏng vấn, nhập Công việc hiện tại, Vị trí ứng tuyển và Bạn muốn phỏng vấn như thế nào? Thêm JD trong Cá nhân hóa với AI. Bỏ thông tin nhạy cảm. Bấm Tạo câu hỏi với Gemini để đổi cả bộ. Nghe câu hỏi. Dịch & gợi ý có ví dụ. Trả lời, xin nhận xét, Luyện câu hỏi tiếp nối hoặc Câu tiếp. Mặc định Gemini 4 Hydrogen nếu có. Dự phòng văn bản gửi cho Groq câu trả lời và ngữ cảnh khi cần. Nếu bật Tự chuyển bản ghi sang Groq, khi bạn bấm nhận xét, Groq còn có thể nhận bản ghi để chép lời nếu Gemini lỗi. Tự đọc câu hỏi tiếp theo bật tắt được. Tải ghi chú cuối buổi trước khi rời trang.',
   ],
   [
     'Thư viện',
@@ -54,7 +54,7 @@ export const manual = [
   ],
   [
     'Chép lời',
-    'Với key Gemini, bấm Kiểm tra từ đã đọc sau khi ghi hoặc Chép lời với Gemini trong hội thoại. Transcribe 1 nghe bản ghi độc lập. Nếu Gemini báo lỗi, Tải bản ghi WAV trước khi rời trang. Khi có Groq, bấm Chép bằng Groq để gửi riêng bản ghi này sang Groq. So từ thiếu, khác, thừa với mẫu. Máy có thể đoán đúng từ dù sai ngữ điệu. Nhận xét với Gemini để xem góp ý phát âm và cách dùng từ.',
+    'Với key Gemini, bấm Kiểm tra từ đã đọc sau khi ghi hoặc Chép lời với Gemini trong hội thoại. Transcribe 1 nghe bản ghi độc lập. Nếu Gemini báo lỗi, Tải bản ghi WAV trước khi rời trang. Bấm Nhận xét với Gemini hoặc Groq khi đã bật Tự chuyển bản ghi sang Groq để tự dùng Groq nếu Gemini lỗi. Groq có thể chép lời và góp ý văn bản nhưng không chấm phát âm. Khi cần, app chờ ít nhất 5 giây, thử Groq thêm một lần, rồi thử Gemini lần cuối. Có thể Hủy nhận xét. So từ thiếu, khác, thừa với mẫu. Máy có thể đoán đúng từ dù sai ngữ điệu. Nhận xét với Gemini để xem góp ý phát âm và cách dùng từ.',
   ],
   [
     'Âm thanh',
@@ -71,11 +71,11 @@ export const manual = [
 ]
 const englishManual = [
   'Speaking: Choose a topic, select Listen to sample or an individual word, then Record and Listen back. Save sentence puts it in Review saved sentences. Create flashcard keeps a phrase. Open Today → Speaking → Practise for 5 minutes to listen, record, answer and schedule the next review. Use Back to Speaking to return.',
-  'Conversation: Listen to the question, choose Record or Type your answer, compare it with the sample, then choose Next turn. Practise a role-play goal opens built-in or custom scenarios and supports a summary.',
+  'Conversation: Listen to the question, choose Record or Type your answer, compare it with the sample, then choose Next turn. Practise a role-play goal opens built-in or custom scenarios and supports a summary. Create an AI dialogue lets you describe a scenario, choose a level and turn count, then generate a bilingual preview. Save dialogue keeps it in My dialogues in this browser.',
   'Progress: recordings and completed sentences measure practice, not accuracy or fluency.',
   'Learn with films: choose a film or a licensed file with subtitles. Listen to original dialogue, loop a clip or adjust timing. More to watch opens outside Speakly.',
   'Dictation: choose an audio source, play the clip, type the full answer even when the fill-in hint is shown, and use Check answer. Review dictation mistakes lets you retry missed clips.',
-  'Interview practice: set a role and experience; use the built-in set or explicitly generate questions with Gemini. If Groq backup is on and Gemini is unavailable, only text (including context and any transcript) goes to Groq for questions or feedback. Use Translation & hints, answer a question, choose Next sentence or View summary on the last question. Use Download notes before leaving the summary.',
+  'Interview practice: set a role and experience; use the built-in set or explicitly generate questions with Gemini. Text fallback can send answers and context to Groq. With automatic recording fallback enabled, selecting feedback can also send your recording to Groq Whisper if Gemini fails. Groq gives text feedback only. Use Translation & hints, answer a question, choose Next sentence or View summary on the last question. Use Download notes before leaving the summary.',
   'Library: filter and search by source. Built-in lessons work offline. Choosing Lessons from the Speakly server loads only public lessons, with built-in lessons as a fallback. Local film imports stay in the current browser.',
   'Review saved sentences: recall silently, Reveal answer, then grade Hard, Good or Easy. Review all is optional.',
   'Reading: choose a passage or Custom text. Use Whole passage or By sentence and Listen to sample. Speaking library has topic and level filters. My materials is a separate optional pack.',

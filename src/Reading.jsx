@@ -96,7 +96,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
       topic={{ level: article.level }}
       {...{ settings, open, listen, off, playing, rate, onRecord }}
     >
-      {({ practice, blocked, clip }) => {
+      {({ practice, blocked, clip, readWord }) => {
         const say = (compare = false) =>
           listen(compare ? 'compare' : 'reader', target, sample, rate, false, {
             voice,
@@ -186,7 +186,8 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                 {practice}
                 <PronunciationPanel
                   text={idx >= 0 && !all ? target : null}
-                  {...{ clip, blocked }}
+                  {...{ clip, blocked, playing, readWord }}
+                  playOwn={() => listen('me', '', clip.url)}
                   replay={() => listen('reader', target, sample, rate, false, { voice: 'device' })}
                 />
                 {!clip && !blocked && (

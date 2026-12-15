@@ -29,7 +29,7 @@ export function providerOperation(url, model) {
 
 export const providerDetails = operation => operations.get(operation) || []
 
-const browserOperations = new Set(['app', 'microphone', 'audio', 'feedback', 'interview', 'guide', 'voice'])
+const browserOperations = new Set(['app', 'microphone', 'audio', 'feedback', 'interview', 'dialogue', 'guide', 'voice'])
 const browserCodes = new Set(['exception', 'rejection', 'denied', 'unavailable', 'interrupted', 'decode', 'timeout'])
 
 // Reject, rather than clean up, any unexpected value or extra field. Status

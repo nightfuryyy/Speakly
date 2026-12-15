@@ -609,15 +609,170 @@
   }
 }
 
+/* Local pronunciation check. Keep the sentence readable as a single phrase,
+   with the selected word's target sounds directly underneath it. */
 .pronunciationPanel {
-  border-top: 1px solid var(--line, #d2d2d2);
-  margin-top: 1rem;
-  padding-top: 1rem;
   min-width: 0;
+  border-top: 1px solid var(--line);
+  margin-top: 22px;
+  padding-top: 18px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 }
-.pronunciationPanel h3 { font-size: 1rem; margin: 0 0 .5rem; }
-.pronunciationPanel p { margin: .5rem 0; }
-.pronunciationPanel ul { display: grid; gap: .65rem; padding-inline-start: 1.2rem; }
-.pronunciationSounds { display: flex; flex-wrap: wrap; gap: .25rem .65rem; font-size: .8em; }
-.pronunciationSounds span { overflow-wrap: anywhere; }
-.pronunciationSounds [data-tone="practice"] { font-weight: 650; }
+.pronunciationPanel h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 15px/1.4 var(--font-sans);
+  letter-spacing: normal;
+  margin-bottom: 10px;
+}
+.pronunciationPanel h3 svg,
+.pronunciationNext { color: var(--accent-dark); }
+.pronunciationPanel h3 span {
+  flex: none;
+  font: 500 11px/1.5 var(--font-mono);
+  color: var(--muted);
+  padding: 1px 6px;
+  background: var(--surface-muted);
+  border-radius: var(--r-xs);
+}
+.pronunciationPanel > p { margin: 6px 0; color: var(--muted); }
+.pronunciationPanel > p[role="status"] { color: var(--ink); font-weight: 500; }
+.pronunciationPanel button {
+  min-height: 44px;
+  height: auto;
+  max-width: 100%;
+  line-height: 1.35;
+  padding-block: 7px;
+}
+.pronunciationActions,
+.pronunciationListen,
+.pronunciationWord,
+.pronunciationLegend,
+.pronunciationSentence,
+.pronunciationSounds {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pronunciationActions,
+.pronunciationListen { margin-top: 14px; }
+.pronunciationActions { gap: 6px 18px; }
+.pronunciationActions a { font-size: 12.5px; min-height: 32px; }
+.pronunciationListen { margin-bottom: 8px; }
+.pronunciationPanel .bordered { font-size: 13px; padding-inline: 12px; }
+.pronunciationProgress {
+  background: var(--surface-muted);
+  border-radius: var(--r-md);
+  padding: 15px;
+}
+.pronunciationProgress > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+.pronunciationProgress b { font: 600 15px var(--font-mono); color: var(--accent-dark); }
+.pronunciationProgress progress {
+  display: block;
+  border: 0;
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent);
+  background: var(--line-strong);
+  border-radius: 8px;
+  margin: 10px 0 6px;
+  overflow: hidden;
+}
+.pronunciationProgress progress::-webkit-progress-bar { background: var(--line); }
+.pronunciationProgress progress::-webkit-progress-value { background: var(--accent); }
+.pronunciationProgress progress::-moz-progress-bar { background: var(--accent); }
+.pronunciationFeedback h4 {
+  font: 500 clamp(23px, 3vw, 30px)/1.2 var(--font-display);
+  margin-top: 18px;
+}
+.pronunciationPanel [data-tone="matched"] { --tone: #166044; --tint: var(--emerald-soft); }
+.pronunciationPanel [data-tone="practice"] { --tone: var(--danger); --tint: var(--danger-soft); }
+.pronunciationPanel [data-tone="unclear"] { --tone: var(--body); --tint: var(--surface-muted); }
+.pronunciationPanel [data-tone] { color: var(--tone); }
+.pronunciationLegend { margin: 9px 0; gap: 4px 14px; font-size: 13px; font-weight: 550; }
+.pronunciationLegend span,
+.pronunciationSentence button span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pronunciationSentence {
+  gap: 6px 3px;
+  margin: 10px 0 16px;
+}
+.pronunciationSentence button,
+.pronunciationSounds button {
+  gap: 2px;
+  padding: 5px 8px;
+  font-size: 18px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+}
+.pronunciationSentence button { flex-direction: column; min-width: 30px; }
+.pronunciationSentence button[data-tone="practice"] {
+  background: var(--tint);
+  font-weight: 650;
+}
+.pronunciationSentence button span + span { font-size: 12px; font-weight: 500; }
+.pronunciationSentence button[data-tone="unclear"] {
+  border-style: dashed;
+  border-color: var(--field);
+}
+.pronunciationSentence button[aria-pressed="true"],
+.pronunciationSounds button[aria-pressed="true"] {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px var(--tone);
+  border-color: var(--tone);
+  border-style: solid;
+}
+.pronunciationPanel [data-tone] svg { width: 15px; height: 15px; stroke-width: 2.3; }
+@media (hover: hover) {
+  .pronunciationPanel button[data-tone]:hover:not(:disabled) {
+    color: var(--tone);
+    background: var(--tint);
+  }
+}
+.pronunciationDetail {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  padding: 16px;
+}
+.pronunciationWord { justify-content: space-between; }
+.pronunciationWord h5 { margin: 2px 0 0; font: 500 26px/1.3 var(--font-display); }
+.pronunciationSounds { margin-top: 12px; gap: 6px; }
+.pronunciationSounds button {
+  background-color: var(--surface);
+  border-color: var(--line);
+  font: 500 17px/1.3 var(--font-sans);
+  gap: 4px;
+}
+.pronunciationSounds button[data-tone="practice"] { background: var(--tint); }
+.pronunciationSounds button[data-tone="unclear"] { border-style: dashed; }
+.pronunciationCue p { margin-top: 12px; }
+.pronunciationCue strong { display: block; margin-bottom: 3px; }
+.pronunciationNext { display: flex; margin-left: auto; font-size: 13px; }
+@media (max-width: 640px) {
+  .pronunciationPanel h3 { font-size: 14px; gap: 6px; }
+  .pronunciationPanel .bordered { padding-inline: 9px; }
+  .pronunciationPanel .primary { width: 100%; padding-inline: 10px; }
+  .pronunciationLegend { gap: 4px 10px; font-size: 12px; }
+  .pronunciationSentence button { font-size: 16px; padding-inline: 6px; }
+  .pronunciationSentence button span + span { font-size: 11.5px; }
+  /* Leave room for the fixed assistant at the right of the reading card. */
+  .pronunciationListen,
+  .pronunciationActions { padding-inline-end: calc(32px + env(safe-area-inset-right)); }
+  .pronunciationListen button { flex: 1 1 124px; }
+  .pronunciationDetail { padding: 12px; }
+  .pronunciationSounds button { font-size: 16px; padding-inline: 4px; gap: 2px; }
+}

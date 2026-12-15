@@ -24,7 +24,7 @@ export function resetKeyOrder(provider) {
   }
 }
 
-function retrySeconds(response, info) {
+function retrySeconds(response, info, fallback = 60) {
   const raw = response.headers.get('retry-after')
   const header = raw && Number.isFinite(+raw) ? +raw : (Date.parse(raw) - Date.now()) / 1000
   const details = Array.isArray(info?.error?.details) ? info.error.details : []
@@ -34,7 +34,14 @@ function retrySeconds(response, info) {
   )
   // Never shorten a provider cooldown when both Retry-After and RetryInfo are present.
   const seconds = [header, value].filter((n) => Number.isFinite(n) && n >= 0)
-  return seconds.length ? Math.max(1, Math.ceil(Math.max(...seconds))) : 60
+  return seconds.length ? Math.max(1, Math.ceil(Math.max(...seconds))) : fallback
+}
+
+export const temporaryStatus = status => [408, 429, 500, 502, 503, 504].includes(status)
+export function requestId(response) {
+  const value = response.headers?.get('X-Speakly-Request-Id')
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value || '')
+    ? value : undefined
 }
 
 // Shared by the client and private relay. Never forward the provider's quota
@@ -88,9 +95,9 @@ function pause(signal) {
 }
 
 const until = (id) => blocked.get(id)?.until || 0
-function block(id, delay, scope, status) {
+function block(id, delay, scope, status, kind) {
   const deadline = Date.now() + delay * 1000
-  if (deadline > until(id)) blocked.set(id, { until: deadline, scope, status })
+  if (deadline > until(id)) blocked.set(id, { until: deadline, scope, status, kind })
 }
 
 export async function pooled(settings, provider, model, send, signal, options = {}) {
@@ -104,6 +111,10 @@ export async function pooled(settings, provider, model, send, signal, options = 
   )
     throw Error('Hãy thêm key và xác nhận gói miễn phí của ' + provider + ' trong Cài đặt AI.')
   const independent = gem ? settings.geminiSeparate : settings.groqSeparate
+  // The recording controller owns the retry sequence. Pin a slot for each
+  // provider for this action; no nested model/key retries or quota bypass.
+  const recording = options.recording
+  const keyIndex = recording ? recording.slots.get(provider) : options.keyIndex
   const id = provider + '/' + model
   // All generateContent callers (including probes and YouTube) must both
   // read and write the same group. Speech/Live use different APIs.
@@ -117,46 +128,59 @@ export async function pooled(settings, provider, model, send, signal, options = 
   }
   const tried = new Set()
   let lastError
-  for (let attempt = 0; attempt < Math.min(2, keys.length, options.limit ?? 2); attempt++) {
+  for (let attempt = 0; attempt < Math.min(2, keys.length, recording ? 1 : options.limit ?? 2); attempt++) {
     if (options.coaching && (attempt || options.keyIndex != null)) await pause(signal)
     signal?.throwIfAborted()
     const start = (cursors.get(id) || 0) % keys.length
     const readyAt = (i) => cooldown(i)?.until || 0
     const order =
-      options.keyIndex == null ? keys.map((_, i) => (i + start) % keys.length) : [options.keyIndex]
+      keyIndex == null ? keys.map((_, i) => (i + start) % keys.length) : [keyIndex]
     const i = order.find((i) => !tried.has(i) && readyAt(i) <= Date.now())
     if (i == null) {
       if (lastError) throw lastError
       const next = order.map(cooldown).sort((a, b) => a.until - b.until)[0]
       const seconds = Math.max(1, Math.ceil((next.until - Date.now()) / 1000))
       throw Error('Hãy chờ thêm ' + seconds + ' giây theo yêu cầu của ' + provider + '.', {
-        cause: { scope: next.scope, status: next.status },
+        cause: { scope: next.scope, status: next.status, kind: next.kind, retryAt: next.until },
       })
     }
+    recording?.guard()
     tried.add(i)
+    recording?.slots.set(provider, i)
     cursors.set(id, (i + 1) % keys.length)
     usage.set(model, calls(model) + 1)
-    const res = await send(keys[i], i)
+    let res
+    try {
+      res = await send(keys[i], i)
+    } catch (error) {
+      signal?.throwIfAborted()
+      if (recording && error instanceof TypeError)
+        throw Error('Network', { cause: { kind: 'network' } })
+      throw error
+    }
     signal?.throwIfAborted()
     if (res.ok) return res
-    const outage = options.coaching && res.status === 503
-    if (!outage && ![400, 401, 403, 429].includes(res.status)) return res
+    const outage = recording ? res.status !== 429 && temporaryStatus(res.status)
+      : options.coaching && res.status === 503
+    if (!recording && !outage && ![400, 401, 403, 429].includes(res.status)) return res
     const data = await res
       .clone()
       .json()
       .catch(() => null)
     signal?.throwIfAborted()
-    if (res.status === 403 && options.stopRotation?.(data)) return res
+    if (!recording && res.status === 403 && options.stopRotation?.(data)) return res
+    const diagnostic = recording ? { kind: recording.reason(data), requestId: requestId(res) } : {}
     if (res.status === 429 || outage) {
-      const delay = retrySeconds(res, data)
+      const delay = retrySeconds(res, data, recording && outage ? 5 : 60)
       // A throttle at our shared relay applies to *both* providers. It
       // must not trigger retries through another slot or a Groq request.
       const relay = isSlot(keys[i]) && data?.error?.message === 'Rate limit'
       const scope = relay ? 'relay' : outage ? 'model'
-        : generation ? generationScope(data, model, keys[i]) : undefined
-      const rotate = !outage && independent === true && !['global', 'relay'].includes(scope) && keys.length > 1
+        : generation || (recording && gem) ? generationScope(data, model, keys[i]) : undefined
+      const rotate = !recording && !outage && independent === true && !['global', 'relay'].includes(scope) && keys.length > 1
       const bucket = relay ? 'relay' : scope === 'global' ? provider : scope === 'model' ? id : group
-      block(rotate ? bucket + '/' + i : bucket, delay, scope, res.status)
+      block(rotate ? bucket + '/' + i : bucket, delay, scope, res.status,
+        diagnostic.kind || options.reason?.(data))
       lastError = Error(
         outage
           ? provider + ' đang bận (503). Thử lại sau ' + delay + ' giây.'
@@ -165,9 +189,13 @@ export async function pooled(settings, provider, model, send, signal, options = 
               '. Thử lại sau ' +
               delay +
               ' giây. Hạn mức ngày có thể cần chờ lâu hơn.',
-        { cause: { status: res.status, scope, info: options.coaching ? undefined : data } },
+        { cause: { ...diagnostic, status: res.status, scope, retryAt: Date.now() + delay * 1000,
+          info: options.coaching || recording ? undefined : data } },
       )
       if (!rotate) throw lastError
+    } else if (recording) {
+      if (res.status === 401 || diagnostic.kind === 'key') block(id + '/' + i, 60)
+      throw Error('Provider error', { cause: { ...diagnostic, status: res.status } })
     } else if (
       res.status === 401 ||
       (!options.coaching && res.status === 403) ||

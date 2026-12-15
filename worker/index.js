@@ -200,7 +200,7 @@ async function relay(request, keys, trace, env) {
     const audio = upstream.headers.get('Content-Type')?.startsWith('audio/')
     if (!validProviderBody(bytes, key || env.SPEAKLY_RENDER_CANARY_TOKEN, audio)) {
       trace.reason = 'decode'
-      return json({ error: { message: 'Provider unavailable' } }, 502)
+      return json({ error: { message: 'Provider unavailable', reason: 'schema' } }, 502)
     }
     return new Response(bytes, {
       headers: {
@@ -212,7 +212,8 @@ async function relay(request, keys, trace, env) {
   } catch {
     if (request.signal?.aborted) return json({ error: { message: 'Cancelled' } }, 499)
     trace.reason = controller.signal.aborted ? 'timeout' : trace.stage === 'decode' ? 'decode' : 'network'
-    return json({ error: { message: 'Provider unavailable' } }, 502)
+    return json({ error: { message: 'Provider unavailable',
+      ...(trace.reason === 'decode' ? { reason: 'schema' } : {}) } }, 502)
   } finally {
     request.signal?.removeEventListener('abort', cancel)
     clearTimeout(timeout)

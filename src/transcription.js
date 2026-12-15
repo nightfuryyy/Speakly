@@ -1,5 +1,5 @@
 import { providerFetch, isSlot } from './provider.js'
-import { pooled } from './quota.js'
+import { pooled, requestId } from './quota.js'
 const base = 'https://generativelanguage.googleapis.com/v1beta/'
 const liveModel = 'gemini-transcribe-live-1'
 const recordedModel = 'gemini-transcribe-1'
@@ -49,7 +49,7 @@ export function transcriptionReason(info) {
   if (codes.includes('PERMISSION_DENIED')) return 'permission'
 }
 
-async function google(settings, model, route, body, signal) {
+async function google(settings, model, route, body, signal, recording) {
   const keep = model === recordedModel ? ' Bản ghi vẫn còn trên màn hình này.' : ''
   const res = await pooled(
     settings,
@@ -65,8 +65,10 @@ async function google(settings, model, route, body, signal) {
         body: JSON.stringify(body),
       }),
     signal,
-    { stopRotation: data => ['region', 'billing'].includes(transcriptionReason(data)) },
+    { recording, reason: transcriptionReason,
+      stopRotation: data => ['region', 'billing'].includes(transcriptionReason(data)) },
   ).catch((error) => {
+    if (recording) throw error
     const status = error?.cause?.status
     if (![400, 401, 403, 429].includes(status)) throw error
     const kind = transcriptionReason(error.cause.info) || (status === 401 ? 'key' : '')
@@ -85,13 +87,43 @@ async function google(settings, model, route, body, signal) {
           : Object.hasOwn(explanations, kind)
             ? explanations[kind]
             : 'Gemini chưa xử lý được yêu cầu này. Chưa xác định được nguyên nhân.'
-    const requestId = res.headers?.get('X-Speakly-Request-Id')
-    const diagnostic = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId || '')
-      ? ' Mã đối chiếu: ' + requestId + '.' : ''
+    const id = requestId(res)
+    const diagnostic = id ? ' Mã đối chiếu: ' + id + '.' : ''
     throw Error(model + ' (HTTP ' + res.status + '). ' + reason + keep + diagnostic,
       { cause: { kind, model, status: res.status } })
   }
-  return res.json()
+  return model === recordedModel ? res.json().catch(invalidTranscript) : res.json()
+}
+
+// Validate provider values before they can reach either React or another
+// provider's prompt. No coercion of objects, partial timestamps or hidden text.
+function invalidTranscript() {
+  throw Error('Bản chép lời không hợp lệ. Bản ghi vẫn còn trên màn hình này.', { cause: { kind: 'schema' } })
+}
+
+function visibleText(value, limit = 8000) {
+  if (typeof value !== 'string' || value.length > limit || !/[^\s\p{Cf}\p{Cc}]/u.test(value))
+    invalidTranscript()
+  return value.trim()
+}
+
+function list(value) {
+  if (value === undefined) return []
+  if (!Array.isArray(value) || value.length > 2000 ||
+      value.some(item => !item || typeof item !== 'object' || Array.isArray(item))) invalidTranscript()
+  return value
+}
+
+function seconds(value) {
+  if (typeof value === 'number') return value
+  if (typeof value !== 'string' || !/^\d+(?:\.\d+)?s?$/.test(value)) invalidTranscript()
+  return Number(value.replace(/s$/, ''))
+}
+
+function timedWord(value, from, to) {
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to <= from || to > 120)
+    invalidTranscript()
+  return { word: visibleText(value, 200), from, to }
 }
 function base64(bytes) {
   let data = ''
@@ -100,7 +132,7 @@ function base64(bytes) {
   return btoa(data)
 }
 // No target sentence, hints or vocabulary bias go to either recognizer.
-export async function transcribe(settings, blob, signal) {
+export async function transcribe(settings, blob, signal, recording) {
   const data = await google(
     settings,
     recordedModel,
@@ -123,20 +155,16 @@ export async function transcribe(settings, blob, signal) {
       },
     },
     signal,
+    recording,
   )
-  const steps = data.steps?.flatMap((s) => s.content || []).filter((c) => typeof c.text === 'string')
-  const parts = steps?.length ? steps : data.outputs || []
-  const text =
-    parts
-      .map((p) => p.text)
-      .join(' ')
-      .trim() || data.output_text?.trim()
-  if (!text) throw Error('Gemini chưa nghe rõ. Thử ghi lại ở nơi yên tĩnh hơn.')
-  const timings = parts
-    .flatMap((p) => p.annotations || [])
-    .filter((a) => a.type === 'word_info')
-    .map((a) => ({ word: a.text, from: parseFloat(a.start_offset), to: parseFloat(a.end_offset) }))
-    .filter((t) => t.word && t.to > t.from && t.from >= 0)
+  const steps = list(data?.steps).flatMap(step => list(step.content))
+  const parts = steps.length ? steps : list(data?.outputs)
+  const text = visibleText(parts.length
+    ? parts.map(part => visibleText(part.text)).join(' ')
+    : data?.output_text)
+  const timings = parts.flatMap(part => list(part.annotations))
+    .filter(a => a.type === 'word_info')
+    .map(a => timedWord(a.text, seconds(a.start_offset), seconds(a.end_offset)))
   return { text, timings, source: 'Gemini Transcribe 1' }
 }
 // Each message contains signed 16-bit little-endian PCM. Keep fractional
@@ -298,8 +326,8 @@ export function liveSession(settings, signal, update) {
   }
 }
 
-// Only when the learner explicitly chooses Groq for this recording.
-export async function transcribeWhisper(settings, blob, signal) {
+// Used by explicit Groq transcription or the disclosed recording fallback.
+export async function transcribeWhisper(settings, blob, signal, recording) {
   const model = 'whisper-large-v3-turbo'
   const url = 'https://api.groq.com/openai/v1/audio/transcriptions'
   const response = await pooled(
@@ -321,6 +349,8 @@ export async function transcribeWhisper(settings, blob, signal) {
         body.append('response_format', 'verbose_json')
         body.append('timestamp_granularities[]', 'word')
       }
+      signal?.throwIfAborted()
+      recording?.guard()
       return providerFetch(url, {
         method: 'POST',
         signal,
@@ -331,13 +361,11 @@ export async function transcribeWhisper(settings, blob, signal) {
       })
     },
     signal,
+    { recording, reason: transcriptionReason },
   )
   if (!response.ok) throw Error('Groq Whisper chưa xử lý được bản ghi (HTTP ' + response.status + ').')
-  const result = await response.json()
-  const text = result.text?.trim()
-  if (!text) throw Error('Whisper chưa nghe rõ. Hãy thử ghi lại ở nơi yên tĩnh.')
-  const timings = (result.words || [])
-    .map((w) => ({ word: w.word, from: w.start, to: w.end }))
-    .filter((t) => t.word && t.to > t.from && t.from >= 0)
+  const result = await response.json().catch(invalidTranscript)
+  const text = visibleText(result?.text)
+  const timings = list(result?.words).map(w => timedWord(w.word, w.start, w.end))
   return { text, timings, source: 'Groq Whisper Large v3 Turbo' }
 }

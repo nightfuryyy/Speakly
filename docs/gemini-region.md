@@ -4,7 +4,9 @@
 
 ## Tiếp tục học
 
-- Khi có lỗi khu vực rõ ràng, giữ bản thu, không xoay key để thử né lỗi. **Chép lời và nhận xét bằng Groq** là lựa chọn riêng. Audio chỉ gửi khi bấm nút này. Groq chép lời, sau đó nhận xét văn bản; không chấm phát âm.
+- Khi có cả hai dịch vụ, vào **Cài đặt AI → Tự chuyển bản ghi sang Groq khi Gemini lỗi → Lưu cài đặt** để bật một lần trên trình duyệt (mặc định tắt). Sau đó, bấm **Nhận xét với Gemini hoặc Groq** một lần. Trường hợp Google từ chối theo khu vực, Speakly giữ bản thu và có thể gửi bản thu đó sang Groq Whisper để chép lời. Qwen nhận văn bản và ngữ cảnh, không chấm phát âm. Không gửi đoạn phim mẫu sang Groq.
+- Nếu Groq cũng gặp lỗi tạm thời, ứng dụng chờ ít nhất 5 giây, thử Groq thêm một lần rồi thử lại Gemini lần cuối. Không đổi key trong thao tác này. Đã có bản chép thì các lần dự phòng chỉ nhận xét văn bản. Có thể bấm **Hủy nhận xét** trong lúc chờ. Khi thời gian cần chờ quá 2 phút, ứng dụng dừng và thông báo thay vì tự gửi sau đó.
+- Khi tắt dự phòng bản ghi, không tự gửi âm thanh sang Groq. Sau lỗi khu vực, có thể chọn riêng **Chép lời và nhận xét bằng Groq**.
 - Để không gọi Gemini trước cho mỗi bản thu, mở **Cài đặt AI → Dùng Groq mặc định khi nhận xét bản ghi → Lưu cài đặt**. Chỉ lưu lựa chọn trên thiết bị, không lưu API key. Tắt lựa chọn để dùng lại Gemini. Tính năng này không đổi Gemini Live, TTS hay Pronunciada.
 - Nếu cần tải lại hoặc đổi thiết bị, tải bản ghi WAV trước. Bản thu đang luyện không được tự đồng bộ.
 
