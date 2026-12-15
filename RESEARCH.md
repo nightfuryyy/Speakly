@@ -23,4 +23,4 @@ Các liên kết trên mô tả sản phẩm theo công bố của từng hãng.
 - **Giọng mẫu** có bản thu sẵn, giọng thiết bị, [Gemini TTS](https://ai.google.dev/gemini-api/docs/speech-generation) và [Groq Orpheus](https://console.groq.com/docs/text-to-speech). Cắt đoạn dài cho Orpheus, lưu tạm âm thanh đã tạo trong phiên để hạn chế gọi lại.
 - **Phỏng vấn** ưu tiên [Gemini 4 Hydrogen](https://aistudio.google.com/docs/models/gemini-4-hydrogen) theo yêu cầu nếu khả dụng. Câu hỏi tiếp theo có thể đọc bằng giọng đã chọn. Xem [bảng giá Google](https://ai.google.dev/gemini-api/docs/pricing) và [hạn mức theo dự án](https://aistudio.google.com/docs/rate-limits) trước khi bật AI. Ứng dụng không có quyền kiểm tra thanh toán của tài khoản.
 
-Chi tiết cài đặt và cách bảo vệ dữ liệu nằm trong [hướng dẫn sử dụng](README.md).
+Chi tiết cài đặt và cách bảo vệ dữ liệu nằm trong [hướng dẫn cài đặt AI và quyền riêng tư](docs/ai-and-privacy.md).

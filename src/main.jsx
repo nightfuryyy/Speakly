@@ -2640,7 +2640,9 @@ function App() {
           </div>
           <div className="siteFooterBar">
             <span>{ui("Speakly · Luyện giao tiếp tiếng Anh")}</span>
-            <span>{ui("Tác giả: {name}", { name: appAuthor })}</span>
+            <a className="siteFooterAuthor" href="https://www.linkedin.com/in/nguyenquan3007/" target="_blank" rel="noopener noreferrer">
+              {ui("Tác giả: {name}", { name: appAuthor })}
+            </a>
             <span>{ui("Không theo dõi người dùng")}</span>
           </div>
         </div>

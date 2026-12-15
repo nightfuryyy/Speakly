@@ -1727,6 +1727,12 @@ textarea {
   color: var(--muted);
 }
 
+.siteFooterAuthor {
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 1160px) {
   .wrap {
