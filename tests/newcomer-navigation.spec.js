@@ -4,6 +4,29 @@ import { wav } from '../src/audio.js'
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const nav = page => page.getByRole('navigation')
 const main = page => page.getByRole('main')
+const combo = (scope, name) => scope.getByRole('combobox', { name, exact: true })
+
+async function expectAligned(field, peer) {
+  const [select, action] = await Promise.all([field.boundingBox(), peer.boundingBox()])
+  expect(Math.abs(select.height - action.height)).toBeLessThanOrEqual(2)
+  expect(Math.abs(select.y - action.y)).toBeLessThanOrEqual(2)
+}
+
+async function expectNativeSelect(field) {
+  await expect(field).toBeVisible()
+  await expect(field).toHaveCSS('appearance', 'none')
+  await expect(field).toHaveCSS('white-space', 'nowrap')
+  const result = await field.evaluate(el => {
+    const box = el.getBoundingClientRect()
+    const icons = [...el.parentElement.children].filter(child => child instanceof SVGElement)
+    return {
+      native: el instanceof HTMLSelectElement,
+      singleArrow: icons.length === 1 && icons[0].ariaHidden === 'true',
+      withinScreen: box.left >= 0 && box.right <= innerWidth,
+    }
+  })
+  expect(result).toEqual({ native: true, singleArrow: true, withinScreen: true })
+}
 
 async function scrollDown(page) {
   const top = await page.evaluate(() => {
@@ -91,6 +114,40 @@ test('four navigation changes, direct hash, Back and Forward all reset scroll im
 })
 
 for (const width of [390, 1440]) {
+  test('native selects stay aligned and all lesson speeds use the same four options at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.goto('/')
+    const language = combo(page, 'Ngôn ngữ giao diện')
+    await expectNativeSelect(language)
+    await expectAligned(language, button(page, 'Cài đặt AI'))
+    if (width === 1440) expect((await language.boundingBox()).height).toBe(38)
+    await button(page, 'Cài đặt AI').click()
+    await expectNativeSelect(combo(page.getByRole('dialog'), 'Mô hình'))
+    await page.keyboard.press('Escape')
+    for (const [path, name, action, extra = []] of [
+      ['/', 'Tốc độ nghe', 'Nghe mẫu'],
+      ['/#hoi-thoai', 'Tốc độ nghe', 'Nghe mẫu'],
+      ['/#phong-van', 'Tốc độ câu hỏi', 'Nghe câu hỏi', ['Chủ đề', 'Kinh nghiệm', 'Giọng đọc']],
+      ['/#nam-phut', 'Tốc độ đọc', 'Nghe mẫu', ['Chọn bài luyện 5 phút']],
+      ['/#luyen-doc', 'Tốc độ đọc', 'Nghe mẫu', ['Chọn bài đọc']],
+      ['/#phim', 'Tốc độ nghe', 'Nghe thoại gốc', ['Chọn phim']],
+      ['/#nghe-chep', 'Tốc độ nghe', 'Phát từ đầu', ['Nguồn âm thanh']],
+      ['/#bai-hat', 'Tốc độ nghe', 'Nghe đoạn hát'],
+    ]) {
+      await page.goto(path)
+      const speed = combo(main(page), name)
+      await expectNativeSelect(speed)
+      await expect(speed.getByRole('option')).toHaveText(['0.5x', '0.75x', '1x', '1.25x'])
+      await speed.selectOption('0.75')
+      await expect(speed).toHaveValue('0.75')
+      await expectAligned(speed, button(main(page), action))
+      for (const label of extra) await expectNativeSelect(combo(main(page), label))
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    }
+    await page.goto('/#thu-vien')
+    await expectNativeSelect(combo(main(page), 'Lọc theo nguồn'))
+  })
+
   test('interview checkboxes stay 20px and inline at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/#phong-van')

@@ -231,3 +231,13 @@ test('shortcuts ignore editing, dialogs and narrow viewports', async ({ page }) 
   await expect(button(page, 'Lưu câu')).toHaveAttribute('aria-pressed', 'false')
   await expect(button(page, 'Nghe lại')).toBeVisible()
 })
+
+test('a two-line topic and translation still leave the sample within a short screen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  await seedNewcomer(page, 'returning', { 'speakly-lesson-position': { id: 'topic:topic-13', line: 4 } })
+  await page.goto('/')
+  await expect(main(page).getByRole('heading', { name: 'We could split the cost of a cabin.' })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const sample = await button(page, 'Nghe mẫu').boundingBox()
+  expect(sample.y + sample.height).toBeLessThanOrEqual(667)
+})
