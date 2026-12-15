@@ -56,6 +56,8 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     [busy, wait] = useState(false)
   const [context, describe] = useState(() => focusSnapshot(screen, dialog))
   const [host, setHost] = useState(null)
+  const [anchor, setAnchor] = useState(null)
+  const currentDialog = useRef(dialog)
   const toggleButton = useRef(null)
   const chatInput = useRef(null)
   const restoreToggle = useRef(false)
@@ -108,9 +110,52 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     }
   }, [])
   const online = !!settings.groqConfirmed
-  useEffect(() => {
-    setHost(dialog ? document.querySelector('dialog') : null)
-  }, [dialog])
+  // A floating button can land on the speed picker, Next, or even Show key.
+  // On phones move the same trigger into the current toolbar, not the panel.
+  useLayoutEffect(() => {
+    const mobile = matchMedia('(max-width: 700px), (max-width: 1000px) and (max-height: 500px)')
+    const modal = dialog ? document.querySelector('dialog') : null
+    if (mobile.matches && currentDialog.current !== dialog) {
+      // A phone-sized Guide panel would cover the new dialog's controls.
+      // Keep the conversation, but let the dialog take focus and open on its own.
+      restoreToggle.current = false
+      toggle(false)
+    }
+    currentDialog.current = dialog
+    setHost(modal)
+    const place = () => setAnchor(mobile.matches
+      ? (modal || document.querySelector('header'))?.querySelector('.guideAnchor') : null)
+    place()
+    mobile.addEventListener('change', place)
+    return () => mobile.removeEventListener('change', place)
+  }, [dialog, screen])
+  // Some keyboards resize only the visual viewport; ignore pinch zoom.
+  // Track that viewport only while the floating composer is open.
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport
+    if (!active || !viewport) return
+    const style = document.documentElement.style
+    function clear() {
+      style.removeProperty('--visible-height')
+      style.removeProperty('--keyboard-inset')
+    }
+    function sync() {
+      if (viewport.scale !== 1) return clear()
+      const inset = Math.max(0, innerHeight - viewport.height - viewport.offsetTop)
+      style.setProperty('--visible-height', viewport.height + 'px')
+      style.setProperty('--keyboard-inset', inset + 'px')
+    }
+    sync()
+    window.addEventListener('resize', sync)
+    viewport.addEventListener('resize', sync)
+    viewport.addEventListener('scroll', sync)
+    return () => {
+      window.removeEventListener('resize', sync)
+      viewport.removeEventListener('resize', sync)
+      viewport.removeEventListener('scroll', sync)
+      clear()
+    }
+  }, [active])
   useLayoutEffect(() => {
     const current = () => {
       const next = focusSnapshot(screen, dialog)
@@ -281,20 +326,23 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     append((old) => [...old, { role: 'assistant', content: answer, local, note, online: !local, shared: contextual && share, contextual }])
     wait(false)
   }
+  const launcher = (
+    <button
+      ref={toggleButton}
+      hidden={active}
+      className="guideToggle"
+      aria-label={ui("Trợ lý Speakly")}
+      aria-expanded={active}
+      aria-controls="speakly-guide-panel"
+      onClick={() => toggle(true)}
+    >
+      <Bot size={23} />
+      <span>{ui("Trợ lý")}</span>
+    </button>
+  )
   const widget = (
     <div className={'guide ' + (host ? 'guideModal' : '')}>
-      <button
-        ref={toggleButton}
-        hidden={active}
-        className="guideToggle"
-        aria-label={ui("Trợ lý Speakly")}
-        aria-expanded={active}
-        aria-controls="speakly-guide-panel"
-        onClick={() => toggle(true)}
-      >
-        <Bot size={23} />
-        <span>{ui("Trợ lý")}</span>
-      </button>
+      {anchor ? createPortal(launcher, anchor) : launcher}
       <div hidden={!active}>
         <section
           id="speakly-guide-panel"
