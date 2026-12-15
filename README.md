@@ -4,6 +4,19 @@ Speakly là ứng dụng web luyện giao tiếp tiếng Anh cho người Việt
 
 **[Dùng thử Speakly](https://speakly-redesign.vigilanthibiscus32.chatgpt.site/)** · **Tác giả:** [QuanNDbk98](https://www.linkedin.com/in/nguyenquan3007/)
 
+## Giao diện
+
+**Desktop · Luyện phát âm**
+
+[![Màn hình luyện phát âm trên desktop, có câu mẫu, phiên âm IPA và nút ghi âm](docs/screenshots/desktop-pronunciation.webp)](docs/screenshots/desktop-pronunciation.webp)
+
+**Mobile · Luyện hội thoại và Kho bài**
+
+<p>
+  <a href="docs/screenshots/mobile-conversation.webp"><img src="docs/screenshots/mobile-conversation.webp" alt="Luyện hội thoại trên mobile, với nút Trợ lý ảo và thanh điều hướng dưới màn hình" width="260"></a>
+  <a href="docs/screenshots/mobile-library.webp"><img src="docs/screenshots/mobile-library.webp" alt="Kho bài trên mobile, với lựa chọn nguồn bài học và thanh tìm kiếm" width="260"></a>
+</p>
+
 ## Điểm nổi bật
 
 - **Góp ý phát âm ngay trên máy.** Trong **Luyện đọc → Từng câu**, Pronunciada gợi ý từ hoặc âm cần luyện ở các câu mẫu được hỗ trợ, không gửi bản thu. **Luyện IPA** là bài riêng để nghe phân biệt và nói theo cặp âm, không chấm phát âm.
