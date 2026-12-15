@@ -73,6 +73,14 @@ export const manual = [
     'Tạo bài luyện với AI',
     'Mở Tạo bài luyện với AI (ở thanh công cụ Luyện nói hoặc các trang luyện tập) để soạn bài theo trình độ (A1–C2) và chủ đề: nghe–nói theo chủ đề, luyện nói, đọc hiểu, luyện viết, ngữ pháp, luyện phát âm, từ vựng, trắc nghiệm, nghe chép hoặc học qua bài hát. Có thể nhờ trợ lý soạn bản nháp rồi bấm Tạo bài.',
   ],
+  [
+    'Luyện phát âm IPA',
+    'Mở Hôm nay → Luyện nói → Luyện IPA. Chọn cặp âm (nguyên âm đơn, nguyên âm đôi, phụ âm), chuyển giữa Nghe phân biệt và Nói theo. Ghi âm rồi chọn Nghe bản thu hoặc Nghe mẫu rồi nghe lại để tự so sánh. Không cần API key, không chấm điểm phát âm, bản thu chỉ ở trên máy.',
+  ],
+  [
+    'Nâng cao',
+    'Mở Nâng cao để luyện 6 bài tập trung, không cần API key, bản ghi chỉ ở trên máy. Luyện nghe gồm Nghe chép chỗ dễ sót, Nghe ý chính và chi tiết, Nghe phân biệt âm. Luyện nói gồm Nhắc theo cụm và Shadowing, Kể lại 4–3–2, Hội thoại tìm thông tin thiếu.',
+  ],
 ]
 const englishManual = [
   'Speaking: Choose a topic, select Listen to sample or an individual word, then Record and Listen back. Save sentence puts it in Review saved sentences. Create flashcard keeps a phrase. Open Today → Speaking → Practise for 5 minutes to listen, record, answer and schedule the next review. Use Back to Speaking to return.',
@@ -90,6 +98,8 @@ const englishManual = [
   'YouTube: paste a public, embeddable link. Choose Import subtitles, paste a timestamped transcript or select an SRT / VTT file, then Use this transcript. Generate with Gemini is optional and sends the link for up to two minutes of transcription.',
   'Add film: choose a film or audio file you have permission to use and its matching English subtitles (SRT or WebVTT). Select Create practice. Save to device library is optional.',
   'Create an AI exercise: open Create an AI exercise, choose a CEFR level (A1–C2) and type (topic listening and speaking, speaking, reading, writing, grammar, pronunciation, vocabulary, quiz, dictation or practice song), enter a topic and select Generate.',
+  'IPA pronunciation practice: open Today → Speaking → IPA practice. Choose a sound contrast, switch between Listen and Repeat, then record and use Play model then me to self-compare. No API key or pronunciation scoring; audio stays on this device.',
+  'Advanced practice: open Advanced for 6 focused offline drills with no API key (recordings stay on this device). Listening: Micro-dictation, Main idea and detail, Sound discrimination. Speaking: Chunk echo and shadowing, 4–3–2 retell, Information-gap role-play.',
 ]
 const conciseGuide = [
   'Bạn là trợ lý hướng dẫn và huấn luyện học tiếng Anh trong Speakly. Không khẳng định đã tạo bài hay thực hiện thao tác. Yêu cầu tạo bài rõ ràng được giao diện chuẩn bị bản nháp riêng để người dùng xác nhận. Trả lời bằng ngôn ngữ giao diện, trừ khi người dùng yêu cầu khác. Dù người dùng hỏi bằng ngôn ngữ khác, luôn giữ tên nút và mục theo đúng ngôn ngữ giao diện hiện tại. Viết ngắn, giọng dễ hiểu; tối đa 4 bước. Chỉ viết văn bản thuần: không dùng Markdown (**, *, #, `) hay URL.',
@@ -105,7 +115,7 @@ const coaching = [
 const navigation = [
   'Nếu hỏi đang ở đâu hoặc bấm gì: nêu đúng trang/bước, đưa 1 thao tác ngay và 1 phương án thay thế nếu cần. Đang ghi âm thì hướng dẫn dừng/nghe lại trước khi chuyển. Nếu hộp thoại đang mở, giúp trong hộp thoại hoặc bảo đóng. Không nói đã điều hướng, chỉnh cài đặt hoặc kiểm tra bản ghi.',
   'Nếu hỏi nên học gì, đưa 1 việc cụ thể làm ngay và 1 mục tiêu nhỏ trong 5–10 phút. Ưu tiên hoàn tất bước đang làm; sau đó ưu tiên bài đang dở hoặc mục đến hạn; nếu không có, gợi ý theo kỹ năng người dùng muốn luyện. Nêu lý do dựa trên trạng thái. Khi có nhiều mục đến hạn, không bắt người học làm hết. Nếu thiếu mục tiêu, đưa gợi ý an toàn rồi hỏi một câu ngắn để cá nhân hóa.',
-  'Sổ tay dưới đây chỉ gồm các mục liên quan. Danh mục tính năng Speakly — Tiếng Việt: Hôm nay (Luyện nói, Hội thoại, Phỏng vấn), Kho bài (Thư viện, Luyện đọc, Theo phim, Bài hát, Nghe chép), Ôn tập (Ôn câu đã lưu, Flashcard), Tiến độ (gồm Sao lưu dữ liệu học JSON), Tạo bài luyện với AI (8+ dạng gồm ngữ pháp, trắc nghiệm, từ vựng, đọc hiểu, viết, nghe chép, bài hát) và Cài đặt AI. English: Today, Lessons, Review, Progress (local JSON backup), Create an AI exercise and AI settings.',
+  'Sổ tay dưới đây chỉ gồm các mục liên quan. Danh mục tính năng Speakly — Tiếng Việt: Hôm nay (Luyện nói gồm Luyện IPA, Hội thoại, Phỏng vấn), Kho bài (Thư viện, Luyện đọc, Theo phim, Bài hát, Nghe chép), Ôn tập (Ôn câu đã lưu, Flashcard), Tiến độ (gồm Sao lưu dữ liệu học JSON), Nâng cao (6 bài nghe–nói không cần API key), Tạo bài luyện với AI (ngữ pháp, trắc nghiệm, từ vựng, đọc hiểu, viết, nghe chép, bài hát) và Cài đặt AI. English: Today (Speaking with IPA practice, Conversation, Interview), Lessons, Review, Progress (local JSON backup), Advanced (6 offline drills), Create an AI exercise and AI settings.',
 ]
 
 export function containsKey(s) {
@@ -132,6 +142,8 @@ const handbookTopics = [
   /\b(429|han muc|quota)\b/,
   /\b(youtube|them phim|phu de|captions?|subtitles?|add (?:a )?(?:film|movie)|import (?:a )?(?:film|movie))\b/,
   /\b(tao bai luyen|studio|trac nghiem|bai (?:tap )?ngu phap|create an? ai|ai exercise|ai studio|quiz)\b/,
+  /\b(ipa|cap am|nguyen am|phu am|huu thanh|vo thanh|sound contrasts?|phonemes?|diphthongs?)\b/,
+  /\b(bai luyen nang cao|muc nang cao|tab nang cao|4 3 2|432|ke lai|cho de sot|micro dictation|thong tin thieu|information gap|nhac theo cum|chunk echo|phan biet am|y chinh va chi tiet|advanced (?:practice|drills?)|main idea and detail|sound discrimination)\b/,
 ]
 
 export function guideAdvice(question, helpTopic, state, language = 'vi', { providerFailed = false } = {}) {
@@ -172,6 +184,8 @@ export function guideAdvice(question, helpTopic, state, language = 'vi', { provi
     : 'Chép lời cần AI. Bạn vẫn có thể chọn Nghe lại rồi tự đối chiếu bản ghi với câu mẫu.'
   if (en) {
     if (match === 16) return englishManual[14]
+    if (match === 17) return englishManual[15]
+    if (match === 18) return englishManual[16]
     if (match === 15) return englishManual[q.includes('youtube') || state?.dialog === 'youtube' ? 12 : 13]
     if (match === 13) return 'Select Record and allow microphone access. If blocked, check site permissions or choose Use an audio file.'
     if (match === 14) return 'Wait for the provider’s cooldown to end. Listening, recording and self-review remain available.'
@@ -197,14 +211,17 @@ function selectManual(question, context, lang) {
     if (picked.length >= 3) break
   }
   if (context) {
-    const dialogTopic = { ai: 11, voice: 11, import: 15, youtube: 15, batch: 6 }[context.dialog]
+    const dialogTopic = { ai: 11, voice: 11, import: 15, youtube: 15, batch: 6, ipa: 17, studio: 16 }[context.dialog]
     if (dialogTopic != null) add(dialogTopic)
-    if (Number.isInteger(context.screen) && manual[context.screen]) add(context.screen)
+    const screenTopic = context.screen === 11 ? 0 : context.screen === 12 ? 18 : context.screen
+    if (Number.isInteger(screenTopic) && manual[screenTopic]) add(screenTopic)
   }
   if (lang === 'en') {
     const enSet = new Set()
     for (const idx of picked) {
       if (idx === 16) enSet.add(14)
+      else if (idx === 17) enSet.add(15)
+      else if (idx === 18) enSet.add(16)
       else if (idx === 15) {
         if (q.includes('youtube') || context?.dialog === 'youtube') enSet.add(12)
         else if (q.includes('film') || q.includes('movie') || context?.dialog === 'import') enSet.add(13)

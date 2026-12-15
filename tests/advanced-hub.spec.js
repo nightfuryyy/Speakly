@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test'
 
 const vi = [
-  ['micro-dictation', 'Nghe chép chỗ hay hụt'],
+  ['micro-dictation', 'Nghe chép chỗ dễ sót'],
   ['gist-detail', 'Nghe ý chính và chi tiết'],
   ['sound-transfer', 'Nghe phân biệt âm'],
-  ['echo-shadow', 'Nhắc theo cụm và nhại đuổi'],
+  ['echo-shadow', 'Nhắc theo cụm và Shadowing'],
   ['retell-432', 'Kể lại 4–3–2'],
-  ['information-gap', 'Đóng vai có thông tin thiếu'],
+  ['information-gap', 'Hội thoại tìm thông tin thiếu'],
 ]
 
 test('the six advanced drills live in their own navigation group and never become the default', async ({ page }) => {

@@ -20,6 +20,8 @@ const tips = [
   'Làm sao so giọng mình với mẫu?',
   'Cách học thẻ theo hai chiều?',
   'Luyện nghe qua bài hát thế nào?',
+  'Buổi 5 phút có những bước nào?',
+  'Bài luyện nâng cao có gì?',
 ]
 const planKey = 'speakly-guide-share-plan'
 function allowsProgress() {
@@ -143,7 +145,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
   }, [settings, viewKey, sourceVersion, dialog, language, screen, context.id, context.routine, context.exercise])
   useLayoutEffect(() => () => request.current?.controller.abort(), [])
   const { name: step, selector, label } = context
-  const helpTopic = { ai: 11, voice: 11, import: 15, youtube: 15, batch: 6 }[dialog] ?? screen
+  const helpTopic = { ai: 11, voice: 11, import: 15, youtube: 15, batch: 6, ipa: 17, studio: 16 }[dialog] ?? (screen === 11 ? 0 : screen === 12 ? 18 : screen)
   const question =
     {
       ai: 'Nạp tệp khóa thế nào?',
@@ -151,8 +153,10 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
       youtube: 'Cách thêm YouTube?',
       import: 'Cần phụ đề nào để thêm phim?',
       batch: tips[6],
-    }[dialog] || tips[screen]
-  const section = guideLabel(language, screen === 7 ? 'Ôn câu đã lưu' : manual[screen][0])
+      ipa: 'Luyện phát âm IPA thế nào?',
+      studio: 'Tạo bài luyện với AI thế nào?',
+    }[dialog] || tips[screen] || tips[0]
+  const section = guideLabel(language, screen === 7 ? 'Ôn câu đã lưu' : screen === 11 ? 'Buổi 5 phút' : screen === 12 ? 'Nâng cao' : manual[screen][0])
   function currentContext(share = sharePlan) {
     // Re-read only approved UI flags at the moment user sends a message.
     const focus = guideFocus(document, screen)

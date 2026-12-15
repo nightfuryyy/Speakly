@@ -8,12 +8,12 @@ const Sounds = lazy(() => import('./AdvancedSounds.jsx').then(m => ({ default: m
 const Speaking = lazy(() => import('./AdvancedSpeaking.jsx').then(m => ({ default: m.AdvancedSpeaking })))
 
 const exercises = [
-  ['micro-dictation', Headphones, Listening, 'Nghe chép chỗ hay hụt', 'Nghe một câu ngắn, tìm đúng chỗ không bắt được lời và thử lại.'],
-  ['gist-detail', Ear, Listening, 'Nghe ý chính và chi tiết', 'Nghe ý chung trước, rồi tìm chi tiết làm đổi nghĩa.'],
+  ['micro-dictation', Headphones, Listening, 'Nghe chép chỗ dễ sót', 'Nghe một câu ngắn, tìm đúng chỗ nghe sót và thử lại.'],
+  ['gist-detail', Ear, Listening, 'Nghe ý chính và chi tiết', 'Nghe ý chính trước, rồi tìm chi tiết quan trọng.'],
   ['sound-transfer', AudioLines, Sounds, 'Nghe phân biệt âm', 'Chọn từ nghe được, thử với cặp từ mới rồi tự nói và đối chiếu.'],
-  ['echo-shadow', Mic, Sounds, 'Nhắc theo cụm và nhại đuổi', 'Nhắc lại từng cụm trước, rồi tập bám theo nhịp câu.'],
+  ['echo-shadow', Mic, Sounds, 'Nhắc theo cụm và Shadowing', 'Nhắc lại từng cụm trước, rồi tập bám theo nhịp câu.'],
   ['retell-432', Timer, Speaking, 'Kể lại 4–3–2', 'Kể cùng một chuyện nhiều lượt, rồi thử với chủ đề mới.'],
-  ['information-gap', MessageSquare, Speaking, 'Đóng vai có thông tin thiếu', 'Hỏi để tìm dữ kiện bị giấu, đề xuất và xác nhận thỏa thuận.'],
+  ['information-gap', MessageSquare, Speaking, 'Hội thoại tìm thông tin thiếu', 'Hỏi để tìm thông tin còn thiếu, đề xuất và xác nhận thỏa thuận.'],
 ]
 
 class DrillError extends React.Component {

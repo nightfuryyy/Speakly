@@ -18,13 +18,14 @@ const normalize = (question) => question.toLowerCase().normalize('NFD').replace(
 // and don't let an unrelated current screen or a learning tip override them.
 export function speakingHelp(question, language, screen) {
   const q = normalize(question)
-  if ((screen == null || screen === 0) && /\b(luu (?:lai )?cau|(?:save|bookmark) (?:(?:a|the|this|my) )?sentence)\b/.test(q)
+  const explicitSpeaking = /\b(luyen noi|in speaking|on speaking|speaking (?:page|tab|practice))\b/.test(q)
+  if ((screen == null || screen === 0 || explicitSpeaking) && /\b(luu (?:lai )?cau|(?:save|bookmark) (?:(?:a|the|this|my) )?sentence)\b/.test(q)
     && !/\b(cau tra loi|phong van|interview|conversation|hoi thoai|bai hat|songs?|flashcards?|phim|films?)\b/.test(q)) {
     return language === 'en'
       ? 'Open Today → Speaking. Choose your sentence and select Save sentence below it. When it says Saved, open Review → Review saved sentences to find it. Select Saved again to remove it.'
       : 'Vào Hôm nay → Luyện nói. Chọn câu rồi bấm “Lưu câu” bên dưới. Khi nút đổi thành “Đã lưu”, mở Ôn tập → Ôn câu đã lưu để xem lại. Bấm “Đã lưu” lần nữa để bỏ lưu.'
   }
-  if (/\b(luyen noi|in speaking|on speaking|speaking (?:page|tab|practice))\b/.test(q)
+  if (explicitSpeaking
     && /\b(ghi am|thu am|micro|record|microphone)\b/.test(q)) {
     return language === 'en'
       ? 'In Today → Speaking, choose a sentence and press Record. Allow microphone access, speak, then press Stop recording and Listen back.'
@@ -34,7 +35,7 @@ export function speakingHelp(question, language, screen) {
 
 export function languageHelp(question) {
   const q = normalize(question)
-  if (/\b(speakly|nut|man hinh|trang nay|hoi thoai|flashcard|nghe chep|theo phim|bai hat|phong van|cai dat|api key|studio)\b/.test(q)) return false
+  if (/\b(speakly|nut|man hinh|trang nay|hoi thoai|flashcard|nghe chep|theo phim|bai hat|phong van|cai dat|api key|studio|ipa|bai luyen nang cao)\b/.test(q)) return false
   return /\b(nghia la gi|co nghia gi|giai nghia|giai thich tu|phan biet|khac nhau|dich (?:cau|tu|cum|sang)|dung khi nao|khi nao dung|translate|define|meaning of|difference between|what (?:does|do) .+ mean|when (?:to|do i) use)\b/.test(q)
 }
 
@@ -47,7 +48,7 @@ export function studyIntent(question) {
   if (/\b(click|tap the|button|settings|switch to|next step|import|subtitles?|individual words)\b/.test(q)) return
   if (/^(luyen noi|luyen doc|speaking practice|reading practice)$/.test(q)) return
   const method = /\b(phuong phap|cach hoc|tu hoc|meo hoc|bi quyet|hieu qua|methods?|strateg(?:y|ies)|techniques?|tips|effective(?:ly)?)\b/.test(q)
-  if (!method && /\b(tao bai luyen|studio|trac nghiem|ai exercise|ai studio|bai hat|theo phim|nghe chep|dictation|flashcards?|songs?|films?|movies?|youtube)\b/.test(q)) return
+  if (!method && /\b(tao bai luyen|studio|trac nghiem|ai exercise|ai studio|ipa|bai luyen nang cao|muc nang cao|tab nang cao|4 3 2|432|thong tin thieu|advanced (?:practice|drills?)|information gap|bai hat|theo phim|nghe chep|dictation|flashcards?|songs?|films?|movies?|youtube)\b/.test(q)) return
   if (/\b(hoc the theo hai chieu|hoc flashcard|study flashcards)\b/.test(q)) return
   const skill = skills.find(([, pattern]) => pattern.test(q))?.[0]
   const english = /\b(tieng anh|anh van|hoc ta|english)\b/.test(q)

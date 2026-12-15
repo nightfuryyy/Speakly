@@ -129,7 +129,7 @@ function useTakes({ t, listen, off, playing, onMicActive }) {
     if (playing === 'gap:partner') return quiet()
     quiet()
     const deviceVoice = window.speechSynthesis?.getVoices?.().find(v => v.localService && /^en([-_]|$)/i.test(v.lang))
-    const onFailure = () => setError(t('Không có giọng Anh trên máy. Bạn vẫn có thể đọc lời thoại.',
+    const onFailure = () => setError(t('Không có giọng tiếng Anh trên máy. Bạn vẫn có thể đọc lời thoại.',
       'No local English voice available. You can still read the dialogue.'))
     if (!deviceVoice) return onFailure()
     listen('gap:partner', message, null, 1, false, { voice: 'device', deviceVoice, onFailure })
@@ -263,7 +263,7 @@ function Retell({ audio, reset, initial }) {
       </div>
 
       {editable && <small>{t('Ghi tối đa ba ý ngắn nếu cần. Sau các lượt kể, bạn sẽ thử một đề mới.', 'Add up to three optional notes. After these rounds, try a fresh topic.')}</small>}
-      {take && !busy && <strong>{t('Tự kiểm: bạn đã nói được ý nào?', 'Self-check: which points did you cover?')}</strong>}
+      {take && !busy && <strong>{t('Tự kiểm tra: bạn đã nói được ý nào?', 'Self-check: which points did you cover?')}</strong>}
       <ol className="advOutline">
         {subject.points.map((point, i) => (
           <li key={i}>
@@ -327,7 +327,7 @@ function InformationGap({ audio, initial, reset }) {
   const scenario = gapScenes[scene]
   const round = scenario.rounds[role]
   const stages = [round.ask, round.plan, round.confirm]
-  const labels = [t('Hỏi để tìm dữ kiện', 'Ask for the missing detail'),
+  const labels = [t('Hỏi để tìm thông tin còn thiếu', 'Ask for the missing detail'),
     t('Đề xuất phương án hợp cả hai', 'Propose a plan that works for both'),
     t('Nhắc lại thỏa thuận để xác nhận', 'Confirm the exact agreement')]
   const path = stages.slice(0, step).map(choices => choices.find(choice => choice.advances))
@@ -373,11 +373,11 @@ function InformationGap({ audio, initial, reset }) {
         {path.length > 1 && <span lang="en">{path[1].line}</span>}
       </div>
       <div className="advPartner" ref={partnerCard} tabIndex={-1}>
-        <span>{t('Đối phương', 'Partner')}</span>
+        <span>{t('Người đối thoại', 'Partner')}</span>
         <p aria-live="polite" lang="en">{partner}</p>
         <button type="button" className="bordered" disabled={busy} onClick={() => hearPartner(partner)}>
           {playing === 'gap:partner' ? <Square /> : <Volume2 />}
-          {playing === 'gap:partner' ? t('Dừng phát', 'Stop playback') : t('Nghe đối phương', 'Hear partner')}
+          {playing === 'gap:partner' ? t('Dừng phát', 'Stop playback') : t('Nghe người đối thoại', 'Hear partner')}
         </button>
       </div>
       <strong className={done ? 'advSpeakSuccess' : ''}>
@@ -385,7 +385,7 @@ function InformationGap({ audio, initial, reset }) {
       </strong>
       {!done ? (
         <>
-          <small>{t('Nói trước, rồi chọn câu gần với ý bạn. Đối phương trả lời theo lựa chọn, không theo bản thu.',
+          <small>{t('Nói trước, rồi chọn câu gần với ý bạn. Người đối thoại trả lời theo lựa chọn, không theo bản thu.',
             'Speak first, then choose the closest line. Your partner responds to the choice, not the recording.')}</small>
           <Recorder audio={audio} id={takeId} limit={45} />
           {miss && <p role="status" className="advRetry">

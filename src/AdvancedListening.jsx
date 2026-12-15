@@ -172,7 +172,7 @@ function ListeningRound({ clip, lang, t, playing, listen, off, focusPlay, retry,
               if (!blind) play()
             }}>
               {!blind && <EyeOff size={17} aria-hidden="true" />}
-              {blind ? t('Xem lại kết quả', 'Show results') : t('Nghe lại không chữ', 'Replay without text')}
+              {blind ? t('Xem lại kết quả', 'Show results') : t('Nghe lại không nhìn chữ', 'Replay without text')}
             </button>
             {!gist && <button type="button" className="bordered" onClick={retry}>{t('Chép lại', 'Try again')}</button>}
           </>
@@ -213,7 +213,7 @@ function DictationResult({ clip, result, lang, t }) {
   }
   return (
     <>
-      <strong>{t('Từ khớp', 'Words matched')}: {correct}/{correct + missing + wrong}
+      <strong>{t('Từ đúng', 'Words matched')}: {correct}/{correct + missing + wrong}
         {extra > 0 && ' · ' + t('Thừa', 'Extra') + ': ' + extra}</strong>
       <p lang="en" className="alTranscript"><MarkedTranscript text={clip.text} edits={result.edits} /></p>
       <p><strong lang="en">{clip.phrase}</strong> · {clip.meaning[lang]}</p>
@@ -240,7 +240,7 @@ function DictationResult({ clip, result, lang, t }) {
 function GistResult({ clip, answers, assisted, lang, t }) {
   return (
     <>
-      {assisted && <small>{t('Bạn đã dùng lời hỗ trợ. Thử đoạn mới mà không nhìn chữ nhé.', 'You used the transcript. Try the next clip without it.')}</small>}
+      {assisted && <small>{t('Bạn đã mở xem lời bài nghe. Thử đoạn mới mà không nhìn chữ nhé.', 'You used the transcript. Try the next clip without it.')}</small>}
       {clip.questions.map(({ choices, answer, evidence }, i) => {
         const correct = answer === answers[i]
         return (

@@ -214,3 +214,16 @@ test('the English dictation shortcut takes priority over the generic review keyw
   assert.match(guideAdvice('How do I review my dictation mistakes?', 4, {}, 'en'), /Review dictation mistakes/)
   assert.match(guideAdvice('When should I review?', 7, {}, 'en'), /Review saved sentences/)
 })
+
+test('IPA and Advanced drills have dedicated manual entries and screen mapping', () => {
+  assert.match(guideAdvice('Luyện phát âm IPA thế nào?', 0, {}), /Luyện IPA/)
+  assert.match(guideAdvice('How does IPA practice work?', 0, {}, 'en'), /IPA practice/)
+  assert.match(guideAdvice('Bài luyện nâng cao có gì?', 12, {}), /Kể lại 4–3–2/)
+  assert.match(guideAdvice('What is in Advanced practice?', 12, {}, 'en'), /Information-gap role-play/)
+  const advMsg = buildGuideMessages({ context: { screen: 12 }, question: 'Tôi đang ở màn hình nào?' })
+  assert.match(advMsg[0].content, /Nâng cao —/)
+  assert.doesNotMatch(advMsg[0].content, /Chép lời —/)
+  const ipaMsg = buildGuideMessages({ context: { screen: 0, dialog: 'ipa' }, question: 'Ở đây bấm nút nào?' })
+  assert.match(ipaMsg[0].content, /Luyện phát âm IPA —/)
+  assert.equal(safeGuideContext({ screen: 0, topicName: 'Mua trái cây ở chợ', lessonTotal: 8 }).lesson.topic, 'Mua trái cây ở chợ')
+})

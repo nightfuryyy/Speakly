@@ -152,7 +152,7 @@ test('fake microphone records locally, comparison plays a real sample then the t
   await expect(button(modal, 'Nghe do /d/')).toBeDisabled()
   await page.waitForTimeout(950) // Accumulate samples from the browser's fake microphone.
   await button(modal, 'Dừng ghi').click()
-  await button(modal, 'Nghe mẫu rồi nghe mình').click()
+  await button(modal, 'Nghe mẫu rồi nghe lại').click()
   await expect.poll(() => page.evaluate(() => window.audio.length)).toBe(2)
   const [first, second] = await page.evaluate(() => window.audio)
   expect(first).toMatch(/\/audio\/words\/two\.mp3$/)

@@ -98,12 +98,14 @@ export function guideFocus(document, screen) {
 }
 
 const int = (n) => Number.isSafeInteger(n) && n >= 0 ? Math.min(n, 9999) : undefined
-const dialogIds = ['ai', 'voice', 'import', 'youtube', 'batch', 'topics', 'saved', 'history', 'restart', 'finish']
+const dialogIds = ['ai', 'voice', 'import', 'youtube', 'batch', 'topics', 'saved', 'history', 'restart', 'finish', 'ipa', 'studio']
 // Only known public topic names may enter the guide context.
 const topics = [
   'Tại quán cà phê', 'Du lịch & sân bay', 'Công việc', 'Mua sắm', 'Tại nhà hàng',
   'Làm quen', 'Đổi lịch hẹn', 'Đi xe buýt', 'Nhận phòng khách sạn', 'Ở phòng khám',
   'Hỏi lại bài trên lớp', 'Thương lượng kế hoạch đi chơi', 'Báo hỏng trong căn hộ', 'Xử lý đơn hàng thất lạc',
+  'Mua trái cây ở chợ', 'Hẹn nhau ở nhà ga', 'Khi cuộc gọi bị rè', 'Đổi ca với đồng nghiệp',
+  'Đổi hàng đã mua online', 'Phỏng vấn vị trí kiểm thử', 'Góp ý với hàng xóm', 'Đề xuất ra mắt từng bước',
 ]
 const choose = (value, allowed) => allowed.includes(value) ? value : undefined
 

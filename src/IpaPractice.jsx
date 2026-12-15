@@ -281,7 +281,7 @@ function IpaRound({ pair, index, t, lang, listen, playing, off, wordAudio, busy,
                   {playing === 'ipa:mine' ? t('Dừng phát', 'Stop playback') : t('Nghe bản thu', 'My recording')}
                 </button>
                 <button type="button" className="bordered" onClick={() => playSample('ipa:compare', word, { after: mine })}>
-                  {playing === 'ipa:compare' ? t('Dừng so sánh', 'Stop comparison') : ui('Nghe mẫu rồi nghe mình')}
+                  {playing === 'ipa:compare' ? t('Dừng so sánh', 'Stop comparison') : ui('Nghe mẫu rồi nghe lại')}
                 </button>
               </>}
             </>
