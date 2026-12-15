@@ -71,7 +71,7 @@
   transition: transform 0.22s var(--ease-expo);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .dailyStart:hover > svg {
     transform: translateX(3px);
   }
@@ -129,18 +129,35 @@
   font-weight: 600;
 }
 
-.groupTitle[aria-current]::after,
-.navPage[aria-current]::after {
+/* Persist the marker so changing tabs, not initial render, triggers the transition. */
+.groupTitle::after,
+.navPage::after {
   content: '';
   position: absolute;
+  pointer-events: none;
   bottom: -1px;
   height: 2px;
   background: var(--accent);
   width: 100%;
+  opacity: 0;
+  transform: scaleX(0.7);
 }
 
-.groupTitle[aria-current]::after {
+.groupTitle::after {
   width: min(76%, 130px);
+}
+
+.groupTitle[aria-current]::after,
+.navPage[aria-current]::after {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .groupTitle[aria-current]::after,
+  .navPage[aria-current]::after {
+    transition: opacity 120ms ease-out, transform 180ms var(--ease-expo);
+  }
 }
 
 .navSubset {

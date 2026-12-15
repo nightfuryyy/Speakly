@@ -179,8 +179,35 @@ button:disabled {
   opacity: 0.45;
 }
 
-button:active:not(:disabled) {
-  transform: scale(0.98);
+@media (prefers-reduced-motion: no-preference) {
+  button:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  /* Keep card labels, focus outlines and hit targets still. Only the leading icon moves. */
+  button:is(.topic, .dailyStart, .shelfEntry, .librarySong, .openMovie, .fc-deck, .advancedCard):enabled {
+    & > :first-child {
+      transition: transform 160ms var(--ease-expo);
+    }
+
+    &:focus-visible > :first-child {
+      transform: translateY(-2px);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover > :first-child {
+        transform: translateY(-2px);
+      }
+    }
+
+    &:active {
+      transform: none;
+    }
+
+    &:active > :first-child {
+      transform: scale(0.95);
+    }
+  }
 }
 
 a {
@@ -716,7 +743,6 @@ h3.long {
 @media (hover: hover) {
   button.mic:hover:not(:disabled) {
     background: var(--accent-dark);
-    transform: scale(1.04);
     color: var(--night-ink);
     box-shadow:
       0 0 0 10px var(--accent-soft),
@@ -863,7 +889,11 @@ aside {
   }
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  button.mic:hover:not(:disabled) {
+    transform: scale(1.04);
+  }
+
   .choices .row button:hover svg {
     transform: translateX(2px);
   }
@@ -1036,6 +1066,25 @@ dialog {
 dialog::backdrop {
   background: rgba(32, 33, 30, 0.52);
   backdrop-filter: blur(2px);
+}
+
+/* Enter only on opening. A transform on the dialog would reposition the fixed guide. */
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open],
+  dialog[open]::backdrop,
+  .guidePanel,
+  .resumeDue > ul {
+    transition: opacity 160ms ease-out;
+  }
+
+  @starting-style {
+    dialog[open],
+    dialog[open]::backdrop,
+    .guidePanel,
+    .resumeDue > ul {
+      opacity: 0;
+    }
+  }
 }
 
 dialog > section {
@@ -2005,7 +2054,7 @@ textarea {
   *::before,
   *::after {
     transition: none !important;
-    animation-duration: 0.01ms !important;
+    animation: none !important;
   }
 }
 
