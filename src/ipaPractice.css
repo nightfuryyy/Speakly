@@ -1,0 +1,256 @@
+/* A second entry beside the heading, not another row in the lesson toolbar. */
+.speakingTitle .pageTitleHeading {
+  display: grid;
+  grid-template-columns: auto max-content;
+  align-items: center;
+  justify-content: start;
+  column-gap: 12px;
+}
+
+.speakingTitle .pageTitleHeading p {
+  grid-column: 1 / -1;
+}
+
+.ipaEntry {
+  position: relative;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--accent-dark);
+  font-weight: 600;
+  padding: 0 10px;
+  min-height: 34px;
+  gap: 6px;
+}
+
+.ipaEntry::after {
+  content: '';
+  position: absolute;
+  height: 44px;
+  inset-inline: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+dialog:has(.ipaPractice) {
+  width: min(94vw, 520px);
+  max-height: 94dvh;
+  overscroll-behavior: contain;
+}
+
+dialog:has(.ipaPractice) > section {
+  padding-top: 0;
+}
+
+dialog:has(.ipaPractice) .modalTitle {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  background: var(--bg);
+  margin-bottom: 12px;
+  padding: 10px 0;
+}
+
+dialog:has(.ipaPractice) .icon {
+  min-width: 44px;
+  height: 44px;
+}
+
+.ipaPractice, .ipaPicker, .ipaExercise {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  line-height: 1.45;
+  font-size: 1rem;
+}
+
+.ipaPractice button, .ipaPractice select {
+  font-size: 1rem;
+  min-height: 44px;
+  height: auto;
+  font-weight: 550;
+  scroll-margin-top: 74px;
+}
+
+.ipaPractice button {
+  padding: 6px 10px;
+  white-space: normal;
+}
+
+.ipaPractice p {
+  margin: 0;
+}
+
+.ipaPractice small {
+  display: block;
+  font-size: .875rem;
+  color: var(--body);
+}
+
+.ipaPicker {
+  gap: 6px;
+}
+
+.ipaPicker .row {
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+
+.ipaExamples, .ipaModes, .ipaAnswers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ipaExamples button {
+  flex-direction: column;
+  gap: 2px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  line-height: 1.2;
+  padding-block: 10px;
+}
+
+.ipaExamples button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-soft);
+}
+
+.ipaExamples strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.125rem;
+}
+
+.ipaExamples svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent-dark);
+}
+
+.ipaExamples span {
+  font-size: 1.375rem;
+  color: var(--ink-mid);
+  font-weight: 400;
+}
+
+.ipaExamples b, .ipaCue strong {
+  color: var(--accent-dark);
+}
+
+.ipaExamples b {
+  text-decoration: underline;
+  text-underline-offset: .14em;
+}
+
+.ipaPractice .ipaCue {
+  color: var(--ink-mid);
+  padding-bottom: 2px;
+}
+
+.ipaModes {
+  gap: 0;
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+}
+
+.ipaModes button {
+  font-size: .9375rem;
+  color: var(--body);
+  border-bottom: 3px solid transparent;
+}
+
+.ipaModes button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent-dark);
+  font-weight: 650;
+}
+
+.ipaExercise {
+  text-align: center;
+  gap: 8px;
+}
+
+.ipaExercise .primary {
+  background: var(--accent);
+  color: white;
+  border-radius: var(--r-sm);
+}
+
+.ipaExercise .primary:hover {
+  background: var(--accent-dark);
+  color: white;
+}
+
+.ipaExercise .ipaFeedback, .ipaError {
+  background: var(--amber-soft);
+  color: var(--amber);
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+}
+
+.ipaExercise .ipaFeedback[data-correct='true'] {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+}
+
+.ipaError p {
+  color: var(--ink-mid);
+}
+
+.ipaError button {
+  margin-top: 6px;
+  width: 100%;
+}
+
+.ipaFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 650px) {
+  .speakingTitle .pageTitleHeading {
+    grid-template-columns: 1fr max-content;
+    width: 100%;
+    column-gap: 6px;
+  }
+
+  .ipaEntry {
+    min-height: 28px;
+    padding: 0 7px;
+  }
+
+  dialog:has(.ipaPractice) > section {
+    padding: 0 14px 14px;
+  }
+
+  dialog:has(.ipaPractice) .modalTitle {
+    padding: 4px 0;
+    margin-bottom: 8px;
+  }
+
+  .ipaPractice {
+    gap: 8px;
+  }
+
+  .ipaModes button {
+    font-size: .875rem;
+    padding-inline: 2px;
+    gap: 5px;
+  }
+}
+
+@media (max-width: 365px) {
+  .ipaEntry svg, .ipaModes svg {
+    display: none;
+  }
+}

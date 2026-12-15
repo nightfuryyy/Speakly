@@ -30,6 +30,7 @@ const cues = {
   'i': ['Nâng phần trước lưỡi lên cao, hơi kéo môi sang hai bên như trong “see”.', 'Raise the front of your tongue and spread your lips slightly, as in “see”.'],
   'æ': ['Hạ hàm và giữ lưỡi ở phía trước như trong “cat”.', 'Drop your jaw and keep your tongue forward, as in “cat”.'],
   'ɛ': ['Mở miệng vừa phải, giữ lưỡi ở phía trước như trong “bed”.', 'Open your mouth partway and keep your tongue forward, as in “bed”.'],
+  'ʌ': ['Thả lỏng môi, hạ hàm một chút và giữ lưỡi ở giữa miệng như trong “cup”.', 'Relax your lips, lower your jaw slightly and keep your tongue central, as in “cup”.'],
   'ɑ': ['Hạ hàm, giữ môi tự nhiên như khi đọc “hot” theo giọng Mỹ.', 'Drop your jaw and leave your lips unrounded, as in American “hot”.'],
   'ɔ': ['Hạ hàm và hơi tròn môi như trong “law”.', 'Lower your jaw and round your lips slightly, as in “law”.'],
   'ʊ': ['Thả lỏng lưỡi, hơi tròn môi và đọc ngắn như trong “book”.', 'Relax your tongue and round your lips slightly, as in “book”.'],
@@ -67,5 +68,7 @@ const cues = {
 }
 
 export function pronunciationCue(ipa, language) {
-  return cues[ipa]?.[language === 'en' ? 1 : 0]
+  // Equivalent symbols in the broad US IPA drills and the alignment model.
+  const key = ipa === 'ɝ' ? 'ɜ˞' : ipa === 'ɡ' ? 'g' : ipa
+  return cues[key]?.[language === 'en' ? 1 : 0]
 }

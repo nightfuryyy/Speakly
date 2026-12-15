@@ -24,6 +24,14 @@ Khi thêm nhãn giao diện, gọi `useUiText()` trong thành phần React và t
 4. Trong **Hội thoại**, trả lời bằng giọng nói hoặc nhập câu. Sau khi nhận góp ý, chọn **Lượt tiếp** để xem câu hỏi nối tiếp. Mỗi tình huống có bốn lượt. Khi không dùng AI, ứng dụng dùng kịch bản có sẵn.
 5. **Tiến độ** đếm lượt ghi âm có tín hiệu âm thanh và số câu đã ghi âm. Các con số này không đánh giá độ chính xác. Chọn một chủ đề để luyện tiếp từ câu đầu chưa ghi âm.
 
+## Luyện IPA
+
+Vào **Luyện nói → Luyện IPA** ngay cạnh tiêu đề. Chọn một cặp âm, bấm từng từ để nghe mẫu và đọc hướng dẫn đặt lưỡi, môi, độ rung ở cổ. Ví dụ, với /ɪ/ và /i/, thử **ship / sheep** rồi chuyển sang **sit / seat** và **fit / feet**. Bấm **Nghe từ bí mật** và chọn từ vừa nghe. Điểm **Nghe đúng** chỉ tính câu đã trả lời trong cặp âm đang luyện, không phải điểm phát âm.
+
+Trong **Nói theo**, chọn từ cần tập, ghi tối đa 6 giây rồi bấm **Nghe mẫu rồi nghe mình**. Có thể luyện nói ngay cả khi chưa làm bài nghe. Bản thu mới thay bản cũ khi ghi thành công, chỉ nằm trong bộ nhớ của tab, không gửi cho AI và được bỏ khi đổi cặp từ hoặc đóng. Tính năng này không thay thế Pronunciada trong phần Luyện đọc.
+
+Bộ luyện theo giọng Mỹ phổ thông (General American) có **24 cặp âm, 72 cặp từ**, không phải toàn bộ bảng IPA. 37 âm đích gồm các nguyên âm /ɪ i ɛ æ ʊ u ʌ ɑ ɝ/, nguyên âm đôi /eɪ aɪ oʊ aʊ ɔɪ/ và phụ âm /θ s ð d ʃ z tʃ dʒ f v p b t k ɡ l ɹ n ŋ m w j h/. Phiên âm được đối chiếu với [CMU US English Dictionary](https://github.com/cmusphinx/cmudict). Không cần khóa API. Speakly dùng bản thu có sẵn cho **get / gate**, **two / do**, **my / by** và dùng cùng một giọng Anh Mỹ cài trên thiết bị cho hai từ trong các cặp còn lại.
+
 ## Khi trình duyệt không cho ghi âm
 
 Mở đường dẫn HTTPS trong tab Safari hoặc Chrome riêng. Bấm **Ghi âm** rồi cho phép truy cập micrô. Nếu đã từ chối, mở cài đặt quyền của trang bên cạnh thanh địa chỉ. Trên iPhone, kiểm tra cả quyền micrô trong Cài đặt iOS. Sau khi cấp quyền, chọn **Thử lại micrô**. Nếu trang nằm trong khung không cho thu âm, chọn **Mở ở tab riêng**. Ứng dụng không thể tự cấp quyền.
