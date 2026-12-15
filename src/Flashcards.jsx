@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { useContent } from './Curriculum'
 import { starterExamples } from './studyLessons.js'
+import { tomorrowCount } from './reviewDates.js'
 import './flashcards.css'
 
 const key = 'speakly-flashcards'
@@ -98,9 +99,16 @@ export function useCardCounts(active, now) {
   const starter = useStarter()
   const raw = useSyncExternalStore(subscribe, active ? getRaw : () => empty, () => empty)
   const data = useMemo(() => read(raw), [raw])
-  return useMemo(() => active
-    ? cardCounts([...starter, ...data.cards], data.schedule, now, ui)
-    : null, [data, active, now, starter, ui])
+  return useMemo(() => {
+    if (!active) return null
+    const cards = [...starter, ...data.cards]
+    return {
+      ...cardCounts(cards, data.schedule, now, ui),
+      // Built-in cards do not count as user activity until actually studied.
+      total: data.cards.length + starter.filter(card => data.schedule[card.id]).length,
+      tomorrow: tomorrowCount(cards.map(card => card.id), data.schedule, now),
+    }
+  }, [data, active, now, starter, ui])
 }
 
 function write(data) {
@@ -305,19 +313,19 @@ function CardEditor({ card, onClose, onSave, onDelete }) {
         </div>
         <label>
           {ui("Mặt trước · Tiếng Anh")}
-          <input name="front" defaultValue={card?.front} required maxLength={400} />
+          <input name="front" aria-label={ui("Mặt trước · Tiếng Anh")} defaultValue={card?.front} required maxLength={400} />
         </label>
         <label>
           {ui("Mặt sau · Tiếng Việt")}
-          <input name="back" defaultValue={card?.back} required maxLength={400} />
+          <input name="back" aria-label={ui("Mặt sau · Tiếng Việt")} defaultValue={card?.back} required maxLength={400} />
         </label>
         <label>
           {ui("Ví dụ bằng tiếng Anh")} <span>{ui("(tuỳ chọn)")}</span>
-          <textarea name="example" defaultValue={card?.example} rows={2} maxLength={600} />
+          <textarea name="example" aria-label={ui("Ví dụ bằng tiếng Anh")} defaultValue={card?.example} rows={2} maxLength={600} />
         </label>
         <label>
           {ui("Nguồn")} <span>{ui("(tuỳ chọn)")}</span>
-          <input name="source" defaultValue={card?.source} maxLength={140} />
+          <input name="source" aria-label={ui("Nguồn")} defaultValue={card?.source} maxLength={140} />
         </label>
         {error && (
           <p className="fc-error" role="alert">
@@ -465,54 +473,6 @@ export function Flashcards({ listen, off, playing, rate }) {
 
   return (
     <div className="fc-root" data-guide-key={[deck, view, mode, reverse, session.seen.length].join(':')}>
-      <aside className="fc-sidebar" aria-label={ui("Bộ flashcard")}>
-        <div className="fc-panel fc-decks">
-          <div className="fc-panel-header">
-            <h2>{ui("Bộ thẻ")}</h2>
-            <Layers3 size={20} />
-          </div>
-          {[
-            {
-              id: 'starter',
-              label: 'Giao tiếp cơ bản',
-              icon: BookOpen,
-              total: starter.length,
-              due: starterDue,
-            },
-            { id: 'own', label: 'Thẻ của tôi', icon: Layers3, total: cards.length, due: ownDue },
-          ].map(({ id, label, icon: Icon, total, due: count }) => (
-            <button
-              type="button"
-              className="fc-deck"
-              aria-pressed={deck === id}
-              key={id}
-              onClick={() => switchDeck(id)}
-            >
-              <span className="fc-deck-icon">
-                <Icon size={19} />
-              </span>
-              <span>
-                <strong>{ui(label)}</strong>
-                <small>
-                  {total ? (count.fresh === total ? count.label : ui('{count} thẻ', { count: total }) + ' · ' + count.label) : ui('{count} thẻ', { count: 0 })}
-                </small>
-              </span>
-              <ChevronRight size={16} className="fc-deck-arrow" />
-            </button>
-          ))}
-          <button type="button" className="fc-btn fc-primary fc-add" onClick={() => setEditor({})}>
-            <Plus /> {ui("Thêm thẻ")}
-          </button>
-          <Backup
-            onImport={() => {
-              start()
-              setDeck('own')
-              setView('library')
-              setQuery('')
-            }}
-          />
-        </div>
-      </aside>
       <section className="fc-panel fc-main" aria-label={ui("Flashcard")}>
         <div className="fc-view">
           <button type="button" aria-pressed={view === 'study'} onClick={() => setView('study')}>
@@ -800,6 +760,54 @@ export function Flashcards({ listen, off, playing, rate }) {
           </div>
         )}
       </section>
+      <aside className="fc-sidebar" aria-label={ui("Bộ flashcard")}>
+        <div className="fc-panel fc-decks">
+          <div className="fc-panel-header">
+            <h2>{ui("Bộ thẻ")}</h2>
+            <Layers3 size={20} />
+          </div>
+          {[
+            {
+              id: 'starter',
+              label: 'Giao tiếp cơ bản',
+              icon: BookOpen,
+              total: starter.length,
+              due: starterDue,
+            },
+            { id: 'own', label: 'Thẻ của tôi', icon: Layers3, total: cards.length, due: ownDue },
+          ].map(({ id, label, icon: Icon, total, due: count }) => (
+            <button
+              type="button"
+              className="fc-deck"
+              aria-pressed={deck === id}
+              key={id}
+              onClick={() => switchDeck(id)}
+            >
+              <span className="fc-deck-icon">
+                <Icon size={19} />
+              </span>
+              <span>
+                <strong>{ui(label)}</strong>
+                <small>
+                  {total ? (count.fresh === total ? count.label : ui('{count} thẻ', { count: total }) + ' · ' + count.label) : ui('{count} thẻ', { count: 0 })}
+                </small>
+              </span>
+              <ChevronRight size={16} className="fc-deck-arrow" />
+            </button>
+          ))}
+          <button type="button" className="fc-btn fc-primary fc-add" onClick={() => setEditor({})}>
+            <Plus /> {ui("Thêm thẻ")}
+          </button>
+          <Backup
+            onImport={() => {
+              start()
+              setDeck('own')
+              setView('library')
+              setQuery('')
+            }}
+          />
+        </div>
+      </aside>
       {editor && (
         <CardEditor
           card={editor.card}

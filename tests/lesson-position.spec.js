@@ -12,6 +12,7 @@ test('reload keeps speaking sentence, film cue, reading sentence and public less
   await page.reload()
   await expect(heading).toHaveText(sentence)
 
+  await click(page, 'Kho bài')
   await click(page, 'Theo phim')
   await page.getByLabel('Chọn phim').selectOption('1')
   await click(page, 'Câu tiếp')
@@ -68,4 +69,27 @@ test('a TiDB-only speaking topic is matched by ID, not by row number', async ({ 
   await page.reload()
   await expect(page.locator('.exercise h3')).toHaveText(topics[0].lines[1][0])
   expect((await page.evaluate(() => history.state.speaklyPosition)).id).toBe(one.id)
+})
+
+test('entering Speaking from a direct routine URL waits for the saved remote topic', async ({ page }) => {
+  const saved = { id: 'topic:one', line: 2 }
+  await page.addInitScript(position => {
+    localStorage.setItem('speakly-content-source', 'tidb')
+    localStorage.setItem('speakly-lesson-position', JSON.stringify(position))
+  }, saved)
+  const one = { id: saved.id, exercise: { ...topics[1], name: 'Remote lesson' } }
+  const pending = Promise.withResolvers()
+  await page.route('**/__speakly/content?*', async route => {
+    const kind = new URL(route.request().url()).searchParams.get('kind')
+    if (kind === 'topic') await pending.promise
+    await route.fulfill({ json: { kind, items: kind === 'topic' ? [one] : [], next: null } })
+  })
+  await page.goto('/#nam-phut')
+  await click(page.getByRole('main'), 'Luyện nói')
+  const position = () => page.evaluate(() => JSON.parse(localStorage.getItem('speakly-lesson-position')))
+  expect(await position()).toEqual(saved)
+  pending.resolve()
+  await expect(page.locator('.heroText h2')).toHaveText('Remote lesson')
+  await expect(page.locator('.exercise h3')).toHaveText(one.exercise.lines[saved.line][0])
+  expect(await position()).toEqual(saved)
 })

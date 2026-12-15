@@ -1,4 +1,5 @@
 import { saveProgressGroup } from './progress.js'
+import { Select, SpeedSelect } from './Select.jsx'
 import { useUiText } from './UiLanguage.jsx'
 import React, { useState, useEffect, useRef } from 'react'
 import { BookOpen, Play, Pause, Check, ExternalLink, ArrowRight } from 'lucide-react'
@@ -64,8 +65,8 @@ export function Study(props) {
   const ui = useUiText()
   const { lesson: lessons } = useContent()
   const [personalEndpoint, setPersonalEndpoint] = useState(false)
-  const [routine, setRoutine] = useState(location.hash === '#nam-phut')
-  const [mode, change] = useState(['#tai-lieu', '#kho-bai-noi', '#nam-phut'].includes(location.hash))
+  const { routine } = props
+  const [mode, change] = useState(routine || ['#tai-lieu', '#kho-bai-noi'].includes(location.hash))
   const [browse, show] = useState(location.hash === '#kho-bai-noi')
   const [filters, setFilters] = useState(() => {
     try {
@@ -174,7 +175,6 @@ export function Study(props) {
     retry((n) => n + 1)
   }
   function switchMode(value, library = false) {
-    setRoutine(false)
     show(library)
     waiting(false)
     off()
@@ -220,7 +220,7 @@ export function Study(props) {
     speak(kind === 'answer')
     transcribe(kind === 'dictation')
     pick(i)
-    window.scrollTo({ top: 0 })
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }
   function advance() {
     const pos = sequence.indexOf(index)
@@ -281,7 +281,6 @@ export function Study(props) {
     )
     return (
       <>
-        {tabs}
         {loading && <p role="status">{ui("Đang nạp kho bài nói…")}</p>}
         <div {...interaction}>
           <FiveMinute {...props} items={items} offerPack={pendingNotice} />
@@ -422,22 +421,7 @@ export function Study(props) {
                               ? ui("Nghe bản gốc")
                               : ui("Nghe mẫu")}
                       </button>
-                      <select
-                        className="readSpeed"
-                        aria-label={ui("Tốc độ đọc")}
-                        value={rate}
-                        disabled={blocked}
-                        onChange={(e) => {
-                          off()
-                          setRate(+e.target.value)
-                        }}
-                      >
-                        {[0.5, 0.75, 1, 1.25].map((n) => (
-                          <option key={n} value={n}>
-                            {n}x
-                          </option>
-                        ))}
-                      </select>
+                      <SpeedSelect label={ui("Tốc độ đọc")} {...{ rate, setRate, off }} disabled={blocked} />
                     </div>
                     {voice !== 'device' && (
                       <small>
@@ -490,7 +474,7 @@ export function Study(props) {
                   <Check size={14} /> {items.filter((v) => done.includes(v.id)).length}/{items.length}{' '}
                   {ui("bài đã hoàn tất")}
                 </small>
-                <select
+                <Select
                   aria-label={ui("Chọn bài từ tài liệu")}
                   disabled={blocked}
                   value={index}
@@ -502,7 +486,7 @@ export function Study(props) {
                       {i + 1}. {v.title}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {!dictation && (
                   <>
                     <p>{item.tip}</p>

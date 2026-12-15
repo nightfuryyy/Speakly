@@ -33,10 +33,10 @@ export async function record(signal, onLevel, onDone, maxSeconds = 45, onSamples
     reportError('denied', 'microphone')
     throw Error('Trang đang chặn quyền dùng micrô. Hãy mở Speakly ở tab riêng.')
   }
-  if (!window.isSecureContext) throw Error('Ghi âm cần trang HTTPS hoặc localhost.')
+  if (!window.isSecureContext) throw Error('Cần kết nối bảo mật để ghi âm. Hãy mở Speakly qua HTTPS.')
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
     reportError('unavailable', 'microphone')
-    throw Error('Hãy mở trang qua HTTPS bằng Safari hoặc Chrome có hỗ trợ micrô.')
+    throw Error('Trình duyệt này chưa hỗ trợ ghi âm. Hãy mở Speakly trong trình duyệt khác hoặc dùng tệp ghi âm.')
   }
   if (signal.aborted) return
   let context, stream, processor, timer, startupError, resolveStartup

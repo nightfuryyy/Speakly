@@ -198,7 +198,7 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
         <div className="sp-review-session-top">
           <h2>{ui("Ôn câu đã lưu")}</h2>
           <span className="sp-review-due" role="status">
-            <Clock3 size={16} /> {dueIds.length} {ui("câu đến hạn")}
+            <Clock3 size={16} /> {ui('{count} câu đến hạn', { count: dueIds.length })}
           </span>
         </div>
         {current ? (
@@ -214,7 +214,7 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
               />
             </div>
             <div className="sp-review-card">
-              <span className="sp-review-topic">{current.topic}</span>
+              <span className="sp-review-topic">{ui(current.topic)}</span>
               <h3 ref={revealed ? null : focusTarget} tabIndex={-1}>
                 {current.vietnamese}
               </h3>
@@ -227,7 +227,7 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
                   {current.tip && (
                     <p className="sp-review-tip">
                       <Lightbulb size={18} />
-                      <span>{current.tip}</span>
+                      <span>{ui(current.tip)}</span>
                     </p>
                   )}
                 </div>
@@ -331,7 +331,7 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
       <section className="sp-review-panel sp-review-library" aria-label={ui("Câu đã lưu")}>
         <div className="sp-review-library-top">
           <h2>{ui("Câu đã lưu")}</h2>
-          <span>{ids.length} {ui("câu")}</span>
+          <span>{ui('{count} câu', { count: ids.length })}</span>
         </div>
         <ul className="sp-review-list">
           {ids.map((id) => {
@@ -343,7 +343,7 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
                   <button type="button" className="sp-review-open" onClick={() => open(id)}>
                     {sentence.vietnamese} <ArrowUpRight size={15} />
                   </button>
-                  <p>{sentence.topic}</p>
+                  <p>{ui(sentence.topic)}</p>
                   {dueAt <= now ? (
                     <span className="sp-review-item-due">{ui("Đến hạn")}</span>
                   ) : (

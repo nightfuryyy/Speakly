@@ -1,0 +1,58 @@
+.selectControl {
+  display: inline-block;
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.selectControl > select {
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--surface);
+  padding: 0 34px 0 11px;
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  border: 1px solid var(--field);
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 450;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.selectControl > select:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.selectControl > svg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 10px;
+  pointer-events: none;
+  color: var(--muted);
+}
+
+.selectControl > select.rate {
+  width: 94px;
+  height: 44px;
+  padding-inline: 9px 26px;
+  font-family: var(--font-mono);
+  font-size: .8125rem;
+}
+
+.selectControl > select.rate + svg {
+  right: 7px;
+}
+
+@media (hover: hover) {
+  .selectControl > select:hover:not(:disabled) {
+    border-color: var(--ink-soft);
+    background-color: var(--surface-muted);
+  }
+}

@@ -145,8 +145,8 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
   const helpTopic = { ai: 11, voice: 11, import: 15, youtube: 15, batch: 6 }[dialog] ?? screen
   const question =
     {
-      ai: 'Nạp tệp .env thế nào?',
-      voice: 'Nạp tệp .env thế nào?',
+      ai: 'Nạp tệp khóa thế nào?',
+      voice: 'Nạp tệp khóa thế nào?',
       youtube: 'Cách thêm YouTube?',
       import: 'Cần phụ đề nào để thêm phim?',
       batch: tips[6],
@@ -238,7 +238,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     if (request.current.signature !== signature()) return cancelRequest()
     request.current = null
     const local = !answer
-    if (local) answer = direct || guideAdvice(q, helpTopic, state, language)
+    if (local) answer = direct || guideAdvice(q, helpTopic, state, language, { providerFailed: online })
     append((old) => [...old, { role: 'assistant', content: answer, local, note, online: !local, shared: share }])
     wait(false)
   }
@@ -290,6 +290,9 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
               <button className="keyLink" type="button" onClick={() => ask(ui('Tôi nên học gì tiếp?'))}>
                 {ui('Tôi nên học gì tiếp?')}
               </button>
+              {screen === 0 && !host && (
+                <p className="guideKeys">{ui('Phím tắt: Space nghe/dừng · R ghi/dừng · ← → đổi câu · S lưu · Esc đóng hộp thoại.')}</p>
+              )}
             </div>}
             {log.map((m, i) => (
               <div key={i} className={'guideLine ' + m.role}>
@@ -321,7 +324,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
               </>
             ) : (
               <>
-                {ui("Đang dùng sổ tay trên máy.")}{' '}
+                {ui("Sổ tay trên máy chỉ hướng dẫn cách dùng Speakly.")}{' '}
                 {!host && (
                   <button
                     onClick={() => {

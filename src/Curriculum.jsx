@@ -23,6 +23,7 @@ const byScreen = [
   topicsOnly, topicsOnly, topicsOnly, ['film', 'watch'], ['film', 'dialogue'],
   ['interview'], ['topic', 'film', 'song'], topicsOnly,
   ['passage', 'lesson', 'situation'], topicsOnly, ['song'],
+  ['lesson', 'situation'],
 ]
 const labels = {
   topic: 'chủ đề', film: 'phim', dialogue: 'đoạn nghe', watch: 'nguồn xem', song: 'bài hát',
@@ -100,10 +101,10 @@ export function SourcePicker({ catalog, library, onChange, openLibrary }) {
   const error = visible.some(kind => pages[kind]?.error || pages[kind]?.skipped)
   const description = !remote
     ? ui(portable ? 'Bản ngoại tuyến chỉ dùng bài có sẵn.' : 'Dùng bài đi kèm ứng dụng. Tiến độ vẫn lưu trên thiết bị.')
-    : pending ? ui('Đang tải nội dung từ TiDB…')
-    : !count ? ui(config ? 'Máy chủ chưa cấu hình TiDB.' : 'Chưa tải được bài từ TiDB.') + ' ' +
+    : pending ? ui('Đang tải bài từ máy chủ Speakly…')
+    : !count ? ui(config ? 'Máy chủ chưa có nguồn bài học.' : 'Chưa tải được bài từ máy chủ Speakly.') + ' ' +
         ui('Đang dùng bài có sẵn.')
-    : ui('{count} mục từ TiDB', { count }) + (offline ? ' · ' +
+    : ui('{count} mục từ máy chủ Speakly', { count }) + (offline ? ' · ' +
         ui('{count} mục dùng bản có sẵn', { count: offline }) : '') +
       (error ? '. ' + ui('Một số mục chưa tải được.') : '')
   return (
@@ -117,7 +118,7 @@ export function SourcePicker({ catalog, library, onChange, openLibrary }) {
             </button>
             <button type="button" aria-pressed={remote} disabled={portable}
               onClick={() => !remote && onChange('tidb')}>
-              <Database /> {ui("Nội dung từ TiDB")}
+              <Database /> {ui("Bài học từ máy chủ Speakly")}
             </button>
           </div>
         </div>

@@ -1,4 +1,6 @@
+import { LessonTranslation } from './LessonTranslation'
 import { useUiText } from './UiLanguage.jsx'
+import { Select, SpeedSelect } from './Select.jsx'
 import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react'
 import {
   BriefcaseBusiness,
@@ -64,7 +66,7 @@ function exportReport(role, entries, ui) {
         a.usage,
         a.pronunciation,
         a.suggestion,
-        ui('Gợi ý luyện lại') + ' · ' + a.tip,
+        ui('Gợi ý luyện lại') + ' · ' + ui(a.tip),
       ]
         .filter(Boolean)
         .join('\n'),
@@ -126,6 +128,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
   const track = sessionTrack ?? interviewTracks.find((t) => t.id === trackId)
     ?? interviewTracks.find((t) => t.id === 'general') ?? bundledTracks[0]
   const role = title.trim() || track.title
+  const displayRole = title.trim() || ui(track.title)
   const question = step < size ? extra || (generated?.questions || track.questions)[step] : null
   const previous = extra ? entries.at(-1) : null
   const interview = {
@@ -240,13 +243,13 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
       <section className="card interviewEnd">
         <div className="row">
           <h2>{ui("Tổng kết buổi phỏng vấn")}</h2>
-          <button className="bordered" onClick={() => exportReport(role, entries, ui)}>
+          <button className="bordered" onClick={() => exportReport(displayRole, entries, ui)}>
             <Download />
             {ui("Tải ghi chú")}
           </button>
         </div>
         <p>
-          {role} · {level}
+          {displayRole} · {ui(level)}
         </p>
         <div className="sessionStats">
           {[
@@ -292,7 +295,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
             )}
             <p>
               <b>{ui("Gợi ý luyện lại")} · </b>
-              {a.tip}
+              {ui(a.tip)}
             </p>
           </details>
         ))}
@@ -314,6 +317,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
       voice={voice}
       chat
       en={question.en}
+      offlineHint={question.example}
       topic={{ level: 'B1–C1' }}
     >
       {({ practice, blocked, result, text, hasClip, writing, spoken }) => {
@@ -354,9 +358,9 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                 <div>
                   <span>
                     <BriefcaseBusiness size={16} />
-                    {level}
+                    {ui(level)}
                   </span>
-                  <h2>{role}</h2>
+                  <h2>{displayRole}</h2>
                   <button className="interviewContextJump" onClick={() => contextPanel.current?.focus()}>
                     <SlidersHorizontal size={14} />
                     {ui("Bối cảnh phỏng vấn")}
@@ -382,37 +386,19 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                     {playing === 'interviewer' ? <Pause /> : <Volume2 />}
                     {playing === 'interviewer' ? ui("Dừng phát") : ui("Nghe câu hỏi")}
                   </button>
-                  <label className="rate">
-                    {rate}x<ChevronDown size={15} />
-                    <select
-                      aria-label={ui("Tốc độ câu hỏi")}
-                      value={rate}
-                      disabled={blocked}
-                      onChange={(e) => {
-                        off()
-                        setRate(+e.target.value)
-                      }}
-                    >
-                      {[0.5, 0.75, 1, 1.25].map((x) => (
-                        <option value={x} key={x}>
-                          {x}x
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <SpeedSelect label={ui("Tốc độ câu hỏi")} {...{ rate, setRate, off }} disabled={blocked} />
                 </div>
                 <details className="interviewHelp">
                   <summary>
                     <Languages />
                     {ui("Dịch & gợi ý")}<ChevronDown />
                   </summary>
-                  {question.vi && <p><strong>{question.vi}</strong></p>}
-                  <p>{question.tip}</p>
+                  <LessonTranslation key={question.en} value={question.vi} />
+                  <p>{ui(question.tip)}</p>
                   {question.example && (
                     <p lang="en">
                       <i>{question.example}</i>
                       <button
-                        lang="vi"
                         className="keyLink"
                         disabled={blocked}
                         onClick={() => listen('example', question.example, null, rate, false, { voice })}
@@ -526,26 +512,26 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                   </div>
                   <label>
                     {ui("Chủ đề")}
-                    <select value={track.id} onChange={(e) => {
+                    <Select value={track.id} onChange={(e) => {
                       pinTrack(null)
                       changeContext(setTrack, e.target.value)
                     }}>
                       {!interviewTracks.some((t) => t.id === track.id) &&
-                        <option value={track.id}>{track.title}</option>}
+                        <option value={track.id}>{ui(track.title)}</option>}
                       {interviewTracks.map((t) => (
                         <option value={t.id} key={t.id}>
-                          {t.title}
+                          {ui(t.title)}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <label>
                     {ui("Kinh nghiệm")}
-                    <select value={level} onChange={(e) => changeContext(setLevel, e.target.value)}>
+                    <Select value={level} onChange={(e) => changeContext(setLevel, e.target.value)}>
                       {interviewLevels.map((v) => (
-                        <option key={v}>{v}</option>
+                        <option key={v} value={v}>{ui(v)}</option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <span>{ui("Số câu chính")}</span>
                   <div className="modes">
@@ -604,7 +590,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                 {settings.key && settings.provider === 'gemini' && (
                   <label>
                     {ui("Model cho buổi phỏng vấn")}
-                    <select
+                    <Select
                       disabled={blocked || generating}
                       value={model}
                       onChange={(e) => chooseModel(e.target.value)}
@@ -615,7 +601,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                         .map((m) => (
                           <option key={m}>{m}</option>
                         ))}
-                    </select>
+                    </Select>
                   </label>
                 )}
                 <VoicePicker

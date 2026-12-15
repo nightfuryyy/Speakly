@@ -1,4 +1,5 @@
 import { useUiText } from './UiLanguage.jsx'
+import { Select } from './Select.jsx'
 import React, { useState } from 'react'
 import { CopyPlus, Check } from 'lucide-react'
 import { saveFlashcard } from './Flashcards'
@@ -76,11 +77,11 @@ export function MissedCards({ edits, lines, source }) {
       <summary>{ui("Lưu từ cần luyện vào flashcard")}</summary>
       <label>
         {ui("Từ trong bài")}{' '}
-        <select aria-label={ui("Từ trong bài")} value={front} onChange={(e) => pick(e.target.value)}>
+        <Select aria-label={ui("Từ trong bài")} value={front} onChange={(e) => pick(e.target.value)}>
           {missed.map((word) => (
             <option key={word}>{word}</option>
           ))}
-        </select>
+        </Select>
       </label>
       <CardButton key={front} front={front} example={example} source={source} />
     </details>

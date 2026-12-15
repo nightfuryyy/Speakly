@@ -47,6 +47,7 @@ test('English SRT, inline WebVTT word timestamps, multi sentence cues and markup
 })
 test('cinema selection, playback, looping, trim, WAV and search', async ({ page: p }) => {
   await p.goto('/')
+  await click(p, 'Kho bài')
   await click(p, 'Theo phim')
   await expect(selected(p)).toHaveCount(8)
   const sentence = await clip(p)
@@ -86,6 +87,7 @@ test('import a video locally with SRT, revise sync and replace with timestamped 
     if (r.method() === 'POST') posts.push(r.url())
   })
   await p.goto('/')
+  await click(p, 'Kho bài')
   await click(p, 'Theo phim')
   await attach(p, 'tests/test-clip.mp4', 'bad')
   await expect(p.getByRole('alert')).toContainText('Không tìm thấy lời thoại')
@@ -106,7 +108,9 @@ test('import a video locally with SRT, revise sync and replace with timestamped 
   expect(await clip(p)).toBeCloseTo(0.536, 2)
   await expect(selected(p)).toHaveText('iced')
   await expect(p.locator('.editCut')).not.toContainText('ước lượng')
+  await click(p, 'Hôm nay')
   await click(p, 'Hội thoại')
+  await click(p, 'Kho bài')
   await click(p, 'Theo phim')
   await expect(p.locator('.sentence')).toContainText('iced')
   expect(posts).toHaveLength(0)
@@ -148,6 +152,7 @@ test('Gemini comparison only includes selected audio on opt-in', async ({ page: 
   await p.locator('#key').fill('fake')
   await p.getByRole('checkbox', { name: /Free Tier/ }).check()
   await click(p, 'Lưu cài đặt')
+  await click(p, 'Kho bài')
   await click(p, 'Theo phim')
   await click(p, 'Cụm từ')
   for (const opt of [false, true]) {
@@ -179,6 +184,7 @@ test('portable cinema has embedded original audio and responsive layout', async 
       : route.abort(),
   )
   await p.goto('/')
+  await click(p, 'Kho bài')
   await click(p, 'Theo phim')
   await expect(p.locator('.sentence')).toBeVisible()
   expect(await clip(p)).toBeGreaterThan(1)

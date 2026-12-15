@@ -22,8 +22,8 @@ async function openOnlineGuide(page, hash = '#nam-phut') {
   })
   await page.goto('/' + hash)
   await button(page, 'Cài đặt AI').click()
-  await button(page, 'Giọng đọc · Gemini và Groq · Nạp / tải .env').click()
-  await page.getByLabel('Nạp .env').setInputFiles({
+  await button(page, 'Giọng đọc và khóa Gemini, Groq').click()
+  await page.getByLabel('Nạp tệp khóa').setInputFiles({
     name: '.env', mimeType: 'text/plain', buffer: Buffer.from('GROQ_API_KEY_1=gsk_dummyFixture'),
   })
   await page.getByLabel('Giọng đọc mặc định').selectOption('device')
@@ -47,7 +47,7 @@ for (const action of ['close', 'step', 'language', 'source']) {
     if (action === 'close') await button(page, 'Đóng trợ lý').click()
     if (action === 'step') await button(page, 'Tiếp tục ghi âm').click()
     if (action === 'language') await page.locator('.uiLanguagePicker').selectOption('en')
-    if (action === 'source') await button(page, 'Nội dung từ TiDB').click()
+    if (action === 'source') await button(page, 'Bài học từ máy chủ Speakly').click()
     await aborted(page)
     await reply(page, 'Stale answer')
     if (action === 'close') await button(page, 'Trợ lý Speakly').click()
@@ -136,22 +136,21 @@ test('the live guide prioritises interview notes, card grades and sentence compl
   await expect(intro).toContainText('review session is complete')
 })
 
-test('Guide answers a method question on mobile without Groq and still points to a control', async ({ page }) => {
+test('Offline Guide explains its scope on mobile and still points to a control', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 730 })
   await page.goto('/#phong-van')
   await button(page, 'Trợ lý Speakly').click()
   const input = page.getByLabel('Hỏi trợ lý')
-  await input.fill('phương pháp học tiếng Anh')
+  await input.fill('âm th')
   await input.press('Enter')
   const answers = page.locator('.guideLine.assistant')
   await expect(answers).toHaveCount(1)
-  await expect(answers).toContainText('Can I have')
+  await expect(answers).toContainText('Cần AI để trả lời câu này')
   await expect(answers).toContainText('Sổ tay trên máy')
-  await expect(answers).not.toContainText('Bối cảnh phỏng vấn')
-  await input.fill('Tôi có 15 phút để học từ vựng tiếng Anh, nên làm gì?')
+  await expect(answers).not.toContainText(/ship|sheep|Bối cảnh phỏng vấn/)
+  await input.fill('Cách tập theo mô tả công việc?')
   await button(page, 'Gửi câu hỏi').click()
-  await expect(answers.last()).toContainText('15 phút')
-  await expect(answers.last()).toContainText('make a decision')
+  await expect(answers.last()).toContainText('Bối cảnh phỏng vấn')
   await button(page, 'Thiết lập phỏng vấn').click()
   await expect(page.locator('.interviewConfig.guided')).toBeVisible()
 })

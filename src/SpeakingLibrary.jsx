@@ -1,4 +1,5 @@
 import { useUiText } from './UiLanguage.jsx'
+import { Select, SpeedSelect } from './Select.jsx'
 import React, { useState } from 'react'
 import {
   CheckCircle2,
@@ -79,7 +80,7 @@ export function SpeakingLibrary({ items, done, select, filters, setFilters, load
             onChange={(e) => patch({ query: e.target.value })}
           />
         </label>
-        <select
+        <Select
           value={category}
           aria-label={ui("Chủ đề bài nói")}
           onChange={(e) => patch({ category: e.target.value })}
@@ -88,8 +89,8 @@ export function SpeakingLibrary({ items, done, select, filters, setFilters, load
           {categories.map((s) => (
             <option key={s}>{s}</option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           value={level}
           aria-label={ui("Trình độ bài nói")}
           onChange={(e) => patch({ level: e.target.value })}
@@ -98,12 +99,12 @@ export function SpeakingLibrary({ items, done, select, filters, setFilters, load
           {levels.map((s) => (
             <option key={s}>{s}</option>
           ))}
-        </select>
-        <select value={type} aria-label={ui("Loại bài nói")} onChange={(e) => patch({ type: e.target.value })}>
+        </Select>
+        <Select value={type} aria-label={ui("Loại bài nói")} onChange={(e) => patch({ type: e.target.value })}>
           <option value="">{ui("Mọi loại bài")}</option>
           <option value="audio">{ui("Có bản thu gốc")}</option>
           <option value="text">{ui("Đoạn mẫu")}</option>
-        </select>
+        </Select>
       </div>
       <div className="shelfStats">
         <strong>{ui('{count} bài phù hợp', { count: filtered.length })}</strong>
@@ -170,21 +171,7 @@ export function QuickDictation({ item, onNext, listen, rate, playing, off, setRa
           <Volume2 size={18} />
           {playing === 'drillDictation' ? ui("Dừng phát") : ui("Phát bản thu")}
         </button>
-        <select
-          aria-label={ui("Tốc độ nghe chép")}
-          className="readSpeed"
-          value={rate}
-          onChange={(e) => {
-            off()
-            setRate(+e.target.value)
-          }}
-        >
-          {[0.5, 0.75, 1, 1.25].map((n) => (
-            <option key={n} value={n}>
-              {n}x
-            </option>
-          ))}
-        </select>
+        <SpeedSelect label={ui("Tốc độ nghe chép")} {...{ rate, setRate, off }} />
       </div>
       <form onSubmit={check}>
         <textarea

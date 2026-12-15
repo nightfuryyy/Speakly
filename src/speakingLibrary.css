@@ -50,8 +50,11 @@
   margin: 18px 0;
 }
 
-.shelfSearch,
 .shelfFilter select {
+  height: 44px;
+}
+
+.shelfSearch {
   background: var(--surface);
   border: 1px solid var(--field);
   padding: 0 12px;
@@ -294,7 +297,7 @@
   .shelfFilter {
     grid-template-columns: repeat(2, 1fr);
   }
-  .shelfFilter select:last-child {
+  .shelfFilter .selectControl:last-child {
     grid-column: 1 / -1;
   }
   .studySwitch button {

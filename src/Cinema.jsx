@@ -1,4 +1,5 @@
 import { builtinId } from './builtinIds'
+import { Select, SpeedSelect } from './Select.jsx'
 import { useUiText } from './UiLanguage.jsx'
 import { practiceId } from './libraryStore'
 import { CardButton } from './CardButton'
@@ -8,7 +9,6 @@ import {
   FileText,
   ShieldCheck,
   Clapperboard,
-  ChevronDown,
   Search,
   ArrowLeft,
   ArrowRight,
@@ -335,24 +335,7 @@ function Line({
                   {playing === 'movie' ? <Pause /> : <Volume2 />}
                   {playing === 'movie' ? ui("Dừng phát") : ui("Nghe thoại gốc")}
                 </button>
-                <label className="rate">
-                  {rate}x<ChevronDown size={14} />
-                  <select
-                    aria-label={ui("Tốc độ nghe")}
-                    disabled={blocked}
-                    value={rate}
-                    onChange={(e) => {
-                      off()
-                      setRate(+e.target.value)
-                    }}
-                  >
-                    {[0.5, 0.75, 1, 1.25].map((v) => (
-                      <option key={v} value={v}>
-                        {v}x
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <SpeedSelect label={ui("Tốc độ nghe")} {...{ rate, setRate, off }} disabled={blocked} />
                 <button
                   aria-pressed={loop}
                   title={ui("Lặp lại")}
@@ -480,7 +463,7 @@ function Scene({ movie, cue, position, ...props }) {
     </div>
   )
 }
-function Transcript({ movie, index, move, offset, shift }) {
+function Transcript({ movie, index, move, offset, shift, onDictation }) {
   const ui = useUiText()
   const [search, query] = useState('')
   const [input, edit] = useState(offset)
@@ -514,6 +497,7 @@ function Transcript({ movie, index, move, offset, shift }) {
         <h2>{ui("Lời thoại")}</h2>
         <small>{matches.length} {ui("câu")}</small>
       </div>
+      {onDictation && <button className="bordered" onClick={onDictation}>{ui("Chia đoạn để nghe chép")}</button>}
       <label className="search">
         <Search size={17} />
         <input
@@ -589,7 +573,7 @@ function Transcript({ movie, index, move, offset, shift }) {
     </aside>
   )
 }
-export function Cinema({ localMovie, position: savedPosition, setPosition, ...props }) {
+export function Cinema({ localMovie, position: savedPosition, setPosition, onDictation, ...props }) {
   const ui = useUiText()
   const [mode, setMode] = useState(0)
   const { film: films } = useContent()
@@ -634,30 +618,30 @@ export function Cinema({ localMovie, position: savedPosition, setPosition, ...pr
                     ? 'Blender · CC BY · '
                     : 'Phim kinh điển · ') + movie.year
               : movie.youtube
-                ? movie.generated
+                ? movie.captionSource === 'supadata'
+                  ? ui("Phụ đề YouTube")
+                  : movie.generated
                   ? ui("Phụ đề Gemini")
                   : ui("Phụ đề của bạn")
                 : ui("Tệp của bạn")}
           </div>
-          <label className="filmSelect">
-            <span>{movie.title}</span>
-            <ChevronDown />
-            <select
-              aria-label={ui("Chọn phim")}
-              value={position.movie}
-              onChange={(e) => {
-                const slot = +e.target.value
-                setPosition({ movie: slot, snapshot: films[slot], index: 0, offset: 0 })
-              }}
-            >
-              {films.map((film, i) => (
-                <option value={i} key={i}>
-                  {film.title} ({film.year})
-                </option>
-              ))}
-              {localMovie && <option value="-1">{localMovie.title}</option>}
-            </select>
-          </label>
+          <Select
+            wrapperClassName="filmSelect"
+            compactLabel={movie.title}
+            aria-label={ui("Chọn phim")}
+            value={position.movie}
+            onChange={(e) => {
+              const slot = +e.target.value
+              setPosition({ movie: slot, snapshot: films[slot], index: 0, offset: 0 })
+            }}
+          >
+            {films.map((film, i) => (
+              <option value={i} key={i}>
+                {film.title} ({film.year})
+              </option>
+            ))}
+            {localMovie && <option value="-1">{localMovie.title}</option>}
+          </Select>
         </div>
         <Scene
           key={[movie.id, position.movie, position.index, position.offset].join('-')}
@@ -670,6 +654,7 @@ export function Cinema({ localMovie, position: savedPosition, setPosition, ...pr
         movie={movie}
         index={position.index}
         offset={position.offset}
+        onDictation={onDictation && (() => onDictation(slot))}
         move={move}
         shift={(v) => setPosition({ ...position, offset: v })}
       />

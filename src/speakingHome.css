@@ -1,0 +1,244 @@
+/* Speaking only. Keep the lesson and primary controls within the first fold. */
+[data-resume-bar] {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-inline: 16px 8px;
+  margin-bottom: 12px;
+  height: 48px;
+  background: var(--surface-muted);
+  color: var(--ink-mid);
+  border-radius: var(--r-md);
+  font-size: .9375rem;
+  white-space: nowrap;
+}
+
+[data-resume-bar] button {
+  color: var(--accent-dark);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  font-weight: 600;
+  border-radius: var(--r-sm);
+}
+
+[data-resume-bar] button:hover,
+[data-resume-bar] button[aria-expanded=true] {
+  color: var(--accent-dark);
+  background: var(--accent-soft);
+}
+
+[data-resume-bar] > :first-child {
+  margin-right: auto;
+}
+
+.resumePosition,
+[data-resume-bar] small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-resume-bar] small {
+  color: var(--body);
+}
+
+.resumeDue {
+  position: relative;
+}
+
+.resumeDue b {
+  display: none;
+}
+
+.resumeDue ul {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  right: 0;
+  margin: 0;
+  padding: 4px;
+  min-width: 195px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: 0 10px 26px -12px rgba(32, 33, 30, .26);
+  list-style: none;
+}
+
+.resumeDue li button {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.speakingWalkthrough {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 0 22px;
+}
+
+.speakingWalkthrough .speakingSteps {
+  margin: 0;
+}
+
+.speakingWalkthrough button {
+  color: var(--accent-dark);
+  position: relative;
+  background: var(--accent-soft);
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  font-weight: 650;
+}
+
+.speakingWalkthrough button::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+
+[data-speaking-step="0"] .mic {
+  border: 2px solid var(--accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-speaking-step="1"] .recorder:not(.live) .mic {
+    animation: inviteRecording 900ms ease-in-out 2;
+  }
+}
+
+@keyframes inviteRecording {
+  50% {
+    box-shadow: 0 0 0 10px var(--accent-soft), 0 0 0 14px var(--accent-line);
+  }
+}
+
+[data-speaking-step] .foot button.primary:not([data-primary]),
+[data-speaking-step="2"] .actions button:first-child:not([data-primary]) {
+  background: var(--surface-muted);
+  color: var(--body);
+  border-color: var(--line);
+}
+
+[data-speaking-step] .foot button.primary:not([data-primary]):hover,
+[data-speaking-step="2"] .actions button:first-child:not([data-primary]):hover {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+@media (max-width: 650px) {
+  [data-resume-bar] {
+    gap: 6px;
+    padding-inline: 10px 4px;
+    font-size: .8125rem;
+  }
+  [data-resume-bar] button {
+    font-size: .8125rem;
+    padding-inline: 6px;
+    gap: 5px;
+  }
+  .resumeDue button > span,
+  .resumeDue svg,
+  .resumePosition strong {
+    display: none;
+  }
+  .resumeDue b {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .resumeDue b::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  [data-resume-bar]:has(small) .resumePosition {
+    display: none;
+  }
+  [data-resume-bar] > small {
+    margin-right: auto;
+    font-size: .8rem;
+  }
+  .speakingWalkthrough {
+    margin-bottom: 14px;
+  }
+  .speakingWalkthrough .speakingSteps {
+    gap: clamp(6px, 2.5vw, 16px);
+  }
+}
+
+@media (max-width: 375px) {
+  .speakingWalkthrough .speakingSteps {
+    gap: 6px;
+    font-size: .75rem;
+  }
+  [data-resume-bar] .resumeSession svg {
+    display: none;
+  }
+}
+
+/* The first-run explanation is replaced by the resume row on later visits. */
+main[data-user-state="returning"] .speakingTitle p {
+  display: none;
+}
+
+main[data-user-state] aside .quickStart > :only-child {
+  grid-column: 1 / -1;
+}
+
+@media (max-height: 920px) and (min-width: 901px) {
+  main.wrap[data-user-state] {
+    padding-top: 23px;
+  }
+  main[data-user-state] .speakingTitle {
+    margin-bottom: 16px;
+  }
+}
+
+@media (max-height: 720px) and (max-width: 650px) {
+  main.wrap[data-user-state] {
+    padding-top: 8px;
+  }
+  main[data-user-state] .speakingTitle {
+    margin-bottom: 8px;
+    gap: 6px;
+  }
+  main[data-user-state] [data-resume-bar],
+  main[data-user-state] .speakingWalkthrough {
+    margin-bottom: 8px;
+  }
+  main[data-user-state] .exercise {
+    padding-top: 12px;
+  }
+  main[data-user-state] .ipa {
+    margin-top: 9px;
+  }
+  main[data-user-state] .translation {
+    margin-top: 6px;
+  }
+  main[data-user-state] .tools {
+    margin-top: 10px;
+  }
+  /* Keep room for a wrapped topic name and a two-line translation. */
+  main[data-user-state] .heroText {
+    padding-block: 10px;
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    column-gap: 12px;
+    align-items: center;
+  }
+  main[data-user-state] .segment {
+    grid-area: 1 / 2;
+  }
+  main[data-user-state] .segment > div {
+    display: none;
+  }
+  main[data-user-state] .hero h2 {
+    grid-column: 1 / -1;
+    margin: 5px 0 0;
+  }
+}

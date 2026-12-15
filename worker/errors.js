@@ -61,6 +61,7 @@ export function finishTrace(trace, status) {
     status: client ? client.status : status, upstreamStatus: trace.upstreamStatus,
     reason: client?.code === 'http' ? httpReason(client.status) : client?.code ?? trace.reason ?? httpReason(status),
     quotaScope: trace.quotaScope,
+    gateway: trace.gateway, gatewayId: trace.gatewayId,
     durationMs: client ? undefined : Math.max(0, Date.now() - trace.started),
   }))
 }
@@ -95,7 +96,7 @@ export async function receiveClientError(trace, type, stream) {
 
 // Preserve the relay's sanitized response contract for retry/ASR recovery.
 // A provider error can echo private prompts, audio or even credentials.
-export async function providerFailure(trace, response) {
+export async function providerFailure(trace, response, managedGateway = false) {
   const info = await response.json().catch(() => null)
   const error = info?.error
   const message = typeof error?.message === 'string' && /terms acceptance/i.test(error.message)
@@ -104,10 +105,11 @@ export async function providerFailure(trace, response) {
       : 'Provider request failed'
   const details = Array.isArray(error?.details) ? error.details : []
   const retry = details.find(d => typeof d?.retryDelay === 'string' && /^\d+(\.\d+)?s$/.test(d.retryDelay))
-  const reason = ['gemini_transcribe', 'gemini_live'].includes(trace.operation)
+  const reason = trace.operation?.startsWith('gemini_')
     ? transcriptionReason(info) : undefined
-  const quotaScope = response.status === 429 && trace.operation === 'gemini_generate'
-    ? geminiQuotaScope(info, trace.model) : undefined
+  const quotaScope = response.status === 429 && trace.operation?.startsWith('gemini_')
+    ? managedGateway && ['model', 'project', 'global'].includes(error?.quotaScope)
+      ? error.quotaScope : geminiQuotaScope(info, trace.model) : undefined
   trace.quotaScope = quotaScope
   trace.reason = reason || (message === 'terms acceptance' ? 'terms'
     : message === 'API_KEY_INVALID' ? 'key' : !info ? 'decode' : httpReason(response.status))
@@ -118,7 +120,7 @@ export async function providerFailure(trace, response) {
 // with HTTP 200. Never pass such responses (or an echoed key) on to a learner.
 export function validProviderBody(bytes, key, audio) {
   const text = new TextDecoder().decode(bytes)
-  if (text.includes(key)) return false
+  if (key && text.includes(key)) return false
   if (audio) {
     // The binary RIFF size is not text. UTF-8 decoding it can shift WAVE.
     const wav = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)

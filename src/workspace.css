@@ -195,9 +195,12 @@
   margin: 16px 0 0;
 }
 
-.interviewConfig select,
-.interviewConfig input,
-.libraryPage select {
+.interviewConfig .selectControl {
+  display: block;
+  margin-top: 7px;
+}
+
+.interviewConfig input:not([type='checkbox']) {
   width: 100%;
   border: 1px solid var(--field);
   padding: 0 11px;
@@ -347,7 +350,7 @@
   border-color: var(--ink);
 }
 
-.searchLibrary select {
+.searchLibrary .selectControl {
   margin: 0;
   width: 220px;
   font-size: 14px;
@@ -667,7 +670,7 @@
     font-size: 15px;
     padding: 6px 0;
   }
-  .searchLibrary select {
+  .searchLibrary .selectControl {
     width: 100%;
   }
   .libraryHeading h2 {

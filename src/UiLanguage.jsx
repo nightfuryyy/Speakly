@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { Select } from './Select.jsx'
 import { DEFAULT_UI_LANGUAGE, UI_LANGUAGE_KEY, normalizeUiLanguage, readUiLanguage, uiText } from './uiLanguage.js'
 
 const languageContext = createContext({
@@ -53,7 +54,9 @@ export function useUiText() {
 export function UiLanguagePicker() {
   const { language, setLanguage, text } = useContext(languageContext)
   return (
-    <select
+    <Select
+      wrapperClassName="uiLanguageControl"
+      compactLabel={language.toUpperCase()}
       className="uiLanguagePicker"
       aria-label={text('Ngôn ngữ giao diện')}
       value={language}
@@ -61,6 +64,6 @@ export function UiLanguagePicker() {
     >
       <option value="vi" lang="vi">Tiếng Việt</option>
       <option value="en" lang="en">English</option>
-    </select>
+    </Select>
   )
 }

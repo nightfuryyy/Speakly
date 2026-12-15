@@ -1,4 +1,5 @@
-import { useUiText } from './UiLanguage.jsx'
+import { useUiLanguage, useUiText } from './UiLanguage.jsx'
+import { Select } from './Select.jsx'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import {
   Search,
@@ -138,6 +139,7 @@ export function BatchImport({ onAdded, close }) {
 }
 export function Library({ revision, onLaunch, onDelete, onSentence, openSong, open }) {
   const ui = useUiText()
+  const language = useUiLanguage()
   const { film: films, song: songs, topic: topics } = useContent()
   const builtins = useMemo(() => films.map((f, i) => ({ ...f, builtin: i, id: 'builtin' + i })), [films])
   const [list, setList] = useState([])
@@ -199,7 +201,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
     }
     if (source === 'all' || source === 'lessons')
       topics.forEach((t, i) => {
-        const wholeTopic = folded(t.name).includes(q)
+        const wholeTopic = folded(ui(t.name)).includes(q) || folded(t.name).includes(q)
         t.lines.forEach(([text, , vi], index) => {
           if (wholeTopic || folded(text).includes(q) || folded(vi).includes(q))
             matches.push({ lesson: i, index, text, vi })
@@ -214,7 +216,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
         })
       })
     return matches
-  }, [lookup, q, source, topics, songs])
+  }, [lookup, q, source, topics, songs, ui])
   async function launch(item, index = 0) {
     if (busy) return
     if (item.builtin != null) {
@@ -260,7 +262,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
             onChange={(e) => updateFilters({ query: e.target.value, limit: 30 })}
           />
         </label>
-        <select
+        <Select
           value={source}
           onChange={(e) => updateFilters({ source: e.target.value, limit: 30 })}
           aria-label={ui("Lọc theo nguồn")}
@@ -273,7 +275,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
               {m.title}
             </option>
           ))}
-        </select>
+        </Select>
       </section>
       {error && (
         <p className="error" role="alert">
@@ -306,10 +308,10 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
                 <small>
                   {song
                     ? song.title + ' · ' + ui('Dòng {line}', { line: index + 1 })
-                    : item ? item.title + ' · ' + clock(start) : topics[lesson].name}
+                    : item ? item.title + ' · ' + clock(start) : ui(topics[lesson].name)}
                 </small>
                 <span lang="en">{text}</span>
-                {vi && <small lang="vi">{vi}</small>}
+                {language === 'vi' && vi && <small lang="vi">{vi}</small>}
               </span>
               <ChevronRight />
             </button>
@@ -365,7 +367,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
             <div className="sources">
               {topics.map((t, i) => (
                 <button key={i} className="card libraryItem" onClick={() => onSentence(i, 0)}>
-                  {t.name}
+                  {ui(t.name)}
                   <ChevronRight />
                 </button>
               ))}

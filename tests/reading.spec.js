@@ -12,15 +12,15 @@ const dummy = [
   '',
 ].join('\n')
 async function keys(p, provider) {
-  await click(p, 'Giọng AI và tệp .env')
+  await click(p, 'Giọng AI và tệp khóa')
   await p
-    .getByLabel('Nạp .env')
+    .getByLabel('Nạp tệp khóa')
     .setInputFiles({ name: '.env', mimeType: 'text/plain', buffer: Buffer.from(dummy) })
   const d = p.getByRole('dialog')
   await expect(d).toContainText('Groq · 2 key')
   await d.getByLabel('Giọng đọc mặc định').selectOption(provider)
   const dl = p.waitForEvent('download')
-  await click(p, 'Tải .env')
+  await click(p, 'Tải tệp khóa')
   expect(readFileSync(await (await dl).path(), 'utf8')).toBe(dummy)
   await d.getByRole('checkbox', { name: /Tôi đã kiểm tra/ }).check()
   await click(p, 'Dùng cấu hình này')
@@ -276,6 +276,7 @@ test('guide follows current screen, limits context, blocks secrets, handles 429 
   expect(payloads[0].model).toBe('qwen/qwen3.8-27b')
   expect(payloads[0].messages[0].content).toContain('Màn hình hiện tại: Luyện đọc')
   expect(JSON.stringify(payloads)).not.toMatch(/dummy|private story/)
+  await click(p, 'Hôm nay')
   await click(p, 'Phỏng vấn')
   await expect(p.locator('.guideState')).toContainText('Phỏng vấn')
   await ask('Tiếp theo?')

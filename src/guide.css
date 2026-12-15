@@ -46,6 +46,7 @@
   overflow: hidden;
 }
 
+body:has(.recorder.live) .guideToggle,
 .guideToggle[hidden] {
   display: none;
 }
@@ -216,6 +217,17 @@
 @media (max-width: 700px) {
   :root {
     --guide-inset: 12px;
+  }
+  main.wrap {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+  /* Keep both the file picker and the recording limit clear of the
+     assistant. On narrow screens they wrap to two centered lines. */
+  .fileRecording {
+    padding-inline: 32px;
+  }
+  .guideKeys {
+    display: none;
   }
   .guide {
     right: calc(12px + env(safe-area-inset-right));

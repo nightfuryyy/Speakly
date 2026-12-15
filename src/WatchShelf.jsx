@@ -1,4 +1,5 @@
 import { useUiText } from './UiLanguage.jsx'
+import { Select } from './Select.jsx'
 import React, { useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { useContent } from './Curriculum'
@@ -18,14 +19,14 @@ export function WatchShelf() {
         <p>Nghe một đoạn ngắn, ghi lại một cụm hữu ích, rồi trả lời câu luyện bên dưới bằng lời của bạn.</p>
         <label>
           <span>{ui("Lọc nguồn xem")}</span>
-          <select value={kind} onChange={(event) => select(event.target.value)}>
+          <Select value={kind} onChange={(event) => select(event.target.value)}>
             <option value="all">{ui("Tất cả nguồn")}</option>
             {hasFilms && <option value="film">{ui("Phim, phim ngắn và trailer")}</option>}
             <option value="lesson">{ui("Video học tiếng Anh")}</option>
             <option value="A1–A2">Video A1–A2</option>
             <option value="A2–B1">{ui("Truyện phim A2–B1")}</option>
             <option value="B1–B2">Video B1–B2</option>
-          </select>
+          </Select>
         </label>
         <ul className="watchSources">
           {filtered.map(({ url, title, source, situation, access, task, level }) => (

@@ -130,7 +130,8 @@ test('explicit speaking controls get instructions, not exercises; English study 
     assert.match(buildGuideMessages({ question, language: lang })[0].content, expected)
   }
   const question = 'Tôi muốn tự học tiếng Anh, nên bắt đầu ở đâu?'
-  assert.match(guideAdvice(question, 5, {}), /Bài tập/)
+  assert.match(guideAdvice(question, 5, {}), /^Cần AI để trả lời câu này/)
+  assert.match(guideAdvice(question, 5, {}, 'vi', { providerFailed: true }), /Bài tập/)
   assert.doesNotMatch(buildGuideMessages({ question })[0].content, /Bối cảnh phỏng vấn/)
 })
 
@@ -141,5 +142,11 @@ test('Gemini account limit stops Gemini key and model retries, but not Groq', as
   const config = { ...base, geminiSeparate: true }
   assert.equal((await feedback(config)).provider, 'Groq')
   await assert.rejects(probeModel({ ...config, model: models[0] }), /Hãy chờ/)
+  assert.deepEqual(slots(sent), [base.key, base.groq[0]])
+})
+
+test('a Groq outage after a regional refusal cannot retry Gemini', async t => {
+  const sent = transport(t, (_, n) => n === 1 ? failure(400, { reason: 'region' }) : failure(503))
+  await assert.rejects(feedback(), /Groq/)
   assert.deepEqual(slots(sent), [base.key, base.groq[0]])
 })

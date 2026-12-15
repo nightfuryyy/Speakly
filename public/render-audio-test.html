@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Speakly | Thử thu âm qua Render</title><link rel="stylesheet" href="/diagnostics-audio.css"><script type="module" src="/render-audio-test.js"></script></head>
+<body><main><a href="/">Về Speakly</a><header><p class="label">SPEAKLY · BẢN THỬ RIÊNG</p><h1>Thu âm qua Render Singapore</h1><p>Đọc một câu tiếng Anh trong tối đa 25 giây. Bạn có thể nghe lại trước khi bấm gửi để chép lời bằng Gemini. Trang này không chấm điểm phát âm.</p></header>
+<p id="setup" role="status">Đang kiểm tra quyền…</p>
+<a id="signin" hidden href="/signin-with-chatgpt?return_to=%2Frender-audio-test.html" target="_top">Đăng nhập bằng tài khoản chủ Speakly</a>
+<section id="panel" hidden><p>Bản ghi chỉ được gửi khi bạn bấm <strong>Gửi để chép lời</strong>. Speakly chuyển bản ghi qua Render Singapore tới Google Gemini; phép thử không lưu âm thanh hay bản chép lời vào Speakly hoặc TiDB.</p>
+<div class="actions"><button id="record" type="button">Bắt đầu thu</button><button id="stop" type="button" disabled>Dừng thu</button></div>
+<p><label for="file">Hoặc chọn tệp âm thanh tối đa 25 giây</label><br><input id="file" type="file" accept="audio/*,.wav,.m4a,.mp3,.webm"></p>
+<audio id="preview" controls hidden></audio>
+<div class="actions"><button id="send" type="button" disabled>Gửi để chép lời</button><button id="cancel" type="button" disabled>Hủy chờ kết quả</button></div>
+<p id="status" role="status" aria-live="polite"></p>
+<h2>Bản chép lời</h2><p id="transcript" style="white-space:pre-wrap"></p>
+</section></main></body></html>
