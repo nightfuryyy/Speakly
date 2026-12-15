@@ -157,3 +157,21 @@ test('denied storage getter never blanks Studio and temporary exercises reopen i
  await expect(dialog.getByText('Chưa có bài đã lưu.')).toBeVisible()
  expect(errors).toEqual([])
 })
+
+test('Speaking opens with the Studio action first without opening the dialog', async ({ page }) => {
+ for (const width of [320, 375, 1440]) {
+  await page.setViewportSize({ width, height: width > 400 ? 900 : 667 })
+  await page.goto('/')
+  await page.evaluate(() => document.fonts.ready)
+  const actions = page.locator('.speakingActions')
+  const studio = actions.getByRole('button', { name: 'Tạo bài luyện với AI', exact: true })
+  await expect(actions.getByRole('button').first()).toHaveAccessibleName('Tạo bài luyện với AI')
+  await expect(studio).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('dialog', { name: 'Tạo bài luyện với AI' })).toHaveCount(0)
+  expect(await actions.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy()
+  await studio.click()
+  await expect(page.getByRole('dialog', { name: 'Tạo bài luyện với AI' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(studio).toBeFocused()
+ }
+})

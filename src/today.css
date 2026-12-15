@@ -332,6 +332,23 @@
   white-space: nowrap;
 }
 
+.speakingActions .isFeatured {
+  min-height: 44px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-weight: 700;
+}
+
+@media (max-width: 650px) {
+  .speakingActions .isFeatured {
+    flex: 1.6;
+    line-height: 1.15;
+  }
+  .speakingActions .isFeatured svg {
+    display: none;
+  }
+}
+
 main > .dueToday {
   margin-bottom: 16px;
   font-size: .875rem;
