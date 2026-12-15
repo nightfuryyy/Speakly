@@ -24,6 +24,14 @@ Khi thêm nhãn giao diện, gọi `useUiText()` trong thành phần React và t
 4. Trong **Hội thoại**, trả lời bằng giọng nói hoặc nhập câu. Sau khi nhận góp ý, chọn **Lượt tiếp** để xem câu hỏi nối tiếp. Mỗi tình huống có bốn lượt. Khi không dùng AI, ứng dụng dùng kịch bản có sẵn.
 5. **Tiến độ** đếm lượt ghi âm có tín hiệu âm thanh và số câu đã ghi âm. Các con số này không đánh giá độ chính xác. Chọn một chủ đề để luyện tiếp từ câu đầu chưa ghi âm.
 
+## Luyện IPA
+
+Vào **Luyện nói → Luyện IPA** ngay cạnh tiêu đề. Chọn một cặp âm, bấm từng từ để nghe mẫu và đọc hướng dẫn đặt lưỡi, môi, độ rung ở cổ. Ví dụ, với /ɪ/ và /i/, thử **ship / sheep** rồi chuyển sang **sit / seat** và **fit / feet**. Bấm **Nghe từ bí mật** và chọn từ vừa nghe. Điểm **Nghe đúng** chỉ tính câu đã trả lời trong cặp âm đang luyện, không phải điểm phát âm.
+
+Trong **Nói theo**, chọn từ cần tập, ghi tối đa 6 giây rồi bấm **Nghe mẫu rồi nghe mình**. Có thể luyện nói ngay cả khi chưa làm bài nghe. Bản thu mới thay bản cũ khi ghi thành công, chỉ nằm trong bộ nhớ của tab, không gửi cho AI và được bỏ khi đổi cặp từ hoặc đóng. Tính năng này không thay thế Pronunciada trong phần Luyện đọc.
+
+Bộ luyện theo giọng Mỹ phổ thông (General American) có **24 cặp âm, 72 cặp từ**, không phải toàn bộ bảng IPA. 37 âm đích gồm các nguyên âm /ɪ i ɛ æ ʊ u ʌ ɑ ɝ/, nguyên âm đôi /eɪ aɪ oʊ aʊ ɔɪ/ và phụ âm /θ s ð d ʃ z tʃ dʒ f v p b t k ɡ l ɹ n ŋ m w j h/. Phiên âm được đối chiếu với [CMU US English Dictionary](https://github.com/cmusphinx/cmudict). Không cần khóa API. Speakly dùng bản thu có sẵn cho **get / gate**, **two / do**, **my / by** và dùng cùng một giọng Anh Mỹ cài trên thiết bị cho hai từ trong các cặp còn lại.
+
 ## Khi trình duyệt không cho ghi âm
 
 Mở đường dẫn HTTPS trong tab Safari hoặc Chrome riêng. Bấm **Ghi âm** rồi cho phép truy cập micrô. Nếu đã từ chối, mở cài đặt quyền của trang bên cạnh thanh địa chỉ. Trên iPhone, kiểm tra cả quyền micrô trong Cài đặt iOS. Sau khi cấp quyền, chọn **Thử lại micrô**. Nếu trang nằm trong khung không cho thu âm, chọn **Mở ở tab riêng**. Ứng dụng không thể tự cấp quyền.
@@ -34,11 +42,11 @@ Bạn cũng có thể thu âm bằng ứng dụng khác rồi bấm **Dùng tệ
 
 Mở **Kho bài nói** (`/#kho-bai-noi`) để lọc bài theo chủ đề, trình độ, bản thu và tiến độ. Bấm **Hỏi tôi một câu** để chọn ngẫu nhiên, ưu tiên bài chưa học. Bài có bản thu hỗ trợ **Nghe chép**, so sánh từng từ và lưu các lỗi thành thẻ. Bạn cũng có thể mở **Luyện đọc → Tài liệu của tôi** (`/#tai-lieu`). **Nghe nhại** dùng bản thu gốc nếu có hoặc đọc mẫu. **Tự trả lời** dùng câu hỏi mới để bạn vận dụng cụm từ trong chuyện của mình. Có thể lưu cụm từ thành flashcard. Chọn **Hoàn tất bài** để đánh dấu tiến độ trên thiết bị.
 
-Bản HTML và mã nguồn có sẵn tám bài giao tiếp công việc tự soạn. **Nạp gói bài học JSON** để dùng bộ riêng trong màn hình này. Khi đổi tab hoặc tải lại, cần nạp lại tệp thủ công nếu không có máy chủ cá nhân. Muốn tự nạp trên máy cá nhân, lưu gói riêng ở `scratch/Speakly-study.json` trước khi chạy `npm run local`. Các đường dẫn Drive trong gói chỉ mở khi bạn bấm. Nghe bản thu của gói không cần AI. Nếu yêu cầu nhận xét, dịch vụ nhận cả câu mục tiêu và dữ liệu trả lời liên quan. Không đưa gói bài riêng vào mã nguồn.
+Có sẵn 24 bài luyện tự soạn: công việc, đời sống, đi lại và học tập. Trong **Kho bài nói**, lọc theo A1–B2, mở **Nghe nhại** để nghe đoạn mẫu hoặc **Tự trả lời** để nói theo ý mình. Mở phần gợi ý để xem nghĩa câu hỏi và vài từ mở đầu, không cần bật AI. **Nạp gói bài học JSON** để dùng bộ riêng trong màn hình này. Khi đổi tab hoặc tải lại, cần nạp lại tệp thủ công nếu không có máy chủ cá nhân. Muốn tự nạp trên máy cá nhân, lưu gói riêng ở `scratch/Speakly-study.json` trước khi chạy `npm run local`. Các đường dẫn Drive trong gói chỉ mở khi bạn bấm. Nghe bản thu của gói không cần AI. Nếu yêu cầu nhận xét, dịch vụ nhận cả câu mục tiêu và dữ liệu trả lời liên quan. Không đưa gói bài riêng vào mã nguồn.
 
 ## Flashcard và lỗi cần ôn
 
-Mở **Flashcard** (`/#flashcard`). Thử bộ 12 thẻ **Giao tiếp cơ bản** hoặc tạo bộ **Thẻ của tôi**. Bấm **Thêm thẻ** để nhập tiếng Anh, nghĩa tiếng Việt, câu ví dụ và nguồn. Trong **Luyện nói**, **Hội thoại** hoặc **Theo phim**, chọn **Tạo flashcard** ngay dưới câu. Nếu chỉ chọn một từ hoặc một cụm, hãy điền nghĩa phù hợp với ngữ cảnh.
+Mở **Flashcard** (`/#flashcard`). Thử bộ 28 thẻ **Giao tiếp cơ bản** hoặc tạo bộ **Thẻ của tôi**. Bấm **Thêm thẻ** để nhập tiếng Anh, nghĩa tiếng Việt, câu ví dụ và nguồn. Trong **Luyện nói**, **Hội thoại** hoặc **Theo phim**, chọn **Tạo flashcard** ngay dưới câu. Nếu chỉ chọn một từ hoặc một cụm, hãy điền nghĩa phù hợp với ngữ cảnh.
 
 - **Lật thẻ** để tự kiểm tra hoặc **Gõ đáp án** để so văn bản. Nút đổi chiều chuyển Anh → Việt và Việt → Anh. Khi gõ, ứng dụng bỏ qua hoa thường và dấu câu, vẫn phân biệt dấu tiếng Việt. Câu đồng nghĩa có thể bị báo khác mẫu, bạn tự chọn lịch ôn sau khi xem đáp án.
 - **Học lại** hẹn 10 phút, **Nhớ rồi** bắt đầu sau 1 ngày, **Rất dễ** sau 3 ngày. Hai lựa chọn sau tăng khoảng cách lần lượt gấp 2 và 3, tối đa 120 ngày. Thẻ cá nhân và thẻ mẫu có lịch riêng.
@@ -47,13 +55,26 @@ Mở **Flashcard** (`/#flashcard`). Thử bộ 12 thẻ **Giao tiếp cơ bản*
 
 ## Luyện đọc và kiểm tra lời nói
 
-1. Vào **Luyện đọc** (`/#luyen-doc`), chọn một trong tám bài A2–B2 hoặc dán tối đa 1.300 ký tự tiếng Anh vào **Văn bản riêng → Dùng đoạn này**. Chọn cả đoạn hoặc từng câu, tốc độ và giọng đọc.
+1. Vào **Luyện đọc** (`/#luyen-doc`), chọn một trong 16 bài A1–B2 hoặc dán tối đa 1.300 ký tự tiếng Anh vào **Văn bản riêng → Dùng đoạn này**. Chọn cả đoạn hoặc từng câu, tốc độ và giọng đọc. Ở chế độ **Cả đoạn**, thử trả lời câu hỏi **Tự kiểm tra sau khi đọc** trước khi mở câu mẫu, cụm từ và đề kể lại. Phần này chỉ dùng với bài có sẵn, không tự thêm vào đoạn bạn dán.
 2. Bấm **Nghe mẫu**, ghi âm tối đa 90 giây rồi chọn **Nghe mẫu rồi nghe mình**. Các bài có sẵn có bản đọc cả đoạn và từng câu. Đoạn tự nhập có thể dùng giọng tiếng Anh của thiết bị.
 3. Sau khi cấu hình Gemini, chọn **Kiểm tra từ đã đọc** hoặc **Chép lời với Gemini**. Gemini Transcribe 1 nhận âm thanh của bản ghi. Muốn thấy lời khi đang nói, bật **Chép trực tiếp · Live 1** trước khi ghi. Khi bật, ứng dụng truyền âm thanh micrô đến Google ngay trong lúc ghi qua phiên tạm thời. Kết quả tạm có thể thay đổi. Muốn có mốc từ sau khi dùng Live, chọn **Chép lại với mốc từng từ**.
 4. Hai mô hình chép lời không nhận câu mẫu. Trình duyệt so sánh sau khi nhận bản chép bằng công thức trong mục Nghe chép. Khi có mốc thời gian, mở **Nghe lại từng từ bạn nói**. Nếu có ít nhất 5 từ và hơn một giây lời nói, ứng dụng ước lượng từ/phút và số khoảng nghỉ từ 0,8 giây. Điểm khớp cao vẫn có thể đi kèm lỗi ngữ điệu hoặc trọng âm.
 5. **Nhận xét với Gemini** có thể gọi chép lời trước khi gửi bản ghi và ngữ cảnh để góp ý, tức hai lần gọi riêng. Nếu có bản chép rồi thì dùng lại. Gợi ý phát âm có thể sai, nhất là khi có nhạc hoặc tiếng ồn.
 6. Khi có cả hai dịch vụ đã xác nhận, bật một lần tại **Cài đặt AI → Tự chuyển bản ghi sang Groq khi Gemini lỗi → Lưu cài đặt**. Tùy chọn này mặc định tắt. Chỉ khi lưu và đọc lại được lựa chọn trên trình duyệt, ứng dụng mới tự chuyển bản ghi. Tắt ở một tab sẽ dừng các lần thử đang chờ trong các tab khác. Sau khi bấm **Nhận xét với Gemini hoặc Groq**, nếu gặp lỗi tạm thời hoặc Google không hỗ trợ khu vực, Speakly chuyển từ Gemini sang Groq, chờ ít nhất 5 giây nếu Groq lỗi rồi thử Groq thêm một lần, cuối cùng thử Gemini một lần. Mỗi lượt chỉ làm phần chưa xong: chép lời nếu cần rồi nhận xét. Groq Whisper chỉ nhận bản thu của bạn, không nhận âm thanh mẫu. Khi đã có bản chép và chỉ cần thử lại phần nhận xét, các lần dự phòng chỉ gửi văn bản cùng ngữ cảnh, không chấm phát âm.
 7. Chọn **Hủy nhận xét** để dừng hoặc tắt dự phòng bản ghi ở **Cài đặt AI**. Nếu chọn **Dùng Groq mặc định khi nhận xét bản ghi**, nút chép lời và nhận xét sẽ chỉ gọi Groq. Thao tác chép lời riêng, Gemini Live và giọng đọc không đổi. Bản thu vẫn ở màn hình hiện tại; tải WAV trước khi rời đi.
+
+## Bài luyện nâng cao
+
+Tab **Nâng cao** (`/#nang-cao`) tách khỏi luồng **Hôm nay** mặc định. Chọn dạng bài theo kỹ năng muốn cải thiện:
+
+- **Nghe chép chỗ hay hụt** để khoanh đúng từ hoặc cụm không nghe ra.
+- **Nghe ý chính và chi tiết** để nghe theo mục tiêu, rồi thử một đoạn khác.
+- **Nghe phân biệt âm** để đối chiếu các từ gần giống rồi nghe hoặc nói với cặp mới.
+- **Nhắc theo cụm và nhại đuổi** để tập cách ngắt, nhấn và giữ nhịp.
+- **Kể lại 4–3–2** để nói cùng một chuyện nhiều lượt, rồi chuyển sang chủ đề khác.
+- **Đóng vai có thông tin thiếu** để hỏi, đề xuất và xác nhận thỏa thuận.
+
+Không cần API key. Các bài có ghi âm để người học tự đối chiếu, không tải bản ghi lên hay quy đổi thành điểm phát âm. Với bài dùng giọng đọc của thiết bị, khả năng phát phụ thuộc giọng tiếng Anh mà trình duyệt đã cài.
 
 ## Tạo bài luyện với AI
 
@@ -96,7 +117,7 @@ Mở **Phỏng vấn** hoặc `/#phong-van`. Có 24 câu chính chia đều cho 
 
 ## Ôn tập theo lịch
 
-Chọn **Lưu câu** trong **Luyện nói**, rồi vào **Ôn tập** (`/#on-tap`). Thử nói trước khi mở đáp án, nghe mẫu, so sánh phiên âm và tự đánh giá. Lần đầu, **Khó** hẹn lại sau 10 phút, **Vừa** sau một ngày và **Dễ** sau ba ngày. Các lần tiếp theo có thể tăng khoảng cách đến tối đa 180 ngày. Lịch này dành cho 112 câu trong giáo trình. Lịch lưu trong localStorage theo trình duyệt và địa chỉ trang.
+Chọn **Lưu câu** trong **Luyện nói**, rồi vào **Ôn tập** (`/#on-tap`). Thử nói trước khi mở đáp án, nghe mẫu, so sánh phiên âm và tự đánh giá. Lần đầu, **Khó** hẹn lại sau 10 phút, **Vừa** sau một ngày và **Dễ** sau ba ngày. Các lần tiếp theo có thể tăng khoảng cách đến tối đa 180 ngày. Lịch này dành cho 176 câu trong giáo trình. Lịch lưu trong localStorage theo trình duyệt và địa chỉ trang.
 
 ## AI và chi phí
 
@@ -152,7 +173,7 @@ Nếu có Chromium hệ thống, đặt CHROME_BIN thành đường dẫn của 
 
 ## Nội dung
 
-14 chủ đề · 112 câu · 56 câu hỏi hội thoại. Có thêm 24 câu phỏng vấn và 119 từ riêng. 48 câu của 6 chủ đề đầu có audio mẫu giọng Mỹ được tổng hợp bằng Piper với giọng en_US-lessac-medium. Phiên âm là cách đọc tham khảo, có thể khác cách nối âm khi nói liền. Xem public/licenses.txt về nguồn tài nguyên và giấy phép thư viện.
+22 chủ đề · 176 câu · 104 câu hỏi hội thoại. Có 14 tình huống tự ứng biến ở **Luyện 5 phút**. Các chủ đề không kèm MP3 dùng giọng thiết bị hoặc giọng AI nếu đã được chọn. Có thêm 24 câu phỏng vấn và 119 từ riêng. 48 câu của 6 chủ đề đầu có audio mẫu giọng Mỹ được tổng hợp bằng Piper với giọng en_US-lessac-medium. Phiên âm là cách đọc tham khảo, có thể khác cách nối âm khi nói liền. Xem public/licenses.txt về nguồn tài nguyên và giấy phép thư viện.
 
 ## Luyện theo phim
 
@@ -163,7 +184,7 @@ Chọn tab **Theo phim** hoặc mở đường dẫn có đuôi `/#phim`. Có 78
 - Nhấn tên phim để chọn phim. Dùng danh sách **Lời thoại** để tìm câu và chọn đoạn.
 - Chọn **Câu** để nghe trọn câu, **Cụm từ** rồi bấm từ đầu và cuối, hoặc **Từ** rồi bấm từ cần luyện. Có thể chạm trực tiếp vào từ khi đang ở chế độ câu.
 - **Nghe thoại gốc** phát phần đã chọn. Nút hai mũi tên bật lặp, nút tải xuống xuất WAV. Đổi tốc độ chỉ tác động đến phát lại. Chọn **Chỉnh đoạn** để xem sóng âm và chỉnh điểm đầu, cuối bằng thanh kéo hoặc từng bước 0,05 giây. Việc chỉnh áp dụng cho lựa chọn hiện tại.
-- Nhấn micrô để ghi âm rồi nghe lại. Nếu có Gemini, bạn có thể đánh dấu **Gửi kèm đoạn thoại gốc** trước khi yêu cầu nhận xét để AI đối chiếu hai đoạn âm thanh. Mặc định không gửi mẫu phim. Phụ đề được gửi khi yêu cầu nhận xét chỉ gồm phần đang luyện. OpenRouter chỉ xử lý văn bản. Lượt ghi âm theo phim được tính vào thống kê, tách riêng với 112 câu giáo trình.
+- Nhấn micrô để ghi âm rồi nghe lại. Nếu có Gemini, bạn có thể đánh dấu **Gửi kèm đoạn thoại gốc** trước khi yêu cầu nhận xét để AI đối chiếu hai đoạn âm thanh. Mặc định không gửi mẫu phim. Phụ đề được gửi khi yêu cầu nhận xét chỉ gồm phần đang luyện. OpenRouter chỉ xử lý văn bản. Lượt ghi âm theo phim được tính vào thống kê, tách riêng với 176 câu giáo trình.
 
 ### Nhập nội dung riêng
 

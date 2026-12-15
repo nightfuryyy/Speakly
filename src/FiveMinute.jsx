@@ -98,7 +98,7 @@ export function FiveMinute({
             {regular && <option value="">{!item?.goal ? ui("Bài hiện tại trong kho") : ui("Bài tiếp theo trong kho")}</option>}
             {others.filter(entry => !situations.some(s => s.id === entry.id)).map(entry =>
               <option key={entry.id} value={entry.id}>{ui("Tiếp tục ·")} {prompts.find(p => p.id === entry.id).title}</option>)}
-            {choices.map(s => <option value={s.id} key={s.id}>{s.level} · {s.title}
+            {choices.map(s => <option value={s.id} key={s.id}>{s.level} · {ui(s.title)}
               {others.some(entry => entry.id === s.id) ? ' ' + ui("· Đang dở") : ''}</option>)}
           </Select>
         </label>
@@ -182,7 +182,7 @@ export function FiveMinute({
             {(step === 0 || step === 3) && picker()}
             <p className="fiveMinuteLesson">
               {reviews[item.id] ? ui("Bài ôn") : ui("Bài mới")}
-              {!recall && <> · {step===2 ? item.category : item.title}</>}
+              {!recall && <> · {ui(step === 2 ? item.category || 'Công việc' : item.title)}</>}
             </p>
             <h2 aria-live="polite">{ui(recall ? "Thử nhớ lại" : steps[step])}</h2>
             <p>{recall
@@ -228,7 +228,7 @@ export function FiveMinute({
                         {sample(blocked)}
                         <p className="fiveMinuteTip">
                           {item.phrase?.trim() && item.line.toLowerCase().includes(item.phrase.trim().toLowerCase())
-                            ? item.tip
+                            ? ui(item.tip)
                             : ui('Chọn một cụm ngắn ngay trong câu này. Nghe mẫu, đọc lại cụm đó, rồi thử cả câu.')}
                         </p>
                         {clip && (

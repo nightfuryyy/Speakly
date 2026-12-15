@@ -21,17 +21,17 @@ Theo mặc định, lệnh nhập chỉ lập danh sách, kiểm tra dữ liệu
 
 | Loại | Số mục | Nội dung |
 | --- | ---: | --- |
-| `topic` | 14 | 112 câu Anh–Việt, phiên âm, 56 câu hỏi, 12 thẻ mẫu và 3 kịch bản nhập vai |
+| `topic` | 22 | 176 câu Anh–Việt, phiên âm, 104 câu hỏi, 28 thẻ mẫu và 3 kịch bản nhập vai |
 | `film` | 8 | 78 câu thoại, mốc từ và [thông tin bản quyền](../public/film-credits.txt) |
 | `dialogue` | 24 | Đoạn nghe chép liên kết tới phim |
 | `song` | 6 | 2 trích đoạn có giọng hát, 4 bài tự soạn có giai điệu mẫu, [nguồn](../public/audio/songs/CREDITS.txt) |
-| `passage` | 8 | Bài đọc chia theo câu |
+| `passage` | 16 | Bài đọc chia theo câu |
 | `interview` | 4 | Nhóm phỏng vấn với 24 câu hỏi |
-| `lesson` | 8 | Bài nói tự soạn, không bao gồm tài liệu người dùng |
-| `situation` | 6 | Tình huống luyện nói gắn với chủ đề |
+| `lesson` | 24 | Bài nói tự soạn, không bao gồm tài liệu người dùng |
+| `situation` | 14 | Tình huống luyện nói gắn với chủ đề |
 | `watch` | 24 | Liên kết và đề luyện, không sao chép video hay bài trên trang nguồn |
 
-Bộ mẫu ban đầu có **102 mục, 321 đoạn, 160 bài tập, 338 tệp âm thanh và 398 liên kết tới tệp**. Nhiều mục dùng chung một tệp. Khi bổ sung bài, đối chiếu với kết quả chạy ở đúng phiên bản mã nguồn, không dùng các con số này để giới hạn dung lượng.
+Bộ mẫu hiện có **142 mục, 449 đoạn, 248 bài tập, 338 tệp âm thanh và 398 liên kết tới tệp**. Nhiều mục dùng chung một tệp. Khi bổ sung bài, đối chiếu với kết quả chạy ở đúng phiên bản mã nguồn, không dùng các con số này để giới hạn dung lượng.
 
 ## Hai đường kết nối
 

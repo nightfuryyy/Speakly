@@ -58,7 +58,8 @@ export function validExercise(kind, item) {
     case 'passage':
       return fields(item.level, item.tip) && list(item.lines, text)
     case 'lesson':
-      return fields(item.question, item.text, item.tip, item.phrase, item.meaning)
+      return fields(item.question, item.text, item.tip, item.phrase, item.meaning) &&
+        (item.level == null || text(item.level)) && (item.category == null || text(item.category))
     case 'situation':
       return fields(item.level, item.role, item.phrase, item.category, item.text, item.line,
         item.question, item.tip, item.goal, item.starter, item.answer, item.recall)

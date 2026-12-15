@@ -241,7 +241,9 @@ export function buildManifest() {
   })
   studyLessons.forEach((lesson, i) => {
     const { title, text, tip, phrase, meaning, question } = lesson
-    const row = item('lesson', lesson, i, { title_vi: title }, { phrase, meaning })
+    const row = item('lesson', lesson, i, { title_vi: title }, {
+      phrase, meaning, ...(lesson.category && { category: lesson.category }),
+    })
     row.segment(text, { tip_vi: tip })
     row.exercise('speaking', question)
   })

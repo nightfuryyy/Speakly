@@ -20,7 +20,7 @@ export function SpeakingLibrary({ items, done, select, filters, setFilters, load
   const { type, query, unfinished } = filters
   const patch = (p) => setFilters({ ...filters, ...p })
   const categories = [...new Set(items.map((i) => i.category || 'Công việc'))]
-  const levels = ['A2', 'B1', 'B2'].filter((l) => items.some((t) => (t.level || 'B1') === l))
+  const levels = ['A1', 'A2', 'B1', 'B2'].filter((l) => items.some((t) => (t.level || 'B1') === l))
   const category = categories.includes(filters.category) ? filters.category : ''
   const level = levels.includes(filters.level) ? filters.level : ''
   const filtered = items
@@ -32,7 +32,7 @@ export function SpeakingLibrary({ items, done, select, filters, setFilters, load
         (!level || level === (v.level || 'B1')) &&
         (!unfinished || !done.includes(v.id)) &&
         (!query ||
-          fold([v.title, v.source, v.question, v.text, v.phrase, v.meaning].join(' ')).includes(
+          fold([v.title, ui(v.title), v.source, v.question, v.text, v.phrase, v.meaning].join(' ')).includes(
             fold(query),
           )),
     )
@@ -87,7 +87,7 @@ export function SpeakingLibrary({ items, done, select, filters, setFilters, load
         >
           <option value="">{ui("Mọi chủ đề")}</option>
           {categories.map((s) => (
-            <option key={s}>{s}</option>
+            <option key={s} value={s}>{ui(s)}</option>
           ))}
         </Select>
         <Select
@@ -128,10 +128,10 @@ export function SpeakingLibrary({ items, done, select, filters, setFilters, load
             <article key={v.id}>
               <div className="shelfMeta">
                 {v.audio ? <Headphones size={17} /> : <BookOpen size={17} />} {v.level || 'B1'} ·{' '}
-                {v.category || ui('Công việc')}
+                {ui(v.category || 'Công việc')}
                 {done.includes(v.id) && <CheckCircle2 size={18} aria-label={ui("Đã hoàn tất")} />}
               </div>
-              <h3>{v.title}</h3>
+              <h3>{ui(v.title)}</h3>
               <p lang="en">{v.question}</p>
               <small>{v.source || 'Speakly'}</small>
               <div className="lessonControls">

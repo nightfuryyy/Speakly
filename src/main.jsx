@@ -1,4 +1,6 @@
+import { AdvancedPractice } from './AdvancedPractice.jsx'
 import { compatibleEndpoint, compatibleKeyMatches, compatiblePresets, compatibleReady, compatibleRequest } from './compatible.js'
+import { IpaPractice } from './IpaPractice.jsx'
 import { Studio } from './Studio.jsx'
 import { AudioStudio } from './AudioStudio.jsx'
 import { audioKinds, audioPrompt, audioInstructions, validateAudio } from './studioAudio.js'
@@ -41,6 +43,7 @@ import React, { useState, useRef, useEffect, useEffectEvent, useLayoutEffect } f
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import {
+  AudioLines,
   Clapperboard,
   BriefcaseBusiness,
   LibraryBig,
@@ -113,12 +116,14 @@ const nav = [
   ['Flashcard', CopyPlus],
   ['Bài hát', Music2],
   ['Buổi 5 phút', Mic],
+  ['Nâng cao', Layers],
 ]
 const groups = [
   ['Hôm nay', [0,1,5]],
   ['Kho bài', [6,8,3,10,4]],
   ['Ôn tập', [7,9]],
   ['Tiến độ', [2]],
+  ['Nâng cao', [12]],
 ]
 const routes = [
   '',
@@ -133,8 +138,10 @@ const routes = [
   '#flashcard',
   '#bai-hat',
   '#nam-phut',
+  '#nang-cao',
 ]
 const fiveMinuteScreen = routes.indexOf('#nam-phut')
+const advancedScreen = routes.indexOf('#nang-cao')
 function scrollToStart() {
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
 }
@@ -862,6 +869,14 @@ function Training({
                       'Quản lý tòa nhà',
                       'Nhân viên hỗ trợ',
                       'Bạn đồng hành',
+                      'Người bán trái cây',
+                      'Người bạn ở ga',
+                      'Đồng nghiệp',
+                      'Đồng nghiệp cùng ca',
+                      'Nhân viên đổi trả',
+                      'Người phỏng vấn',
+                      'Hàng xóm',
+                      'Trưởng nhóm',
                     ][id] ?? "Người đối thoại"
                   )}
                 </div>
@@ -1681,6 +1696,7 @@ function App() {
   const [screen, navigate] = useState(screenFromHash)
   // The routine has its own history entry, but lives under Today → Speaking.
   const inRoutine = screen === fiveMinuteScreen
+  const inAdvanced = screen === advancedScreen
   const navScreen = inRoutine ? 0 : screen
   const catalog = useCurriculum(screen)
   const { topic: topics, sentences, film, dialogue, lesson, situation } = catalog.data
@@ -1709,6 +1725,8 @@ function App() {
     else activeMics.current.delete(id)
     setMicInUse(activeMics.current.size > 0)
   }, [])
+  const reportAdvancedMic = React.useCallback(active => markMic('advanced', active), [markMic])
+  useLayoutEffect(() => () => reportAdvancedMic(false), [inAdvanced, reportAdvancedMic])
   const [studioDraftRevision, reviseStudioDraft] = useState(0)
   const [dialogueDraft, setDialogueDraft] = useState(null)
   const [settings, setSettings] = useState(() => {
@@ -1947,6 +1965,7 @@ function App() {
       if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return noVoice()
       const utterance = new SpeechSynthesisUtterance(text)
       utterance.lang = 'en-US'
+      if (options.deviceVoice) utterance.voice = options.deviceVoice
       utterance.rate = speed
       current.current = utterance
       utterance.onend = next
@@ -1982,7 +2001,7 @@ function App() {
     }
   }
   function open(name) {
-    if (name === 'studio' && activeMics.current.size) return
+    if ((name === 'studio' || name === 'ipa' || inAdvanced) && activeMics.current.size) return
     off()
     warn('')
     modal(name)
@@ -2154,6 +2173,8 @@ function App() {
     'Luyện đọc tiếng Anh',
     'Flashcard',
     'Học tiếng Anh qua bài hát',
+    '',
+    'Bài luyện nâng cao',
   ][screen]
   const [groupName, groupPages] = groups.find(([, pages]) => pages.includes(navScreen))
   const tip = topic.lines[index][3]
@@ -2323,6 +2344,7 @@ function App() {
             <button
               title={settings.automatic ? ui("Đã nạp cấu hình cá nhân") : undefined}
               className="bordered ai"
+              disabled={inAdvanced && micInUse}
               aria-haspopup="dialog"
               onClick={openDialog('ai')}
             >
@@ -2367,10 +2389,17 @@ function App() {
       <main id="main-content" className="wrap" tabIndex={-1} data-user-state={homeState}>
         {!inRoutine && <div className={'pageTitle row ' + (screen === 0 ? 'speakingTitle' : [3, 4, 6].includes(screen) ? 'withSources' : '')}>
           <div className="pageTitleHeading">
-            {screen !== 0 && <span className="eyebrow">{ui(groupName)}</span>}
+            {screen !== 0 && !inAdvanced && <span className="eyebrow">{ui(groupName)}</span>}
             <h1>{ui(screen === 8 ? 'Luyện đọc và nói' : heading)}</h1>
             {screen === 0 && (
-              <p>{ui("Nghe và ghi âm ngay, không cần cài đặt AI.")}</p>
+              <>
+                <button className="ipaEntry" type="button" aria-haspopup="dialog" disabled={micInUse}
+                  aria-label={ui('Luyện phát âm IPA')} title={ui(micInUse ? 'Dừng ghi âm trước khi luyện IPA.' : 'Luyện phát âm IPA')}
+                  onClick={openDialog('ipa')}>
+                  <AudioLines size={17} aria-hidden="true" />{ui('Luyện IPA')}
+                </button>
+                <p>{ui("Nghe và ghi âm ngay, không cần cài đặt AI.")}</p>
+              </>
             )}
           </div>
           {[0, 3, 4, 6].includes(screen) && (
@@ -2419,18 +2448,20 @@ function App() {
             {ui("Đang tạo giọng đọc · Hủy")}
           </button>
         )}
-        {settings.pending && (
+        {!inAdvanced && settings.pending && (
           <button className="pendingKeys" onClick={() => open('voice')}>
             {ui("Đã nạp tệp khóa trên máy · Xác nhận để dùng AI")}
           </button>
         )}
         {screen === 7 && quickStart}
-        {homeState === 'returning' && !catalog.pending && (
+        {!inAdvanced && homeState === 'returning' && !catalog.pending && (
           <ResumeBar {...{ active, topic, index, dueItems }} onRoutine={() => go(fiveMinuteScreen)}
             dueCount={cardsDue + sentencesDue + Number(routineDue) + dictationsDue}
             tomorrow={nextReviews} />
         )}
-        {catalog.pending && screen !== 6 && screen !== 8 && !inRoutine ? null : screen === 10 ? (
+        {inAdvanced ? (
+          <AdvancedPractice {...{ listen, off, playing, wordAudio, settings, micInUse }} onMicActive={reportAdvancedMic} />
+        ) : catalog.pending && screen !== 6 && screen !== 8 && !inRoutine ? null : screen === 10 ? (
           <Songs key={session} {...{ listen, playing, off, openSong }} />
         ) : screen === 9 ? (
           <Flashcards {...{ listen, off, playing, rate }} />
@@ -2665,6 +2696,11 @@ function App() {
               closeAI()
             }}
           />
+        </Dialog>
+      )}
+      {dialog === 'ipa' && (
+        <Dialog title={ui('Luyện phát âm IPA')} close={() => { off(); close() }}>
+          <IpaPractice {...{ listen, off, playing, wordAudio }} />
         </Dialog>
       )}
       {dialog === 'studio' && (

@@ -8,6 +8,7 @@ import { Reading } from './Reading'
 import { FiveMinute } from './FiveMinute'
 import { useLessonPosition } from './lessonPosition'
 import { useContent } from './Curriculum'
+import { studySupport } from './studyLessons.js'
 import './study.css'
 import { SpeakingLibrary, QuickDictation, defaultFilters } from './SpeakingLibrary'
 
@@ -43,7 +44,7 @@ function pack(data, personal = false) {
       id: 'item-' + (hash >>> 0).toString(36) + '-' + i,
       legacyId: 'item' + i + '-' + title,
       category: typeof item.category === 'string' ? item.category : 'Công việc',
-      level: ['A2', 'B1', 'B2'].includes(item.level) ? item.level : 'B1',
+      level: ['A1', 'A2', 'B1', 'B2'].includes(item.level) ? item.level : 'B1',
       title,
       question,
       text,
@@ -213,6 +214,7 @@ export function Study(props) {
     }
   }
   const item = items[index] || items[0]
+  const support = !personal && studySupport(item, index)
   function select(i, kind = 'model', order = []) {
     engaged.current = true
     switchMode(true)
@@ -346,10 +348,10 @@ export function Study(props) {
               <div className="readingHero">
                 <div>
                   <span>
-                    {item.level || 'B1'} · {item.category || ui('Công việc')} · {ui('Bài')} {index + 1}/
+                    {item.level || 'B1'} · {ui(item.category || 'Công việc')} · {ui('Bài')} {index + 1}/
                     {items.length}
                   </span>
-                  <h2>{dictation ? ui("Nghe chép từ tài liệu") : item.title}</h2>
+                  <h2>{dictation ? ui("Nghe chép từ tài liệu") : ui(item.title)}</h2>
                 </div>
                 <BookOpen />
               </div>
@@ -404,6 +406,13 @@ export function Study(props) {
                     <p className="studyLine" lang="en">
                       {line}
                     </p>
+                    {support && (
+                      <details className="lessonAid" key={item.id + answer}>
+                        <summary>{ui(answer ? 'Xem nghĩa và gợi ý mở đầu' : 'Xem nghĩa tiếng Việt')}</summary>
+                        <p lang="vi">{answer ? support.question : support.text}</p>
+                        {answer && <p lang="en">{support.starter}…</p>}
+                      </details>
+                    )}
                     <div className="tools">
                       <button
                         className="sample"
@@ -469,7 +478,7 @@ export function Study(props) {
             </section>
             <aside>
               <section className="card readingSetup">
-                <h2>{items === lessons ? ui("Lộ trình công việc") : ui("Gói bài học cá nhân")}</h2>
+                <h2>{items === lessons ? ui("Bài luyện có sẵn") : ui("Gói bài học cá nhân")}</h2>
                 <small>
                   <Check size={14} /> {items.filter((v) => done.includes(v.id)).length}/{items.length}{' '}
                   {ui("bài đã hoàn tất")}
@@ -483,13 +492,13 @@ export function Study(props) {
                   {items.map((v, i) => (
                     <option key={v.id} value={i}>
                       {done.includes(v.id) ? '✓ ' : ''}
-                      {i + 1}. {v.title}
+                      {i + 1}. {ui(v.title)}
                     </option>
                   ))}
                 </Select>
                 {!dictation && (
                   <>
-                    <p>{item.tip}</p>
+                    <p>{ui(item.tip)}</p>
                     {item.url && (
                       <a className="keyLink" href={item.url} target="_blank" rel="noreferrer">
                         {item.source} <ExternalLink size={16} />

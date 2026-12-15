@@ -2,7 +2,7 @@ import { uiText } from './uiLanguage.js'
 
 const sections = [
   'Luyện nói', 'Hội thoại', 'Tiến độ', 'Theo phim', 'Nghe chép', 'Phỏng vấn',
-  'Thư viện', 'Ôn tập', 'Luyện đọc', 'Flashcard', 'Bài hát',
+  'Thư viện', 'Ôn tập', 'Luyện đọc', 'Flashcard', 'Bài hát', 'Buổi 5 phút', 'Nâng cao',
 ]
 // Fixed selectors and labels only. We never read page text, inputs, links or HTML.
 export const guideScenes = [
@@ -44,6 +44,7 @@ const defaultFocus = [
   ['.interviewConfig', 'Thiết lập phỏng vấn'], ['.libraryHeading button', 'Nhập hàng loạt'],
   ['.sp-review-panel', 'Ôn câu đã lưu'], ['.readingSetup', 'Chọn bài đọc'],
   ['.fc-add', 'Thêm thẻ'], ['.songBanner .primary', 'Nghe bài hát'],
+  ['.fiveMinute', 'Buổi 5 phút'], ['.advancedCards button, .advancedBack', 'Bài luyện nâng cao'],
 ]
 const labelsEN = {
   'Đang luyện': 'Practising', 'Đã trả lời câu cuối': 'Last question answered',
