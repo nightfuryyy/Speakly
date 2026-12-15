@@ -26,6 +26,7 @@ async function openOnlineGuide(page, hash = '#nam-phut') {
   await page.getByLabel('Nạp tệp khóa').setInputFiles({
     name: '.env', mimeType: 'text/plain', buffer: Buffer.from('GROQ_API_KEY_1=gsk_dummyFixture'),
   })
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('Đã đọc tệp')
   await page.getByLabel('Giọng đọc mặc định').selectOption('device')
   await page.getByRole('checkbox', { name: /Tôi đã kiểm tra/ }).check()
   await button(page, 'Dùng cấu hình này').click()

@@ -189,8 +189,25 @@ test('method requests give Qwen a coaching brief, not the navigation manual or u
   assert.match(messages[0].content, /ví dụ tiếng Anh/i)
   assert.doesNotMatch(messages[0].content, /UNTRUSTED_QUESTION|PRIVATE_TEXT|streakDays|recordedSentences|"progress"|Nhập hàng loạt|Gợi ý theo quy tắc/)
   const nav = buildGuideMessages({ context, question: 'Tôi nên học gì tiếp?' })
-  assert.match(nav[0].content, /Nhập hàng loạt/)
+  assert.match(nav[0].content, /Luyện nói —/)
+  assert.doesNotMatch(nav[0].content, /Nhập hàng loạt/)
   assert.match(nav[0].content, /Gợi ý theo quy tắc/)
+  const studio = buildGuideMessages({ context, question: 'Tạo bài luyện với AI có tạo được bài trắc nghiệm và ngữ pháp không?' })
+  assert.match(studio[0].content, /Tạo bài luyện với AI —/)
+  const langQ = buildGuideMessages({ context, question: 'Phân biệt quiet và quite giúp mình' })
+  assert.doesNotMatch(langQ[0].content, /Luyện nói —|Danh mục tính năng Speakly/)
+})
+
+test('strips leaked Markdown from Groq replies and preserves pronunciation intent over vocabulary', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    choices: [{ message: { content: '### Mẹo nhanh\n* **quiet**: yên tĩnh (`quiet`)\n* **quite**: khá' } }],
+  }))
+  const reply = await askGuide(
+    { groqConfirmed: true, groq: ['gsk_TEST_API_VALUE'] },
+    { screen: 0 }, 'vi', [], 'Phân biệt quiet và quite', new AbortController().signal,
+  )
+  assert.equal(reply, 'Mẹo nhanh\n- quiet: yên tĩnh (quiet)\n- quite: khá')
+  assert.match(afterFailure('How to pronounce the word queue?', 0, {}, 'en'), /ship.*sheep/)
 })
 
 test('the English dictation shortcut takes priority over the generic review keyword', () => {

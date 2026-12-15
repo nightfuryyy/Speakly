@@ -221,7 +221,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     const state = contextual ? safeGuideContext(rawContext, language) : {
       ai: { geminiConfigured: Boolean(settings.key && settings.provider === 'gemini' && settings.confirmed) },
     }
-    const direct = speakingHelp(q, language)
+    const direct = speakingHelp(q, language, screen)
     const message = { role: 'user', content: q, section, online: online && !direct, shared: contextual && share, contextual }
     const controller = new AbortController()
     request.current = { controller, message, signature: signature() }

@@ -232,7 +232,7 @@ export function recommendGuideStep(state, language = 'vi') {
     : 'Trong Kho bài → Nghe chép, ôn lại một đoạn từng sai trước khi mở đoạn mới.'
   if (progress?.due?.fiveMinuteAvailable) return en
     ? 'Go to Today → Speaking, open the due list and choose “5-minute routine”. Try recalling the lesson without a hint.'
-    : 'Vào Hôm nay → Luyện nói, mở danh sách đến hạn, chọn Lộ trình 5 phút và thử tự nhớ bài không dùng gợi ý.'
+    : 'Vào Hôm nay → Luyện nói, mở mục cần ôn, chọn Lộ trình 5 phút và thử tự nhớ bài không dùng gợi ý.'
   return en
     ? 'If you have five minutes, open Today → Speaking → Practise for 5 minutes: listen, repeat, then respond without the example.'
     : 'Nếu có 5 phút, mở Hôm nay → Luyện nói → Luyện 5 phút: nghe mẫu, nói lại rồi tự đáp một câu không nhìn mẫu.'

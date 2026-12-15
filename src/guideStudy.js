@@ -1,8 +1,8 @@
 // Method questions are not requests for a tour of whichever screen is open.
 // Keep the same routing for offline replies and for the instructions sent to Qwen.
 const skills = [
-  ['vocabulary', /\b(tu vung|tu moi|nho tu|vocab(?:ulary)?|words?)\b/],
   ['pronunciation', /\b(phat am|ngu dieu|pronunciation|pronounce|accent)\b/],
+  ['vocabulary', /\b(tu vung|tu moi|nho tu|vocab(?:ulary)?|words?)\b/],
   ['grammar', /\b(ngu phap|grammar)\b/],
   ['listening', /\b(nghe|listen(?:ing)?|shadowing)\b/],
   ['speaking', /\b(noi|giao tiep|phan xa|tro chuyen|speak(?:ing)?|conversation|fluen(?:t|cy|tly))\b/],
@@ -16,9 +16,9 @@ const normalize = (question) => question.toLowerCase().normalize('NFD').replace(
 
 // Known controls have fixed, verifiable instructions. Save a provider call
 // and don't let an unrelated current screen or a learning tip override them.
-export function speakingHelp(question, language) {
+export function speakingHelp(question, language, screen) {
   const q = normalize(question)
-  if (/\b(luu (?:lai )?cau|(?:save|bookmark) (?:(?:a|the|this|my) )?sentence)\b/.test(q)
+  if ((screen == null || screen === 0) && /\b(luu (?:lai )?cau|(?:save|bookmark) (?:(?:a|the|this|my) )?sentence)\b/.test(q)
     && !/\b(cau tra loi|phong van|interview|conversation|hoi thoai|bai hat|songs?|flashcards?|phim|films?)\b/.test(q)) {
     return language === 'en'
       ? 'Open Today → Speaking. Choose your sentence and select Save sentence below it. When it says Saved, open Review → Review saved sentences to find it. Select Saved again to remove it.'
@@ -32,6 +32,12 @@ export function speakingHelp(question, language) {
   }
 }
 
+export function languageHelp(question) {
+  const q = normalize(question)
+  if (/\b(speakly|nut|man hinh|trang nay|hoi thoai|flashcard|nghe chep|theo phim|bai hat|phong van|cai dat|api key|studio)\b/.test(q)) return false
+  return /\b(nghia la gi|co nghia gi|giai nghia|giai thich tu|phan biet|khac nhau|dich (?:cau|tu|cum|sang)|dung khi nao|khi nao dung|translate|define|meaning of|difference between|what (?:does|do) .+ mean|when (?:to|do i) use)\b/.test(q)
+}
+
 export function studyIntent(question) {
   const q = normalize(question)
   // Keep control help, next steps and named exercise shortcuts on the handbook path.
@@ -41,7 +47,7 @@ export function studyIntent(question) {
   if (/\b(click|tap the|button|settings|switch to|next step|import|subtitles?|individual words)\b/.test(q)) return
   if (/^(luyen noi|luyen doc|speaking practice|reading practice)$/.test(q)) return
   const method = /\b(phuong phap|cach hoc|tu hoc|meo hoc|bi quyet|hieu qua|methods?|strateg(?:y|ies)|techniques?|tips|effective(?:ly)?)\b/.test(q)
-  if (!method && /\b(bai hat|theo phim|nghe chep|dictation|flashcards?|songs?|films?|movies?|youtube)\b/.test(q)) return
+  if (!method && /\b(tao bai luyen|studio|trac nghiem|ai exercise|ai studio|bai hat|theo phim|nghe chep|dictation|flashcards?|songs?|films?|movies?|youtube)\b/.test(q)) return
   if (/\b(hoc the theo hai chieu|hoc flashcard|study flashcards)\b/.test(q)) return
   const skill = skills.find(([, pattern]) => pattern.test(q))?.[0]
   const english = /\b(tieng anh|anh van|hoc ta|english)\b/.test(q)

@@ -18,10 +18,13 @@ test('explicit bilingual Studio commands make typed drafts without inferring a s
     ['Tạo bài ngữ pháp về câu điều kiện', 'grammar'],
     ['Create a pronunciation exercise', 'pronunciation'],
     ['Soạn một bài luyện viết', 'writing'],
+    ['Tạo giúp mình bài nghe về du lịch', 'topic'],
+    ['Soạn 5 câu giao tiếp ở sân bay', 'speaking'],
+    ['Cho mình 5 câu trắc nghiệm về thì quá khứ', 'quiz'],
   ]) assert.equal(guideStudioDraft(request)?.kind, kind)
   assert.equal(guideStudioDraft('Tạo 51 idiom về công việc')?.count, 51)
   assert.equal(guideStudioDraft('Tạo 51 mục thành ngữ về công việc')?.count, 51)
-  for (const request of ['Làm sao tạo bài học về động vật?', 'Cách tạo bài tập?', 'How can I create a quiz?', 'Do not create a lesson', 'Hôm nay bạn khỏe không?'])
+  for (const request of ['Làm sao tạo bài học về động vật?', 'Cách tạo bài tập?', 'Cho mình hỏi cách luyện nói', 'How can I create a quiz?', 'Do not create a lesson', 'Hôm nay bạn khỏe không?'])
     assert.equal(guideStudioDraft(request), null)
   assert.match(guideAdvice('Cách tạo bài tập?', 0, {}), /Mở Tạo bài luyện với AI/)
 })
@@ -62,6 +65,10 @@ test('next-step shortcuts use state, translation and vocabulary questions do not
     assert.match(buildGuideMessages({ context: state, question })[0].content, /"stage":"recording"/)
     assert.match(guideAdvice(question, 0, { stage: 'recording' }), /Dừng ghi âm/)
     assert.doesNotThrow(() => guideAdvice(question, 0, undefined))
+  }
+  for (const question of ['Bấm nút nào để ghi âm?', 'Mình đang ở bước nào?', 'Lịch ôn hôm nay có gì?']) {
+    assert.equal(guideUsesCurrentContext(question), true)
+    assert.match(buildGuideMessages({ context: state, question })[0].content, /"stage":"recording"/)
   }
   for (const question of ['Dịch câu này sang tiếng Anh: tôi đang học', 'What does “next step” mean?']) {
     assert.equal(guideUsesCurrentContext(question), false)
