@@ -1,23 +1,25 @@
 # Speakly
 
-Speakly là ứng dụng web luyện giao tiếp tiếng Anh cho người Việt. Nghe câu mẫu, ghi âm và nghe lại để biết mình muốn sửa gì. Có thể bắt đầu ngay mà không cần tài khoản hay khóa API.
+Speakly là ứng dụng web luyện giao tiếp tiếng Anh cho người Việt. Nghe câu mẫu, ghi âm và nghe lại để biết mình muốn sửa gì.
 
 **[Dùng thử Speakly](https://speakly-redesign.vigilanthibiscus32.chatgpt.site/)** · **Tác giả:** [QuanNDbk98](https://www.linkedin.com/in/nguyenquan3007/)
 
-## Bạn có thể luyện gì?
+## Điểm nổi bật
 
-- **Luyện nói:** nghe mẫu, tập từng từ, luyện IPA hoặc hoàn thành một buổi 5 phút.
-- **Hội thoại và phỏng vấn:** nói hoặc gõ câu trả lời theo tình huống có sẵn.
-- **Luyện nghe và đọc:** nghe chép, luyện theo phim, đọc từng câu hoặc chọn bài trong mục Nâng cao.
-- **Ôn tập:** lưu câu, tạo flashcard, hẹn lịch ôn và sao lưu tiến độ.
+- **Góp ý phát âm ngay trên máy.** Trong **Luyện đọc → Từng câu**, Pronunciada gợi ý từ hoặc âm cần luyện ở các câu mẫu được hỗ trợ, không gửi bản thu. **Luyện IPA** là bài riêng để nghe phân biệt và nói theo cặp âm, không chấm phát âm.
+- **Tạo bài đúng chủ đề bạn muốn luyện.** Nhờ **Trợ lý Speakly** soạn một bản nháp, ví dụ “12 thành ngữ về làm việc nhóm, B1”. Bấm **Tạo bài** mới gửi yêu cầu tạo đến AI. Khi chưa bật AI, trợ lý vẫn chỉ cách dùng app từ sổ tay trên máy.
+- **Biến lời thoại thành bài luyện.** Nghe lặp một câu, cụm từ hay từ trong phim. Nhập tệp phim kèm phụ đề có quyền sử dụng, hoặc nhập liên kết YouTube công khai có phụ đề phù hợp để luyện nghe chép.
+- **Luyện ngắn hoặc tập sâu.** Buổi 5 phút dẫn bạn qua nghe mẫu, ghi âm, tự trả lời và hẹn ôn. Mục **Nâng cao** có bài nghe chép chỗ dễ sót, nói đuổi theo mẫu và kể lại cùng một chuyện trong 4, 3 rồi 2 phút.
 
 Giao diện mặc định dùng tiếng Việt. Chọn **English** ở đầu trang nếu muốn đổi ngôn ngữ.
 
-## Học không cần AI
+## Học hiệu quả hơn với AI
 
-Bài có sẵn, ghi âm, nghe lại, flashcard và ôn tập không cần khóa API. Bản HTML đóng gói cho phép học ngoại tuyến với nội dung có sẵn; giọng đọc thiết bị còn tùy trình duyệt. YouTube và dịch vụ AI cần kết nối mạng.
+1. **Chọn mục tiêu.** Nhờ Trợ lý gợi ý bài vừa trình độ hoặc soạn bài theo tình huống bạn sắp gặp.
+2. **Tự luyện trước.** Nghe, nói hoặc viết câu trả lời. Khi muốn đối chiếu, dùng chép lời và góp ý để tìm một điểm cần sửa.
+3. **Thử lại và ôn sau.** Luyện lại câu vừa sửa, rồi lưu câu hoặc thẻ để ôn.
 
-AI là tùy chọn cho chép lời, góp ý và tạo bài mới. Xem [cài đặt AI và dữ liệu được gửi](docs/ai-and-privacy.md) trước khi thêm khóa.
+Các dịch vụ AI trực tuyến là tùy chọn và cần mạng; bạn có thể dùng khóa API riêng. Xem [cài đặt AI và dữ liệu được gửi](docs/ai-and-privacy.md) trước khi thêm khóa. Pronunciada xử lý bản thu ngay trên thiết bị sau khi tải mô hình.
 
 ## Chạy trên máy
 

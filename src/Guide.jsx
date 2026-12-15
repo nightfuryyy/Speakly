@@ -336,7 +336,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
       aria-controls="speakly-guide-panel"
       onClick={() => toggle(true)}
     >
-      <Bot size={23} />
+      <Bot size={23} aria-hidden="true" />
       <span>{ui("Trợ lý")}</span>
     </button>
   )

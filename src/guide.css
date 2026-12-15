@@ -233,26 +233,37 @@ body:has(.recorder.live) .guideToggle,
     display: none;
   }
   .guideAnchor {
+    --guide-compact-width: 3.875rem;
     display: flex;
     flex: none;
-    width: 44px;
+    width: max(44px, 6rem);
+    container-type: inline-size;
   }
-  .guideToggle {
-    padding: 10px;
+  .guideAnchor .guideToggle {
+    width: 100%;
+    gap: 5px;
+    padding: 3px 5px;
     min-width: 44px;
     min-height: 44px;
     justify-content: center;
     box-shadow: none;
-    background: transparent;
-    border-color: transparent;
+    background: var(--accent-soft);
+    border-color: var(--accent-line);
     color: var(--accent-dark);
+    font-size: .8125rem;
+    line-height: 1.2;
+    white-space: nowrap;
   }
-  .guideToggle .lucide {
-    width: 22px;
-    height: 22px;
+  .guideAnchor .guideToggle .lucide {
+    width: 18px;
+    height: 18px;
   }
-  .guideToggle span {
-    display: none;
+  @media (hover: hover) {
+    .guideAnchor .guideToggle:hover:not(:disabled) {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--night-ink);
+    }
   }
   dialog > section > .modalTitle {
     position: sticky;
@@ -301,6 +312,38 @@ body:has(.recorder.live) .guideToggle,
   .guideForm { bottom: 0; }
 }
 
+/* Reserve the trigger's footprint while the Guide is open or recording.
+   At phone widths let five Lessons tabs keep their own 44px targets. */
+@media (max-width: 420px) {
+  .guideAnchor {
+    width: max(44px, var(--guide-compact-width));
+  }
+}
+
+@media (max-width: 490px) {
+  .user:has(.streak) .guideAnchor {
+    width: max(44px, var(--guide-compact-width));
+  }
+}
+
+@media (max-width: 340px) {
+  .guideAnchor {
+    --guide-compact-width: 3.5rem;
+  }
+}
+
+@container (max-width: 4rem) {
+  .guideAnchor .guideToggle {
+    flex-direction: column;
+    gap: 2px;
+    padding-inline: 1px;
+    font-size: .75rem;
+  }
+  .guideAnchor .guideToggle:lang(en) {
+    font-size: clamp(.6875rem, 19.5cqi, .75rem);
+  }
+}
+
 /* Short landscape windows and resized keyboards must not clip Send or Close. */
 @media (max-height: 480px) {
   .guidePanel {
@@ -329,10 +372,14 @@ body:has(.recorder.live) .guideToggle,
 
 @media (min-width: 1000px) {
   body:has(.interviewConfig) .guide:not(.guideModal) .guideToggle {
-    padding: 10px;
-  }
-  body:has(.interviewConfig) .guide:not(.guideModal) .guideToggle span {
-    display: none;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 3px 4px;
+    font-size: .75rem;
+    line-height: 1.2;
+    white-space: nowrap;
   }
 }
 
