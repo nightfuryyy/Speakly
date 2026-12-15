@@ -26,6 +26,7 @@ async function openOnlineGuide(page, hash = '#nam-phut') {
   await page.getByLabel('Nạp tệp khóa').setInputFiles({
     name: '.env', mimeType: 'text/plain', buffer: Buffer.from('GROQ_API_KEY_1=gsk_dummyFixture'),
   })
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('Đã đọc tệp')
   await page.getByLabel('Giọng đọc mặc định').selectOption('device')
   await page.getByRole('checkbox', { name: /Tôi đã kiểm tra/ }).check()
   await button(page, 'Dùng cấu hình này').click()
@@ -45,7 +46,7 @@ for (const action of ['close', 'step', 'language', 'source']) {
     if (action === 'step') await page.locator('.fiveMinute .sample').click()
     await ask(page)
     if (action === 'close') await button(page, 'Đóng trợ lý').click()
-    if (action === 'step') await button(page, 'Tiếp tục ghi âm').click()
+    if (action === 'step') await button(page, 'Sang bước ghi âm').click()
     if (action === 'language') await page.locator('.uiLanguagePicker').selectOption('en')
     if (action === 'source') await button(page, 'Bài học từ máy chủ Speakly').click()
     await aborted(page)

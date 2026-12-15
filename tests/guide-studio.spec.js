@@ -79,3 +79,15 @@ test('opening another chat draft while Studio is open replaces all draft fields'
   await expect(panel.getByLabel('Số mục (1–50)')).toHaveValue('20')
   await expect(panel.getByLabel('Bạn muốn luyện chủ đề nào?')).toHaveValue(/công việc/)
 })
+
+test('the Guide answers backup and saved-lesson questions without offering a draft', async ({ page }) => {
+  await page.goto('/')
+  await openGuide(page)
+  await send(page, 'Cho tôi biết cách sao lưu flashcard')
+  await expect(page.locator('.guideLine.assistant').last()).toContainText('Tải bản sao lưu')
+  await send(page, 'Cho mình xem danh sách bài học đã lưu')
+  await expect(page.locator('.guideLine.assistant').last()).toContainText('Bài của tôi')
+  await expect(draft(page)).toHaveCount(0)
+  await send(page, 'Cho mình 5 câu trắc nghiệm về thì quá khứ')
+  await expect(draft(page)).toHaveCount(1)
+})

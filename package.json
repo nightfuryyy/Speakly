@@ -1,6 +1,7 @@
 {
   "name": "speakly",
   "version": "1.0.0",
+  "author": "QuanNDbk98",
   "description": "Luyện giao tiếp và phát âm tiếng Anh cho người Việt",
   "scripts": {
     "test": "playwright test",

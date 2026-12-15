@@ -59,7 +59,7 @@ test('managed is default; a saved personal Gemini key uses only the direct brows
   expect(await calls(page)).toHaveLength(1)
   await page.locator('#key').fill(fixtureKey)
   await page.getByRole('checkbox', { name: /Free Tier/ }).check()
-  await page.getByLabel('Nhớ model và người đọc', { exact: false }).check()
+  await page.getByLabel('Nhớ model và giọng đọc', { exact: false }).check()
   await byName(page, 'Lưu cài đặt').click()
   await settings(page)
   await expect(source(page)).toHaveValue('personal')

@@ -101,7 +101,7 @@ test('Studio cannot obscure an active microphone or the stop button during a Liv
   })
   await page.goto(origin)
   const entry = page.getByRole('button', { name: 'Tạo bài luyện với AI' })
-  await page.getByRole('button', { name: 'Chép trực tiếp · Google' }).click()
+  await page.getByRole('button', { name: 'Nhận diện trực tiếp · Google' }).click()
   await page.getByRole('button', { name: 'Ghi âm', exact: true }).click()
   await expect.poll(() => page.evaluate(() => window.liveFrames)).toBeGreaterThan(0)
   await expect(entry).toBeDisabled()

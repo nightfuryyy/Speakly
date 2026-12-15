@@ -18,6 +18,7 @@ const bundled = {
   interview: interviewTracks, passage: passages, lesson: studyLessons, situation: situations,
 }
 const topicsOnly = ['topic']
+const noCatalog = []
 // Same screen order as main.jsx. Never download an entire growing catalog on boot.
 const byScreen = [
   topicsOnly, topicsOnly, topicsOnly, ['film', 'watch'], ['film', 'dialogue'],
@@ -37,7 +38,8 @@ export function useCurriculum(screen) {
   const [pages, setPages] = useState({})
   const [more, setMore] = useState('')
   const remote = source === 'tidb'
-  const visible = byScreen[screen]
+  // Advanced drills use their own built-in content, regardless of the selected source.
+  const visible = byScreen[screen] ?? noCatalog
   const pending = remote && visible.some(k => !pages[k])
 
   function choose(next) {
@@ -48,7 +50,7 @@ export function useCurriculum(screen) {
   }
 
   useEffect(() => {
-    if (!remote) return
+    if (!remote || !visible.length) return
     const wanted = more ? [more] : visible.filter(kind => !pages[kind])
     if (!wanted.length) return
     const controller = new AbortController()
@@ -92,7 +94,7 @@ export function useCurriculum(screen) {
 export function SourcePicker({ catalog, library, onChange, openLibrary }) {
   const ui = useUiText()
   const { remote, visible, pages, pending, more, setMore } = catalog
-  if (!library && !remote) return null
+  if (!visible.length || (!library && !remote)) return null
   const portable = location.protocol === 'file:' || !!window.speaklyAudio
   const count = visible.reduce((n, kind) => n + (pages[kind]?.loaded?.size || 0), 0)
   const offline = visible.reduce((n, kind) =>

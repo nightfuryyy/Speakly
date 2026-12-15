@@ -5,7 +5,7 @@ export const levels = ['A1','A2','B1','B2','C1','C2']
 const drill={prompt:'English instruction',promptVi:'Vietnamese instruction',example:'English example',exampleVi:'Vietnamese example',tip:'English tip',tipVi:'Vietnamese tip'}
 const question={question:'English question',choices:['First choice','Second choice','Third choice'],correct:0,explanation:'English explanation',explanationVi:'Vietnamese explanation'}
 export const catalog = {
-  topic: { vi:'Luyện nghe và nói theo chủ đề', en:'Topic listening and speaking', schema:{items:[{term:'English term',meaningVi:'Vietnamese meaning',sentence:'One English example sentence.',sentenceVi:'Vietnamese translation.'}]} },
+  topic: { vi:'Nghe – nói theo chủ đề', en:'Topic listening and speaking', schema:{items:[{term:'English term',meaningVi:'Vietnamese meaning',sentence:'One English example sentence.',sentenceVi:'Vietnamese translation.'}]} },
   speaking: { vi:'Luyện nói theo tình huống', en:'Speaking scenario', schema:drill },
   reading: { vi:'Đọc hiểu', en:'Reading comprehension', schema:{passage:'English passage',passageVi:'Vietnamese passage',questions:[question]}, quiz:true },
   writing: { vi:'Luyện viết', en:'Writing exercise', schema:drill, instructions:'Ask the learner to write or rewrite a short text for a clear audience and purpose. Use a model answer and a concrete revision tip.' },

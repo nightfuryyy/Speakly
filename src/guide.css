@@ -214,7 +214,7 @@ body:has(.recorder.live) .guideToggle,
   box-shadow: 0 0 0 8px rgba(171, 67, 45, 0.2) !important;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-width: 1000px) and (max-height: 500px) {
   :root {
     --guide-inset: 12px;
   }
@@ -225,6 +225,14 @@ body:has(.recorder.live) .guideToggle,
      assistant. On narrow screens they wrap to two centered lines. */
   .fileRecording {
     padding-inline: 32px;
+  }
+  /* Leave the last action tappable even when the footer passes the launcher. */
+  main .training .foot {
+    padding-inline-end: calc(40px + env(safe-area-inset-right));
+  }
+  .training .foot .save {
+    position: static;
+    translate: none;
   }
   .guideKeys {
     display: none;
@@ -244,9 +252,46 @@ body:has(.recorder.live) .guideToggle,
   .guideModal .guideToggle {
     background: var(--accent-dark);
   }
+  /* Keep the launcher clear of the dialog's native scrollbar. */
+  .guideModal:has(.guideToggle:not([hidden])) {
+    right: max(36px, calc((100vw - 490px) / 2 + 24px));
+  }
   dialog > section,
   dialog > .fc-form {
     padding-bottom: var(--guide-clearance);
+  }
+}
+
+@media (max-width: 370px) {
+  /* Leave space for the full Previous / Next labels beside the launcher. */
+  .training .foot button > :is(.lucide-arrow-left, .lucide-arrow-right) {
+    display: none;
+  }
+}
+
+/* Short landscape windows and resized keyboards must not clip Send or Close. */
+@media (max-height: 480px) {
+  .guidePanel {
+    height: calc(100dvh - 2 * var(--guide-inset) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 44px 54px;
+  }
+  .guideBar,
+  .guideForm {
+    position: sticky;
+    z-index: 1;
+    padding-block: 5px;
+  }
+  .guideBar {
+    top: 0;
+  }
+  .guideForm {
+    bottom: 0;
+  }
+  .guideState,
+  .guideNote {
+    padding-block: 4px;
   }
 }
 

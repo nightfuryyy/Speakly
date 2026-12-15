@@ -96,7 +96,7 @@ test('US voice absence offers a fully recorded pair; private comparison and clea
   await expect(button(panel, 'Thử cặp từ mới')).toBeDisabled()
   await page.waitForTimeout(930)
   await button(panel, 'Dừng ghi').click()
-  await button(panel, 'Nghe mẫu rồi nghe mình').click()
+  await button(panel, 'Nghe mẫu rồi nghe lại').click()
   await expect.poll(() => page.evaluate(() => window.plays.length)).toBe(3)
   const [,model,mine] = await page.evaluate(() => window.plays)
   expect(model).toBe(path)

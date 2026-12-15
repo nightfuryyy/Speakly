@@ -142,7 +142,7 @@ test('denied storage getter never blanks Studio and temporary exercises reopen i
  await page.evaluate(()=>Object.defineProperty(window,'localStorage',{configurable:true,get(){throw new DOMException('Storage denied','SecurityError')}}))
  await page.getByRole('button',{name:'Tạo bài luyện với AI'}).click()
  const dialog=page.getByRole('dialog',{name:'Tạo bài luyện với AI'})
- await expect(dialog.getByText(/Trình duyệt không cho lưu lâu dài/)).toBeVisible()
+ await expect(dialog.getByText(/Trình duyệt hiện không cho lưu dữ liệu/)).toBeVisible()
  await page.evaluate(()=>window.dispatchEvent(new StorageEvent('storage',{key:'speakly-studio-v1-example'})))
  await dialog.getByLabel('Bạn muốn luyện chủ đề nào?').fill('Xin đặt lịch họp')
  await dialog.getByRole('button',{name:'Tạo bài',exact:true}).click()

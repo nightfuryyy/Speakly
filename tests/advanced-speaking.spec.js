@@ -71,8 +71,8 @@ test('hidden constraints need the right question, proposal and confirmation befo
   await page.setViewportSize({ width: 320, height: 700 })
   await page.addInitScript(() => { speechSynthesis.getVoices = () => [{ localService: false, lang: 'en-US' }] })
   const drill = await open(page, 'information-gap')
-  await button(drill, 'Nghe đối phương').click()
-  await expect(drill.getByRole('alert')).toContainText('Không có giọng Anh')
+  await button(drill, 'Nghe người đối thoại').click()
+  await expect(drill.getByRole('alert')).toContainText('Không có giọng tiếng Anh')
   for (const round of gapScenes[0].rounds) {
     const secret = round.ask.find(o => o.advances).reply
     await expect(drill).not.toContainText(secret)

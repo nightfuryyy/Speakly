@@ -66,7 +66,7 @@ export function SpeakingLibrary({ items, done, select, filters, setFilters, load
           onClick={() => launch(choices[Math.floor(Math.random() * choices.length)], 'answer')}
         >
           <Shuffle size={17} />
-          {ui("Hỏi tôi một câu")}
+          {ui("Chọn câu ngẫu nhiên")}
         </button>
       </div>
       <div className="shelfFilter">
@@ -141,7 +141,7 @@ export function SpeakingLibrary({ items, done, select, filters, setFilters, load
                 </button>
                 <button onClick={() => launch(v, 'model')}>
                   <AudioLines size={16} />
-                  {ui("Nghe nhại")}
+                  {ui("Shadowing")}
                 </button>
                 {v.audio && <button onClick={() => launch(v, 'dictation')}>{ui("Nghe chép")}</button>}
               </div>
@@ -165,7 +165,7 @@ export function QuickDictation({ item, onNext, listen, rate, playing, off, setRa
   }
   return (
     <section className="miniDict">
-      <h3>{ui("Nghe và chép lại lời nói")}</h3>
+      <h3>{ui("Nghe và gõ lại")}</h3>
       <div className="tools">
         <button className="sample" onClick={() => listen('drillDictation', '', item.audio, rate)}>
           <Volume2 size={18} />
@@ -194,7 +194,7 @@ export function QuickDictation({ item, onNext, listen, rate, playing, off, setRa
       {score && (
         <div className="readingDiff">
           <strong>
-            {ui("Khớp")} {score.score}% · Thiếu {score.totals.missing} {ui("· Khác")} {score.totals.wrong} {ui("· Thừa")}{' '}
+            {ui("Khớp")} {score.score}% · {ui("Thiếu")} {score.totals.missing} {ui("· Khác")} {score.totals.wrong} {ui("· Thừa")}{' '}
             {score.totals.extra}
           </strong>
           <div className="edits" lang="en">

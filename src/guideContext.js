@@ -73,10 +73,10 @@ const stages = ['listen', 'record', 'respond', 'schedule', 'complete', 'recall']
 const stageLabels = {
   listen: ['Nghe mẫu', 'Listen to sample'],
   record: ['Ghi âm và sửa', 'Record and improve'],
-  respond: ['Nói câu mới', 'Say a new sentence'],
+  respond: ['Tự trả lời', 'Respond on your own'],
   schedule: ['Hẹn ôn lại', 'Schedule review'],
   complete: ['Đã hoàn thành buổi luyện', 'Session complete'],
-  recall: ['Tự nhớ lại', 'Recall on your own'],
+  recall: ['Thử nhớ lại', 'Recall on your own'],
 }
 
 export function guideFocus(document, screen) {
@@ -98,12 +98,14 @@ export function guideFocus(document, screen) {
 }
 
 const int = (n) => Number.isSafeInteger(n) && n >= 0 ? Math.min(n, 9999) : undefined
-const dialogIds = ['ai', 'voice', 'import', 'youtube', 'batch', 'topics', 'saved', 'history', 'restart', 'finish']
+const dialogIds = ['ai', 'voice', 'import', 'youtube', 'batch', 'topics', 'saved', 'history', 'restart', 'finish', 'ipa', 'studio']
 // Only known public topic names may enter the guide context.
 const topics = [
   'Tại quán cà phê', 'Du lịch & sân bay', 'Công việc', 'Mua sắm', 'Tại nhà hàng',
   'Làm quen', 'Đổi lịch hẹn', 'Đi xe buýt', 'Nhận phòng khách sạn', 'Ở phòng khám',
   'Hỏi lại bài trên lớp', 'Thương lượng kế hoạch đi chơi', 'Báo hỏng trong căn hộ', 'Xử lý đơn hàng thất lạc',
+  'Mua trái cây ở chợ', 'Hẹn nhau ở nhà ga', 'Khi cuộc gọi bị rè', 'Đổi ca với đồng nghiệp',
+  'Đổi hàng đã mua online', 'Phỏng vấn vị trí kiểm thử', 'Góp ý với hàng xóm', 'Đề xuất ra mắt từng bước',
 ]
 const choose = (value, allowed) => allowed.includes(value) ? value : undefined
 
@@ -197,8 +199,8 @@ export function recommendGuideStep(state, language = 'vi') {
     sentence_grade: en
       ? 'Choose “Hard”, “Good” or “Easy” to schedule this sentence.'
       : 'Chọn “Khó”, “Vừa” hoặc “Dễ” để hẹn ôn câu này.',
-    sentence_complete: en ? 'This review session is complete. You can stop here.' : 'Bạn đã hoàn thành phiên ôn tập. Bạn có thể nghỉ tại đây.',
-    flash_complete: en ? 'This round of cards is complete. You can stop here.' : 'Bạn đã hoàn thành lượt luyện thẻ. Bạn có thể nghỉ tại đây.',
+    sentence_complete: en ? 'This review session is complete. You can stop here.' : 'Bạn đã hoàn thành phiên ôn tập, có thể dừng nghỉ tại đây.',
+    flash_complete: en ? 'This round of cards is complete. You can stop here.' : 'Bạn đã hoàn thành lượt luyện thẻ, có thể dừng nghỉ tại đây.',
     dictation_result: en ? 'Compare your answer word by word before moving on.' : 'Đối chiếu từng từ trong bài chép trước khi sang đoạn khác.',
     typing: en ? 'Finish typing your answer before changing lessons.' : 'Nhập xong câu trả lời trước khi đổi bài.',
     feedback: en ? 'Read the feedback before leaving this exercise.' : 'Xem nhận xét trước khi rời bài luyện này.',
@@ -233,7 +235,7 @@ export function recommendGuideStep(state, language = 'vi') {
     : 'Trong Kho bài → Nghe chép, ôn lại một đoạn từng sai trước khi mở đoạn mới.'
   if (progress?.due?.fiveMinuteAvailable) return en
     ? 'Go to Today → Speaking, open the due list and choose “5-minute routine”. Try recalling the lesson without a hint.'
-    : 'Vào Hôm nay → Luyện nói, mở danh sách đến hạn, chọn Lộ trình 5 phút và thử tự nhớ bài không dùng gợi ý.'
+    : 'Vào Hôm nay → Luyện nói, mở mục cần ôn, chọn Lộ trình 5 phút và thử tự nhớ bài không dùng gợi ý.'
   return en
     ? 'If you have five minutes, open Today → Speaking → Practise for 5 minutes: listen, repeat, then respond without the example.'
     : 'Nếu có 5 phút, mở Hôm nay → Luyện nói → Luyện 5 phút: nghe mẫu, nói lại rồi tự đáp một câu không nhìn mẫu.'

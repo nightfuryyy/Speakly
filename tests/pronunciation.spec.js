@@ -7,11 +7,27 @@ const action = 'Kiểm tra phát âm trên máy'
 const matchingAudio = new URL('../public/audio/reading/0-0.mp3', import.meta.url).pathname
 const prepared = existsSync(new URL('../public/' + assetDirectory + 'pronunciada-en.bin.0', import.meta.url))
 
-test('pronunciation supports only fixed sentences and does not fetch the model before opting in', async ({ page }) => {
+async function saveData(page) {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }))
+}
+
+test('Speaking and IPA do not start Pronunciada', async ({ page }) => {
+  const requests = []
+  page.on('request', r => requests.push(r.url()))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Luyện phát âm IPA' }).click()
+  await expect(page.getByRole('dialog', { name: 'Luyện phát âm IPA' })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(requests.filter(url => /pronunciation-client|pronunciation.worker|\/pronunciation\/|\.wasm/.test(url))).toEqual([])
+})
+
+test('Save-Data leaves the fixed-sentence check manual, custom passages never offer it', async ({ page }) => {
+  await saveData(page)
   const requests = []
   page.on('request', r => requests.push(r.url()))
   await page.goto('/#luyen-doc')
   await expect(page.getByText('Chọn một câu có sẵn trong bài đọc để dùng tính năng này.')).toBeVisible()
+  await expect(page.locator('.pronunciationPanel')).toContainText('Pronunciada sẽ tải khi bạn bấm kiểm tra')
   await page.getByRole('button', { name: 'Từng câu', exact: true }).click()
   await expect(page.getByText('Ghi âm hoặc chọn tệp âm thanh ở trên trước khi kiểm tra.')).toBeVisible()
   await page.getByLabel('Dùng tệp ghi âm').setInputFiles(matchingAudio)
@@ -21,6 +37,7 @@ test('pronunciation supports only fixed sentences and does not fetch the model b
   await page.getByRole('button', { name: 'Dùng đoạn này', exact: true }).click()
   await page.getByRole('button', { name: 'Từng câu', exact: true }).click()
   await expect(page.getByRole('button', { name: action })).toHaveCount(0)
+  await expect(page.locator('.pronunciationPanel')).not.toContainText('Pronunciada')
 })
 
 test('real WASM scoring of built-in sample on a narrow screen stays local', async ({ page }) => {
@@ -41,6 +58,9 @@ test('real WASM scoring of built-in sample on a narrow screen stays local', asyn
   const requests = []
   page.on('request', r => requests.push([r.method(), r.url()]))
   await page.goto('/#luyen-doc')
+  await expect(page.locator('.pronunciationPanel')).toContainText('Đã tải xong Pronunciada.', { timeout: 90_000 })
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  expect(await page.evaluate(() => window.stages.at(-1).stage)).toBe('engine')
   const origin = new URL(page.url()).origin
   await page.route('**/*', route =>
     route.request().method() === 'GET' && route.request().url().startsWith(origin + '/')
@@ -63,6 +83,7 @@ test('real WASM scoring of built-in sample on a narrow screen stays local', asyn
 
   // Reload to release the worker while retaining Cache Storage.
   await page.reload()
+  await expect(page.locator('.pronunciationPanel')).toContainText('Đã tải xong Pronunciada.', { timeout: 45_000 })
   await page.getByRole('button', { name: 'Từng câu', exact: true }).click()
   await page.getByLabel('Dùng tệp ghi âm').setInputFiles(matchingAudio)
   await page.getByRole('button', { name: action }).click()
@@ -87,7 +108,46 @@ test('wrong-passage audio is withheld by the real model', async ({ page }) => {
   await expect(page.locator('.pronunciationSentence, .pronunciationSounds')).toHaveCount(0)
 })
 
+test('in-flight warmup survives sentence switches and is reused on explicit check', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.messages = []
+    const Native = window.Worker
+    window.Worker = class {
+      constructor(url, options) {
+        if (!String(url).includes('pronunciation.worker')) return new Native(url, options)
+      }
+      postMessage({ id, warmup, samples, target }) {
+        window.messages.push([!!warmup, !!samples, !!target, document.readyState])
+        const send = data => this.onmessage({ data: { id, ...data } })
+        if (warmup) {
+          window.finishWarmup = () => send({ ready: true })
+          send({ progress: { stage: 'model', loaded: 3e6, total: 12e6, cached: 1e6, downloading: true } })
+        } else send({ words: null })
+      }
+      terminate() {}
+    }
+  })
+  await page.goto('/#luyen-doc')
+  const panel = page.locator('.pronunciationPanel')
+  const bar = panel.getByRole('progressbar')
+  await expect(bar).toHaveAttribute('aria-valuetext', '25%')
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await page.getByRole('button', { name: 'Từng câu', exact: true }).click()
+  await expect(bar).toHaveAttribute('aria-valuetext', '25%')
+  await page.getByLabel('Dùng tệp ghi âm').setInputFiles(matchingAudio)
+  await panel.getByRole('button', { name: action }).click()
+  await expect(panel.getByRole('button', { name: 'Hủy kiểm tra' })).toBeVisible()
+  await expect(bar).toHaveAttribute('aria-valuetext', '25%')
+  expect(await page.evaluate(() => window.messages)).toEqual([[true, false, false, 'complete']])
+  await page.evaluate(() => window.finishWarmup())
+  await expect(panel).toContainText('Chưa chấm được')
+  expect(await page.evaluate(() => window.messages)).toEqual([
+    [true, false, false, 'complete'], [false, true, true, 'complete'],
+  ])
+})
+
 async function openFixture(page, language = 'vi') {
+  await saveData(page)
   await page.addInitScript(language => {
     localStorage.setItem('speakly-ui-language', language)
     const NativeWorker = window.Worker
@@ -95,7 +155,8 @@ async function openFixture(page, language = 'vi') {
       constructor(url, options) {
         if (!String(url).includes('pronunciation.worker')) return new NativeWorker(url, options)
       }
-      postMessage({ id, target }) {
+      postMessage({ id, warmup, target }) {
+        if (warmup) return this.onmessage({ data: { id, ready: true } })
         const words = target.words.map((w, i) => ({
           text: w.text,
           status: i === 7 ? 'unclear' : 'matched',
@@ -177,11 +238,12 @@ test('cancel, stale completion and a stalled retry preserve the recording', asyn
   await panel.getByRole('button', { name: action }).click()
   await expect(panel.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '25%')
   await page.clock.fastForward(121_000)
-  await expect(panel).toContainText('Kiểm tra bị gián đoạn')
+  await expect(panel).toContainText('Quá trình kiểm tra bị gián đoạn')
   await expect(panel.getByRole('button', { name: action })).toBeEnabled()
 })
 
 test('silent file and blocked download never yield fabricated word warnings', async ({ page }) => {
+  await saveData(page)
   const requests = []
   await page.route('**/pronunciation/**', route => {
     requests.push(route.request().url())
@@ -204,6 +266,7 @@ test('silent file and blocked download never yield fabricated word warnings', as
 })
 
 test('a stalled lazy import times out before the worker starts and ignores late completion', async ({ page }) => {
+  await saveData(page)
   await page.clock.install()
   let stalled
   const modelRequests = []
@@ -217,7 +280,7 @@ test('a stalled lazy import times out before the worker starts and ignores late 
   await expect.poll(() => !!stalled).toBe(true)
   await expect(panel.getByRole('button', { name: 'Hủy kiểm tra' })).toBeEnabled()
   await page.clock.fastForward(121_000)
-  await expect(panel).toContainText('Kiểm tra bị gián đoạn')
+  await expect(panel).toContainText('Quá trình kiểm tra bị gián đoạn')
   await stalled.continue()
   await page.waitForLoadState('networkidle')
   expect(modelRequests).toEqual([])

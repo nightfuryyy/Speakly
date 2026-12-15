@@ -212,7 +212,7 @@ function Backup({ onImport }) {
       write(data)
       status(
         ui('Đã thêm {added} thẻ và khôi phục {restored} lịch ôn.', { added, restored }) +
-          (volatile ? ' ' + ui('Trình duyệt hết chỗ lưu, chỉ giữ trong phiên này.') : ''),
+          (volatile ? ' ' + ui('Bộ nhớ trình duyệt đã đầy, thay đổi chỉ giữ trong phiên này.') : ''),
       )
       onImport()
     } catch {
@@ -224,11 +224,11 @@ function Backup({ onImport }) {
       <summary>{ui("Sao lưu và nhập thẻ")}</summary>
       <p>{ui("Tệp chứa thẻ cá nhân và lịch ôn. Khi nhập, giữ nguyên thẻ và lịch hiện có.")}</p>
       <button className="fc-btn" onClick={download}>
-        {ui("Tải bản sao")}
+        {ui("Tải bản sao lưu")}
       </button>
       <label className="fc-btn">
-        {ui("Nhập bản sao")}
-        <input aria-label={ui("Nhập bản sao")} type="file" accept=".json" onChange={restore} />
+        {ui("Nhập bản sao lưu")}
+        <input aria-label={ui("Nhập bản sao lưu")} type="file" accept=".json" onChange={restore} />
       </label>
       {message && <p role="status">{message}</p>}
     </details>
@@ -320,11 +320,11 @@ function CardEditor({ card, onClose, onSave, onDelete }) {
           <input name="back" aria-label={ui("Mặt sau · Tiếng Việt")} defaultValue={card?.back} required maxLength={400} />
         </label>
         <label>
-          {ui("Ví dụ bằng tiếng Anh")} <span>{ui("(tuỳ chọn)")}</span>
+          {ui("Ví dụ bằng tiếng Anh")} <span>{ui("(tùy chọn)")}</span>
           <textarea name="example" aria-label={ui("Ví dụ bằng tiếng Anh")} defaultValue={card?.example} rows={2} maxLength={600} />
         </label>
         <label>
-          {ui("Nguồn")} <span>{ui("(tuỳ chọn)")}</span>
+          {ui("Nguồn")} <span>{ui("(tùy chọn)")}</span>
           <input name="source" aria-label={ui("Nguồn")} defaultValue={card?.source} maxLength={140} />
         </label>
         {error && (
@@ -486,7 +486,7 @@ export function Flashcards({ listen, off, playing, rate }) {
               setView('library')
             }}
           >
-            <List size={18} /> {ui("Thư viện")}
+            <List size={18} /> {ui("Danh sách thẻ")}
           </button>
         </div>
 
@@ -731,7 +731,7 @@ export function Flashcards({ listen, off, playing, rate }) {
                     ? ui('Thêm từ hoặc cụm từ bạn muốn ghi nhớ.')
                     : session.seen.length
                       ? ui('Bạn đã cập nhật lịch ôn cho {count} thẻ.', { count: session.graded })
-                      : ui('Bạn có thể luyện trước lịch.')}
+                      : ui('Bạn có thể ôn trước thời hạn.')}
                 </p>
                 <div className="fc-study-actions">
                   {!list.length ? (

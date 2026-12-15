@@ -27,52 +27,11 @@ import { clock } from './subtitles'
 import { captionRows, filmRows, sceneInput, sceneClips, hasSceneWindow, chooseScenes, sceneMin, transcriptBatches } from './segmentDialogue.js'
 import filmAlignment from './film-caption-times.json'
 import { useContent } from './Curriculum'
+import {
+  mistakesKey, mistakesLimit, groupingKey, exerciseKey, loadMistakes,
+  availableExercises, loadGroups, segmentFingerprint,
+} from './dictationReview.js'
 import './mistakes.css'
-
-const mistakesKey = 'speakly-dictation-mistakes'
-const mistakesLimit = 12
-
-function exerciseKey(clip, movie, dialogue) {
-  return JSON.stringify([movie?.id ?? null, dialogue, clip.semanticId ?? (movie ? clip.index : clip.url)])
-}
-
-export function dictationBank(films, dialogues) {
-  const examples = dialogues.map((d) => ({ ...d, title: films[d.film].title }))
-  const singles = films.flatMap((f, film) =>
-    f.cues.map((c) => ({ ...c, film, title: f.title, lines: [c.text] })),
-  )
-  const bundledExercises = new Map(
-    [
-      [true, examples],
-      [false, singles],
-    ].flatMap(([dialogue, clips]) =>
-      clips.map((clip) => [exerciseKey(clip, null, dialogue), { clip, movie: null, dialogue }]),
-    ),
-  )
-  return { examples, singles, bundledExercises }
-}
-
-function loadMistakes() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(mistakesKey))
-    if (Array.isArray(saved))
-      return saved
-        .filter((r) => typeof r?.key === 'string' && Array.isArray(r.wordIndexes))
-        .slice(0, mistakesLimit)
-        .map(({ key, wordIndexes }) => ({
-          key,
-          wordIndexes: wordIndexes.filter((i) => Number.isInteger(i) && i >= 0),
-        }))
-  } catch {}
-  return []
-}
-
-export function mistakeCount(movie, offset, bank) {
-  const mistakes = loadMistakes()
-  if (!mistakes.length) return 0
-  const exercises = availableExercises(movie, offset, bank, loadGroups())
-  return mistakes.filter(({ key }) => exercises.has(key)).length
-}
 
 function missedWordIndexes(edits) {
   const indexes = []
@@ -220,7 +179,7 @@ function Comparison({ result, lines, answer, jump }) {
           <span>{result.score}%</span>
         </strong>
         <div>
-          <h2>{ui("Độ tương đồng")}</h2>
+          <h2>{ui("Độ chính xác")}</h2>
           <div className="counts">
             {Object.entries(labels).map(([key, label]) => (
               <span className={key} key={key}>
@@ -552,38 +511,6 @@ function missedWords(clip, wordIndexes) {
   return [...new Set(wordIndexes.map((index) => expected[index]).filter(Boolean))]
 }
 
-// The due count and the review queue must resolve exactly the same clips,
-// including cached scenes even when the source picker is on "all".
-function availableExercises(localMovie, offset, bank, groups) {
-  if (!localMovie && !groups.size) return bank.bundledExercises
-  const available = new Map(bank.bundledExercises)
-  function add(clip, movie, dialogue) {
-    available.set(exerciseKey(clip, movie, dialogue), { clip, movie, dialogue })
-  }
-  function addScenes(rows, movie) {
-    const whole = Boolean(movie?.youtube)
-    const input = sceneInput(rows, whole)
-    const plan = groups.get(segmentFingerprint(input.rows))
-    if (!plan?.ranges?.length) return
-    const limit = whole ? transcriptBatches(input.rows).length * 20 : 3
-    for (const { clip } of sceneClips(input, plan.ranges, limit)) add(clip, movie, true)
-  }
-  if (localMovie) {
-    for (const dialogue of [false, true])
-      for (const clip of localClips(localMovie, offset, dialogue)) add(clip, localMovie, dialogue)
-    if (groups.size) addScenes(captionRows(localMovie, offset), localMovie)
-  }
-  if (groups.size) {
-    const films = new Map()
-    for (const clip of bank.examples) {
-      if (!films.has(clip.film)) films.set(clip.film, [])
-      films.get(clip.film).push(clip)
-    }
-    for (const clips of films.values()) addScenes(filmRows(clips, filmAlignment), null)
-  }
-  return available
-}
-
 function MistakeReview({ mistakes, exercises, selected, onReview, mastered }) {
   const ui = useUiText()
   const ready = mistakes.filter(({ key }) => exercises.has(key))
@@ -631,18 +558,6 @@ function MistakeReview({ mistakes, exercises, selected, onReview, mastered }) {
       {!!unavailable && <p>{ui('Mở lại nguồn đã dùng để ôn {count} đoạn hiện chưa có sẵn.', { count: unavailable })}</p>}
     </section>
   )
-}
-
-const groupingKey = 'speakly-dialogue-scenes-v4'
-function loadGroups() {
-  try { return new Map(JSON.parse(localStorage.getItem(groupingKey)) || []) } catch { return new Map() }
-}
-function segmentFingerprint(rows) {
-  // Cache only the numeric boundaries, not a copy of captions or credentials.
-  let hash = 2166136261
-  for (const row of rows) for (const c of JSON.stringify([row.track, row.index, row.start, row.end, row.text, row.turn]))
-    hash = Math.imul(hash ^ c.charCodeAt(0), 16777619)
-  return rows.length + ':' + (hash >>> 0).toString(36)
 }
 
 export function Dictation({ localMovie, offset, results, settings, open, preferredSource, ...props }) {
@@ -830,7 +745,7 @@ export function Dictation({ localMovie, offset, results, settings, open, preferr
       <button className="bordered" disabled={!eligible ||
           busyGrouping}
         onClick={useSemantic ? () => { selectPlan(''); selectReview(null) } : segment}>
-        {busyGrouping ? ui('Đang xét khối {part}/{total}…', { part: groupState.part, total: groupState.total }) :
+        {busyGrouping ? ui('Đang quét phần {part}/{total}…', { part: groupState.part, total: groupState.total }) :
           ui(useSemantic ? 'Dùng đoạn gốc' : canResume ? 'Quét tiếp phụ đề' : 'Chia đoạn bằng AI')}
       </button>
       {busyGrouping && whole && <button className="bordered" onClick={() => task.current?.abort()}>{ui('Dừng quét')}</button>}
@@ -838,16 +753,16 @@ export function Dictation({ localMovie, offset, results, settings, open, preferr
       <small>
         {source === 'all' ? ui('Chọn một bộ phim hoặc video để chia đoạn.') :
           !eligible ? ui('Chưa có cảnh hội thoại liên tục từ 10 giây. Các đoạn gốc vẫn dùng được.') :
-          audioAvailable ? ui('Gemini xem phụ đề và nghe các đoạn ứng viên để lọc nhạc, tạp âm.') :
+          audioAvailable ? ui('Gemini đọc phụ đề và nghe thử các đoạn dự kiến để lọc bỏ nhạc, tạp âm.') :
           ui('YouTube: chỉ lọc theo phụ đề, chưa kiểm tra được nhạc và tạp âm.')}
       </small>
-      {whole && eligible && <small>{ui('Quét phụ đề theo khối tối đa 20.000 từ. Cảnh tìm được hiện ngay sau mỗi khối.')}</small>}
+      {whole && eligible && <small>{ui('Quét phụ đề theo từng phần (tối đa 20.000 từ). Cảnh tìm được hiện ngay sau mỗi phần.')}</small>}
       {!whole && input.rows.length < rows.length &&
         <small>{ui('Chỉ phân tích phần đầu nguồn đã nhập.')}</small>}
       {groupState?.fingerprint === fingerprint && groupState.status === 'empty' &&
         <small role="status">{ui('Chưa tìm thấy cảnh phù hợp trong khoảng 10–30 giây.')}</small>}
       {groupState?.fingerprint === fingerprint && groupState.status === 'error' &&
-        <small role="alert">{ui(canResume ? 'Quét tạm dừng. Kết quả đã tìm vẫn còn; bạn có thể quét tiếp.' :
+        <small role="alert">{ui(canResume ? 'Đã tạm dừng quét. Kết quả đã tìm vẫn còn; bạn có thể quét tiếp.' :
           'Chưa chia lại được. Speakly vẫn giữ các đoạn gốc; bạn có thể thử lại.')}</small>}
     </div>
   )

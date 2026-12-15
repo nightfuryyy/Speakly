@@ -1,8 +1,8 @@
 // Method questions are not requests for a tour of whichever screen is open.
 // Keep the same routing for offline replies and for the instructions sent to Qwen.
 const skills = [
-  ['vocabulary', /\b(tu vung|tu moi|nho tu|vocab(?:ulary)?|words?)\b/],
   ['pronunciation', /\b(phat am|ngu dieu|pronunciation|pronounce|accent)\b/],
+  ['vocabulary', /\b(tu vung|tu moi|nho tu|vocab(?:ulary)?|words?)\b/],
   ['grammar', /\b(ngu phap|grammar)\b/],
   ['listening', /\b(nghe|listen(?:ing)?|shadowing)\b/],
   ['speaking', /\b(noi|giao tiep|phan xa|tro chuyen|speak(?:ing)?|conversation|fluen(?:t|cy|tly))\b/],
@@ -16,20 +16,40 @@ const normalize = (question) => question.toLowerCase().normalize('NFD').replace(
 
 // Known controls have fixed, verifiable instructions. Save a provider call
 // and don't let an unrelated current screen or a learning tip override them.
-export function speakingHelp(question, language) {
+export function speakingHelp(question, language, screen) {
   const q = normalize(question)
-  if (/\b(luu (?:lai )?cau|(?:save|bookmark) (?:(?:a|the|this|my) )?sentence)\b/.test(q)
+  if (/\b(buoi (?:luyen )?5 phut|5 minute (?:speaking )?session)\b/.test(q) && /\b((?:cac|nhung|may|bao nhieu) buoc|steps)\b/.test(q))
+    return language === 'en'
+      ? 'The four steps are Listen to sample → Record and improve → Respond on your own → Schedule review. When a review is due, try answering from memory before selecting Show example.'
+      : 'Buổi 5 phút có 4 bước: Nghe mẫu → Ghi âm và sửa → Tự trả lời → Hẹn ôn lại. Nếu bài đã đến hạn ôn, hãy thử nhớ lại câu trả lời trước khi bấm “Xem bài mẫu”.'
+  if (/\b(bai (?:hoc |tap |luyen )?da luu|saved (?:exercises?|lessons?))\b/.test(q) &&
+      /\b(danh sach|xem|tim|mo|o dau|list|where|show|find|view|open)\b/.test(q))
+    return language === 'en'
+      ? 'For exercises saved in this browser, open Create an AI exercise and scroll to My exercises. Select Open exercise to practise again.'
+      : 'Để xem các bài luyện với AI đã lưu trên trình duyệt này, mở Tạo bài luyện với AI rồi kéo xuống mục Bài của tôi. Bấm Mở bài để luyện lại.'
+  if (/\bflashcards?\b/.test(q) && /\b(sao luu|back ?up)\b/.test(q))
+    return language === 'en'
+      ? 'Go to Review → Flashcards → Back up and restore cards. Select Download backup to save a JSON file, or Restore from backup to import one.'
+      : 'Vào Ôn tập → Flashcard → Sao lưu và nhập thẻ. Bấm Tải bản sao lưu để lưu thẻ thành tệp JSON hoặc Nhập bản sao lưu để lấy lại thẻ từ tệp.'
+  const explicitSpeaking = /\b(luyen noi|in speaking|on speaking|speaking (?:page|tab|practice))\b/.test(q)
+  if ((screen == null || screen === 0 || explicitSpeaking) && /\b(luu (?:lai )?cau|(?:save|bookmark) (?:(?:a|the|this|my) )?sentence)\b/.test(q)
     && !/\b(cau tra loi|phong van|interview|conversation|hoi thoai|bai hat|songs?|flashcards?|phim|films?)\b/.test(q)) {
     return language === 'en'
       ? 'Open Today → Speaking. Choose your sentence and select Save sentence below it. When it says Saved, open Review → Review saved sentences to find it. Select Saved again to remove it.'
       : 'Vào Hôm nay → Luyện nói. Chọn câu rồi bấm “Lưu câu” bên dưới. Khi nút đổi thành “Đã lưu”, mở Ôn tập → Ôn câu đã lưu để xem lại. Bấm “Đã lưu” lần nữa để bỏ lưu.'
   }
-  if (/\b(luyen noi|in speaking|on speaking|speaking (?:page|tab|practice))\b/.test(q)
+  if (explicitSpeaking
     && /\b(ghi am|thu am|micro|record|microphone)\b/.test(q)) {
     return language === 'en'
       ? 'In Today → Speaking, choose a sentence and press Record. Allow microphone access, speak, then press Stop recording and Listen back.'
       : 'Vào Hôm nay → Luyện nói, chọn một câu rồi bấm Ghi âm. Cho phép dùng micrô, nói xong bấm Dừng ghi âm rồi chọn Nghe lại.'
   }
+}
+
+export function languageHelp(question) {
+  const q = normalize(question)
+  if (/\b(speakly|nut|man hinh|trang nay|hoi thoai|flashcard|nghe chep|theo phim|bai hat|phong van|cai dat|api key|studio|ipa|bai luyen nang cao)\b/.test(q)) return false
+  return /\b(nghia la gi|co nghia gi|giai nghia|giai thich tu|phan biet|khac nhau|dich (?:cau|tu|cum|sang)|dung khi nao|khi nao dung|translate|define|meaning of|difference between|what (?:does|do) .+ mean|when (?:to|do i) use)\b/.test(q)
 }
 
 export function studyIntent(question) {
@@ -41,7 +61,7 @@ export function studyIntent(question) {
   if (/\b(click|tap the|button|settings|switch to|next step|import|subtitles?|individual words)\b/.test(q)) return
   if (/^(luyen noi|luyen doc|speaking practice|reading practice)$/.test(q)) return
   const method = /\b(phuong phap|cach hoc|tu hoc|meo hoc|bi quyet|hieu qua|methods?|strateg(?:y|ies)|techniques?|tips|effective(?:ly)?)\b/.test(q)
-  if (!method && /\b(bai hat|theo phim|nghe chep|dictation|flashcards?|songs?|films?|movies?|youtube)\b/.test(q)) return
+  if (!method && /\b(tao bai luyen|studio|trac nghiem|ai exercise|ai studio|ipa|bai luyen nang cao|muc nang cao|tab nang cao|4 3 2|432|thong tin thieu|advanced (?:practice|drills?)|information gap|bai hat|theo phim|nghe chep|dictation|flashcards?|songs?|films?|movies?|youtube)\b/.test(q)) return
   if (/\b(hoc the theo hai chieu|hoc flashcard|study flashcards)\b/.test(q)) return
   const skill = skills.find(([, pattern]) => pattern.test(q))?.[0]
   const english = /\b(tieng anh|anh van|hoc ta|english)\b/.test(q)

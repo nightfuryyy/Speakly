@@ -10,7 +10,7 @@ const episodes = (base, level, series, rows) =>
     title,
     situation,
     task,
-    access: 'Bản chép tiếng Anh và bài tập trên trang nguồn',
+    access: 'Có lời thoại tiếng Anh và bài tập trên trang nguồn',
   }))
 
 export const watchSources = [
@@ -67,7 +67,7 @@ export const watchSources = [
     source: 'British Council · Trailer phim tài liệu',
     situation,
     task,
-    access: 'Bản chép tiếng Anh trên trang nguồn; đây là trailer, không phải phim đầy đủ',
+    access: 'Có lời thoại tiếng Anh trên trang nguồn; đây là trailer, không phải phim đầy đủ',
   })),
   ...[
     ['midsummer-nights-dream', 'A Midsummer Night’s Dream', 'Kể lại một hiểu lầm', 'What went wrong in the forest?'],
@@ -83,7 +83,7 @@ export const watchSources = [
     source: 'British Council · Truyện phim ngắn Shakespeare',
     situation,
     task,
-    access: 'Bản chép tiếng Anh dạng PDF ở mục Print the story',
+    access: 'Có lời thoại tiếng Anh dạng PDF ở mục Print the story',
   })),
   ...[
     ['the-new-yorker-documentary-float-grandma-learns-to-swim', 'Float: A Grandma Learns to Swim', 'B1', 'Học một kỹ năng mới khi đã lớn tuổi', 'How would you encourage a nervous beginner?'],
@@ -97,6 +97,6 @@ export const watchSources = [
     source: 'The New Yorker · Phim tài liệu ngắn',
     situation,
     task,
-    access: 'Bản chép tiếng Anh trên trang nguồn; khả năng phát tùy khu vực và trang nguồn',
+    access: 'Có lời thoại tiếng Anh trên trang nguồn; khả năng phát tùy khu vực và trang nguồn',
   })),
 ]

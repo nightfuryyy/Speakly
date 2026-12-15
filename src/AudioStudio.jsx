@@ -8,11 +8,11 @@ const copy = {
   vi: {
     dictation: 'Nghe và chép', song: 'Luyện cùng bài hát', device: 'Dùng giọng đọc tiếng Anh của trình duyệt. Không gọi API giọng đọc.',
     songNote: 'Nhạc đệm được tạo và phát trên thiết bị. Không có giọng hát. Nút đọc lời dùng giọng đọc của trình duyệt.',
-    listen: 'Nghe đoạn này', read: 'Đọc lời để gợi ý', track: 'Phát nhạc đệm', stop: 'Dừng phát', speed: 'Tốc độ',
+    listen: 'Nghe đoạn này', read: 'Đọc lời mẫu', track: 'Phát nhạc đệm', stop: 'Dừng phát', speed: 'Tốc độ',
     part: (i, n) => `Đoạn ${i}/${n}`, lyric: (i, n) => `Dòng ${i}/${n}`, answer: 'Nhập những gì bạn nghe được',
     blank: 'Từ còn thiếu', check: 'Kiểm tra', show: 'Xem đáp án', hide: 'Ẩn đáp án', retry: 'Làm lại',
-    correct: 'Đúng', missing: 'Thiếu', extra: 'Thừa', wrong: 'Chưa đúng', script: 'Bản chép lời',
-    completed: (i, n) => `Đúng ${i}/${n} từ`, lyrics: 'Lời và bản dịch', original: 'Bài hát luyện tập do AI tạo', move: 'Chọn đoạn',
+    correct: 'Đúng', missing: 'Thiếu', extra: 'Thừa', wrong: 'Chưa đúng', script: 'Nội dung gốc',
+    completed: (i, n) => `Đúng ${i}/${n} từ`, lyrics: 'Lời và bản dịch', original: 'Bài hát luyện tiếng Anh do AI tạo', move: 'Chọn đoạn',
     previous: 'Đoạn trước', next: 'Đoạn tiếp', typed: 'Bạn nhập', expected: 'Đáp án', failure: 'Không tạo được nhạc trên thiết bị này. Bạn vẫn có thể luyện lời.',
   },
   en: {

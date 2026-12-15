@@ -366,7 +366,7 @@ export function Study(props) {
                       speak(false)
                     }}
                   >
-                    {ui("Nghe nhại")}
+                    {ui("Shadowing")}
                   </button>
                   <button
                     disabled={blocked}
@@ -448,7 +448,7 @@ export function Study(props) {
                           })
                         }
                       >
-                        {ui("Nghe mẫu rồi nghe mình")}
+                        {ui("Nghe mẫu rồi nghe lại")}
                       </button>
                     )}
                     {practice}

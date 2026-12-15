@@ -305,7 +305,7 @@ export function Review({ saved, onOpen, onRemove, listen, off, playing, rate, vo
             <p>
               {session.completed
                 ? ui('Bạn đã ôn {count} câu. Lịch ôn tiếp theo đã được cập nhật.', { count: session.completed })
-                : ui("Bạn có thể ôn trước lịch bất cứ lúc nào.")}
+                : ui("Bạn có thể ôn trước thời hạn bất cứ lúc nào.")}
             </p>
             <div className="sp-review-actions">
               {dueIds.length > 0 && (

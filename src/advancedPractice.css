@@ -82,10 +82,6 @@ body:has(.advancedPractice[data-mic]) .guideToggle { display: none; }
   .advancedCard { min-height: 75px; }
 }
 
-@media (max-width: 370px) {
-  .headerNavRow .groupTitle { padding-inline: 1px; }
-}
-
 @media (max-width: 650px) {
   /* The floating guide must not cover an answer, option or recording control. */
   body:has(.advancedPractice[data-active-drill]) .guideToggle { display: none; }
