@@ -95,7 +95,7 @@ test('switching situations preserves the current step, hints and review date', a
 test('the Guide shortcut follows the five-minute page and switches language with it', async ({ page }) => {
   await page.goto('/#nam-phut')
   await expect(page.locator('.fiveMinuteSteps')).toBeVisible()
-  await button(page, 'Trợ lý Speakly').click()
+  await button(page, /^Trợ lý(?: ảo)? Speakly$/).click()
   await expect(page.locator('.guideState')).toContainText('Buổi 5 phút')
   await button(page, 'Buổi 5 phút có những bước nào?').click()
   const latest = page.locator('.guideLine.assistant').last()

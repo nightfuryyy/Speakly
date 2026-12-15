@@ -154,7 +154,7 @@ test('adding private Groq keys removes managed Groq slots and keeps the selected
   await expect(page.getByRole('dialog')).toContainText('Speakly không dùng key Groq máy chủ')
   await page.getByRole('checkbox', { name: /Tôi đã kiểm tra các key/ }).check()
   await byName(page, 'Dùng cấu hình này').click()
-  await byName(page, 'Trợ lý Speakly').click()
+  await byName(page, /^Trợ lý(?: ảo)? Speakly$/).click()
   const input = page.locator('.guideForm input')
   await input.fill('Tôi nên học tiếng Anh thế nào?')
   await input.press('Enter')

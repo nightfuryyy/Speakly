@@ -4,7 +4,7 @@ const send = async (page, question) => {
   await page.getByLabel('Hỏi trợ lý').fill(question)
   await page.getByRole('button', { name: 'Gửi câu hỏi' }).click()
 }
-const openGuide = page => page.getByRole('button', { name: 'Trợ lý Speakly' }).click()
+const openGuide = page => page.getByRole('button', { name: /^Trợ lý(?: ảo)? Speakly$/ }).click()
 const draft = page => page.getByRole('button', { name: 'Mở bản nháp bài luyện' })
 const studio = page => page.getByRole('dialog', { name: 'Tạo bài luyện với AI' })
 
@@ -71,7 +71,7 @@ test('opening another chat draft while Studio is open replaces all draft fields'
   const panel = studio(page)
   await expect(panel.getByLabel('Dạng bài')).toHaveValue('reading')
   await expect(panel.getByLabel('Trình độ CEFR')).toHaveValue('A1')
-  await panel.getByRole('button', { name: 'Trợ lý Speakly' }).click()
+  await panel.getByRole('button', { name: /^Trợ lý(?: ảo)? Speakly$/ }).click()
   await send(page, 'Tạo 20 câu thành ngữ về công việc B2')
   await panel.getByRole('button', { name: 'Mở bản nháp bài luyện' }).last().click()
   await expect(panel.getByLabel('Dạng bài')).toHaveValue('topic')

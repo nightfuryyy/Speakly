@@ -114,6 +114,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
   // On phones move the same trigger into the current toolbar, not the panel.
   useLayoutEffect(() => {
     const mobile = matchMedia('(max-width: 700px), (max-width: 1000px) and (max-height: 500px)')
+    const compact = matchMedia('(max-width: 400px)')
     const modal = dialog ? document.querySelector('dialog') : null
     if (mobile.matches && currentDialog.current !== dialog) {
       // A phone-sized Guide panel would cover the new dialog's controls.
@@ -123,11 +124,20 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     }
     currentDialog.current = dialog
     setHost(modal)
-    const place = () => setAnchor(mobile.matches
-      ? (modal || document.querySelector('header'))?.querySelector('.guideAnchor') : null)
+    const place = () => {
+      const toolbar = modal || document.querySelector('header')
+      const compactAnchor = compact.matches && toolbar?.querySelector('.guideAnchorCompact')
+      setAnchor(mobile.matches
+        ? compactAnchor || toolbar?.querySelector('.guideAnchor:not(.guideAnchorCompact)')
+        : null)
+    }
     place()
     mobile.addEventListener('change', place)
-    return () => mobile.removeEventListener('change', place)
+    compact.addEventListener('change', place)
+    return () => {
+      mobile.removeEventListener('change', place)
+      compact.removeEventListener('change', place)
+    }
   }, [dialog, screen])
   // Some keyboards resize only the visual viewport; ignore pinch zoom.
   // Track that viewport only while the floating composer is open.
@@ -331,13 +341,13 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
       ref={toggleButton}
       hidden={active}
       className="guideToggle"
-      aria-label={ui("Trợ lý Speakly")}
+      aria-label={ui(anchor ? "Trợ lý ảo Speakly" : "Trợ lý Speakly")}
       aria-expanded={active}
       aria-controls="speakly-guide-panel"
       onClick={() => toggle(true)}
     >
       <Bot size={23} aria-hidden="true" />
-      <span>{ui("Trợ lý")}</span>
+      <span>{ui(anchor ? "Trợ lý ảo" : "Trợ lý")}</span>
     </button>
   )
   const widget = (

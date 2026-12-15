@@ -233,16 +233,19 @@ body:has(.recorder.live) .guideToggle,
     display: none;
   }
   .guideAnchor {
-    --guide-compact-width: 3.875rem;
+    --guide-compact-width: 5rem;
     display: flex;
     flex: none;
     width: max(44px, 6rem);
-    container-type: inline-size;
+  }
+  .guideAnchor.guideAnchorCompact {
+    display: none;
   }
   .guideAnchor .guideToggle {
     width: 100%;
-    gap: 5px;
-    padding: 3px 5px;
+    flex-direction: row;
+    gap: 4px;
+    padding: 3px 4px;
     min-width: 44px;
     min-height: 44px;
     justify-content: center;
@@ -255,8 +258,9 @@ body:has(.recorder.live) .guideToggle,
     white-space: nowrap;
   }
   .guideAnchor .guideToggle .lucide {
-    width: 18px;
-    height: 18px;
+    flex: none;
+    width: 16px;
+    height: 16px;
   }
   @media (hover: hover) {
     .guideAnchor .guideToggle:hover:not(:disabled) {
@@ -324,23 +328,22 @@ body:has(.recorder.live) .guideToggle,
   .user:has(.streak) .guideAnchor {
     width: max(44px, var(--guide-compact-width));
   }
-}
-
-@media (max-width: 340px) {
-  .guideAnchor {
-    --guide-compact-width: 3.5rem;
-  }
-}
-
-@container (max-width: 4rem) {
-  .guideAnchor .guideToggle {
-    flex-direction: column;
-    gap: 2px;
-    padding-inline: 1px;
+  .user:has(.streak) .guideAnchor .guideToggle:lang(en) {
     font-size: .75rem;
   }
-  .guideAnchor .guideToggle:lang(en) {
-    font-size: clamp(.6875rem, 19.5cqi, .75rem);
+}
+
+/* The longest group has five subpages. On the smallest phones, put the
+   horizontal Guide in the brand row rather than squeeze those tab targets. */
+@media (max-width: 400px) {
+  .guideAnchor .guideToggle {
+    font-size: .75rem;
+  }
+  .guideAnchor.guideAnchorCompact {
+    display: flex;
+  }
+  header:has(.guideAnchorCompact) .guideAnchorContext {
+    display: none;
   }
 }
 

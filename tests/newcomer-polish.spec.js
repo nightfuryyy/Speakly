@@ -8,7 +8,7 @@ for (const mode of ['new', 'returning']) {
     await page.setViewportSize({ width: 390, height: 844 })
     await seedNewcomer(page, mode)
     await page.goto('/')
-    const assistant = button(page, 'Trợ lý Speakly')
+    const assistant = button(page, /^Trợ lý(?: ảo)? Speakly$/)
     await expect(assistant).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     expect(await assistant.evaluate(toggle => {

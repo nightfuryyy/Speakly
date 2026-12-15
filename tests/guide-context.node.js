@@ -210,6 +210,38 @@ test('strips leaked Markdown from Groq replies and preserves pronunciation inten
   assert.match(afterFailure('How to pronounce the word queue?', 0, {}, 'en'), /ship.*sheep/)
 })
 
+test('online word and phrase translations get English IPA guidance in either UI language', async t => {
+  const examples = [
+    ['vi', 'Dịch từ “quiet” sang tiếng Việt.', 'quiet /ˈkwaɪət/: yên tĩnh.', /^Cần AI/],
+    ['en', 'Translate “đưa ra quyết định” into English.', 'make a decision /meɪk ə dɪˈsɪʒən/', /^AI is needed/],
+  ]
+  const context = { screen: 0, sharePlan: true, topicName: 'Đi xe buýt', streakDays: 13 }
+  const history = [{ role: 'assistant', contextual: true, content: 'Private earlier lesson details' }]
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async (_url, { body }) => {
+    const [language, question, reply] = examples[calls++]
+    const { messages } = JSON.parse(body)
+    assert.deepEqual(messages.at(-1), { role: 'user', content: question })
+    assert.equal(messages.length, 2)
+    const prompt = messages[0].content
+    assert.equal(messages[0].role, 'system')
+    assert.match(prompt, /từ hay cụm từ ngắn.*IPA trong \/…\/.*phần tiếng Anh \(từ gốc hoặc bản dịch\)/)
+    assert.match(prompt, /General American.*không chắc phiên âm.*Không tự thêm IPA cho cả câu/)
+    assert.match(prompt, language === 'vi' ? /Ngôn ngữ giao diện: Tiếng Việt/ : /Interface language: English/)
+    assert.doesNotMatch(prompt, /ẢNH CHỤP TRẠNG THÁI \(dữ liệu tức thời|"progress"|Đi xe buýt|Taking the bus|Practice advice/)
+    return Response.json({ choices: [{ message: { content: reply } }] })
+  })
+  for (const [language, question, reply, offlineExpected] of examples) {
+    assert.match(guideAdvice(question, 0, {}, language), offlineExpected)
+    const actual = await askGuide(
+      { groqConfirmed: true, groq: ['gsk_FAKE_IPA_TEST_FIXTURE'] },
+      context, language, history, question, new AbortController().signal,
+    )
+    assert.equal(actual, reply)
+  }
+  assert.equal(calls, examples.length)
+})
+
 test('the English dictation shortcut takes priority over the generic review keyword', () => {
   assert.match(guideAdvice('How do I review my dictation mistakes?', 4, {}, 'en'), /Review dictation mistakes/)
   assert.match(guideAdvice('When should I review?', 7, {}, 'en'), /Review saved sentences/)

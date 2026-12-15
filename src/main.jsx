@@ -2359,6 +2359,7 @@ function App() {
               <span>{ui("Cài đặt AI")}</span>{(settings.key || settings.pending || settings.groqConfirmed) && <i />}
             </button>
             {groupPages.length === 1 && <span className="guideAnchor" />}
+            {groupPages.length >= 5 && <span className="guideAnchor guideAnchorCompact" />}
           </div>
         </div>
         <div className="headerNavRow">
@@ -2395,7 +2396,7 @@ function App() {
               </div>
             )}
           </nav>
-          {groupPages.length > 1 && <span className="guideAnchor" />}
+          {groupPages.length > 1 && <span className="guideAnchor guideAnchorContext" />}
         </div>
       </header>
       <main id="main-content" className="wrap" tabIndex={-1} data-user-state={homeState}>

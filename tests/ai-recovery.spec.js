@@ -196,7 +196,7 @@ test('Gemini quota falls back to Qwen without sending a WAV or inferring pronunc
 
 test('explicit control help works with configured Groq; answers come directly from handbook', async ({ page }) => {
   await start(page, 'phong-van')
-  await click(page, 'Trợ lý Speakly')
+  await click(page, /^Trợ lý(?: ảo)? Speakly$/)
   const input = page.locator('.guideForm input')
   await input.fill('Làm sao để lưu câu trong Luyện nói?')
   await input.press('Enter')

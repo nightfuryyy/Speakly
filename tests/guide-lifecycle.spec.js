@@ -30,7 +30,7 @@ async function openOnlineGuide(page, hash = '#nam-phut') {
   await page.getByLabel('Giọng đọc mặc định').selectOption('device')
   await page.getByRole('checkbox', { name: /Tôi đã kiểm tra/ }).check()
   await button(page, 'Dùng cấu hình này').click()
-  await button(page, 'Trợ lý Speakly').click()
+  await button(page, /^Trợ lý(?: ảo)? Speakly$/).click()
 }
 async function ask(page, text = 'Help', index = 0) {
   await page.locator('.guideForm input').fill(text)
@@ -51,7 +51,7 @@ for (const action of ['close', 'step', 'language', 'source']) {
     if (action === 'source') await button(page, 'Bài học từ máy chủ Speakly').click()
     await aborted(page)
     await reply(page, 'Stale answer')
-    if (action === 'close') await button(page, 'Trợ lý Speakly').click()
+    if (action === 'close') await button(page, /^Trợ lý(?: ảo)? Speakly$/).click()
     await expect(page.locator('.guideLog')).not.toContainText('Stale answer')
     await ask(page, 'Help again', 1)
     await reply(page, 'Current answer')
@@ -140,7 +140,7 @@ test('the live guide prioritises interview notes, card grades and sentence compl
 test('Offline Guide explains its scope on mobile and still points to a control', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 730 })
   await page.goto('/#phong-van')
-  await button(page, 'Trợ lý Speakly').click()
+  await button(page, /^Trợ lý(?: ảo)? Speakly$/).click()
   const input = page.getByLabel('Hỏi trợ lý')
   await input.fill('âm th')
   await input.press('Enter')

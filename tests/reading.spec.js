@@ -263,7 +263,7 @@ test('guide follows current screen, limits context, blocks secrets, handles 429 
   await keys(p, 'device')
   await p.getByLabel('Văn bản riêng').fill('My private story.')
   await click(p, 'Dùng đoạn này')
-  await click(p, 'Trợ lý Speakly')
+  await click(p, /^Trợ lý(?: ảo)? Speakly$/)
   const ask = async (question) => {
     await p.getByLabel('Hỏi trợ lý').fill(question)
     await click(p, 'Gửi câu hỏi')
@@ -301,7 +301,7 @@ test('guide follows current screen, limits context, blocks secrets, handles 429 
   await click(p, 'Thiết lập phỏng vấn')
   await expect(p.locator('.interviewConfig.guided')).toBeVisible()
   await click(p, 'Cài đặt AI')
-  await click(p, 'Trợ lý Speakly')
+  await click(p, /^Trợ lý(?: ảo)? Speakly$/)
   await click(p, 'Cấu hình nhiều key')
   await expect(p.locator('dialog .keyOpen.guided')).toBeVisible()
 })

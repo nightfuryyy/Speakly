@@ -90,7 +90,7 @@ test('navigation, keyboard focus and scroll targets clear the safe area and each
 test('Guide clears the next sentence and IPA pairing controls, even in short windows', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('/')
-  const toggle = button(page, 'Trợ lý Speakly')
+  const toggle = button(page, /^Trợ lý(?: ảo)? Speakly$/)
   const next = button(page, 'Câu tiếp')
   await expect(next).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
@@ -198,7 +198,7 @@ test('bottom navigation keeps history and focused sentence after leaving a long 
 test('assistant clears an overlay keyboard, including when the visual viewport pans', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await button(page, 'Trợ lý Speakly').click()
+  await button(page, /^Trợ lý(?: ảo)? Speakly$/).click()
   await page.evaluate(() => {
     Object.defineProperties(visualViewport, { height: { value: 340 }, offsetTop: { value: 84 } })
     visualViewport.dispatchEvent(new Event('resize'))
@@ -221,10 +221,10 @@ test('settings toolbar and Guide do not mask the key visibility control', async 
   const modal = page.getByRole('dialog')
   await modal.evaluate(el => { el.scrollTop = 377 })
   await button(modal, 'Hiện key').first().click({ trial: true })
-  await button(modal, 'Trợ lý Speakly').click()
+  await button(modal, /^Trợ lý(?: ảo)? Speakly$/).click()
   await expect(page.getByLabel('Hỏi trợ lý')).toBeFocused()
   await page.keyboard.press('Escape')
-  await expect(button(modal, 'Trợ lý Speakly')).toBeFocused()
+  await expect(button(modal, /^Trợ lý(?: ảo)? Speakly$/)).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(button(page, 'Cài đặt AI')).toBeFocused()
 })
@@ -232,7 +232,7 @@ test('settings toolbar and Guide do not mask the key visibility control', async 
 test('an open Guide does not cover settings and keeps its conversation when reopened', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 720 })
   await page.goto('/#hoi-thoai')
-  await button(page, 'Trợ lý Speakly').click()
+  await button(page, /^Trợ lý(?: ảo)? Speakly$/).click()
   const question = 'Tôi nên học tiếng Anh thế nào?'
   const input = page.getByLabel('Hỏi trợ lý')
   await input.fill(question)
@@ -243,7 +243,7 @@ test('an open Guide does not cover settings and keeps its conversation when reop
   const modal = page.getByRole('dialog')
   await expect(modal.locator('.guidePanel')).toBeHidden()
   await button(modal, 'Giọng đọc và khóa Gemini, Groq').click()
-  await button(modal, 'Trợ lý Speakly').click()
+  await button(modal, /^Trợ lý(?: ảo)? Speakly$/).click()
   await expect(input).toBeFocused()
   await expect(modal.locator('.guideLog')).toContainText(question)
   await page.keyboard.press('Escape')

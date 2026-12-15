@@ -455,6 +455,21 @@
   }
 }
 
+@media (max-width: 400px) {
+  .headerTop:has(.guideAnchor) .brandText {
+    display: none;
+  }
+  .headerTop:has(.guideAnchor) .user {
+    gap: 4px;
+  }
+  .user:has(.guideAnchor) .streak {
+    padding-inline: 5px;
+  }
+  .user:has(.guideAnchor) .streak svg {
+    display: none;
+  }
+}
+
 @media (min-width: 540px) and (max-width: 1000px) and (max-height: 500px) {
   :root {
     --dock-height: max(48px, 3rem);
