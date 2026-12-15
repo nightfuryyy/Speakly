@@ -1,3 +1,4 @@
+import { author as appAuthor } from '../package.json'
 import { AdvancedPractice } from './AdvancedPractice.jsx'
 import { compatibleEndpoint, compatibleKeyMatches, compatiblePresets, compatibleReady, compatibleRequest } from './compatible.js'
 import { lazySection } from './lazySection.jsx'
@@ -2639,6 +2640,7 @@ function App() {
           </div>
           <div className="siteFooterBar">
             <span>{ui("Speakly · Luyện giao tiếp tiếng Anh")}</span>
+            <span>{ui("Tác giả: {name}", { name: appAuthor })}</span>
             <span>{ui("Không theo dõi người dùng")}</span>
           </div>
         </div>

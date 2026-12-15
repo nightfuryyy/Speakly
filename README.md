@@ -1,5 +1,7 @@
 # Speakly
 
+**Tác giả Speakly:** QuanNDbk98
+
 Bản web cá nhân cho người Việt luyện nói tiếng Anh. Giao diện React và Vite, có thể chạy dưới dạng web tĩnh hoặc kèm máy chủ cá nhân. Không cần tài khoản Speakly.
 
 ## Trợ lý Speakly
