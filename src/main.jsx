@@ -2273,13 +2273,15 @@ function App() {
       },
     }
   }
-  const studioEntry = <>
-    <button className="bordered aiStudioEntry" type="button" aria-haspopup="dialog" disabled={micInUse}
+  const studioButton = (
+    <button className={'bordered aiStudioEntry' + (screen === 0 ? ' isFeatured' : '')}
+      type="button" aria-haspopup="dialog" disabled={micInUse}
       aria-describedby={micInUse ? 'studio-mic-notice' : undefined} onClick={openDialog('studio')}>
-      <Sparkles size={18} /> {ui('Tạo bài luyện với AI')}
+      <Sparkles size={18} aria-hidden="true" /> {ui('Tạo bài luyện với AI')}
     </button>
-    {micInUse && <small id="studio-mic-notice">{ui(studioMicNotice)}</small>}
-  </>
+  )
+  const studioNotice = micInUse && <small id="studio-mic-notice">{ui(studioMicNotice)}</small>
+  const studioEntry = <>{studioButton}{studioNotice}</>
   return (
     <MicActivity.Provider value={markMic}>
     <Curriculum.Provider value={{ ...catalog.data, dictation }}>
@@ -2373,6 +2375,7 @@ function App() {
           </div>
           {[0, 3, 4, 6].includes(screen) && (
             <div className={screen === 0 ? 'speakingActions' : 'addSource'}>
+              {screen === 0 && studioButton}
               {screen === 0 && topicPicker}
               <button className="bordered" aria-haspopup="dialog" title={ui("Thêm video YouTube")} onClick={openDialog('youtube')}>
                 <svg width="20" height="15" viewBox="0 0 20 15" aria-hidden="true">
@@ -2406,6 +2409,7 @@ function App() {
             </button>
           )}
         </div>}
+        {!inRoutine && screen === 0 && studioNotice}
         {!inRoutine && [1, 4, 8, 10].includes(screen) && !roleplay && studioEntry}
         <SourcePicker catalog={catalog} library={screen === 6} onChange={chooseSource}
           openLibrary={() => go(6)} />
@@ -2571,7 +2575,6 @@ function App() {
             </div>
           </>
         )}
-        {!inRoutine && screen === 0 && studioEntry}
       </main>
       <footer className="siteFooter">
         <div className="wrap">
