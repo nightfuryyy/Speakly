@@ -1,4 +1,5 @@
 import { useUiText } from './UiLanguage.jsx'
+import { Select, SpeedSelect } from './Select.jsx'
 import React, { useState } from 'react'
 import {
   BookOpen,
@@ -22,7 +23,7 @@ export function VoicePicker({ settings, voice, change, open, disabled }) {
     <div className="voicePicker">
       <label>
         {ui("Giọng đọc")}
-        <select
+        <Select
           aria-label={ui("Giọng đọc")}
           disabled={disabled}
           value={voice}
@@ -35,11 +36,11 @@ export function VoicePicker({ settings, voice, change, open, disabled }) {
           {settings.groqConfirmed && (
             <option value="groq">Groq · {settings.groqVoice || 'hannah'}</option>
           )}
-        </select>
+        </Select>
       </label>
       <button className="keyLink" disabled={disabled} onClick={() => open('voice')}>
         <AudioLines size={16} />
-        {ui("Giọng AI và tệp .env")}
+        {ui("Giọng AI và tệp khóa")}
       </button>
       {voice !== 'device' && (
         <small>{ui('Khi phát, văn bản được gửi tới {provider}.', { provider: voice === 'groq' ? 'Groq Orpheus' : 'Gemini TTS' })}</small>
@@ -174,22 +175,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                       </>
                     )}
                   </button>
-                  <select
-                    className="readSpeed"
-                    aria-label={ui("Tốc độ đọc")}
-                    value={rate}
-                    disabled={blocked}
-                    onChange={(e) => {
-                      off()
-                      setRate(+e.target.value)
-                    }}
-                  >
-                    {[0.5, 0.75, 1, 1.25].map((n) => (
-                      <option key={n} value={n}>
-                        {n}x
-                      </option>
-                    ))}
-                  </select>
+                  <SpeedSelect label={ui("Tốc độ đọc")} {...{ rate, setRate, off }} disabled={blocked} />
                 </div>
                 {clip && (
                   <button className="compareAB" disabled={blocked} onClick={() => say(true)}>
@@ -214,7 +200,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                   <BookOpen />
                   {ui("Bài đọc")}
                 </h2>
-                <select
+                <Select
                   aria-label={ui("Chọn bài đọc")}
                   disabled={blocked}
                   value={idx}
@@ -229,7 +215,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                     </option>
                   ))}
                   {custom && <option value="-1">{ui("Đoạn văn của bạn")}</option>}
-                </select>
+                </Select>
                 <label>
                   <span>
                     <PencilLine size={16} />

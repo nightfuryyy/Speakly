@@ -1,6 +1,7 @@
 import { useUiText } from './UiLanguage.jsx'
+import { Select, SpeedSelect } from './Select.jsx'
 import React, { useState, useMemo, useEffect } from 'react'
-import { ArrowRight, CalendarCheck, Check, Clock, Pause, Play } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarCheck, Check, Pause, Play } from 'lucide-react'
 import { migrateRoutine, readRoutine, routineDay, routinePrompts, routineTomorrow, writeRoutine } from './fiveMinuteStore'
 import './fiveMinute.css'
 import { useContent } from './Curriculum'
@@ -13,11 +14,18 @@ const instructions = [
   'Lần ôn tới, hãy thử nói lại câu của mình trước khi nghe mẫu.',
 ]
 
-export function FiveMinute({ items, Practice, settings, listen, off, playing, rate, setRate, open, onRecord, offerPack }) {
+export function FiveMinute({
+  items, Practice, settings, listen, off, playing, rate, setRate, open, onRecord, offerPack,
+  onHome, onReview, onBrowse, sentencesDue,
+}) {
   const ui = useUiText()
   const { situation: situations } = useContent()
   const prompts = useMemo(() => routinePrompts(items, situations), [items, situations])
-  const [saved, setState] = useState(readRoutine)
+  const [saved, setState] = useState(() => {
+    const previous = readRoutine()
+    // Show a completion summary for this visit, not on the next launch.
+    return previous.active?.step === 4 ? { ...previous, active: null } : previous
+  })
   const [heard, setHeard] = useState(false)
   const [temporary, setTemporary] = useState(false)
   const state = useMemo(() => migrateRoutine(saved, prompts), [saved, prompts])
@@ -85,14 +93,14 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
           {ui("Tiếp tục bài đang dở ·")} {prompts.find(p => p.id === other.id).title} {ui("· Bước")} {other.step + 1}
         </button>}
         <label>{ui("Chọn tình huống khác")}
-          <select className="scenePicker" aria-label={ui("Chọn bài luyện 5 phút")} disabled={blocked}
+          <Select className="scenePicker" aria-label={ui("Chọn bài luyện 5 phút")} disabled={blocked}
             value={item?.goal ? item.id : ''} onChange={e => switchLesson(e.target.value)}>
             {regular && <option value="">{!item?.goal ? ui("Bài hiện tại trong kho") : ui("Bài tiếp theo trong kho")}</option>}
             {others.filter(entry => !situations.some(s => s.id === entry.id)).map(entry =>
               <option key={entry.id} value={entry.id}>{ui("Tiếp tục ·")} {prompts.find(p => p.id === entry.id).title}</option>)}
             {choices.map(s => <option value={s.id} key={s.id}>{s.level} · {s.title}
               {others.some(entry => entry.id === s.id) ? ui("· Đang dở") : ''}</option>)}
-          </select>
+          </Select>
         </label>
         {hasDraft && <small>{ui("Đổi bài sẽ giữ bước học, nhưng không giữ bản thu hay câu trả lời nháp.")}</small>}
       </div>
@@ -112,13 +120,7 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
             {playing === 'five-minute-sample' ? <Pause /> : <Play />}
             {playing === 'five-minute-sample' ? ui("Dừng phát") : ui("Nghe mẫu")}
           </button>
-          <select className="readSpeed" aria-label={ui("Tốc độ đọc")} value={rate}
-            disabled={blocked} onChange={(e) => {
-              off()
-              setRate(+e.target.value)
-            }}>
-            {[0.5, 0.75, 1, 1.25].map((speed) => <option key={speed} value={speed}>{speed}x</option>)}
-          </select>
+          <SpeedSelect label={ui("Tốc độ đọc")} {...{ rate, setRate, off }} disabled={blocked} />
         </div>
         {voice !== 'device' && (
           <small>{ui('{provider} nhận văn bản khi bấm nghe.', { provider: voice === 'gemini' ? 'Gemini' : 'Groq' })}</small>
@@ -135,13 +137,15 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
 
   const completed = !item || step === 4
   return (
-    <section className="card fiveMinute" aria-label={ui("Buổi luyện nói 5 phút")}
+    <div className="card fiveMinute"
       data-guide-key={[prompts.indexOf(item), !!items[0]?.legacyId, hints, heard].join(':')}
       data-guide-step={completed ? 'complete' : recall ? 'recall' : ['listen', 'record', 'respond', 'schedule'][step]}>
       <div className="fiveMinuteHeader">
-        <Clock size={19} aria-hidden="true" />
-        <span>{ui("Buổi luyện nói 5 phút")}</span>
+        <button type="button" onClick={onHome}><ArrowLeft />{ui("Luyện nói")}</button>
+        <h1>{ui("Buổi 5 phút")}</h1>
+        <span aria-live="polite">{completed ? ui("Đã xong") : ui("Bước {step}/4", { step: step + 1 })}</span>
       </div>
+      <section aria-label={ui("Buổi luyện nói 5 phút")}>
       {temporary && <p role="status">{ui("Chỉ lưu trong phiên này. Trình duyệt không lưu được lịch ôn.")}</p>}
       {(completed || step === 0 || step === 3) && offerPack?.()}
       {completed ? (
@@ -150,11 +154,19 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
           <h2>{item ? ui("Đã hoàn thành buổi luyện") : ui("Bạn đã ôn hết bài đến hạn")}</h2>
           <p>{item ? ui('Ngày ôn câu này · {date}', { date: reviews[item.id]?.split('-').reverse().join('/') || '' }) : ui("Hãy quay lại khi đến ngày ôn bài tiếp theo.")}</p>
           {remaining.length > 0 && picker()}
-          {item && next && (
-            <button className="bordered" onClick={() => save({ ...state, active: null })}>
+          <div className="routineActions">
+            <button className="primary" data-primary="true" onClick={onHome}>
+              <ArrowLeft /> {ui("Về Luyện nói")}
+            </button>
+            {sentencesDue > 0 && (
+              <button className="bordered" onClick={onReview}>
+                {ui("Ôn {count} câu đến hạn", { count: sentencesDue })}
+              </button>
+            )}
+            <button className="bordered" onClick={next ? () => save({ ...state, active: null }) : onBrowse}>
               {ui("Luyện bài khác")} <ArrowRight size={17} />
             </button>
-          )}
+          </div>
         </div>
       ) : (
         <>
@@ -265,6 +277,7 @@ export function FiveMinute({ items, Practice, settings, listen, off, playing, ra
           </div>
         </>
       )}
-    </section>
+      </section>
+    </div>
   )
 }

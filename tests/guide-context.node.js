@@ -116,14 +116,25 @@ test('English video help uses the actual subtitle and import controls', () => {
   assert.match(guideAdvice('Which subtitle files can I use for a film?', 15, {}, 'en'), /SRT or WebVTT.*Create practice/)
 })
 
-test('study questions get an exercise, not the current page or a due item', () => {
+test('unconfigured guide only answers app questions; no current-page or keyword fallback', () => {
+  for (const question of ['âm th', 'luyện âm th thế nào?', 'Phương pháp học phát âm tiếng Anh', 'Thời tiết hôm nay?', 'Học ngữ pháp thế nào?']) {
+    assert.match(guideAdvice(question, 0, {}), /^Cần AI để trả lời câu này/)
+  }
+  assert.match(guideAdvice('What should I cook?', 0, {}, 'en'), /^AI is needed/)
+  assert.match(guideAdvice('Làm cách nào để ghi âm?', 0, {}), /micrô/)
+  assert.match(guideAdvice('Nạp tệp khóa thế nào?', 11, {}), /Nạp tệp khóa/)
+})
+
+const afterFailure = (q, topic, state, lang) => guideAdvice(q, topic, state, lang, { providerFailed: true })
+
+test('after an AI outage study questions get an exercise, not the current page or a due item', () => {
   const state = safeGuideContext({ screen: 6, sharePlan: true, due: { sentences: 12 } })
   for (const question of [
     'phương pháp học tiếng Anh', 'Học Tiếng Anh thế nào cho hiệu quả?', 'Tôi nên học tiếng Anh như thế nào?',
     'Lam sao de tu hoc tieng anh?', 'Gợi ý cho mình một phương pháp học', 'Lộ trình học tiếng Anh mỗi ngày',
     'Phương pháp học tập tiếng Anh cho người Việt', 'Nên học thế nào để giỏi tiếng Anh?',
   ]) {
-    const answer = guideAdvice(question, 6, state)
+    const answer = afterFailure(question, 6, state)
     assert.match(answer, /Can I have/)
     assert.match(answer, /không nhìn|che câu/i)
     assert.doesNotMatch(answer, /đến hạn|Thư viện|nhập hàng loạt/i)
@@ -132,7 +143,7 @@ test('study questions get an exercise, not the current page or a due item', () =
     'How do I learn English?', 'What is the best way to study English?', 'How can I improve my English?',
     'Any English-learning tips?', 'What are some effective learning methods?', 'What is an effective way to master English?',
   ]) {
-    const answer = guideAdvice(question, 5, state, 'en')
+    const answer = afterFailure(question, 5, state, 'en')
     assert.match(answer, /Can I have/)
     assert.match(answer, /without looking|from memory/)
     assert.doesNotMatch(answer, /interview|due sentence/i)
@@ -149,10 +160,10 @@ test('local coaching adapts to the requested time, skill or starting point', () 
     ['Học ngữ pháp thế nào?', /yesterday/i],
     ['Làm sao để đọc hiểu tốt hơn?', /ý chính/],
     ['Cách cải thiện kỹ năng viết', /viết lại/],
-  ]) assert.match(guideAdvice(question, 6, {}), expected)
-  assert.match(guideAdvice('How do I improve my listening in 5 minutes a day?', 0, {}, 'en'), /5 minutes.*transcript/is)
-  assert.match(guideAdvice('What should I do to speak English more fluently?', 0, {}, 'en'), /What did you do/)
-  assert.match(guideAdvice('I keep forgetting English words', 0, {}, 'en'), /make a decision/)
+  ]) assert.match(afterFailure(question, 6, {}), expected)
+  assert.match(afterFailure('How do I improve my listening in 5 minutes a day?', 0, {}, 'en'), /5 minutes.*transcript/is)
+  assert.match(afterFailure('What should I do to speak English more fluently?', 0, {}, 'en'), /What did you do/)
+  assert.match(afterFailure('I keep forgetting English words', 0, {}, 'en'), /make a decision/)
 })
 
 test('control, exercise and next-step questions keep their screen-specific help', () => {

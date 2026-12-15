@@ -125,8 +125,7 @@
   grid-column: 1 / -1;
 }
 
-.roleplayFields input,
-.roleplayTurnCount select {
+.roleplayFields input {
   background: var(--surface);
   border: 1px solid var(--field);
   border-radius: var(--r-sm);

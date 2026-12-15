@@ -18,6 +18,8 @@
 }
 
 .dueToday button {
+  min-width: 44px;
+  min-height: 44px;
   color: var(--accent);
   font-size: inherit;
   text-decoration: underline;
@@ -101,24 +103,10 @@
   text-underline-offset: 3px;
 }
 
-/* Unified Feuerwerk Two-Tier Top Navigation */
+/* Keep the four destinations in place; only render the active group's pages. */
 .headerNavRow nav {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 14px;
-}
-
-.navGroup {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-}
-
-.navGroup + .navGroup {
-  border-left: 1px solid var(--line);
-  padding-left: 18px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .headerNavRow button:focus-visible {
@@ -126,194 +114,52 @@
   border-radius: var(--r-xs);
 }
 
-.navGroup .groupTitle {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  height: 22px;
-  padding: 6px 0 0;
-  margin-bottom: 2px;
-  justify-content: flex-start;
+.groupTitle,
+.navPage {
+  position: relative;
+  height: 42px;
+  font-size: .875rem;
+  color: var(--body);
   white-space: nowrap;
 }
 
-.navGroup.activeGroup .groupTitle {
+.groupTitle[aria-current],
+.navPage[aria-current] {
   color: var(--accent);
+  font-weight: 600;
+}
+
+.groupTitle[aria-current]::after,
+.navPage[aria-current]::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+  width: 100%;
+}
+
+.groupTitle[aria-current]::after {
+  width: min(76%, 130px);
 }
 
 .navSubset {
   display: flex;
-  align-items: center;
-  gap: 18px;
+  align-items: stretch;
+  justify-content: center;
+  grid-column: 1 / -1;
+  gap: clamp(8px, 3vw, 36px);
+  border-top: 1px solid var(--line);
 }
 
 .navPage {
-  position: relative;
-  height: 36px;
-  padding: 0;
-  font-size: 14px;
   font-weight: 450;
-  color: var(--body);
-  white-space: nowrap;
-  gap: 6px;
+  padding-inline: 2px;
 }
 
-.navPage svg {
-  display: none;
-}
-
-@media (hover: hover) {
-  .navPage:hover:not(:disabled) {
-    color: var(--accent);
-  }
-}
-
-.navPage.current {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.navPage.current::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--accent);
-}
-
-/* Align single-page "Tiến độ" cluster cleanly with the other 3 clusters */
-.navOverview {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  height: 22px;
-  margin-bottom: 2px;
-  display: flex;
-  align-items: flex-end;
-  padding-top: 6px;
-  white-space: nowrap;
-}
-
-.navGroup.activeGroup .navOverview {
-  color: var(--accent);
-}
-
-.navGroup:last-child .groupTitle {
-  position: relative;
-  font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 450;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--body);
-  height: 36px;
-  padding: 0;
-}
-
-@media (hover: hover) {
-  .navGroup:last-child .groupTitle:hover:not(:disabled) {
-    color: var(--accent);
-  }
-}
-
-.navGroup:last-child.activeGroup .groupTitle {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.navGroup:last-child.activeGroup .groupTitle::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--accent);
-}
-
-@media (max-width: 1180px) and (min-width: 1100px) {
-  .navGroup + .navGroup {
-    padding-left: 12px;
-  }
-  .navSubset {
-    gap: 12px;
-  }
-  .navPage,
-  .navGroup:last-child .groupTitle {
-    font-size: 13px;
-  }
-}
-
-/* Tablet & Mobile Compact 2-Row Editorial Nav */
-@media (max-width: 1099px) {
-  .headerNavRow nav {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0;
-    align-items: stretch;
-  }
-  .navGroup {
-    display: contents;
-  }
-  .navGroup + .navGroup {
-    border-left: 0;
-    padding-left: 0;
-  }
-  .navOverview {
+@media (max-width: 900px) {
+  .navPage svg {
     display: none;
-  }
-  .navGroup .groupTitle,
-  .navGroup:last-child .groupTitle {
-    font-family: var(--font-sans);
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--body);
-    height: 40px;
-    padding: 0 4px;
-    justify-content: center;
-    position: relative;
-  }
-  .navGroup.activeGroup .groupTitle,
-  .navGroup:last-child.activeGroup .groupTitle {
-    color: var(--accent);
-    font-weight: 600;
-  }
-  .navGroup.activeGroup .groupTitle::after,
-  .navGroup:last-child.activeGroup .groupTitle::after {
-    content: '';
-    position: absolute;
-    left: 12%;
-    right: 12%;
-    bottom: 0;
-    height: 2px;
-    background: var(--accent);
-  }
-  .navSubset {
-    display: none;
-  }
-  .activeGroup .navSubset {
-    display: flex;
-    grid-row: 2;
-    grid-column: 1 / -1;
-    justify-content: center;
-    gap: clamp(8px, 3vw, 26px);
-    border-top: 1px solid var(--line);
-    padding: 0 2px;
-  }
-  .navPage {
-    height: 42px;
-    font-size: 14px;
-    padding: 0 2px;
   }
 }
 
@@ -345,27 +191,17 @@
   .quickStart .shelfEntry small {
     display: none;
   }
-  .navGroup .groupTitle,
-  .navGroup:last-child .groupTitle {
-    font-size: .875rem;
-    min-height: 42px;
-  }
-  .activeGroup .navSubset {
+  .navSubset {
     flex-wrap: wrap;
     gap: 0 clamp(8px, 3vw, 16px);
   }
-  .navPage {
-    font-size: .875rem;
-    min-height: 42px;
-  }
-  .activeGroup .navSubset:has(.navPage:nth-child(5)) {
+  .navSubset:has(.navPage:nth-child(5)) {
     gap: 0 10px;
   }
 }
 
 @media (max-width: 370px) {
-  .navGroup .groupTitle,
-  .navGroup:last-child .groupTitle,
+  .groupTitle,
   .navPage {
     font-size: .8125rem;
   }
@@ -410,38 +246,13 @@
 }
 
 /* Keep the language control visible without widening the header on phones. */
-.uiLanguageControl {
-  display: inline-flex;
-  align-items: center;
-  position: relative;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  border-radius: var(--r-sm);
+.uiLanguageControl > .uiLanguagePicker {
+  height: 38px;
+  border-color: var(--line-strong);
 }
 
 .uiLanguageControl > span {
   display: none;
-}
-
-.uiLanguageControl svg {
-  position: absolute;
-  right: 6px;
-  pointer-events: none;
-}
-
-.uiLanguagePicker {
-  appearance: none;
-  cursor: pointer;
-  font-size: .875rem;
-  padding: 0 26px 0 10px;
-  min-height: 36px;
-  border: none;
-  background: transparent;
-}
-
-.uiLanguageControl:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 @media (max-width: 650px) {
@@ -456,15 +267,24 @@
   }
   .uiLanguageControl > span {
     display: block;
-    padding: 10px 25px 10px 9px;
-    font-size: .875rem;
-  }
-  .uiLanguagePicker {
     position: absolute;
-    inset: 0;
-    height: 100%;
-    width: 100%;
-    opacity: 0;
+    top: 50%;
+    left: 9px;
+    transform: translateY(-50%);
+    font-size: .875rem;
+    pointer-events: none;
+  }
+  .uiLanguageControl > .uiLanguagePicker {
+    width: 50px;
+    height: 40px;
+    padding: 0;
+    color: transparent;
+  }
+  .uiLanguagePicker option {
+    color: var(--ink);
+  }
+  .uiLanguageControl > svg {
+    right: 6px;
   }
 }
 
@@ -472,12 +292,13 @@
   .headerTop .brandText {
     display: none;
   }
-  .activeGroup .navSubset:has(.navPage:nth-child(5)) {
+  .navSubset:has(.navPage:nth-child(5)) {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0;
   }
   .navSubset:has(.navPage:nth-child(5)) .navPage {
+    min-height: 42px;
     white-space: normal;
     height: auto;
     padding: 5px 0;

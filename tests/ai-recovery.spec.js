@@ -54,19 +54,19 @@ async function start(page, hash, managed = false) {
     // origin with synthetic slot counts, never touching personal.js/.env.
     const origin = 'http://127.0.0.1:4184'
     await page.route(origin + '/**', async route => {
-      const path = new URL(route.request().url()).pathname
+      const { pathname: path, search } = new URL(route.request().url())
       if (path === '/__speakly/config') return route.fulfill({ json: { gemini: 2, groq: 2 } })
       if (path.startsWith('/__speakly/')) return route.fulfill({ status: 404 })
-      return route.fulfill({ response: await page.request.get(path) })
+      return route.fulfill({ response: await page.request.get(path + search) })
     })
     await page.goto(origin + '/#' + hash)
-    await expect(button(page, 'Cài đặt AI')).toHaveAttribute('title', 'Đã nạp .env cá nhân')
+    await expect(button(page, 'Cài đặt AI')).toHaveAttribute('title', 'Đã nạp cấu hình cá nhân')
     return
   }
   await page.goto('/#' + hash)
   await click(page, 'Cài đặt AI')
-  await click(page, 'Giọng đọc · Gemini và Groq · Nạp / tải .env')
-  await page.getByLabel('Nạp .env').setInputFiles({
+  await click(page, 'Giọng đọc và khóa Gemini, Groq')
+  await page.getByLabel('Nạp tệp khóa').setInputFiles({
     name: '.env', mimeType: 'text/plain',
     buffer: Buffer.from('GEMINI_API_KEY_1=AQ.fixture\nGROQ_API_KEY_1=gsk_fixture'),
   })
@@ -105,7 +105,8 @@ for (const interview of [false, true]) {
         await expect(button(page, 'Cài đặt Gemini để tạo câu hỏi')).toBeEnabled()
         await expect(page.getByLabel('Vị trí ứng tuyển')).toHaveValue('QA')
       } else {
-        await expect(button(page, 'Cài đặt AI để nhận xét')).toBeEnabled()
+        await expect(button(page, 'Cài đặt AI để nhận xét')).toHaveCount(0)
+        await expect(button(page, 'Cài đặt AI')).toBeEnabled()
         await expect(page.locator('.answer textarea')).toHaveValue('One tea, please.')
       }
     })

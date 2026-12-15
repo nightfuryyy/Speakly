@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 const origin = 'https://speakly-progress.preview.chatgpt.site'
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const click = (page, name) => button(page, name).click()
-const connect = page => click(page, 'Kiểm tra bản lưu TiDB')
+const connect = page => click(page, 'Kiểm tra bản lưu trên máy chủ')
 async function hosted({ page, request, baseURL }) {
   const db = { current: { scope: 'a'.repeat(64), revision: null, data: null }, writes: [], reads: 0 }
   await page.route(origin + '/**', async route => {
@@ -30,7 +30,7 @@ async function hosted({ page, request, baseURL }) {
     return route.fulfill({ json: { scope: db.current.scope, revision } })
   })
   await page.goto(origin + '/#tien-do')
-  await expect(button(page, 'Kiểm tra bản lưu TiDB')).toBeVisible()
+  await expect(button(page, 'Kiểm tra bản lưu trên máy chủ')).toBeVisible()
   return db
 }
 
@@ -40,7 +40,7 @@ test('no cloud requests before opt-in; clear unavailable status and top-level si
   expect(db.reads).toBe(0)
   db.current = { status: 'disabled' }
   await connect(page)
-  await expect(page.getByText(/chưa bật lưu tiến độ TiDB/)).toBeVisible()
+  await expect(page.getByText(/chưa bật lưu tiến độ/)).toBeVisible()
   db.current = { status: 'sign-in' }
   await connect(page)
   const link = page.getByRole('link', { name: 'Đăng nhập bằng ChatGPT' })
@@ -61,7 +61,7 @@ test('explicit auto-save excludes private data; reload revalidates grant and sto
   })
   await connect(page)
   await click(page, 'Bật tự lưu trong thẻ này')
-  await click(page, 'Luyện nói')
+  await click(page, 'Hôm nay')
   await click(page, 'Lưu câu')
   await expect.poll(() => db.current.data?.['speakly-stars']).toEqual(['0-0'])
   expect(JSON.stringify(db.writes)).not.toContain('PRIVATE')
@@ -70,7 +70,7 @@ test('explicit auto-save excludes private data; reload revalidates grant and sto
   await click(page, 'Tiến độ')
   await expect(button(page, 'Tắt tự lưu')).toBeVisible()
   expect(db.reads).toBe(2)
-  await click(page, 'Luyện nói')
+  await click(page, 'Hôm nay')
   await click(page, 'Câu tiếp')
   await click(page, 'Lưu câu')
   await click(page, 'Tiến độ')
@@ -85,7 +85,7 @@ test('a newer remote copy cannot be overwritten; restoring requires explicit con
   await connect(page)
   await click(page, 'Bật tự lưu trong thẻ này')
   db.current = { ...db.current, revision: randomUUID(), data: { 'speakly-stars': ['1-2'] } }
-  await click(page, 'Luyện nói')
+  await click(page, 'Hôm nay')
   await click(page, 'Lưu câu')
   await click(page, 'Tiến độ')
   await expect(page.getByText(/Đã dừng tự lưu/)).toBeVisible()
@@ -95,14 +95,14 @@ test('a newer remote copy cannot be overwritten; restoring requires explicit con
   await page.evaluate(() => localStorage.setItem('speakly-interview-profile', '{"title":"PRIVATE"}'))
   await connect(page)
   page.once('dialog', dialog => dialog.dismiss())
-  await click(page, 'Khôi phục từ TiDB')
-  await expect(button(page, 'Khôi phục từ TiDB')).toBeVisible()
+  await click(page, 'Khôi phục từ máy chủ Speakly')
+  await expect(button(page, 'Khôi phục từ máy chủ Speakly')).toBeVisible()
   expect(await stars()).toEqual(['0-0'])
   page.once('dialog', dialog => dialog.accept())
   const reload = page.waitForEvent('framenavigated', frame => frame === page.mainFrame())
-  await click(page, 'Khôi phục từ TiDB')
+  await click(page, 'Khôi phục từ máy chủ Speakly')
   await reload
-  await expect(button(page, 'Kiểm tra bản lưu TiDB')).toBeVisible()
+  await expect(button(page, 'Kiểm tra bản lưu trên máy chủ')).toBeVisible()
   expect(await stars()).toEqual(['1-2'])
   expect(await page.evaluate(() => localStorage.getItem('speakly-interview-profile'))).toContain('PRIVATE')
 })
@@ -111,9 +111,9 @@ test('account changes during restore and corrupt local state cannot overwrite ei
   const db = await hosted({ page, request, baseURL })
   db.current = { ...db.current, revision: randomUUID(), data: { 'speakly-stars': ['1-2'] } }
   await connect(page)
-  await expect(button(page, 'Khôi phục từ TiDB')).toBeVisible()
+  await expect(button(page, 'Khôi phục từ máy chủ Speakly')).toBeVisible()
   db.current.scope = 'b'.repeat(64)
-  await click(page, 'Khôi phục từ TiDB')
+  await click(page, 'Khôi phục từ máy chủ Speakly')
   await expect(page.getByText(/Đã dừng tự lưu/)).toBeVisible()
   await page.evaluate(() => localStorage.setItem('speakly-stars', '{'))
   await connect(page)

@@ -1,4 +1,5 @@
 import { useUiText } from './UiLanguage.jsx'
+import { Select, SpeedSelect } from './Select.jsx'
 import { MissedCards } from './CardButton'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import {
@@ -9,7 +10,6 @@ import {
   RotateCcw,
   Shuffle,
   ArrowRight,
-  ChevronDown,
   Headphones,
   CheckCheck,
   Check,
@@ -204,16 +204,7 @@ function AudioExercise({ clip, movie, rate, setRate, paused }) {
           <button onClick={() => repeat(!loop)} aria-pressed={loop} title={ui("Lặp lại")} aria-label={ui("Lặp lại")}>
             <Repeat />
           </button>
-          <label className="rate">
-            {rate}x<ChevronDown size={14} />
-            <select aria-label={ui("Tốc độ nghe")} value={rate} onChange={(e) => setRate(+e.target.value)}>
-              {[0.5, 0.75, 1, 1.25].map((v) => (
-                <option key={v} value={v}>
-                  {v}x
-                </option>
-              ))}
-            </select>
-          </label>
+          <SpeedSelect label={ui("Tốc độ nghe")} {...{ rate, setRate }} />
         </div>
       </div>
     </div>
@@ -868,25 +859,22 @@ export function Dictation({ localMovie, offset, results, settings, open, preferr
             {ui("Tùy chọn bài nghe")}
           </h2>
           <label htmlFor="library">{ui("Nguồn âm thanh")}</label>
-          <div className="sourceSelect">
-            <select
-              id="library"
-              value={source}
-              onChange={(e) => {
-                setSource(e.target.value)
-                selectReview(null)
-              }}
-            >
-              <option value="all">{ui("Tất cả phim mẫu")}</option>
-              {films.map((film, i) => (
-                <option key={i} value={i}>
-                  {film.title}
-                </option>
-              ))}
-              {localMovie && <option value="local">{localMovie.title}</option>}
-            </select>
-            <ChevronDown size={17} />
-          </div>
+          <Select wrapperClassName="sourceSelect"
+            id="library"
+            value={source}
+            onChange={(e) => {
+              setSource(e.target.value)
+              selectReview(null)
+            }}
+          >
+            <option value="all">{ui("Tất cả phim mẫu")}</option>
+            {films.map((film, i) => (
+              <option key={i} value={i}>
+                {film.title}
+              </option>
+            ))}
+            {localMovie && <option value="local">{localMovie.title}</option>}
+          </Select>
           <span>{ui("Kiểu luyện")}</span>
           <div className="modes">
             {['Hội thoại', 'Một câu'].map((label, i) => (

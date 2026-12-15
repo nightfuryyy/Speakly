@@ -3,32 +3,31 @@ import React from 'react'
 import { ExternalLink, FileAudio, RotateCcw } from 'lucide-react'
 import './mic.css'
 
+// iOS browsers all report WebKit. Check the browser before giving Safari
+// instructions, especially on iPads that use the Mac desktop user agent.
+function microphoneHelp({ userAgent, platform, maxTouchPoints }) {
+  const ios = /iPhone|iPad|iPod/.test(userAgent) ||
+    (platform === 'MacIntel' && maxTouchPoints > 1)
+  const safari = /Version\/[\d.]+.*Safari\//.test(userAgent) &&
+    !/Chrom(?:e|ium)|CriOS|FxiOS|Edg|OPR|Android/.test(userAgent)
+  if (safari) return ios
+    ? 'Trong Safari, mở menu trang cạnh thanh địa chỉ → Cài đặt trang web → Micrô → Cho phép. Nếu cần, kiểm tra quyền micrô trong Cài đặt iOS.'
+    : 'Trong Safari, mở Cài đặt cho trang web này → Micrô → Cho phép. Kiểm tra quyền của Safari trong cài đặt micrô của máy Mac.'
+  if (ios) return 'Vào Cài đặt trên thiết bị, cho phép trình duyệt dùng micrô rồi mở lại Speakly và thử ghi âm.'
+  if (/Firefox\//.test(userAgent))
+    return 'Trong Firefox, bấm biểu tượng quyền cạnh thanh địa chỉ, xóa trạng thái chặn micrô rồi thử lại và chọn Cho phép.'
+  return 'Bấm biểu tượng cạnh địa chỉ trang → Quyền của trang → Micrô → Cho phép. Kiểm tra cả quyền micrô của trình duyệt trong cài đặt hệ thống.'
+}
+
 export function MicHelp({ message, onRetry }) {
   const ui = useUiText()
-  const apple =
-    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  const embedded = window.top !== window
   return (
     <section className="micHelp" role="alert">
-      <strong>{message}</strong>
-      {embedded && (
-        <p>
-          Khung xem trước có thể chặn micrô. Mở trang riêng trong Safari hoặc Chrome, rồi bấm Ghi âm và
-          chọn Cho phép.
-        </p>
+      <strong>{ui(message)}</strong>
+      {window.top !== window && (
+        <p>{ui('Khung xem trước có thể chặn micrô. Mở Speakly ở tab riêng, bấm Ghi âm và chọn Cho phép.')}</p>
       )}
-      {apple ? (
-        <p>
-          Trong Safari, mở menu trang cạnh thanh địa chỉ → Cài đặt trang web → Micrô → Cho phép. Nếu cần,
-          kiểm tra quyền micrô của trình duyệt trong Cài đặt iOS.
-        </p>
-      ) : (
-        <p>
-          Mở biểu tượng cạnh địa chỉ trang → Quyền của trang → Micrô → Cho phép. Kiểm tra cả quyền micrô
-          của trình duyệt trong cài đặt hệ thống.
-        </p>
-      )}
+      <p>{ui(microphoneHelp(navigator))}</p>
       <div>
         <a href={location.href} target="_blank" rel="noopener noreferrer">
           <ExternalLink size={15} />
@@ -39,9 +38,7 @@ export function MicHelp({ message, onRetry }) {
           {ui("Thử lại micrô")}
         </button>
       </div>
-      <p>
-        Bạn cũng có thể ghi bằng ứng dụng Ghi âm rồi chọn <b>{ui("Dùng tệp ghi âm")}</b> bên dưới.
-      </p>
+      <p>{ui('Bạn cũng có thể thu bằng ứng dụng ghi âm rồi chọn “Dùng tệp ghi âm” bên dưới.')}</p>
     </section>
   )
 }

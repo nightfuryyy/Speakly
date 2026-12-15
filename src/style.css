@@ -55,7 +55,6 @@
   color: var(--ink);
   background: var(--bg);
   font-synthesis: none;
-  scroll-behavior: smooth;
   scroll-padding-top: 104px;
   scroll-padding-bottom: var(--guide-clearance);
   -webkit-font-smoothing: antialiased;
@@ -144,8 +143,7 @@ select {
 }
 
 button,
-a,
-label.rate {
+a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -171,8 +169,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
-summary:focus-visible,
-label.rate:focus-within {
+summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -338,8 +335,7 @@ header {
   height: 18px;
 }
 
-.bordered,
-.rate {
+.bordered {
   border: 1px solid var(--line-strong);
   box-shadow: none;
   background: var(--surface);
@@ -351,8 +347,7 @@ header {
 }
 
 @media (hover: hover) {
-  .bordered:hover:not(:disabled),
-  .rate:hover:not(:disabled) {
+  .bordered:hover:not(:disabled) {
     background: var(--surface-muted);
     border-color: var(--ink-soft);
     color: var(--ink);
@@ -387,7 +382,6 @@ h1,
 .shelfLead h2,
 .roleplayHeading h2,
 .roleplayBanner h2,
-.fiveMinuteHeader span,
 .sp-review-session-top h2,
 .sp-review-library-top h2,
 .fc-panel-header h2,
@@ -427,11 +421,6 @@ h1 {
   text-transform: uppercase;
   color: var(--muted);
   margin-bottom: 8px;
-}
-
-.eyebrow b {
-  color: var(--accent);
-  font-weight: 600;
 }
 
 main.wrap {
@@ -667,13 +656,9 @@ h3.long {
   margin: 26px 0 0;
 }
 
-.sample,
-.rate {
+.sample {
   height: 44px;
   border-radius: var(--r-sm);
-}
-
-.sample {
   background: var(--accent-soft);
   color: var(--accent-dark);
   border: 1px solid var(--accent-line);
@@ -693,22 +678,6 @@ h3.long {
   width: 18px;
   height: 18px;
   stroke-width: 2;
-}
-
-label.rate {
-  position: relative;
-  border-color: var(--field);
-  padding: 0 12px 0 14px;
-  gap: 7px;
-  font-family: var(--font-mono);
-  font-size: 13px;
-}
-
-.rate select {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  width: 100%;
 }
 
 /* Studio Recorder */
@@ -1175,8 +1144,12 @@ dialog p,
   text-underline-offset: 3px;
 }
 
+.settings .selectControl {
+  display: block;
+  margin-top: 7px;
+}
+
 .settings input:not([type='checkbox']),
-.settings select,
 textarea {
   display: block;
   border-radius: var(--r-sm);
@@ -1537,19 +1510,24 @@ textarea {
   color: inherit;
   /* Dotted underline signals that each word can be tapped to hear it. */
   text-decoration: underline dotted var(--line-strong);
-  text-decoration-thickness: 1.5px;
+  text-decoration-thickness: 1px;
   text-underline-offset: 0.18em;
 }
 
-/* Keep a comfortable hit area on short words like "I" without visible gaps. */
-.word::after {
-  content: '';
-  position: absolute;
-  top: -6px;
-  bottom: -6px;
-  left: 50%;
-  width: max(100% + 6px, 24px);
-  transform: translateX(-50%);
+/* Reserve space between rows so each tap reaches one word, even for “I”. */
+.training h3 .word {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.training h3:has(.word) {
+  margin-block: -.22em;
+}
+
+.word:focus-visible,
+.word.sounding {
+  text-decoration-style: solid;
+  text-decoration-color: var(--accent);
 }
 
 .wordHint {
@@ -1571,6 +1549,8 @@ textarea {
 
 @media (hover: hover) {
   .word:hover:not(:disabled) {
+    text-decoration-style: solid;
+    text-decoration-color: var(--accent);
     color: var(--accent);
     background: var(--accent-soft);
   }
@@ -1891,9 +1871,7 @@ textarea {
   .tools {
     margin-top: 18px;
   }
-  .sample,
-  label.rate {
-    height: 38px;
+  .sample {
     font-size: 13px;
   }
   .recorder {

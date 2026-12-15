@@ -1,10 +1,10 @@
 import { useUiText } from './UiLanguage.jsx'
+import { Select, SpeedSelect } from './Select.jsx'
 import React, { useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
   BriefcaseBusiness,
-  ChevronDown,
   Coffee,
   MessageCircle,
   Pause,
@@ -24,6 +24,20 @@ const customScenario = {
   title: 'Tự tạo tình huống',
   summary: 'Chọn mục tiêu, vai của đối phương và câu mở đầu.',
 }
+
+// Only offer a model answer when we know the exact prompt. Never put
+// unrelated canned advice under a learner’s own role-play or a changed prompt.
+const roleplayExamples = [
+  ['Could I get an iced latte, please?', 'Do you have oat milk?', 'To go, please.',
+    'No, thank you. Just the latte.', 'Please put it under Sam.'],
+  ['I need to get to London.', 'By nine tomorrow morning.', 'Yes, a window seat is fine.',
+    'Yes, I checked one suitcase.', 'Could you email it to me, please?'],
+  ['The first draft is ready.', 'We’re still waiting for the sales figures.',
+    'Could you follow up with the sales team?', 'We can finish the slides by Friday.',
+    'How about Thursday morning?'],
+]
+const exampleByPrompt = new Map(roleplayPresets.flatMap((preset, i) =>
+  preset.prompts.map((prompt, j) => [prompt, roleplayExamples[i]?.[j]])))
 
 const customFollowUps = [
   'Could you tell me a little more about that?',
@@ -113,8 +127,8 @@ export function Roleplay({
                   <div className="roleplayChoiceText">
                     <Icon size={19} aria-hidden="true" />
                     <span>
-                      <strong>{id === 'custom' ? ui(title) : title}</strong>
-                      <small>{id === 'custom' ? ui(summary) : summary}</small>
+                      <strong>{ui(title)}</strong>
+                      <small>{ui(summary)}</small>
                     </span>
                   </div>
                 </label>
@@ -159,11 +173,11 @@ export function Roleplay({
           <div className="roleplayActions">
             <label className="roleplayTurnCount">
               {ui("Số lượt")}
-              <select value={size} onChange={(event) => setSize(Number(event.target.value))}>
+              <Select value={size} onChange={(event) => setSize(Number(event.target.value))}>
                 {[3, 4, 5].map((turns) => (
                   <option key={turns}>{turns}</option>
                 ))}
-              </select>
+              </Select>
             </label>
             <button
               type="submit"
@@ -193,7 +207,7 @@ export function Roleplay({
           <div>
             <h2>{ui("Tổng kết hội thoại")}</h2>
             <p>
-              {session.title}
+              {ui(session.title)}
               {custom ? ' · ' + session.goal : ''}
             </p>
           </div>
@@ -268,6 +282,7 @@ export function Roleplay({
         voice,
       }}
       chat
+      offlineHint={!custom && !previous?.reply ? exampleByPrompt.get(en) : null}
       topic={{
         level: 'B1',
         role: session.role,
@@ -304,8 +319,8 @@ export function Roleplay({
           <section className="card roleplay roleplayLive" data-guide-key={step} aria-label={ui("Luyện hội thoại nhập vai")}>
             <div className="roleplayBanner">
               <div>
-                <h2>{session.title}</h2>
-                <p>{custom ? session.goal : session.summary}</p>
+                <h2>{ui(session.title)}</h2>
+                <p>{custom ? session.goal : ui(session.summary)}</p>
               </div>
               <p>
                 {ui("Lượt")}{' '}
@@ -328,24 +343,7 @@ export function Roleplay({
                   {speaking ? <Pause /> : <Volume2 />}
                   {speaking ? ui("Dừng phát") : ui("Nghe câu hỏi")}
                 </button>
-                <label className="rate">
-                  {rate}x <ChevronDown size={15} />
-                  <select
-                    aria-label={ui("Tốc độ câu hỏi")}
-                    value={rate}
-                    disabled={blocked}
-                    onChange={(event) => {
-                      off()
-                      setRate(Number(event.target.value))
-                    }}
-                  >
-                    {[0.5, 0.75, 1, 1.25].map((speed) => (
-                      <option key={speed} value={speed}>
-                        {speed}x
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <SpeedSelect label={ui("Tốc độ câu hỏi")} {...{ rate, setRate, off }} disabled={blocked} />
               </div>
               {previous?.reply && (previous.translation || previous.hint) && (
                 <details className="roleplayPromptHelp">

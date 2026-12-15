@@ -1,7 +1,8 @@
 import { useUiText } from './UiLanguage.jsx'
+import { SpeedSelect } from './Select.jsx'
 import { practiceId } from './libraryStore'
 import React, { useState, useEffect, useRef } from 'react'
-import { ExternalLink, LoaderCircle, Repeat, Play, ChevronDown, Pause } from 'lucide-react'
+import { ExternalLink, LoaderCircle, Repeat, Play, Pause } from 'lucide-react'
 import { clock } from './subtitles'
 import { videoLink, transcript, generateSubs, fetchNativeCaptions } from './youtube'
 
@@ -399,16 +400,7 @@ export function YouTubePlayer({ id, from, to, rate, setRate, disabled = false, o
             {playing ? <Pause /> : <Play />}
             {playing ? ui("Dừng phát") : ui("Phát đoạn")}
           </button>
-          <label className="rate">
-            {rate}x<ChevronDown size={14} />
-            <select aria-label={ui("Tốc độ nghe")} value={rate} onChange={(e) => setRate(+e.target.value)}>
-              {[0.5, 0.75, 1, 1.25].map((v) => (
-                <option value={v} key={v}>
-                  {v}x
-                </option>
-              ))}
-            </select>
-          </label>
+          <SpeedSelect label={ui("Tốc độ nghe")} {...{ rate, setRate }} />
           <button
             className="bordered mini"
             disabled={disabled}

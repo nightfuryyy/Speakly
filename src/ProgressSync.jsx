@@ -14,14 +14,14 @@ const same = (a, b) => a?.scope === b?.scope && a?.revision === b?.revision
 const idle = { status: 'idle' }
 const labels = {
   idle: 'Tiến độ đang lưu trên trình duyệt này.',
-  disabled: 'Máy chủ chưa bật lưu tiến độ TiDB. Bạn vẫn có thể xuất bản sao lưu bên dưới.',
+  disabled: 'Máy chủ chưa bật lưu tiến độ. Bạn vẫn có thể xuất bản sao lưu bên dưới.',
   'sign-in': 'Đăng nhập để lưu tiến độ riêng theo tài khoản.',
   checking: 'Đang kiểm tra bản lưu…',
-  ready: 'Chưa có bản lưu trên TiDB.',
-  exists: 'Có bản lưu trên TiDB. Chọn bản bạn muốn dùng.',
-  saving: 'Đang lưu lên TiDB…',
-  active: 'Đã bật tự lưu lên TiDB trong thẻ này.',
-  saved: 'Đã lưu lên TiDB. Tự lưu đang bật trong thẻ này.',
+  ready: 'Chưa có bản lưu trên máy chủ Speakly.',
+  exists: 'Có bản lưu trên máy chủ Speakly. Chọn bản bạn muốn dùng.',
+  saving: 'Đang lưu lên máy chủ Speakly…',
+  active: 'Đã bật tự lưu lên máy chủ Speakly trong thẻ này.',
+  saved: 'Đã lưu lên máy chủ Speakly. Tự lưu đang bật trong thẻ này.',
   changed: 'Tài khoản hoặc bản lưu đã thay đổi. Đã dừng tự lưu để tránh ghi đè.',
   offline: 'Chưa thể đồng bộ. Dữ liệu trên trình duyệt vẫn được giữ nguyên.',
   invalid: 'Không đồng bộ được dữ liệu này. Hãy kiểm tra bộ nhớ và xuất bản sao lưu.',
@@ -173,8 +173,8 @@ export function ProgressSync({ sync }) {
   const { status } = sync
   const connected = ['active', 'saving', 'saved'].includes(status)
   return (
-    <section className="card detail dataBackup" aria-label={ui('Lưu tiến độ trên TiDB')}>
-      <h2>{ui('Lưu tiến độ trên TiDB')}</h2>
+    <section className="card detail dataBackup" aria-label={ui('Lưu trên máy chủ Speakly')}>
+      <h2>{ui('Lưu trên máy chủ Speakly')}</h2>
       <p>{ui('Tùy chọn theo tài khoản: tiến độ, câu đã lưu, lịch ôn, tốc độ nghe, điểm nghe chép, bài hoàn tất và lộ trình 5 phút. Không gồm bản thu, câu trả lời, hồ sơ, flashcard hay API key.')}</p>
       <p role="status">{ui(labels[status])}</p>
       <div className="dataBackupActions">
@@ -185,16 +185,16 @@ export function ProgressSync({ sync }) {
         ) : ['ready', 'exists'].includes(status) ? (
           <>
             <button className="bordered" onClick={() => sync.start(() =>
-              window.confirm(ui('Thay thế bản trên TiDB bằng tiến độ trên máy này và bật tự lưu trong thẻ này?')))}>
+              window.confirm(ui('Thay thế bản trên máy chủ Speakly bằng tiến độ trên thiết bị này và bật tự lưu trong thẻ này?')))}>
               {ui(status === 'exists' ? 'Dùng bản trên máy và bật tự lưu' : 'Bật tự lưu trong thẻ này')}
             </button>
             {status === 'exists' && <button className="bordered" onClick={() => sync.restore(() =>
-              window.confirm(ui('Thay thế các nhóm tiến độ tương ứng trên máy bằng bản TiDB và tải lại trang?')))}>
-              {ui('Khôi phục từ TiDB')}
+              window.confirm(ui('Thay thế các nhóm tiến độ tương ứng trên thiết bị bằng bản trên máy chủ Speakly và tải lại trang?')))}>
+              {ui('Khôi phục từ máy chủ Speakly')}
             </button>}
           </>
         ) : status !== 'checking' && (
-          <button className="bordered" onClick={sync.check}>{ui('Kiểm tra bản lưu TiDB')}</button>
+          <button className="bordered" onClick={sync.check}>{ui('Kiểm tra bản lưu trên máy chủ')}</button>
         )}
       </div>
     </section>

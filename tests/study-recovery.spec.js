@@ -104,7 +104,7 @@ test('reimporting a legacy pack restores completed lessons, current step and rev
     { legacy, oldPrompt, future },
   )
   await page.goto('/#luyen-noi')
-  await expect(page.locator('.dueToday')).not.toContainText('Lộ trình 5 phút')
+  await expect(page.getByRole('main')).not.toContainText('Lộ trình 5 phút')
   await page.goto('/#tai-lieu')
   await uploadPack(page)
   await expect(page.locator('.readingSetup')).toContainText('1/1 bài đã hoàn tất')

@@ -47,7 +47,7 @@ async function audioRequest(settings, provider, model, url, body, signal) {
   if (response.status === 400 && model === groqSpeech) {
     const data = await response.json().catch(() => null)
     if (/terms acceptance/i.test(data?.error?.message || ''))
-      throw Error('Tổ chức Groq cần chấp nhận điều khoản Orpheus. Xem mục Giọng AI và tệp .env.')
+      throw Error('Quản trị viên Groq cần chấp nhận điều khoản Orpheus. Xem Giọng AI và tệp khóa.')
   }
   if (!response.ok)
     throw Error(provider + ' không xử lý được âm thanh. Kiểm tra quyền dùng ' + model + ' và kết nối.')

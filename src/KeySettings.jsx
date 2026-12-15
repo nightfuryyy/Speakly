@@ -1,4 +1,5 @@
 import { useUiText } from './UiLanguage.jsx'
+import { Select } from './Select.jsx'
 import React, { useState } from 'react'
 import { Upload, Download, Plus, X, ChevronLeft } from 'lucide-react'
 import { readKeys, formatEnv } from './env'
@@ -57,7 +58,7 @@ export function KeySettings({ settings, save, back }) {
       })
       say(ui('Đã đọc tệp. Xác nhận gói miễn phí trước khi sử dụng.'))
     } catch {
-      say(ui('Không đọc được key. Dùng GEMINI_API_KEY_1 hoặc GROQ_API_KEY_1 trong tệp .env.'))
+      say(ui('Không đọc được khóa. Chọn tệp đã tải từ Speakly hoặc nhập từng khóa bên dưới.'))
     }
   }
   function download() {
@@ -66,7 +67,7 @@ export function KeySettings({ settings, save, back }) {
       new Blob([formatEnv({ gemini, groq, orpheus: group.orpheus })], { type: 'text/plain' }),
     )
     link.href = url
-    link.download = '.env'
+    link.download = 'Speakly-keys.txt'
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 2000)
   }
@@ -99,13 +100,13 @@ export function KeySettings({ settings, save, back }) {
       </button>
       <h3>{ui("Giọng đọc và API key")}</h3>
       <p>
-        {ui("Nạp tệp .env hoặc thêm từng key. Chỉ nạp tệp cá nhân. Tệp tải về chứa key dạng văn bản, hãy cất riêng.")}
+        {ui("Nạp tệp khóa của bạn hoặc thêm từng khóa. Tệp tải về hiển thị toàn bộ khóa, hãy cất riêng.")}
       </p>
       <div className="row">
         <label className="bordered loadEnv">
           <Upload size={16} />
-          {ui("Nạp .env")}
-          <input aria-label={ui("Nạp .env")} type="file" onChange={read} />
+          {ui("Nạp tệp khóa")}
+          <input aria-label={ui("Nạp tệp khóa")} type="file" onChange={read} />
         </label>
         <button
           type="button"
@@ -114,13 +115,13 @@ export function KeySettings({ settings, save, back }) {
           disabled={managed || missing || invalid}
         >
           <Download size={16} />
-          {ui("Tải .env")}
+          {ui("Tải tệp khóa")}
         </button>
       </div>
       {settings.geminiRender && <p><strong>{ui("Gemini qua Render Singapore")}</strong> · {ui("Quản lý khóa Gemini trong Environment của Render. Không cần dán khóa vào Speakly.")}</p>}
       {managed && (
         <small>
-          {ui("Key .env trên máy chủ đã sẵn sàng. Bản xem trước chỉ dùng key qua máy chủ và không xuất key này. Nạp .env khác nếu muốn thay cả bộ.")}
+          {ui("Khóa trên máy chủ đã sẵn sàng. Bản xem trước không xuất các khóa này. Nạp tệp khóa khác để thay cả bộ.")}
         </small>
       )}
       {status && <small role="status">{status}</small>}
@@ -164,7 +165,7 @@ export function KeySettings({ settings, save, back }) {
             {i === 1 && groq.length > 0 && (
               <label>
                 {ui("Key dùng cho Orpheus")}
-                <select
+                <Select
                   value={group.orpheus || 0}
                   onChange={(e) => set({ ...group, orpheus: +e.target.value })}
                 >
@@ -174,7 +175,7 @@ export function KeySettings({ settings, save, back }) {
                       {ui('Chỉ key số {index}', { index: j + 1 })}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             )}
             {list.length > 1 && (
@@ -210,7 +211,7 @@ export function KeySettings({ settings, save, back }) {
       )}
       <label>
         {ui("Giọng đọc mặc định")}
-        <select value={prefs.voice} onChange={(e) => patch({ ...prefs, voice: e.target.value })}>
+        <Select value={prefs.voice} onChange={(e) => patch({ ...prefs, voice: e.target.value })}>
           <option value="device">{ui("Bản thu sẵn / giọng thiết bị")}</option>
           <option disabled={!gemini.length} value="gemini">
             Gemini 3.8 Flash-Lite TTS
@@ -218,12 +219,12 @@ export function KeySettings({ settings, save, back }) {
           <option disabled={!groq.length} value="groq">
             Groq Orpheus
           </option>
-        </select>
+        </Select>
       </label>
       {prefs.voice !== 'device' && (
         <label>
           {ui("Người đọc")}
-          <select
+          <Select
             value={prefs[prefs.voice + 'Voice']}
             onChange={(e) => patch({ ...prefs, [prefs.voice + 'Voice']: e.target.value })}
           >
@@ -232,7 +233,7 @@ export function KeySettings({ settings, save, back }) {
                 <option key={v}>{v}</option>
               ),
             )}
-          </select>
+          </Select>
         </label>
       )}
       {groq.length > 0 && (
@@ -249,7 +250,7 @@ export function KeySettings({ settings, save, back }) {
         </small>
       )}
       <small>
-        {ui("Giọng AI gửi văn bản đến dịch vụ khi phát. Gemini nhận bản ghi khi chép lời hoặc nhận xét. Chế độ Live gửi tiếng nói trong lúc ghi. Key lưu trong phiên. Tệp trên máy vẫn còn khi xóa key trong app.")}
+        {ui("Giọng AI gửi văn bản đến dịch vụ khi phát. Chỉ gửi âm thanh khi bạn chọn chép lời hoặc nhận xét. Xóa khóa trong ứng dụng không xóa tệp khóa trên thiết bị.")}
       </small>
       {invalid && <small role="alert">{ui("Kiểm tra lại định dạng và nhà cung cấp của từng key.")}</small>}
       <label className="agree">

@@ -146,7 +146,7 @@
   align-items: center;
 }
 
-.readingSetup label svg {
+.readingSetup label > span:not(.selectControl) svg {
   vertical-align: middle;
   margin-right: 6px;
 }
@@ -164,24 +164,9 @@
   background: var(--surface);
 }
 
-.readingSetup select,
-.readSpeed,
-.voicePicker select {
-  width: 100%;
-  height: 42px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--field);
-  background: var(--surface);
-  color: var(--ink);
-  padding: 0 10px;
-  font-size: 14px;
-}
-
-.readSpeed {
-  width: 82px;
-  height: 44px;
-  font-family: var(--font-mono);
-  font-size: 13px;
+.readingSetup .selectControl,
+.voicePicker .selectControl {
+  display: block;
 }
 
 .voicePicker {
@@ -189,7 +174,7 @@
   border-top: 1px solid var(--line);
 }
 
-.voicePicker select {
+.voicePicker .selectControl {
   margin-top: 8px;
 }
 
@@ -295,15 +280,23 @@
   color: var(--ink);
 }
 
+.interviewConfig .agree,
 .interviewConfig .autoRead {
   display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  line-height: 20px;
+  padding-block: 2px;
   font-size: 13px;
   cursor: pointer;
 }
 
-.interviewConfig .autoRead input {
-  width: 16px;
-  height: 16px;
+.interviewConfig input[type='checkbox'] {
+  flex: 0 0 20px;
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  min-height: 20px;
   margin: 0;
   accent-color: var(--accent);
 }
@@ -484,6 +477,7 @@
 }
 
 .addToCards {
+  min-height: 44px;
   font-size: 13px;
   color: var(--accent);
   background: transparent;
@@ -555,13 +549,8 @@
   cursor: pointer;
 }
 
-.missedCards select {
+.missedCards .selectControl {
   max-width: 160px;
-  border: 1px solid var(--field);
-  color: var(--ink);
-  background: var(--surface);
-  padding: 7px;
-  border-radius: var(--r-sm);
   margin: 10px 6px;
 }
 

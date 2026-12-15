@@ -12,6 +12,7 @@ test('reload keeps speaking sentence, film cue, reading sentence and public less
   await page.reload()
   await expect(heading).toHaveText(sentence)
 
+  await click(page, 'Kho bài')
   await click(page, 'Theo phim')
   await page.getByLabel('Chọn phim').selectOption('1')
   await click(page, 'Câu tiếp')

@@ -74,6 +74,12 @@ export function writeRoutine(state) {
 
 export function migrateRoutine(state, prompts) {
   const ids = new Map(prompts.filter(({ legacyId }) => legacyId).map(({ legacyId, id }) => [legacyId, id]))
+  // A lesson-level position (e.g. work0) predates sentence IDs. Prompts
+  // are ordered with the lesson’s focus sentence first, not always #0.
+  for (const { id } of prompts) {
+    const lesson = /^(work\d+)#\d+$/.exec(id)?.[1]
+    if (lesson && !ids.has(lesson)) ids.set(lesson, id)
+  }
   const migrateEntry = (entry) => ids.has(entry?.id) ? { ...entry, id: ids.get(entry.id) } : entry
   function migrateDates(values) {
     let next = values

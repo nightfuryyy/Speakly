@@ -131,8 +131,8 @@ test('review cancels delayed speech before it can play for the next sentence', a
   })
   await page.goto('/#on-tap')
   await click(page, 'Cài đặt AI')
-  await click(page, 'Giọng đọc · Gemini và Groq · Nạp / tải .env')
-  await page.getByLabel('Nạp .env').setInputFiles({
+  await click(page, 'Giọng đọc và khóa Gemini, Groq')
+  await page.getByLabel('Nạp tệp khóa').setInputFiles({
     name: '.env',
     mimeType: 'text/plain',
     buffer: Buffer.from('GEMINI_API_KEY_1=AQ.dummy'),

@@ -130,7 +130,8 @@ test('explicit speaking controls get instructions, not exercises; English study 
     assert.match(buildGuideMessages({ question, language: lang })[0].content, expected)
   }
   const question = 'Tôi muốn tự học tiếng Anh, nên bắt đầu ở đâu?'
-  assert.match(guideAdvice(question, 5, {}), /Bài tập/)
+  assert.match(guideAdvice(question, 5, {}), /^Cần AI để trả lời câu này/)
+  assert.match(guideAdvice(question, 5, {}, 'vi', { providerFailed: true }), /Bài tập/)
   assert.doesNotMatch(buildGuideMessages({ question })[0].content, /Bối cảnh phỏng vấn/)
 })
 

@@ -28,7 +28,7 @@ test('a shorter TiDB film cannot replace the scene or break its controls', async
   await button(page, 'Câu tiếp').click()
   await expect(page.locator('.cinema .foot span')).toHaveText('2 / ' + film.cues.length)
   await button(page, 'Tải thêm phim').click()
-  await expect(page.locator('.contentStatus')).toContainText('1 mục từ TiDB')
+  await expect(page.locator('.contentStatus')).toContainText('1 mục từ máy chủ Speakly')
   await expect(page.locator('.cinema .foot span')).toHaveText('2 / ' + film.cues.length)
   await button(page, 'Câu tiếp').click()
   await expect(page.locator('.cinema .foot span')).toHaveText('3 / ' + film.cues.length)

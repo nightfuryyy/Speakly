@@ -42,12 +42,12 @@
   font-weight: 500;
 }
 
-.filmSelect {
+.selectControl.filmSelect {
   position: relative;
   width: fit-content;
   max-width: 58%;
   margin-top: 10px;
-  padding: 3px 6px;
+  padding: 3px 32px 3px 6px;
   border: 1px solid var(--field);
   border-radius: var(--r-xs);
   background: var(--night);
@@ -66,7 +66,7 @@
   color: var(--night-ink);
 }
 
-.filmSelect select,
+.filmSelect.selectControl > select,
 .filmInput input {
   position: absolute;
   inset: 0;
@@ -83,8 +83,8 @@
   border-radius: var(--r-xs);
 }
 
-.filmSelect select {
-  color: var(--ink);
+.filmSelect.selectControl > svg {
+  color: var(--night-ink);
 }
 
 /* Segmented Mode Switcher (Feuerwerk Dark Active Style) */
@@ -583,14 +583,6 @@
   margin-top: 8px;
 }
 
-.watchShelfBody select {
-  min-block-size: 40px;
-  padding: 0 10px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--field);
-  background: var(--surface);
-}
-
 .watchSources {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
@@ -704,12 +696,9 @@
     padding: 0 11px;
     gap: 6px;
   }
-  .lineStudio .rate {
-    padding: 0 9px;
-  }
   .bordered.mini {
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
   }
   .edge {
     gap: 3px;

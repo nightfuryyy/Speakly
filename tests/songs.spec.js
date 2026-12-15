@@ -7,6 +7,7 @@ test('sung track, recall, feedback and a reusable card without AI', async ({ pag
     if (request.method() === 'POST') posts.push(request.url())
   })
   await page.goto('/')
+  await button(page, 'Kho bài').click()
   await button(page, 'Bài hát').click()
   await expect(page).toHaveURL(/#bai-hat$/)
   await button(page, 'Nghe đoạn hát').click()

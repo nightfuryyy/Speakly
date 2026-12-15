@@ -6,7 +6,7 @@ const sections = [
 ]
 // Fixed selectors and labels only. We never read page text, inputs, links or HTML.
 export const guideScenes = [
-  ['keys', 'dialog .keys', 'Đang nạp key và chọn giọng', 'dialog .loadEnv', 'Nạp .env'],
+  ['keys', 'dialog .keys', 'Đang nạp key và chọn giọng', 'dialog .loadEnv', 'Nạp tệp khóa'],
   ['youtube', 'dialog .ytForm', 'Thêm YouTube', 'dialog .ytForm input', 'Link YouTube'],
   ['import', 'dialog .filmInput', 'Nhập tệp phim', 'dialog .filmInput label', 'Chọn tệp'],
   ['batch', 'dialog .batchDialog', 'Nhập hàng loạt', 'dialog .batchDialog label', 'Chọn thư mục'],
@@ -98,13 +98,11 @@ export function guideFocus(document, screen) {
 
 const int = (n) => Number.isSafeInteger(n) && n >= 0 ? Math.min(n, 9999) : undefined
 const dialogIds = ['ai', 'voice', 'import', 'youtube', 'batch', 'topics', 'saved', 'history', 'restart', 'finish']
+// Only known public topic names may enter the guide context.
 const topics = [
-  ['Tại quán cà phê', 'At a café'], ['Du lịch & sân bay', 'Travel and airports'],
-  ['Công việc', 'At work'], ['Mua sắm', 'Shopping'], ['Tại nhà hàng', 'At a restaurant'],
-  ['Làm quen', 'Meeting new people'], ['Đổi lịch hẹn', 'Rescheduling'], ['Đi xe buýt', 'Taking the bus'],
-  ['Nhận phòng khách sạn', 'Hotel check-in'], ['Ở phòng khám', 'At a clinic'],
-  ['Hỏi lại bài trên lớp', 'Clarifying in class'], ['Thương lượng kế hoạch đi chơi', 'Making plans'],
-  ['Báo hỏng trong căn hộ', 'Reporting a problem at home'], ['Xử lý đơn hàng thất lạc', 'Missing orders'],
+  'Tại quán cà phê', 'Du lịch & sân bay', 'Công việc', 'Mua sắm', 'Tại nhà hàng',
+  'Làm quen', 'Đổi lịch hẹn', 'Đi xe buýt', 'Nhận phòng khách sạn', 'Ở phòng khám',
+  'Hỏi lại bài trên lớp', 'Thương lượng kế hoạch đi chơi', 'Báo hỏng trong căn hộ', 'Xử lý đơn hàng thất lạc',
 ]
 const choose = (value, allowed) => allowed.includes(value) ? value : undefined
 
@@ -115,7 +113,7 @@ export function safeGuideContext(input = {}, language = 'vi') {
   const known = guideScenes.find(([id]) => id === data.phase)
   const routineStep = choose(data.routineStep, stages)
   const route = choose(data.route, ['five_minute', 'speaking_library', 'personal_study', 'roleplay'])
-  const topic = topics.find(([name]) => name === data.topicName)
+  const topic = choose(data.topicName, topics)
   const section = screen === 7 ? 'Ôn câu đã lưu' : sections[screen]
   const size = int(data.lessonTotal)
   const lessonPosition = int(data.lessonPosition)
@@ -129,9 +127,9 @@ export function safeGuideContext(input = {}, language = 'vi') {
       ? guideLabel(language, known[4])
       : route === 'five_minute' && routineStep ? stageLabels[routineStep][Number(English)]
       : guideLabel(language, defaultFocus[screen][1]),
-    lesson: (screen === 0 || screen === 1) && route !== 'roleplay' && size
+    lesson: (screen === 0 || screen === 1) && route !== 'roleplay' && route !== 'five_minute' && size
       ? {
-          topic: topic ? topic[Number(English)] : undefined,
+          topic: topic ? uiText(language, topic) : undefined,
           level: choose(data.lessonLevel, ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']),
           position: lessonPosition >= 1 && lessonPosition <= size ? lessonPosition : undefined,
           total: size,
@@ -221,8 +219,8 @@ export function recommendGuideStep(state, language = 'vi') {
   }
   const progress = state.progress
   if (progress?.unfinishedFiveMinuteStep) return en
-    ? 'Go to Today → Speaking, open “Practise for 5 minutes” and resume your unfinished lesson.'
-    : 'Vào Hôm nay → Luyện nói, mở Luyện tiếp 5 phút và tiếp tục bài đang dở.'
+    ? 'Go to Today → Speaking and choose “Resume 5-minute session” to return to your current step.'
+    : 'Vào Hôm nay → Luyện nói, chọn Tiếp tục buổi 5 phút để quay lại đúng bước đang dở.'
   if (progress?.due?.sentences > 0) return en
     ? 'Open Review → “Review saved sentences” and try one due sentence without showing the answer.'
     : 'Mở Ôn tập → Ôn câu đã lưu và thử nhớ một câu đến hạn trước khi xem đáp án.'
@@ -233,9 +231,9 @@ export function recommendGuideStep(state, language = 'vi') {
     ? 'In Lessons → Dictation, review one previous mistake before starting a new clip.'
     : 'Trong Kho bài → Nghe chép, ôn lại một đoạn từng sai trước khi mở đoạn mới.'
   if (progress?.due?.fiveMinuteAvailable) return en
-    ? 'Go to Today → Speaking, open “Practise for 5 minutes” and try recalling the due lesson without a hint.'
-    : 'Vào Hôm nay → Luyện nói, mở Luyện tiếp 5 phút và thử tự nhớ bài đến hạn mà không dùng gợi ý.'
+    ? 'Go to Today → Speaking, open the due list and choose “5-minute routine”. Try recalling the lesson without a hint.'
+    : 'Vào Hôm nay → Luyện nói, mở danh sách đến hạn, chọn Lộ trình 5 phút và thử tự nhớ bài không dùng gợi ý.'
   return en
     ? 'If you have five minutes, open Today → Speaking → Practise for 5 minutes: listen, repeat, then respond without the example.'
-    : 'Nếu có 5 phút, mở Hôm nay → Luyện nói → Luyện tiếp 5 phút: nghe mẫu, nói lại rồi tự đáp một câu không nhìn mẫu.'
+    : 'Nếu có 5 phút, mở Hôm nay → Luyện nói → Luyện 5 phút: nghe mẫu, nói lại rồi tự đáp một câu không nhìn mẫu.'
 }

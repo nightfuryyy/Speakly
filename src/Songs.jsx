@@ -1,4 +1,5 @@
 import { useUiText } from './UiLanguage.jsx'
+import { Select, SpeedSelect } from './Select.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   Check,
@@ -27,7 +28,7 @@ function Playlist({ song, openSong, testing }) {
     <>
       <label className="songPicker">
         <Music2 aria-hidden="true" />
-        <select
+        <Select
           aria-label={ui("Chọn bài hát")}
           value={song.id}
           onChange={(e) => openSong(e.target.value)}
@@ -37,7 +38,7 @@ function Playlist({ song, openSong, testing }) {
               {item.level} · {label(item)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <aside className="card songList" aria-label={ui("Danh sách bài hát")}>
         <h2>{ui("Chọn bài hát")}</h2>
@@ -159,18 +160,7 @@ export function Songs({ listen, playing, off, openSong }) {
                   {full ? <Square /> : <Play />}
                   {full ? ui("Dừng phát") : audio ? ui("Nghe đoạn hát") : ui("Nghe giai điệu")}
                 </button>
-                <select
-                  aria-label={ui("Tốc độ nghe")}
-                  value={speed}
-                  onChange={(e) => {
-                    off()
-                    setSpeed(Number(e.target.value))
-                  }}
-                >
-                  <option value="0.8">0,8×</option>
-                  <option value="1">1×</option>
-                  <option value="1.2">1,2×</option>
-                </select>
+                <SpeedSelect label={ui("Tốc độ nghe")} rate={speed} setRate={setSpeed} off={off} />
               </div>
             </div>
           </div>

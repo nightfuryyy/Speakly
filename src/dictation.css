@@ -100,8 +100,7 @@
   gap: 5px;
 }
 
-.playExtras button,
-.playExtras label.rate {
+.playExtras button {
   width: 34px;
   height: 34px;
   border-radius: var(--r-sm);
@@ -115,12 +114,10 @@
   }
 }
 
-.playExtras .rate {
-  width: auto !important;
-  font-size: 12.5px;
-  gap: 5px;
-  padding: 0 9px;
-  margin-left: 6px;
+.playExtras select.rate {
+  height: 34px;
+  width: 88px;
+  padding-inline: 6px 24px;
 }
 
 .playExtras button[aria-pressed='true'] {
@@ -200,32 +197,8 @@
 }
 
 .sourceSelect {
-  position: relative;
+  display: block;
   margin: 8px 0 18px;
-}
-
-.sourceSelect select {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  background-image: none;
-  padding: 0 36px 0 12px;
-  width: 100%;
-  height: 42px;
-  border: 1px solid var(--field);
-  border-radius: var(--r-sm);
-  background-color: var(--surface);
-  font-size: 14px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-}
-
-.sourceSelect svg {
-  position: absolute;
-  right: 12px;
-  top: 13px;
-  pointer-events: none;
-  color: var(--muted);
 }
 
 .dictOptions .modes {

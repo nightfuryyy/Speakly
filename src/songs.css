@@ -117,16 +117,6 @@
   align-items: center;
 }
 
-.songLayout select {
-  height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--field);
-  border-radius: var(--r-sm);
-  background: var(--surface);
-  color: var(--ink);
-  cursor: pointer;
-}
-
 .songModes {
   margin-inline: var(--song-pad);
   border-bottom: 1px solid var(--line);
@@ -311,7 +301,7 @@
     align-items: center;
     margin-bottom: 14px;
   }
-  .songPicker select {
+  .songPicker .selectControl {
     flex: 1;
     min-width: 0;
   }

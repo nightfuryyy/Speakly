@@ -8,22 +8,45 @@
 .fiveMinuteHeader {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 22px clamp(18px, 4vw, 32px);
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px clamp(14px, 4vw, 32px);
   color: var(--night-ink);
   background: var(--night);
   border-bottom: 1px solid var(--night-2);
 }
 
+.fiveMinuteHeader button {
+  gap: 6px;
+  min-height: 44px;
+}
+
+.fiveMinuteHeader button:hover:not(:disabled),
 .fiveMinuteHeader svg {
   color: #e7b78a;
 }
 
+.fiveMinuteHeader h1 {
+  font-size: clamp(1.125rem, 3.6vw, 1.65rem);
+  color: inherit;
+  text-align: center;
+}
+
 .fiveMinuteHeader span {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: clamp(1.35rem, 3.6vw, 1.75rem);
-  letter-spacing: -0.03em;
+  font-family: var(--font-mono);
+  font-size: .8125rem;
+  color: var(--night-muted);
+}
+
+.routineActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.routineActions button {
+  min-height: 44px;
 }
 
 .fiveMinuteSteps {
@@ -135,18 +158,6 @@
   margin-top: 20px;
 }
 
-.scenePicker {
-  width: 100%;
-  min-height: 42px;
-  margin-bottom: 16px;
-  padding: 8px 12px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--field);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-}
-
 .routineChoices {
   display: grid;
   gap: 10px;
@@ -159,7 +170,8 @@
   min-width: 0;
 }
 
-.routineChoices .scenePicker {
+.routineChoices .selectControl {
+  display: block;
   margin: 6px 0 0;
 }
 
@@ -171,10 +183,17 @@
 
 @media (max-width: 540px) {
   .fiveMinuteHeader {
-    padding: 13px 16px;
+    padding: 4px 12px;
+  }
+  .fiveMinuteHeader button {
+    font-size: .8125rem;
+    gap: 4px;
   }
   .fiveMinuteHeader span {
-    font-size: 1.25rem;
+    font-size: .75rem;
+  }
+  .routineActions {
+    flex-direction: column;
   }
   .fiveMinuteSteps {
     padding: 10px 16px;
@@ -214,9 +233,5 @@
     gap: 6px;
     margin-bottom: 10px;
     font-size: 12.5px;
-  }
-  .scenePicker {
-    min-height: 38px;
-    margin-bottom: 0;
   }
 }

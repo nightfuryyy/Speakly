@@ -73,7 +73,9 @@ test('client sends only bounded codes; no exception fields, private content, can
     assert.equal(options.credentials, 'omit')
     assert.equal(options.redirect, 'error')
     assert.equal(options.mode, 'same-origin')
-    assert.equal(options.referrerPolicy, 'no-referrer')
+    // Keep the Origin header for the same-origin worker guard, but send no Referer.
+    assert.equal(options.referrer, '')
+    assert.equal(options.referrerPolicy, 'strict-origin')
     assert.ok(options.body.length < 192)
     assert.deepEqual(options.headers, { 'Content-Type': 'application/json', 'x-speakly': 'personal' })
   }
