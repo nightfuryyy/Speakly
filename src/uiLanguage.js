@@ -19,7 +19,7 @@ const singular = {
   '{count} đoạn · Thứ tự ngẫu nhiên': '{count} clip · Shuffled',
   '{count} đoạn · Theo thứ tự lời thoại': '{count} clip · In dialogue order',
   'Mở lại nguồn đã dùng để ôn {count} đoạn hiện chưa có sẵn.': 'Reopen the original source to review {count} unavailable clip.',
-  '{count} việc đến hạn': '{count} task due',
+  '{count} mục cần ôn': '{count} task due',
   '{count} câu ôn': '{count} sentence to review',
   '{count} câu đến hạn': '{count} sentence due',
   'Ôn {count} câu đến hạn': 'Review {count} due sentence',

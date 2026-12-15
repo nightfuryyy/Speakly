@@ -164,7 +164,7 @@ function PracticeStep({ lesson, pair, step, count, correct, advance, t, lang, wo
   const canContinue = ready || shadow
   const source = bundled ? t('Bản thu có sẵn', 'Bundled recording') : t('Giọng thiết bị · Anh Mỹ', 'Device voice · US English')
   const title = pair ? (step ? t('Thử với cặp từ mới', 'Try a new word pair') : t('Bạn nghe thấy từ nào?', 'Which word did you hear?'))
-    : solo ? t('Tự nói câu mới', 'Try a new sentence') : shadow ? t('Nhại đuổi · Tùy chọn', 'Shadowing · Optional')
+    : solo ? t('Tự nói câu mới', 'Try a new sentence') : shadow ? t('Shadowing · Tùy chọn', 'Shadowing · Optional')
     : t('Nhắc lại cụm ', 'Echo chunk ') + (step + 1) + '/' + lesson.chunks.length
   const errors = {
     voice: t('Không phát được giọng Anh Mỹ. Cài giọng trên thiết bị hoặc dùng bài có bản thu.', 'No local US voice could play. Install one or try the recorded lesson.'),
@@ -236,14 +236,14 @@ function PracticeStep({ lesson, pair, step, count, correct, advance, t, lang, wo
         </> : <div className="asActions">
           <button type="button" ref={focus} className="bordered" onClick={() => start(shadow ? () => play('track', text, url) : null)}>
             <Mic size={17} aria-hidden="true" />
-            {shadow ? t('Ghi âm và nhại đuổi', 'Record while shadowing') : take ? t('Ghi lại', 'Record again') : t('Ghi âm', 'Record')}
+            {shadow ? t('Ghi âm và Shadowing', 'Record while shadowing') : take ? t('Ghi lại', 'Record again') : t('Ghi âm', 'Record')}
           </button>
           {take && <>
             <button type="button" className="bordered" onClick={() => play('mine', '', take)}>
               {playing === 'as:mine' ? stop : t('Nghe bản thu', 'Play my recording')}
             </button>
             {!solo && <button type="button" className="bordered" onClick={() => play('compare', text, url)}>
-              {playing === 'as:compare' ? stop : t('Nghe mẫu rồi nghe mình', 'Play model then me')}
+              {playing === 'as:compare' ? stop : t('Nghe mẫu rồi nghe lại', 'Play model then me')}
             </button>}
           </>}
         </div>}
@@ -265,7 +265,7 @@ function PracticeStep({ lesson, pair, step, count, correct, advance, t, lang, wo
           {step + 1 === count ? t('Luyện lại', 'Start over')
             : pair ? t('Thử cặp từ mới', 'Try a new pair')
             : shadow ? t('Tự nói câu mới', 'Try a new sentence')
-            : step + 1 === lesson.chunks.length ? t('Thử nhại đuổi', 'Try shadowing') : t('Cụm tiếp theo', 'Next chunk')}
+            : step + 1 === lesson.chunks.length ? t('Thử Shadowing', 'Try shadowing') : t('Cụm tiếp theo', 'Next chunk')}
         </button>
       </div>}
     </>

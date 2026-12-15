@@ -122,7 +122,7 @@ test('coworkers: managed Gemini quota falls back to Groq text, coaching does not
   const prompt = calls[0].data.contents[0].parts[0].text
   expect(prompt).toContain('đồng nghiệp')
   expect(calls[1].data.messages).toEqual([{ role: 'user', content: prompt }])
-  await click(page, 'Luyện không lưu')
+  await click(page, 'Luyện ngay (không lưu)')
   await click(page, 'Nhập câu trả lời')
   await page.locator('.answer textarea').fill('How about three?')
   await click(page, 'Nhận xét với Gemini hoặc Groq')
@@ -181,7 +181,7 @@ test('malformed responses and storage failures preserve input and cannot silentl
   await click(page, 'Lưu hội thoại')
   await expect(page.getByRole('alert')).toContainText('Chưa lưu được')
   expect(await saved(page)).toEqual([])
-  await click(page, 'Luyện không lưu')
+  await click(page, 'Luyện ngay (không lưu)')
   await expect(page.locator('.roleplayLive h3')).toHaveText(colleagues.turns[0].en)
   expect(calls).toBe(2)
 })

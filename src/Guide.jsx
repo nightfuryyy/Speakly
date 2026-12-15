@@ -1,5 +1,5 @@
 import { useUiLanguage, useUiText } from './UiLanguage.jsx'
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import React, { useState, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Bot, Send, X, Trash2, LocateFixed, HelpCircle } from 'lucide-react'
 import { manual, guideAdvice, askGuide, containsKey } from './guide'
@@ -15,11 +15,13 @@ const tips = [
   'Cách luyện một cụm từ?',
   'Làm sao ôn lại lỗi sai?',
   'Cách tập theo mô tả công việc?',
-  'Nhập một mùa phim thế nào?',
+  'Nhập nhiều tập phim cùng lúc thế nào?',
   'Khi nào cần ôn lại?',
   'Làm sao so giọng mình với mẫu?',
   'Cách học thẻ theo hai chiều?',
   'Luyện nghe qua bài hát thế nào?',
+  'Buổi 5 phút có những bước nào?',
+  'Bài luyện nâng cao có gì?',
 ]
 const planKey = 'speakly-guide-share-plan'
 function allowsProgress() {
@@ -30,10 +32,16 @@ function allowsProgress() {
   }
 }
 
+function sectionLoading(dialog) {
+  const scope = dialog ? 'dialog' : '#main-content'
+  return Boolean(document.querySelector(scope + ' [data-section-loading]'))
+}
+
 // Keep local exercise identity out of the API context (including private packs).
-function focusSnapshot(screen) {
+function focusSnapshot(screen, dialog) {
   return {
     ...guideFocus(document, screen),
+    loading: sectionLoading(dialog),
     exercise: document.querySelector('main [data-guide-key]')?.getAttribute('data-guide-key'),
   }
 }
@@ -46,7 +54,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     [text, type] = useState(''),
     [log, append] = useState([]),
     [busy, wait] = useState(false)
-  const [context, describe] = useState(() => focusSnapshot(screen))
+  const [context, describe] = useState(() => focusSnapshot(screen, dialog))
   const [host, setHost] = useState(null)
   const toggleButton = useRef(null)
   const chatInput = useRef(null)
@@ -102,8 +110,10 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
   const online = !!settings.groqConfirmed
   useEffect(() => {
     setHost(dialog ? document.querySelector('dialog') : null)
+  }, [dialog])
+  useLayoutEffect(() => {
     const current = () => {
-      const next = focusSnapshot(screen)
+      const next = focusSnapshot(screen, dialog)
       describe((prev) => (Object.keys(next).every(key => prev[key] === next[key]) &&
         Object.keys(prev).length === Object.keys(next).length ? prev : next))
     }
@@ -118,7 +128,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['class', 'data-guide-step', 'data-guide-key', 'data-interview-action', 'hidden', 'inert', 'disabled'],
+      attributeFilter: ['class', 'data-guide-step', 'data-guide-key', 'data-interview-action', 'hidden', 'inert', 'disabled', 'open'],
     })
     return () => { observer.disconnect(); if (frame != null) cancelAnimationFrame(frame) }
   }, [screen, dialog, active])
@@ -142,8 +152,20 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     cancelRequest()
   }, [settings, viewKey, sourceVersion, dialog, language, screen, context.id, context.routine, context.exercise])
   useLayoutEffect(() => () => request.current?.controller.abort(), [])
-  const { name: step, selector, label } = context
-  const helpTopic = { ai: 11, voice: 11, import: 15, youtube: 15, batch: 6 }[dialog] ?? screen
+  const { name: step, selector, label, loading } = context
+  const [deferred, defer] = useState(null)
+  const scope = useMemo(() => ({}), [active, settings, viewKey, sourceVersion, dialog, language, screen, sharePlan])
+  const waitingHere = deferred === scope
+  useLayoutEffect(() => defer(null), [scope])
+  const sendWhenReady = useEffectEvent(() => {
+    if (!waitingHere || loading || sectionLoading(dialog)) return
+    defer(null)
+    ask(text)
+  })
+  useEffect(() => {
+    if (waitingHere && !loading) sendWhenReady()
+  }, [waitingHere, loading])
+  const helpTopic = { ai: 11, voice: 11, import: 15, youtube: 15, batch: 6, ipa: 17, studio: 16 }[dialog] ?? (screen === 11 ? 0 : screen === 12 ? 18 : screen)
   const question =
     {
       ai: 'Nạp tệp khóa thế nào?',
@@ -151,8 +173,10 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
       youtube: 'Cách thêm YouTube?',
       import: 'Cần phụ đề nào để thêm phim?',
       batch: tips[6],
-    }[dialog] || tips[screen]
-  const section = guideLabel(language, screen === 7 ? 'Ôn câu đã lưu' : manual[screen][0])
+      ipa: 'Luyện phát âm IPA thế nào?',
+      studio: 'Tạo bài luyện với AI thế nào?',
+    }[dialog] || tips[screen] || tips[0]
+  const section = guideLabel(language, screen === 7 ? 'Ôn câu đã lưu' : screen === 11 ? 'Buổi 5 phút' : screen === 12 ? 'Nâng cao' : manual[screen][0])
   function currentContext(share = sharePlan) {
     // Re-read only approved UI flags at the moment user sends a message.
     const focus = guideFocus(document, screen)
@@ -174,6 +198,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
   }
   function closePanel() {
     cancelRequest()
+    defer(null)
     restoreToggle.current = true
     toggle(false)
   }
@@ -187,13 +212,14 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
   }
   function clear() {
     cancelRequest()
+    defer(null)
     append([])
     type('')
     wait(false)
   }
   async function ask(value) {
     const q = value.trim().slice(0, 500)
-    if (busy || request.current || !q) return
+    if (busy || request.current || !q || sectionLoading(dialog)) return
     if (containsKey(q)) {
       type('')
       append((old) => [
@@ -221,7 +247,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     const state = contextual ? safeGuideContext(rawContext, language) : {
       ai: { geminiConfigured: Boolean(settings.key && settings.provider === 'gemini' && settings.confirmed) },
     }
-    const direct = speakingHelp(q, language)
+    const direct = speakingHelp(q, language, screen)
     const message = { role: 'user', content: q, section, online: online && !direct, shared: contextual && share, contextual }
     const controller = new AbortController()
     request.current = { controller, message, signature: signature() }
@@ -286,7 +312,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
           <div className="guideBar">
             <Bot />
             <b>{ui("Trợ lý Speakly")}</b>
-            <button aria-label={ui("Xóa trò chuyện")} onClick={clear}>
+            <button aria-label={ui("Xóa cuộc trò chuyện")} onClick={clear}>
               <Trash2 size={17} />
             </button>
             <button aria-label={ui("Đóng trợ lý")} onClick={closePanel}>
@@ -294,10 +320,12 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
             </button>
           </div>
           <div className="guideState">
-            <strong>{section}</strong> · {guideLabel(language, step)}
+            <strong>{section}</strong> · {loading
+              ? <span role="status">{ui('Đang tải…')}</span>
+              : guideLabel(language, step)}
           </div>
           <div className="guideLog" ref={bottom} aria-live="polite">
-            {!log.length && <div className="guideIntro">
+            {!loading && !log.length && <div className="guideIntro">
               <b>{ui('Bước gợi ý')}</b>
               <p>{recommendGuideStep(safeGuideContext(currentContext(), language), language)}</p>
               <button className="keyLink" type="button" onClick={() => ask(ui('Tôi nên học gì tiếp?'))}>
@@ -324,11 +352,11 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
             {busy && <small>{ui("Đang trả lời…")}</small>}
           </div>
           <div className="guideActions">
-            {selector && <button onClick={point}>
+            {!loading && selector && <button onClick={point}>
               <LocateFixed size={15} />
               {guideLabel(language, label)}
             </button>}
-            <button disabled={busy} onClick={() => ask(ui(question))}>
+            <button disabled={busy || waitingHere || loading} onClick={() => ask(ui(question))}>
               <HelpCircle size={15} />
               {ui(question)}
             </button>
@@ -344,7 +372,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
               </>
             ) : (
               <>
-                {ui("Khi chưa có AI, mình có thể hướng dẫn Speakly và soạn bản nháp yêu cầu tạo bài.")}{' '}
+                {ui("Khi chưa có AI, mình có thể hướng dẫn cách dùng Speakly và soạn bản nháp yêu cầu tạo bài.")}{' '}
                 {!host && (
                   <button
                     onClick={() => {
@@ -362,7 +390,11 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
             className="guideForm"
             onSubmit={(e) => {
               e.preventDefault()
-              ask(text)
+              if (waitingHere || busy || request.current || !text.trim()) return
+              // Await the first real exercise snapshot; a placeholder is not
+              // a different step. The draft stays in the input until sent.
+              if (loading || sectionLoading(dialog)) defer(scope)
+              else ask(text)
             }}
           >
             <input
@@ -372,9 +404,9 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
               placeholder={ui("Bạn cần giúp gì?")}
               value={text}
               maxLength={500}
-              onChange={(e) => type(e.target.value)}
+              onChange={(e) => { defer(null); type(e.target.value) }}
             />
-            <button aria-label={ui("Gửi câu hỏi")} disabled={busy || !text.trim()}>
+            <button aria-label={ui("Gửi câu hỏi")} disabled={busy || waitingHere || !text.trim()}>
               <Send size={18} />
             </button>
           </form>

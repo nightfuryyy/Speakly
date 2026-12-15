@@ -117,3 +117,101 @@ test('an incomplete or oversized model is not accepted', async t => {
   response = new Response('', { status: 503 })
   await assert.rejects(load, /unavailable/)
 })
+
+test('Reading warmup waits for load, visibility and paint; only the check sends audio', async t => {
+  const { createPronunciationWarmup } = await import('../src/pronunciation-warmup.js')
+  const { scorePronunciation } = await import('../src/pronunciation-client.js')
+  const workers = [], reports = []
+  class FakeWorker {
+    constructor() { workers.push(this); this.messages = [] }
+    postMessage(message) { this.messages.push(message) }
+    send(data) { this.onmessage({ data: { id: this.messages.at(-1).id, ...data } }) }
+    terminate() { this.closed = true }
+  }
+  class OfflineAudioContext {
+    decodeAudioData() {
+      return { sampleRate: 16000, numberOfChannels: 1, duration: 1,
+        getChannelData: () => new Float32Array(16000).fill(.1) }
+    }
+  }
+  let frame, idle
+  const document = Object.assign(new EventTarget(), { readyState: 'loading', hidden: true })
+  const window = Object.assign(new EventTarget(), {
+    navigator: { connection: {} }, Worker: FakeWorker, isSecureContext: true, OfflineAudioContext,
+    requestAnimationFrame(fn) { frame = fn }, cancelAnimationFrame() { frame = null },
+    requestIdleCallback(fn) { idle = fn }, cancelIdleCallback() { idle = null }, clearTimeout,
+  })
+  const globals = { window, document, Worker: FakeWorker, location: { protocol: 'https:' } }
+  Object.assign(globalThis, globals)
+  t.after(() => { for (const key of Object.keys(globals)) delete globalThis[key] })
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const flush = () => new Promise(resolve => setImmediate(resolve))
+  const warm = createPronunciationWarmup()
+  const cancel = warm.schedule()
+  assert.ok(!frame && !idle)
+  document.readyState = 'complete'
+  window.dispatchEvent(new Event('load'))
+  assert.ok(!frame && !idle)
+  document.hidden = false
+  document.dispatchEvent(new Event('visibilitychange'))
+  frame()
+  assert.equal(workers.length, 0)
+  cancel()
+  assert.equal(idle, null)
+
+  const start = () => { warm.schedule(); frame(); return idle() }
+  window.navigator.connection.saveData = true
+  await start()
+  assert.equal(warm.getSnapshot().stage, 'manual')
+  assert.equal(workers.length, 0)
+  warm.cancel()
+  window.navigator.connection.saveData = false
+  const loading = start()
+  await flush()
+  const worker = workers[0]
+  assert.deepEqual(Object.keys(worker.messages[0]).sort(), ['id', 'warmup'])
+  const progress = { stage: 'model', loaded: 3, total: 10, cached: 2, downloading: true }
+  worker.send({ progress })
+  assert.deepEqual(warm.getSnapshot(), progress)
+  const check = () => scorePronunciation(new Blob(), { words: [] }, new AbortController().signal, p => reports.push(p))
+  warm.beforeCheck()
+  const scoring = check()
+  await flush()
+  assert.deepEqual(reports, [progress])
+  assert.equal(worker.messages.length, 1)
+  worker.send({ progress: { stage: 'engine' } })
+  worker.send({ ready: true })
+  await loading
+  assert.equal(warm.getSnapshot().stage, 'ready')
+  assert.equal(reports.at(-1).stage, 'engine')
+  assert.equal(workers.length, 1)
+  assert.equal(worker.messages[1].samples.length, 16000)
+  worker.send({ words: [{ text: 'ok' }] })
+  assert.equal((await scoring).status, 'scored')
+  t.mock.timers.tick(45_001)
+  assert.equal(worker.closed, true)
+  assert.equal(workers.length, 1)
+
+  // A route exit cancels cold setup, a stale event is ignored, and a failed
+  // replacement setup stays quiet while leaving a fresh explicit retry.
+  cancel()
+  const interrupted = start()
+  await flush()
+  const stale = workers.at(-1)
+  warm.cancel()
+  await interrupted
+  stale.send({ ready: true })
+  assert.equal(stale.closed, true)
+  assert.equal(warm.getSnapshot().stage, 'manual')
+  const failed = start()
+  await flush()
+  workers.at(-1).send({ error: true })
+  await failed
+  assert.equal(warm.getSnapshot().stage, 'manual')
+  assert.equal(workers.at(-1).closed, true)
+  const retry = check()
+  await flush()
+  workers.at(-1).send({ words: [{ text: 'ok' }] })
+  assert.equal((await retry).status, 'scored')
+  t.mock.timers.tick(45_001)
+})

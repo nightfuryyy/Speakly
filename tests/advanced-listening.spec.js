@@ -52,7 +52,7 @@ test('bundled recordings decode; a real micro clip plays to completion on mobile
   await expect(panel).not.toContainText(microClips[0].text)
   await panel.getByRole('textbox').fill(microClips[0].text.toUpperCase().replace('.', ''))
   await button(panel, 'Đối chiếu').click()
-  await expect(panel).toContainText('Từ khớp: 16/16')
+  await expect(panel).toContainText('Từ đúng: 16/16')
   await expect(panel).toContainText(microClips[0].text)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
@@ -76,7 +76,7 @@ test('dictation diagnoses are learner-selected, stay through blind replay and cl
     await reasons.nth(i).selectOption(cause)
   }
   await expect(panel.getByRole('status')).toHaveCount(3)
-  await button(panel, 'Nghe lại không chữ').click()
+  await button(panel, 'Nghe lại không nhìn chữ').click()
   await expect(panel.locator('.alTranscript')).toBeHidden()
   await expect(panel.getByText('colleagues', { exact: true })).toBeHidden()
   await expect(reasons).toHaveCount(0)
@@ -168,7 +168,7 @@ test('unassisted listening works on every story; only an explicit restart repeat
     }
     await expect(panel).toContainText('Ý chính · Đúng')
     await expect(panel).toContainText('Chi tiết · Đúng')
-    await expect(panel).not.toContainText('Bạn đã dùng lời hỗ trợ')
+    await expect(panel).not.toContainText('Bạn đã mở xem lời bài nghe')
     await expect(panel).not.toContainText(story.text)
     await button(panel, 'Xem lời bài nghe').click()
     await expect(panel).toContainText(story.text)

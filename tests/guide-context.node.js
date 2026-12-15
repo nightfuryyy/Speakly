@@ -189,11 +189,71 @@ test('method requests give Qwen a coaching brief, not the navigation manual or u
   assert.match(messages[0].content, /ví dụ tiếng Anh/i)
   assert.doesNotMatch(messages[0].content, /UNTRUSTED_QUESTION|PRIVATE_TEXT|streakDays|recordedSentences|"progress"|Nhập hàng loạt|Gợi ý theo quy tắc/)
   const nav = buildGuideMessages({ context, question: 'Tôi nên học gì tiếp?' })
-  assert.match(nav[0].content, /Nhập hàng loạt/)
+  assert.match(nav[0].content, /Luyện nói —/)
+  assert.doesNotMatch(nav[0].content, /Nhập hàng loạt/)
   assert.match(nav[0].content, /Gợi ý theo quy tắc/)
+  const studio = buildGuideMessages({ context, question: 'Tạo bài luyện với AI có tạo được bài trắc nghiệm và ngữ pháp không?' })
+  assert.match(studio[0].content, /Tạo bài luyện với AI —/)
+  const langQ = buildGuideMessages({ context, question: 'Phân biệt quiet và quite giúp mình' })
+  assert.doesNotMatch(langQ[0].content, /Luyện nói —|Danh mục tính năng Speakly/)
+})
+
+test('strips leaked Markdown from Groq replies and preserves pronunciation intent over vocabulary', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    choices: [{ message: { content: '### Mẹo nhanh\n* **quiet**: yên tĩnh (`quiet`)\n* **quite**: khá' } }],
+  }))
+  const reply = await askGuide(
+    { groqConfirmed: true, groq: ['gsk_TEST_API_VALUE'] },
+    { screen: 0 }, 'vi', [], 'Phân biệt quiet và quite', new AbortController().signal,
+  )
+  assert.equal(reply, 'Mẹo nhanh\n- quiet: yên tĩnh (quiet)\n- quite: khá')
+  assert.match(afterFailure('How to pronounce the word queue?', 0, {}, 'en'), /ship.*sheep/)
 })
 
 test('the English dictation shortcut takes priority over the generic review keyword', () => {
   assert.match(guideAdvice('How do I review my dictation mistakes?', 4, {}, 'en'), /Review dictation mistakes/)
   assert.match(guideAdvice('When should I review?', 7, {}, 'en'), /Review saved sentences/)
+})
+
+test('IPA and Advanced drills have dedicated manual entries and screen mapping', () => {
+  assert.match(guideAdvice('Luyện phát âm IPA thế nào?', 0, {}), /Luyện IPA/)
+  assert.match(guideAdvice('How does IPA practice work?', 0, {}, 'en'), /IPA practice/)
+  assert.match(guideAdvice('Bài luyện nâng cao có gì?', 12, {}), /Kể lại 4–3–2/)
+  assert.match(guideAdvice('What is in Advanced practice?', 12, {}, 'en'), /Information-gap role-play/)
+  const advMsg = buildGuideMessages({ context: { screen: 12 }, question: 'Tôi đang ở màn hình nào?' })
+  assert.match(advMsg[0].content, /Nâng cao —/)
+  assert.doesNotMatch(advMsg[0].content, /Chép lời —/)
+  const ipaMsg = buildGuideMessages({ context: { screen: 0, dialog: 'ipa' }, question: 'Ở đây bấm nút nào?' })
+  assert.match(ipaMsg[0].content, /Luyện phát âm IPA —/)
+  assert.equal(safeGuideContext({ screen: 0, topicName: 'Mua trái cây ở chợ', lessonTotal: 8 }).lesson.topic, 'Mua trái cây ở chợ')
+})
+
+test('English prompts and offline answers agree on transcription, microphone, quotas and imports', () => {
+  for (const [question, expected] of [
+    ['How do I transcribe my recording?', /Check the words you said.*Transcribe with Gemini/],
+    ['My microphone is blocked', /microphone access.*Use an audio file/],
+    ['Error 429', /cooldown/],
+    ['How do I add YouTube?', /YouTube:.*Import subtitles/],
+    ['How do I add a film?', /Add film:.*Create practice/],
+    ['Can I make a quiz?', /Create an AI exercise:.*Generate/],
+  ]) {
+    const prompt = buildGuideMessages({ question, language: 'en' })[0].content
+    assert.match(prompt, expected, question)
+    assert.match(guideAdvice(question, 0, { ai: { geminiConfigured: true } }, 'en'), expected, question)
+    if (!/YouTube|film|quiz/.test(question))
+      assert.doesNotMatch(prompt, /^(YouTube|Add film|Create an AI exercise):/m, question)
+  }
+  assert.match(guideAdvice('How do I transcribe my recording?', 0, {}, 'en'), /Transcription requires AI/)
+})
+
+test('five-minute help names all four steps in order without assuming the learner’s current step', () => {
+  for (const [language, question, expected] of [
+    ['vi', 'Buổi 5 phút có những bước nào?', /Nghe mẫu.*Ghi âm và sửa.*Tự trả lời.*Hẹn ôn lại/],
+    ['en', 'What are the steps in a 5-minute session?', /Listen to sample.*Record and improve.*Respond on your own.*Schedule review/],
+  ]) {
+    assert.match(guideAdvice(question, 0, {}, language), expected)
+    const prompt = buildGuideMessages({ language, question, context: { screen: 11, route: 'five_minute', routineStep: 'record' } })[0].content
+    assert.match(prompt, expected)
+    assert.doesNotMatch(prompt, /"routine":"record"/)
+  }
 })

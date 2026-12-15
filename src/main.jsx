@@ -1,9 +1,7 @@
 import { AdvancedPractice } from './AdvancedPractice.jsx'
 import { compatibleEndpoint, compatibleKeyMatches, compatiblePresets, compatibleReady, compatibleRequest } from './compatible.js'
-import { IpaPractice } from './IpaPractice.jsx'
-import { Studio } from './Studio.jsx'
-import { AudioStudio } from './AudioStudio.jsx'
-import { audioKinds, audioPrompt, audioInstructions, validateAudio } from './studioAudio.js'
+import { lazySection } from './lazySection.jsx'
+import './ipaPractice.css'
 import { applyNewcomerPreview } from './newcomerPreview.js'
 import { installErrorReports } from './clientErrors.js'
 import { Select, SpeedSelect } from './Select.jsx'
@@ -21,7 +19,7 @@ import { fileRecording, speechUpload } from './audio'
 import { Guide } from './Guide.jsx'
 import { Flashcards, useCardCounts } from './Flashcards'
 import { CardButton } from './CardButton'
-import { Roleplay } from './Roleplay'
+import './dialogue.css'
 import { ProgressSync, useProgressSync } from './ProgressSync.jsx'
 import { DataBackup } from './DataBackup'
 import { BookOpen, CopyPlus } from 'lucide-react'
@@ -38,7 +36,7 @@ import { tomorrowCount } from './reviewDates'
 import { OfflineFeedback } from './OfflineFeedback'
 import { Recognition } from './Recognition'
 import { hasDueRoutine, migrateRoutine, readRoutine, routineDay, routinePrompts, routineTomorrow } from './fiveMinuteStore'
-import { Study } from './Study'
+import './speakingLibrary.css'
 import React, { useState, useRef, useEffect, useEffectEvent, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -88,13 +86,10 @@ import { Art, HeroArt, backgrounds } from './Art'
 import { analyze } from './coach'
 import { models, calls, compatibleModels, probeModel, canUseGroqBackup } from './gemini'
 import { Review, useReviewSchedule, reviewDueCount } from './Review'
-import { Interview } from './Interview'
-import { Library, BatchImport } from './Library'
-import { Songs } from './Songs'
+import './songs.css'
 import { addTitle, newTitleId } from './libraryStore'
-import { Cinema, FilmImport } from './Cinema'
-import { YouTubeImport } from './YouTube.jsx'
-import { Dictation, dictationBank, mistakeCount } from './Dictation.jsx'
+import './cinema.css'
+import { dictationBank, mistakeCount } from './dictationReview.js'
 import { record } from './audio'
 import './dictation.css'
 import './workspace.css'
@@ -102,6 +97,23 @@ import './reading.css'
 import './today.css'
 
 installErrorReports()
+
+// Keep the shell (including native dialogs) interactive while a section loads.
+// Some screen styles also apply to shared controls on the speaking page.
+const IpaPractice = lazySection(() => import('./IpaPractice.jsx'), 'IpaPractice')
+const Studio = lazySection(() => import('./StudioSection.jsx'), 'StudioSection')
+const Roleplay = lazySection(() => import('./Roleplay.jsx'), 'Roleplay')
+const Study = lazySection(() => import('./Study.jsx'), 'Study')
+const Interview = lazySection(() => import('./Interview.jsx'), 'Interview')
+const Songs = lazySection(() => import('./Songs.jsx'), 'Songs')
+const Dictation = lazySection(() => import('./Dictation.jsx'), 'Dictation')
+const YouTubeImport = lazySection(() => import('./YouTube.jsx'), 'YouTubeImport')
+const loadLibrary = () => import('./Library.jsx')
+const Library = lazySection(loadLibrary, 'Library')
+const BatchImport = lazySection(loadLibrary, 'BatchImport')
+const loadCinema = () => import('./Cinema.jsx')
+const Cinema = lazySection(loadCinema, 'Cinema')
+const FilmImport = lazySection(loadCinema, 'FilmImport')
 
 const nav = [
   ['Luyện nói', Mic],
@@ -156,14 +168,6 @@ const levels = { A1: 'Cơ bản', A2: 'Sơ cấp', B1: 'Trung cấp', B2: 'Trung
 const wave = [4, 9, 16, 25, 12, 31, 46, 23, 15, 30, 51, 37, 17, 26, 40, 19, 10, 5]
 const MicActivity = React.createContext(null)
 const studioMicNotice = 'Dừng hoặc hủy ghi âm trước khi mở công cụ tạo bài.'
-const studioAudioPlugins = Object.freeze(Object.fromEntries(audioKinds.map(kind => [
-  kind, {
-    ...(kind === 'dictation' ? { vi: 'Nghe chép', en: 'Dictation' } : { vi: 'Bài hát luyện tập', en: 'Practice song' }),
-    schema: '{' + audioPrompt(kind) + '}', instructions: audioInstructions(kind),
-    validate: data => validateAudio(kind, data), Component: AudioStudio,
-  },
-])))
-
 const initial = { provider: 'gemini', model: models[0], key: '', confirmed: false }
 const settingsStorageKey = 'speakly-settings'
 const groqOptOut = 'speakly-groq-fallback-off'
@@ -355,7 +359,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
       }}
     >
       <p className="settingsLead">
-        {ui("AI là tùy chọn. Không có key, bạn vẫn nghe mẫu, ghi âm và tự so sánh. Thêm key Gemini miễn phí để nhận nhận xét phát âm và cách dùng từ.")}
+        {ui("AI là tùy chọn. Không có key, bạn vẫn nghe mẫu, ghi âm và tự so sánh. Thêm key Gemini miễn phí để nhận góp ý phát âm và cách dùng từ.")}
       </p>
       <div className="switch">
         {['gemini', 'router', 'compatible'].map((p, i) => (
@@ -410,7 +414,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
         <p className="note">{ui('Key riêng gửi thẳng từ trình duyệt đến Google, không qua Render. Google có thể giới hạn theo vùng hoặc yêu cầu gói phù hợp. Chỉ dùng key riêng được giới hạn quyền; tiện ích trình duyệt và mã của trang có thể truy cập key đang nhập.')}</p>
       )}
       <label>
-        {ui("Mô hình")}
+        {ui("Model")}
         {gem ? (
           <Select
             disabled={checking || value.available?.length === 0}
@@ -564,7 +568,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
           checked={!!value.remember}
           onChange={(e) => patch({ remember: e.target.checked })}
         />
-        {ui("Nhớ model và người đọc trên thiết bị này (không lưu key)")}
+        {ui("Nhớ model và giọng đọc trên thiết bị này (không lưu key)")}
       </label>
       {gem && value.groqConfirmed && (
         <label className="agree">
@@ -581,7 +585,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
           <input type="checkbox" checked={!value.groqRecorded && !!value.groqRecordingFallback}
             disabled={!!value.groqRecorded}
             onChange={(e) => patch({ groqRecordingFallback: e.target.checked, recordingChoice: e.target.checked })} />
-          {ui('Tự chuyển bản ghi sang Groq khi Gemini lỗi. Groq có thể chép lời và nhận xét văn bản kèm ngữ cảnh. Thử lại sau ít nhất 5 giây, rồi về Gemini lần cuối.')}
+          {ui('Tự chuyển bản ghi sang Groq khi Gemini lỗi. Groq có thể chép lời và nhận xét văn bản kèm ngữ cảnh. Nếu lỗi, hệ thống sẽ thử lại sau ít nhất 5 giây rồi thử Gemini thêm một lần cuối.')}
         </label>
       )}
       {gem && value.groqConfirmed && (
@@ -744,7 +748,7 @@ function LiveDisclosure() {
   const ui = useUiText()
   const [target, setTarget] = useState(null)
   useLayoutEffect(() => setTarget(document.getElementById('live-disclosure')), [])
-  return target && createPortal(' ' + ui('Khi bật “Chép trực tiếp · Google”, âm thanh được gửi đến Google ngay trong lúc ghi.'), target)
+  return target && createPortal(' ' + ui('Khi bật “Nhận diện trực tiếp · Google”, âm thanh được gửi đến Google ngay trong lúc ghi.'), target)
 }
 
 function Training({
@@ -1177,7 +1181,7 @@ function Practice({
             session.end().then((res) => {
               if (liveControl.signal.aborted) return
               if (res.error || !res.text)
-                setError(res.error || 'Live chưa nhận được lời. Hãy chép lại bằng Transcribe 1.')
+                setError(res.error || 'Chế độ nhận diện trực tiếp chưa bắt được lời. Hãy thử nhận diện lại bản ghi.')
               else heard(res)
               preview('')
               wait(false)
@@ -1413,7 +1417,7 @@ function Practice({
               <LiveDisclosure />
               <button className="keyLink" aria-pressed={live} onClick={() => stream(!live)}>
                 <i />
-                {ui("Chép trực tiếp · Google")}
+                {ui("Nhận diện trực tiếp · Google")}
               </button>
               {live && <small>{ui("Khi ghi, micrô gửi âm thanh trực tiếp tới Google.")}</small>}
             </div>
@@ -1468,7 +1472,7 @@ function Practice({
                   ? ui("Đang chép…")
                   : spoken
                     ? recognition.source === 'Gemini Transcribe Live 1'
-                      ? ui("Chép lại với mốc từng từ")
+                      ? ui("Nhận diện lại từng từ")
                       : ui("Chép lại bằng Gemini")
                     : chat
                       ? ui("Chép lời với Gemini")
@@ -1503,7 +1507,7 @@ function Practice({
                 lang="en"
                 maxLength={interview ? 2400 : 800}
                 value={text}
-                placeholder="Type your answer here…"
+                placeholder={ui("Nhập câu trả lời tiếng Anh…")}
                 disabled={busy}
                 onChange={(e) => setText(e.target.value)}
               />
@@ -1654,7 +1658,7 @@ function Practice({
                     : result.textOnly
                       ? ui('Gemini · {model} · Chỉ nhận xét văn bản, không chấm phát âm.', result)
                     : result.model === result.requestedModel
-                      ? ui('Mô hình: {model}', result)
+                      ? ui('Model: {model}', result)
                       : ui('Đã dùng {model} thay cho {requestedModel}.', result)}
                 </small>
               )}
@@ -2314,7 +2318,7 @@ function App() {
           document.getElementById('main-content')?.focus()
         }}
       >
-        {ui("Bỏ qua đến nội dung chính")}
+        {ui("Chuyển đến nội dung chính")}
       </a>
       <header>
         <div className="wrap headerTop">
@@ -2616,7 +2620,7 @@ function App() {
                 <span>Speakly</span>
               </div>
               <p className="siteFooterQuote">
-                {ui("Mỗi ngày một câu,")} <em>{ui("rõ ràng hơn.")}</em>
+                {ui("Mỗi ngày một câu,")} <em>{ui("nói rõ hơn một chút.")}</em>
               </p>
               <p className="siteFooterNote">
                 {ui("Luyện phát âm, hội thoại, nghe chép và phỏng vấn tiếng Anh. Tiến độ được lưu trên thiết bị theo mặc định.")}<span id="live-disclosure" />
@@ -2624,7 +2628,7 @@ function App() {
             </div>
             <div className="siteFooterCol">
               <span className="eyebrow">
-                {ui("Quyền riêng tư & vận hành")}
+                {ui("Quyền riêng tư & dữ liệu")}
               </span>
               <ul className="siteFooterList">
                 <li>{ui("Bản ghi chỉ gửi tới AI khi bạn chọn chép lời hoặc nhận xét")}</li>
@@ -2635,11 +2639,11 @@ function App() {
           </div>
           <div className="siteFooterBar">
             <span>{ui("Speakly · Luyện giao tiếp tiếng Anh")}</span>
-            <span>{ui("Không theo dõi")}</span>
+            <span>{ui("Không theo dõi người dùng")}</span>
           </div>
         </div>
       </footer>
-      <Guide screen={navScreen} {...{ settings, dialog, open }} getLearningState={guideLearningState}
+      <Guide screen={screen} {...{ settings, dialog, open }} getLearningState={guideLearningState}
         sourceVersion={catalog.data} openStudio={openStudioFromGuide} studioBlocked={micInUse}
         viewKey={[screen, id, index, session, roleplay, position.movie, position.index, position.offset].join(':')} />
       {error && (
@@ -2706,7 +2710,7 @@ function App() {
       {dialog === 'studio' && (
         <Dialog title={ui('Tạo bài luyện với AI')} close={() => { studioDraft.current = null; off(); close() }}>
           <Studio key={studioDraftRevision} {...{ settings, listen, off, playing }}
-            plugins={studioAudioPlugins} sendCompatible={compatibleRequest}
+            sendCompatible={compatibleRequest}
             draft={studioDraft}
             openSettings={() => open('studio-ai')}
             openDialogue={() => { studioDraft.current = null; go(1); role('create'); scrollToStart() }}

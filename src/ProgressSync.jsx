@@ -20,8 +20,8 @@ const labels = {
   ready: 'Chưa có bản lưu trên máy chủ Speakly.',
   exists: 'Có bản lưu trên máy chủ Speakly. Chọn bản bạn muốn dùng.',
   saving: 'Đang lưu lên máy chủ Speakly…',
-  active: 'Đã bật tự lưu lên máy chủ Speakly trong thẻ này.',
-  saved: 'Đã lưu lên máy chủ Speakly. Tự lưu đang bật trong thẻ này.',
+  active: 'Đã bật tự lưu lên máy chủ Speakly trên tab này.',
+  saved: 'Đã lưu lên máy chủ Speakly. Tự lưu đang bật trên tab này.',
   changed: 'Tài khoản hoặc bản lưu đã thay đổi. Đã dừng tự lưu để tránh ghi đè.',
   offline: 'Chưa thể đồng bộ. Dữ liệu trên trình duyệt vẫn được giữ nguyên.',
   invalid: 'Không đồng bộ được dữ liệu này. Hãy kiểm tra bộ nhớ và xuất bản sao lưu.',
@@ -185,11 +185,11 @@ export function ProgressSync({ sync }) {
         ) : ['ready', 'exists'].includes(status) ? (
           <>
             <button className="bordered" onClick={() => sync.start(() =>
-              window.confirm(ui('Thay thế bản trên máy chủ Speakly bằng tiến độ trên thiết bị này và bật tự lưu trong thẻ này?')))}>
-              {ui(status === 'exists' ? 'Dùng bản trên máy và bật tự lưu' : 'Bật tự lưu trong thẻ này')}
+              window.confirm(ui('Thay thế bản trên máy chủ Speakly bằng tiến độ trên thiết bị này và bật tự lưu trên tab này?')))}>
+              {ui(status === 'exists' ? 'Dùng bản trên máy và bật tự lưu' : 'Bật tự lưu trên tab này')}
             </button>
             {status === 'exists' && <button className="bordered" onClick={() => sync.restore(() =>
-              window.confirm(ui('Thay thế các nhóm tiến độ tương ứng trên thiết bị bằng bản trên máy chủ Speakly và tải lại trang?')))}>
+              window.confirm(ui('Khôi phục từ máy chủ Speakly và tải lại trang? Dữ liệu trong bản lưu sẽ thay thế các nhóm tương ứng trên trình duyệt này. Các nhóm khác được giữ nguyên.')))}>
               {ui('Khôi phục từ máy chủ Speakly')}
             </button>}
           </>

@@ -1,14 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AudioLines, Check, ChevronRight, CircleAlert, CircleHelp, Pause, Play, Volume2, X } from 'lucide-react'
 import { useUiLanguage } from './UiLanguage.jsx'
 import { passages } from './passages.js'
+import { createPronunciationWarmup } from './pronunciation-warmup.js'
 import { feedbackWords, pronunciationCue } from './pronunciation-feedback.js'
 
 const supportedLines = new Set(passages.flatMap(p => p.lines))
 const copy = {
   vi: {
-    title: 'Phản hồi phát âm trên máy',
-    explain: 'Bản thu không được tải lên khi dùng nút này. Lần đầu có thể tải khoảng 75 MB (mô hình và bộ phân tích).',
+    title: 'Kiểm tra phát âm trên máy',
+    explain: 'Nút “Kiểm tra phát âm trên máy” không gửi bản thu lên mạng.',
+    background: 'Pronunciada đang tải ngầm. Lần đầu có thể cần khoảng 75 MB.',
+    manual: 'Pronunciada sẽ tải khi bạn bấm kiểm tra (lần đầu khoảng 75 MB).',
+    stop: 'Dừng tải', ready: 'Đã tải xong Pronunciada.',
     line: 'Chọn một câu có sẵn trong bài đọc để dùng tính năng này.',
     record: 'Ghi âm hoặc chọn tệp âm thanh ở trên trước khi kiểm tra.',
     action: 'Kiểm tra phát âm trên máy', again: 'Kiểm tra lại', cancel: 'Hủy kiểm tra',
@@ -17,7 +21,7 @@ const copy = {
     engine: 'Đang khởi động bộ phân tích…', engineHint: 'Lần đầu có thể cần tải thêm khoảng 13 MB.',
     scoring: 'Đang đối chiếu từng âm…',
     cancelled: 'Đã hủy kiểm tra. Bản thu vẫn còn để bạn thử lại.',
-    timeout: 'Kiểm tra bị gián đoạn. Kiểm tra kết nối rồi thử lại với bản thu này.',
+    timeout: 'Quá trình kiểm tra bị gián đoạn. Hãy kiểm tra kết nối mạng rồi thử lại với bản thu này.',
     unclear: 'Chưa chấm được. Hãy đọc đúng câu, nói rõ hơn và thử thu lại ở nơi yên tĩnh.',
     unavailable: 'Chưa tải hoặc chạy được bộ kiểm tra trên thiết bị này. Hãy thử lại hoặc tiếp tục tự nghe bản thu.',
     unsupported: 'Tính năng này cần trình duyệt hỗ trợ trên trang HTTPS hoặc localhost. Bạn vẫn có thể nghe lại bản thu.',
@@ -27,7 +31,7 @@ const copy = {
     matched: 'Khớp mẫu', practice: 'Cần luyện', uncertain: 'Chưa rõ',
     summary: (practice, unclear) => practice ? practice + ' từ cần luyện' :
       unclear ? unclear + ' từ chưa đủ rõ' : 'Các từ đều khớp mẫu',
-    choose: 'Chọn một từ để xem từng âm.', word: 'Từ', next: 'Từ cần luyện tiếp', focus: 'Từ cần luyện',
+    choose: 'Chọn một từ để xem từng âm.', word: 'Từ', next: 'Từ cần luyện tiếp theo', focus: 'Từ cần luyện',
     sounds: 'Âm mẫu', first: 'Âm đầu', last: 'Âm cuối', single: 'Âm duy nhất', middle: i => 'Âm thứ ' + i,
     unclearSound: 'Chưa nghe đủ rõ để nhận xét âm này. Hãy thử đọc lại cả từ.',
     unclearWord: 'Chưa nghe đủ rõ để nhận xét từ này. Hãy thử đọc lại cả câu.',
@@ -37,7 +41,10 @@ const copy = {
   },
   en: {
     title: 'On-device pronunciation feedback',
-    explain: 'This button does not upload your recording. First use may download about 75 MB for the model and analysis engine.',
+    explain: 'The “Check pronunciation on this device” button does not upload your recording.',
+    background: 'Pronunciada is loading in the background. The first download is about 75 MB.',
+    manual: 'Pronunciada will load when you start a check (about 75 MB the first time).',
+    stop: 'Stop loading', ready: 'Pronunciada has finished loading.',
     line: 'Choose one sentence from a built-in reading lesson to use this feature.',
     record: 'Record or choose an audio file above before checking.',
     action: 'Check pronunciation on this device', again: 'Check again', cancel: 'Cancel check',
@@ -81,6 +88,32 @@ function Progress({ progress, t, language }) {
     </small>}
     {stage === 'engine' && <small>{t.engineHint}</small>}
   </div>
+}
+
+function supportsLocalScoring() {
+  return typeof window !== 'undefined' && window.location.protocol !== 'file:' &&
+    window.isSecureContext && window.Worker && window.WebAssembly &&
+    (window.OfflineAudioContext || window.webkitOfflineAudioContext)
+}
+
+export function usePronunciationWarmup(lines) {
+  const [warmup] = useState(createPronunciationWarmup)
+  const eligible = supportsLocalScoring() && lines?.some(line => supportedLines.has(line))
+  useEffect(() => {
+    if (eligible) return warmup.schedule()
+  }, [warmup, eligible])
+  return eligible ? warmup : null
+}
+
+function Warmup({ warmup, t, language }) {
+  const progress = useSyncExternalStore(warmup.subscribe, warmup.getSnapshot)
+  if (!progress) return null
+  if (progress.stage === 'manual' || progress.stage === 'ready') return <small>{t[progress.stage]}</small>
+  return <>
+    <p>{t.background}</p>
+    <Progress {...{ progress, t, language }} />
+    <button type="button" className="keyLink" onClick={warmup.cancel}><X size={16} />{t.stop}</button>
+  </>
 }
 
 const labels = { matched: 'matched', practice: 'practice', unclear: 'uncertain' }
@@ -167,7 +200,7 @@ function Feedback({ words, t, language, blocked, replay, playOwn, playing, readW
   </div>
 }
 
-export function PronunciationPanel({ text, clip, blocked, replay, playOwn, playing, readWord }) {
+export function PronunciationPanel({ warmup, text, clip, blocked, replay, playOwn, playing, readWord }) {
   const language = useUiLanguage()
   const t = copy[language] || copy.vi
   const supported = supportedLines.has(text)
@@ -192,6 +225,7 @@ export function PronunciationPanel({ text, clip, blocked, replay, playOwn, playi
 
   async function check() {
     if (!supported || !clip || blocked || working) return
+    warmup?.beforeCheck()
     const job = new AbortController()
     control.current = job
     const show = result => {
@@ -229,24 +263,21 @@ export function PronunciationPanel({ text, clip, blocked, replay, playOwn, playi
 
   function cancel() {
     control.current?.abort()
+    warmup?.cancel()
     setState({ url: clip.url, text, result: { status: 'cancelled' } })
   }
 
-  const supportsLocalScoring =
-    typeof window !== 'undefined' && window.location.protocol !== 'file:' &&
-    window.isSecureContext && window.Worker && window.WebAssembly &&
-    (window.OfflineAudioContext || window.webkitOfflineAudioContext)
-
   return <section ref={panel} className="pronunciationPanel" aria-label={t.title}>
     <h3><AudioLines size={19} />{t.title} <span>Beta</span></h3>
-    {!supportsLocalScoring ? <p>{t.unsupported}</p> : !supported ? <p>{t.line}</p> : <>
-      {!scored && !working && <p>{t.explain}</p>}
-      {!clip && <p>{t.record}</p>}
+    {!supportsLocalScoring() ? <p>{t.unsupported}</p> : <>
+      {!supported ? <p>{t.line}</p> : !scored && !working && <p>{t.explain}</p>}
+      {supported && !clip && <p>{t.record}</p>}
+      {warmup && !working && !scored && <Warmup {...{ warmup, t, language }} />}
       {working && <Progress {...{ t, language }} progress={result.progress} />}
       {result && !working && !scored && <p role="status">{t[result.status]}</p>}
       {scored && <Feedback {...{ t, language, blocked, playing, readWord, replay, playOwn, summary }} words={result.words} />}
       <div className="pronunciationActions">
-        {clip && <button className={working || scored ? 'bordered' : 'primary'}
+        {supported && clip && <button className={working || scored ? 'bordered' : 'primary'}
           type="button" onClick={working ? cancel : check} disabled={!working && blocked}>
           {working ? <X /> : <AudioLines />}{working ? t.cancel : scored ? t.again : t.action}
         </button>}

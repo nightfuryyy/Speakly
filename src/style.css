@@ -48,6 +48,9 @@
   --z-header: 20;
   --z-guide: 30;
   --z-toast: 40;
+  --safe-top: env(safe-area-inset-top);
+  --safe-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
+  --nav-row: max(42px, 2.5rem);
   --guide-inset: 18px;
   --guide-clearance: calc(54px + var(--guide-inset) + env(safe-area-inset-bottom));
 
@@ -55,7 +58,7 @@
   color: var(--ink);
   background: var(--bg);
   font-synthesis: none;
-  scroll-padding-top: 104px;
+  scroll-padding-top: calc(104px + var(--safe-top));
   scroll-padding-bottom: var(--guide-clearance);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -234,7 +237,7 @@ button > .lucide {
 .skipLink {
   position: absolute;
   left: -9999px;
-  top: 8px;
+  top: calc(8px + var(--safe-top));
   z-index: 60;
   padding: 10px 14px;
   border-radius: var(--r-sm);
@@ -244,12 +247,13 @@ button > .lucide {
 }
 
 .skipLink:focus {
-  left: 12px;
+  left: calc(12px + env(safe-area-inset-left));
   color: var(--night-ink);
 }
 
 .wrap {
   width: min(1240px, 92%);
+  max-width: calc(100% - 2 * var(--safe-inline));
   margin-inline: auto;
 }
 
@@ -282,6 +286,17 @@ header {
   z-index: var(--z-header);
   background: var(--bg);
   border-bottom: 1px solid var(--line);
+}
+
+/* Keep the status area opaque while the brand scrolls underneath it. */
+header::before {
+  content: '';
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: var(--safe-top);
+  background: var(--bg);
 }
 
 .headerTop {
@@ -1743,7 +1758,7 @@ textarea {
 
 @media (max-width: 1099px) {
   :root {
-    scroll-padding-top: 108px;
+    scroll-padding-top: calc(108px + var(--safe-top));
   }
 }
 
@@ -1804,11 +1819,12 @@ textarea {
 }
 
 @media (max-height: 500px), (max-width: 650px) {
+  /* Match the pinned rows for focus, hash targets and scrollIntoView. */
   :root {
-    scroll-padding-top: 16px;
+    scroll-padding-top: calc(2 * var(--nav-row) + 1rem + var(--safe-top));
   }
-  header {
-    position: static;
+  :root:not(:has(.navSubset)) {
+    scroll-padding-top: calc(var(--nav-row) + 10px + var(--safe-top));
   }
 }
 
@@ -1821,9 +1837,11 @@ textarea {
   .wrap {
     width: 93%;
   }
+  header {
+    /* Same height for the row and the sticky offset: 40px controls + 2 × 6px. */
+    --header-top: 52px;
+  }
   .headerTop {
-    height: auto;
-    min-height: 50px;
     padding-block: 6px;
     gap: 10px;
   }

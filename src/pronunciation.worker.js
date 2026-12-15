@@ -5,7 +5,7 @@ import { loadModelFiles } from './pronunciation-loader.js'
 import { summarizeAlignment } from './pronunciation-quality.js'
 
 let scorer
-self.onmessage = async ({ data: { id, samples, target } }) => {
+self.onmessage = async ({ data: { id, warmup, samples, target } }) => {
   const onProgress = progress => self.postMessage({ id, progress })
   try {
     if (!scorer) {
@@ -23,6 +23,7 @@ self.onmessage = async ({ data: { id, samples, target } }) => {
         threads: 1, locateFile: () => wasmUrl,
       })
     }
+    if (warmup) return self.postMessage({ id, ready: true })
     onProgress({ stage: 'scoring' })
     self.postMessage({ id, words: summarizeAlignment(scorer.score(samples, target)) })
   } catch {

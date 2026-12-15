@@ -6,7 +6,7 @@ import { migrateRoutine, readRoutine, routineDay, routinePrompts, routineTomorro
 import './fiveMinute.css'
 import { useContent } from './Curriculum'
 
-const steps = ['Nghe mẫu', 'Ghi âm và sửa', 'Nói câu mới', 'Hẹn ôn lại']
+const steps = ['Nghe mẫu', 'Ghi âm và sửa', 'Tự trả lời', 'Hẹn ôn lại']
 const instructions = [
   'Nghe cách người nói ngắt câu và nhấn từ. Bạn có thể giảm tốc độ để nghe rõ hơn.',
   'Ghi âm riêng câu dưới đây. Nghe bản ghi, chọn một chỗ cần sửa rồi thử nói lại.',
@@ -99,7 +99,7 @@ export function FiveMinute({
             {others.filter(entry => !situations.some(s => s.id === entry.id)).map(entry =>
               <option key={entry.id} value={entry.id}>{ui("Tiếp tục ·")} {prompts.find(p => p.id === entry.id).title}</option>)}
             {choices.map(s => <option value={s.id} key={s.id}>{s.level} · {ui(s.title)}
-              {others.some(entry => entry.id === s.id) ? ui("· Đang dở") : ''}</option>)}
+              {others.some(entry => entry.id === s.id) ? ' ' + ui("· Đang dở") : ''}</option>)}
           </Select>
         </label>
         {hasDraft && <small>{ui("Đổi bài sẽ giữ bước học, nhưng không giữ bản thu hay câu trả lời nháp.")}</small>}
@@ -174,7 +174,7 @@ export function FiveMinute({
             {steps.map((label, i) => (
               <li key={label} aria-current={i === step ? 'step' : undefined} data-done={i < step}>
                 <span>{i < step ? <Check size={16} aria-label={ui("Đã xong")} /> : i + 1}</span>
-                {ui(i === 0 && recall ? "Tự nhớ lại" : label)}
+                {ui(i === 0 && recall ? "Thử nhớ lại" : label)}
               </li>
             ))}
           </ol>
@@ -184,7 +184,7 @@ export function FiveMinute({
               {reviews[item.id] ? ui("Bài ôn") : ui("Bài mới")}
               {!recall && <> · {ui(step === 2 ? item.category || 'Công việc' : item.title)}</>}
             </p>
-            <h2 aria-live="polite">{ui(recall ? "Tự nhớ lại" : steps[step])}</h2>
+            <h2 aria-live="polite">{ui(recall ? "Thử nhớ lại" : steps[step])}</h2>
             <p>{recall
               ? ui('Thử nói lại câu trả lời của bạn bằng tiếng Anh. Nếu chưa nhớ, hãy mở bài mẫu để luyện lại.')
               : item.goal && step === 2 ? ui('Nghe câu trả lời của người đối thoại rồi tự ứng biến.')
@@ -202,7 +202,7 @@ export function FiveMinute({
             {step === 0 && !recall && (
               <>
                 {sample(false)}
-                {nextButton('Tiếp tục ghi âm', !heard)}
+                {nextButton('Sang bước ghi âm', !heard)}
               </>
             )}
             {(step === 1 || step === 2) && (
@@ -238,7 +238,7 @@ export function FiveMinute({
                               after: clip.url,
                             })
                           }>
-                            {ui("Nghe mẫu rồi nghe mình")}
+                            {ui("Nghe mẫu rồi nghe lại")}
                           </button>
                         )}
                       </>
@@ -263,7 +263,7 @@ export function FiveMinute({
                       </>
                     )}
                     {practice}
-                    {nextButton(step === 1 ? 'Đã sửa một điểm' : clip ? 'Đã nói câu mới' : 'Hoàn thành câu mới', blocked || !(clip || (step === 2 && text.trim())))}
+                    {nextButton(step === 1 ? 'Xong bước này' : clip ? 'Đã trả lời xong' : 'Hoàn thành trả lời', blocked || !(clip || (step === 2 && text.trim())))}
                   </>
                 )}
               </Practice>

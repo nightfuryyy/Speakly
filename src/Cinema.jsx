@@ -115,7 +115,7 @@ export function FilmImport({ onImport }) {
       </p>
       {error && (
         <div className="error" role="alert">
-          {error}
+          {ui(error)}
         </div>
       )}
       <button className="primary" disabled={!source || !subtitle || busy}>
@@ -369,7 +369,7 @@ function Line({
               onClick={() => editing(!edit)}
             >
               <SlidersHorizontal />
-              {estimated && !trim ? ui("Mốc ước lượng ·") : ''}{ui("Chỉnh đoạn ·")}{' '}
+              {estimated && !trim ? ui("Mốc ước lượng ·") + ' ' : ''}{ui("Chỉnh đoạn ·")}{' '}
               {Math.max(0, to - from).toFixed(2)}s
             </button>
             {edit && !blocked && (url || youtube) && (
@@ -389,7 +389,7 @@ function Line({
             {url || youtube ? (
               practice
             ) : (
-              <p className="error">{ui("Đoạn này nằm ngoài tệp. Chỉnh độ lệch phụ đề để nghe.")}</p>
+              <p className="error">{ui("Mốc thời gian của đoạn này nằm ngoài tệp âm thanh. Hãy chỉnh độ lệch phụ đề để nghe.")}</p>
             )}
           </div>
           <div className="foot row">
@@ -452,7 +452,7 @@ function Scene({ movie, cue, position, ...props }) {
     <div className="loading">
       {error ? (
         <p className="error" role="alert">
-          {error}
+          {ui(error)}
         </p>
       ) : (
         <>
@@ -558,7 +558,7 @@ function Transcript({ movie, index, move, offset, shift, onDictation }) {
           </button>
           {page + 1}/{Math.ceil(matches.length / 40)}
           <button disabled={(page + 1) * 40 >= matches.length} onClick={() => setPage(page + 1)}>
-            Sau
+            {ui("Sau")}
             <ArrowRight />
           </button>
         </div>

@@ -580,7 +580,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                     : ui("Đang dùng bộ câu hỏi có sẵn")}
                   {generated && (
                     <><br />{generated.model === generated.requestedModel
-                      ? ui('Mô hình: {model}', generated)
+                      ? ui('Model: {model}', generated)
                       : ui('Đã dùng {model} thay cho {requestedModel}.', generated)}</>
                   )}
                 </p>

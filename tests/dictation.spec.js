@@ -397,7 +397,7 @@ test('a cached scene mistake is due on Home until successfully reviewed', async 
   await page.getByLabel('Nguồn âm thanh').selectOption('all')
   await expect(retry).toHaveCount(1)
   await click(page, 'Hôm nay')
-  await click(page, '1 việc đến hạn')
+  await click(page, '1 mục cần ôn')
   await click(page, '1 đoạn nghe chép')
   await retry.click()
   await expect(page.locator('.dictTrim')).toHaveCount(1)

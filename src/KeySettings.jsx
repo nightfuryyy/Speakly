@@ -230,7 +230,7 @@ export function KeySettings({ settings, save, back }) {
           <input type="checkbox" checked={!settings.groqRecorded && prefs.groqRecordingFallback}
             disabled={!!settings.groqRecorded}
             onChange={(e) => patch({ ...prefs, groqRecordingFallback: e.target.checked, recordingChoice: e.target.checked })} />
-          {ui('Tự chuyển bản ghi sang Groq khi Gemini lỗi. Groq có thể chép lời và nhận xét văn bản kèm ngữ cảnh. Thử lại sau ít nhất 5 giây, rồi về Gemini lần cuối.')}
+          {ui('Tự chuyển bản ghi sang Groq khi Gemini lỗi. Groq có thể chép lời và nhận xét văn bản kèm ngữ cảnh. Nếu lỗi, hệ thống sẽ thử lại sau ít nhất 5 giây rồi thử Gemini thêm một lần cuối.')}
         </label>
       )}
       <label>
@@ -247,7 +247,7 @@ export function KeySettings({ settings, save, back }) {
       </label>
       {prefs.voice !== 'device' && (
         <label>
-          {ui("Người đọc")}
+          {ui("Tên giọng đọc")}
           <Select
             value={prefs[prefs.voice + 'Voice']}
             onChange={(e) => patch({ ...prefs, [prefs.voice + 'Voice']: e.target.value })}

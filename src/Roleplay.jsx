@@ -23,7 +23,7 @@ const customScenario = {
   id: 'custom',
   icon: MessageCircle,
   title: 'Tự tạo tình huống',
-  summary: 'Chọn mục tiêu, vai của đối phương và câu mở đầu.',
+  summary: 'Chọn mục tiêu, vai của người đối thoại và câu mở đầu.',
 }
 
 // Only offer a model answer when we know the exact prompt. Never put
@@ -164,7 +164,7 @@ export function Roleplay({
                 />
               </label>
               <label>
-                {ui("Vai của đối phương")}
+                {ui("Vai của người đối thoại")}
                 <input
                   value={role}
                   onChange={(event) => setRole(event.target.value)}

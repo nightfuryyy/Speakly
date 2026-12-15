@@ -18,10 +18,13 @@ test('explicit bilingual Studio commands make typed drafts without inferring a s
     ['Tạo bài ngữ pháp về câu điều kiện', 'grammar'],
     ['Create a pronunciation exercise', 'pronunciation'],
     ['Soạn một bài luyện viết', 'writing'],
+    ['Tạo giúp mình bài nghe về du lịch', 'topic'],
+    ['Soạn 5 câu giao tiếp ở sân bay', 'speaking'],
+    ['Cho mình 5 câu trắc nghiệm về thì quá khứ', 'quiz'],
   ]) assert.equal(guideStudioDraft(request)?.kind, kind)
   assert.equal(guideStudioDraft('Tạo 51 idiom về công việc')?.count, 51)
   assert.equal(guideStudioDraft('Tạo 51 mục thành ngữ về công việc')?.count, 51)
-  for (const request of ['Làm sao tạo bài học về động vật?', 'Cách tạo bài tập?', 'How can I create a quiz?', 'Do not create a lesson', 'Hôm nay bạn khỏe không?'])
+  for (const request of ['Làm sao tạo bài học về động vật?', 'Cách tạo bài tập?', 'Cho mình hỏi cách luyện nói', 'How can I create a quiz?', 'Do not create a lesson', 'Hôm nay bạn khỏe không?'])
     assert.equal(guideStudioDraft(request), null)
   assert.match(guideAdvice('Cách tạo bài tập?', 0, {}), /Mở Tạo bài luyện với AI/)
 })
@@ -63,6 +66,10 @@ test('next-step shortcuts use state, translation and vocabulary questions do not
     assert.match(guideAdvice(question, 0, { stage: 'recording' }), /Dừng ghi âm/)
     assert.doesNotThrow(() => guideAdvice(question, 0, undefined))
   }
+  for (const question of ['Bấm nút nào để ghi âm?', 'Mình đang ở bước nào?', 'Lịch ôn hôm nay có gì?']) {
+    assert.equal(guideUsesCurrentContext(question), true)
+    assert.match(buildGuideMessages({ context: state, question })[0].content, /"stage":"recording"/)
+  }
   for (const question of ['Dịch câu này sang tiếng Anh: tôi đang học', 'What does “next step” mean?']) {
     assert.equal(guideUsesCurrentContext(question), false)
     assert.doesNotMatch(buildGuideMessages({ context: state, question })[0].content, /"stage":"recording"|Đi xe buýt/)
@@ -91,4 +98,29 @@ test('keep the term category and scenario in topic drafts, including bare senten
     assert.equal(guideStudioDraft(question), null, question)
     assert.match(guideAdvice(question, 0, {}), /Mở Tạo bài luyện với AI/, question)
   }
+})
+
+test('polite requests for information do not prepare a new exercise', () => {
+  for (const [question, answer] of [
+    ['Cho tôi biết cách sao lưu flashcard', /Sao lưu và nhập thẻ.*Tải bản sao lưu/],
+    ['Cho mình xin hướng dẫn sao lưu flashcard.', /Sao lưu và nhập thẻ.*Tải bản sao lưu/],
+    ['Cho tôi xin được xem danh sách bài học đã lưu', /Bài của tôi.*Mở bài/],
+    ['Cho mình hỏi cách khôi phục bản sao lưu flashcard', /Nhập bản sao lưu/],
+    ['Cho mình xem danh sách bài học đã lưu', /Bài của tôi.*Mở bài/],
+    ['Bạn có thể cho tôi danh sách bài luyện đã lưu?', /Bài của tôi/],
+    ['Cho minh hoi cach tao bai tap', /Mở Tạo bài luyện với AI/],
+  ]) {
+    assert.equal(guideStudioDraft(question), null, question)
+    assert.match(guideAdvice(question), answer, question)
+  }
+  assert.equal(guideStudioDraft('Cho tôi dịch từ “giao tiếp” sang tiếng Anh'), null)
+  assert.equal(guideStudioDraft('Cho mình xin giải nghĩa từ “ngữ pháp”'), null)
+  assert.equal(guideStudioDraft('Cho tôi một bài đọc về cách sao lưu flashcard')?.kind, 'reading')
+  const quiz = guideStudioDraft('Cho mình xin 5 câu trắc nghiệm về cách xin đổi ca, B2')
+  assert.equal(quiz?.kind, 'quiz')
+  assert.equal(quiz?.level, 'B2')
+  assert.match(quiz.topic, /xin đổi ca/)
+  const terms = guideStudioDraft('Cho mình xin 12 mục thành ngữ về công việc')
+  assert.equal(terms?.kind, 'topic')
+  assert.equal(terms?.count, 12)
 })

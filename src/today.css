@@ -117,7 +117,7 @@
 .groupTitle,
 .navPage {
   position: relative;
-  height: 42px;
+  min-height: var(--nav-row);
   font-size: .875rem;
   color: var(--body);
   white-space: nowrap;
@@ -208,9 +208,19 @@
   .quickStart .shelfEntry small {
     display: none;
   }
+  /* Let labels wrap inside their own button, never onto a third row of tabs. */
+  .groupTitle,
+  .navPage {
+    min-width: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+    padding: 2px;
+  }
   .navSubset {
-    flex-wrap: wrap;
-    gap: 0 clamp(8px, 3vw, 16px);
+    contain: inline-size;
+    min-width: 0;
+    gap: clamp(8px, 3vw, 16px);
   }
   .navSubset:has(.navPage:nth-child(5)) {
     gap: 0 10px;
@@ -309,16 +319,17 @@
   .headerTop .brandText {
     display: none;
   }
+  /* Share spare room with longer labels like Advanced and Learn with films. */
+  .headerNavRow nav,
+  .navSubset:has(.navPage:nth-child(5)) {
+    grid-template-columns: repeat(5, auto);
+  }
   .navSubset:has(.navPage:nth-child(5)) {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0;
   }
   .navSubset:has(.navPage:nth-child(5)) .navPage {
-    min-height: 42px;
-    white-space: normal;
-    height: auto;
-    padding: 5px 0;
+    padding-inline: 3px;
   }
 }
 

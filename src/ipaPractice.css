@@ -230,7 +230,7 @@ dialog:has(.ipaPractice) .icon {
   }
 
   dialog:has(.ipaPractice) > section {
-    padding: 0 14px 14px;
+    padding: 0 14px var(--guide-clearance);
   }
 
   dialog:has(.ipaPractice) .modalTitle {

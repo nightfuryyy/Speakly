@@ -65,3 +65,10 @@ test('each built-in topic, speaking tip and interview option has an English rend
     assert.equal(uiText('vi', vi), vi)
   }
 })
+
+test('live transcription issues have English recovery instructions', () => {
+  for (const phrase of [
+    'Chế độ nhận diện trực tiếp chưa bắt được lời. Hãy thử nhận diện lại bản ghi.',
+    'Chế độ nhận diện trực tiếp bị gián đoạn. Bạn có thể nhận diện lại bản ghi.',
+  ]) assert.match(uiText('en', phrase), /^Live transcription.*transcrib.*recording/)
+})

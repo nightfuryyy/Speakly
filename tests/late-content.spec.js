@@ -97,7 +97,7 @@ test('the five-minute routine stays on its recording step when a personal pack a
   await page.route('**/__speakly/study', route => route.fulfill({ json: pack }))
   await page.goto('/#nam-phut')
   await button(page, 'Nghe mẫu').click()
-  await button(page, 'Tiếp tục ghi âm').click()
+  await button(page, 'Sang bước ghi âm').click()
   await button(page, 'Ghi âm').click()
   await expect(button(page, 'Dừng ghi âm')).toBeVisible()
   resolveCaps()

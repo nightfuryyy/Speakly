@@ -220,7 +220,7 @@ export function liveSession(settings, signal, update) {
     resolve({ text: final.trim(), error, source: 'Gemini Transcribe Live 1', timings: [] })
   }
   signal.addEventListener('abort', () => finish(), { once: true })
-  const failure = 'Live 1 bị gián đoạn. Bạn có thể chép lại bản ghi bằng Transcribe 1.'
+  const failure = 'Chế độ nhận diện trực tiếp bị gián đoạn. Bạn có thể nhận diện lại bản ghi.'
   function send(input) {
     if (closed) return
     if (!ready) {

@@ -31,15 +31,37 @@ export async function scorePronunciation(blob, target, signal, onProgress) {
   signal.throwIfAborted()
   if (!hasAudibleSignal(samples)) return { status: 'unclear' }
 
+  // The worker handles one request at a time. Join a background setup rather
+  // than posting samples while it is still constructing the scorer.
+  if (pending?.warmup) {
+    const setup = pending
+    setup.forward = progress => { if (!signal.aborted) onProgress?.(progress) }
+    if (setup.latest) setup.forward(setup.latest)
+    const result = await setup.done
+    signal.throwIfAborted()
+    if (result.status !== 'ready') return result
+  }
+  return runWorker({ samples, target }, signal, onProgress)
+}
+
+export async function warmPronunciation(signal, onProgress) {
+  signal.throwIfAborted()
+  if (pending?.warmup) return pending.done
+  if (worker && !pending) return { status: 'ready' }
+  return runWorker({ warmup: true }, signal, onProgress)
+}
+
+function runWorker(request, signal, onProgress) {
   if (pending) return { status: 'unavailable' }
   clearTimeout(release)
   if (!worker) worker = new Worker(new URL('./pronunciation.worker.js', import.meta.url), { type: 'module' })
-  return new Promise((resolve, reject) => {
-    const id = ++counter
-    pending = id
+  const id = ++counter
+  const task = { warmup: request.warmup }
+  pending = task
+  task.done = new Promise((resolve, reject) => {
     let timeout
     const finish = (status, words) => {
-      if (pending !== id) return
+      if (pending !== task) return
       pending = null
       clearTimeout(timeout)
       signal.removeEventListener('abort', abort)
@@ -58,15 +80,19 @@ export async function scorePronunciation(blob, target, signal, onProgress) {
     signal.addEventListener('abort', abort, { once: true })
     worker.onerror = () => finish('unavailable')
     worker.onmessage = ({ data }) => {
-      if (data.id !== id || pending !== id) return
+      if (data.id !== id || pending !== task) return
       if (data.progress) {
         resetTimeout()
+        task.latest = data.progress
         onProgress?.(data.progress)
+        task.forward?.(data.progress)
         return
       }
+      if (task.warmup) return finish(data.ready ? 'ready' : 'unavailable')
       finish(data.error ? 'unavailable' : data.words ? 'scored' : 'unclear', data.words)
     }
-    try { worker.postMessage({ id, samples, target }, [samples.buffer]) }
+    try { worker.postMessage({ id, ...request }, request.warmup ? [] : [request.samples.buffer]) }
     catch { finish('unavailable') }
   })
+  return task.done
 }

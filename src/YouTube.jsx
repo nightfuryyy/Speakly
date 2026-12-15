@@ -151,7 +151,7 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
               onChange={(e) => setFullCaptions(e.target.checked)} />
           </label>}
           {(!native || !fullCaptions) && <label>
-            {ui("Bắt đầu từ giây")}
+            {ui("Mốc bắt đầu (giây)")}
             <input
               type="number"
               disabled={busy}
