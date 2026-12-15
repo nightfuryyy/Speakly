@@ -1,5 +1,5 @@
 import { geminiRequest } from './gemini'
-import { parseSubs, seconds } from './subtitles'
+import { parseSubs, seconds, nativeCaptionCues } from './subtitles'
 
 export function videoLink(value) {
   const text = value.trim().replaceAll('\\&', '&')
@@ -123,4 +123,29 @@ export async function generateSubs(settings, video, start, signal) {
     }))
   if (!valid.length) throw Error('Không tìm thấy lời tiếng Anh trong đoạn này. Hãy đổi mốc bắt đầu.')
   return subtitleRows(valid)
+}
+
+
+export async function fetchNativeCaptions(video, start, signal, full = false) {
+  const response = await fetch('/__speakly/captions', {
+    method: 'POST', credentials: 'same-origin', signal,
+    headers: { 'Content-Type': 'application/json', 'X-Speakly': 'personal' },
+    body: JSON.stringify({ id: video.id, start, full }),
+  })
+  const value = await response.json().catch(() => null)
+  const messages = {
+    no_captions: 'Video này chưa có phụ đề sẵn. Bạn có thể thử Gemini hoặc nhập SRT/VTT.',
+    no_english: 'Chưa có phụ đề tiếng Anh. Bạn có thể thử Gemini hoặc nhập SRT/VTT.',
+    empty_range: 'Không có phụ đề trong đoạn này. Hãy đổi mốc bắt đầu.',
+    limited: 'Nguồn phụ đề đang chạm giới hạn. Thử sau hoặc chọn Gemini hay nhập SRT/VTT.',
+    not_configured: 'Nguồn phụ đề chưa được bật. Chọn Gemini hoặc nhập SRT/VTT.',
+  }
+  if (!response.ok || value?.source !== 'supadata' || !Array.isArray(value.rows) || (full && value.full !== true))
+    throw Error(messages[value?.error] || 'Chưa lấy được phụ đề có sẵn. Thử lại hoặc nhập SRT/VTT.')
+  const cues = nativeCaptionCues(value.rows.filter((r) =>
+    Number.isFinite(r?.start) && Number.isFinite(r?.end) && r.start >= start &&
+    r.end > r.start && (full || r.end <= start + 120) && typeof r.text === 'string'
+  ).map((r) => ({ ...r, text: r.text.replace(/[\r\n]+/g, ' ').replaceAll('-->', ' ') })))
+  if (!cues.length) throw Error(messages.empty_range)
+  return cues
 }

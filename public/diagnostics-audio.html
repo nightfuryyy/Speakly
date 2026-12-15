@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Speakly | Kiểm tra âm thanh từ máy chủ</title><link rel="stylesheet" href="/diagnostics-audio.css"><script type="module" src="/diagnostics-audio.js"></script></head>
+<body><main><a href="/">← Về Speakly</a><header><p class="label">SPEAKLY · CHẨN ĐOÁN</p><h1>Kiểm tra âm thanh từ máy chủ</h1><p>Phép đo cũ từ ChatGPT Sites, giữ riêng để đối chiếu với cổng Render của app. Speakly gửi cùng một bản thu tổng hợp ngắn cho từng model bằng key đã cấu hình. Không dùng bản thu của bạn. Bảng không hiển thị key, bản chép lời, hay phản hồi thô của Google.</p></header>
+<p><a href="/render-audio-test.html">Thử thu âm thật qua Render Singapore</a></p><p id="access" role="status">Đang kiểm tra quyền…</p>
+<a id="signin" hidden href="/signin-with-chatgpt?return_to=%2Fdiagnostics-audio.html" target="_top">Đăng nhập ChatGPT bằng tài khoản chủ site</a>
+<section id="controls" hidden><button id="egress" type="button">Kiểm tra đường ra: AWS + GeoJS + Gemini #1</button><p id="egress-result" role="status"></p><p>Mỗi cặp model và key được thử tối đa một lần mỗi lượt. Hãy giữ tab mở. Việc chạy đủ key có thể mất vài phút và dùng hạn mức của dự án.</p>
+<label>API key <select id="slot"><option value="all">Tất cả key Google</option></select></label>
+<label>Model <select id="model"><option value="all">Tất cả model</option></select></label>
+<div class="actions"><button id="run" type="button">Chạy kiểm tra</button><button id="stop" type="button" disabled>Dừng sau lượt đang chạy</button><button id="download" type="button" disabled>Tải báo cáo JSON</button></div>
+<p id="progress" role="status"></p>
+<div class="scroll"><table><thead><tr><th>Model</th><th>Key</th><th>HTTP</th><th>Kết quả</th><th>Thời gian</th><th>Mã đối chiếu</th></tr></thead><tbody id="results"></tbody></table></div>
+<p class="hint">HTTP 101 chỉ là mở kết nối Live; kết quả “Có đầu ra” mới cho biết model xử lý được âm thanh. Mã điểm nhận yêu cầu của site trong JSON không phải IP đi ra Google.</p></section>
+</main></body></html>

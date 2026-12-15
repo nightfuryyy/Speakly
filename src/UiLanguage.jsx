@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { DEFAULT_UI_LANGUAGE, UI_LANGUAGE_KEY, normalizeUiLanguage, readUiLanguage, uiText } from './uiLanguage.js'
 
@@ -53,14 +54,18 @@ export function useUiText() {
 export function UiLanguagePicker() {
   const { language, setLanguage, text } = useContext(languageContext)
   return (
-    <select
-      className="uiLanguagePicker"
-      aria-label={text('Ngôn ngữ giao diện')}
-      value={language}
-      onChange={(event) => setLanguage(event.target.value)}
-    >
-      <option value="vi" lang="vi">Tiếng Việt</option>
-      <option value="en" lang="en">English</option>
-    </select>
+    <span className="uiLanguageControl">
+      <span aria-hidden="true">{language.toUpperCase()}</span>
+      <select
+        className="uiLanguagePicker"
+        aria-label={text('Ngôn ngữ giao diện')}
+        value={language}
+        onChange={(event) => setLanguage(event.target.value)}
+      >
+        <option value="vi" lang="vi">Tiếng Việt</option>
+        <option value="en" lang="en">English</option>
+      </select>
+      <ChevronDown aria-hidden="true" size={15} />
+    </span>
   )
 }

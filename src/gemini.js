@@ -136,6 +136,12 @@ export async function coachRequest(settings, parts, signal, textPrompt) {
         signal,
         { coaching: true, limit: 2 - sends, keyIndex },
       )
+      if (response.status === 400 &&
+          (await response.clone().json().catch(() => null))?.error?.reason === 'region' &&
+          canUseGroqBackup(settings) && typeof textPrompt === 'string' && textPrompt.trim()) {
+        signal?.throwIfAborted()
+        return await groqCoachRequest(settings, textPrompt, signal)
+      }
       return { response, model, provider: 'Gemini' }
     } catch (error) {
       signal?.throwIfAborted()

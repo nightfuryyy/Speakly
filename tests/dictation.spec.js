@@ -133,6 +133,7 @@ async function mockPlayer(p) {
  window.YT={Player:class {
   constructor(node,opts){this.opts=opts;node.textContent='Embedded player';setTimeout(()=>opts.events.onReady({target:this}),0)}
   cueVideoById(x){window.cue=x}
+  loadVideoById(x){window.playing=x;window.position=x.startSeconds;this.playVideo()}
   playVideo(){this.opts.events.onStateChange({target:this,data:1})}
   pauseVideo(){this.opts.events.onStateChange({target:this,data:2})}
   getCurrentTime(){return window.position}
@@ -144,6 +145,90 @@ async function mockPlayer(p) {
     }),
   )
 }
+
+test('pick a scene during a scan, keep its playback, then grade and jump to the source line', async ({ page: p }) => {
+  await mockPlayer(p)
+  // Ten words per cue. The second batch includes the last 30s of the first.
+  const line = (i) => `Please tell me about the bright station called harbor ${i}.`
+  const captions = Array.from({ length: 2010 }, (_, i) => `${clock(i * 4)} ${line(i)}`).join('\n')
+  const later = Promise.withResolvers()
+  let requests = 0
+  await p.route('https://generativelanguage.googleapis.com/**', async (route) => {
+    const batch = ++requests
+    if (batch === 2) await later.promise
+    // Quality-ranked first response, then a newly found scene before the selected one.
+    const ranges = batch === 1 ? [[1998, 2000], [1, 3]] : [[1, 3], [9, 11]]
+    return route.fulfill({
+      json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ ranges }) }] } }] },
+    })
+  })
+  await p.goto('/#nghe-chep')
+  await click(p, 'YouTube')
+  await p.getByLabel('Link YouTube').fill(sample)
+  await click(p, 'Cài đặt Gemini')
+  await p.locator('#key').fill('mockOnly')
+  await p.getByRole('checkbox', { name: /Free Tier/ }).check()
+  await click(p, 'Lưu cài đặt')
+  await click(p, 'Nhập phụ đề')
+  await p.locator('dialog textarea').fill(captions)
+  await click(p, 'Dùng bản chép lời')
+  await click(p, 'Chia đoạn bằng AI')
+
+  const picker = p.getByRole('region', { name: 'Cảnh AI đã chọn' })
+  const rows = picker.getByRole('button')
+  const current = picker.locator('[aria-current="true"]')
+  const answer = p.locator('#dictText')
+  await expect(rows).toHaveCount(2)
+  await expect(current).toContainText('00:00 – 00:12')
+  await expect(rows.nth(1)).toContainText('2:13:08 – 2:13:20')
+  await expect(rows.nth(1)).toContainText('12 giây')
+  await expect(p.locator('.dictation')).not.toContainText('bright station')
+  await p.setViewportSize({ width: 320, height: 740 })
+  await click(p, 'Chọn cảnh · 1/2')
+  await expect(rows.first()).toBeFocused()
+  await rows.nth(1).press('Enter')
+  await expect(p.locator('.filmLabel')).toContainText('2:13:08')
+  await p.locator('.dictTrim summary').click()
+  const trim = p.locator('.dictTrim input').first()
+  await trim.press('ArrowRight')
+  await click(p, 'Phát đoạn')
+  await answer.fill('Not the answer')
+  await expect.poll(() => p.evaluate(() => window.playing)).toEqual({
+    videoId, startSeconds: 7988.1, endSeconds: 8000,
+  })
+  later.resolve()
+  await expect(rows).toHaveCount(4)
+  await expect(current).toContainText('Cảnh 3')
+  await expect(current).toContainText('2:13:08 – 2:13:20')
+  await expect(button(p, 'Dừng phát')).toBeVisible()
+  await expect(trim).toHaveValue('0.1')
+  await expect(answer).toHaveValue('Not the answer')
+  expect(await picker.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+  await current.click()
+  await expect(answer).toHaveValue('Not the answer')
+  await click(p, 'Chấm điểm')
+  await expect(p.locator('.script')).toContainText(line(1997))
+  await click(p, 'Đoạn tiếp')
+  await expect(current).toContainText('Cảnh 4')
+  await click(p, 'Đổi đoạn')
+  await expect(current).toContainText('Cảnh 1')
+  await p.locator('.dictMistakes button').click()
+  await expect(current).toContainText('Cảnh 3')
+  await click(p, 'Quay lại bài nghe')
+  await expect(current).toContainText('Cảnh 1')
+  await click(p, 'Dùng đoạn gốc')
+  await expect(current).toHaveCount(0)
+  await expect(p.locator('.dictTrim')).toHaveCount(0)
+  await rows.nth(2).click()
+  expect(requests).toBe(2)
+  await answer.fill([1997, 1998, 1999].map(line).join(' '))
+  await click(p, 'Chấm điểm')
+  await expect(p.locator('.scoreRing')).toHaveText('100%')
+  await expect(p.locator('.dictMistakes button')).toHaveCount(0)
+  await click(p, 'Luyện nói câu 2')
+  await expect(p.locator('.sentence')).toContainText(line(1998))
+})
+
 test('YouTube pasted transcript, segment start/stop, score and switch to word practice', async ({
   page: p,
 }) => {

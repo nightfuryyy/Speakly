@@ -1,0 +1,226 @@
+{
+  "/audio/dictation/1.mp3": {
+    "lines": [
+      "What's that supposed to mean?",
+      "Just what I say."
+    ],
+    "times": [
+      [
+        0.22,
+        1.32
+      ],
+      [
+        1.62,
+        2.66
+      ]
+    ],
+    "seconds": 2.72
+  },
+  "/audio/dictation/4.mp3": {
+    "lines": [
+      "What do you want?",
+      "Your ex-wife is here. Do you want to see her?"
+    ],
+    "times": [
+      [
+        0.34,
+        1
+      ],
+      [
+        1.24,
+        2.74
+      ]
+    ],
+    "seconds": 2.84
+  },
+  "/audio/dictation/5.mp3": {
+    "lines": [
+      "Seems like yesterday to me.",
+      "Maybe it was yesterday, Hildy."
+    ],
+    "times": [
+      [
+        0.18,
+        1.54
+      ],
+      [
+        2.42,
+        3.72
+      ]
+    ],
+    "seconds": 3.73
+  },
+  "/audio/dictation/9.mp3": {
+    "lines": [
+      "Good afternoon.",
+      "Good afternoon."
+    ],
+    "times": [
+      [
+        0.02,
+        0.64
+      ],
+      [
+        1.22,
+        2.5
+      ]
+    ],
+    "seconds": 2.03
+  },
+  "/audio/dictation/10.mp3": {
+    "lines": [
+      "You're lucky your blood's still flowing.",
+      "Thank you."
+    ],
+    "times": [
+      [
+        0.26,
+        1.94
+      ],
+      [
+        3.9,
+        4.46
+      ]
+    ],
+    "seconds": 4.87
+  },
+  "/audio/dictation/11.mp3": {
+    "lines": [
+      "What brings you to the land of the gatekeepers?",
+      "I'm searching for someone."
+    ],
+    "times": [
+      [
+        0.62,
+        2.92
+      ],
+      [
+        5.08,
+        7.62
+      ]
+    ],
+    "seconds": 8.28
+  },
+  "/audio/dictation/12.mp3": {
+    "lines": [
+      "I heard you guys talking last night.",
+      "It's not my fault, you know."
+    ],
+    "times": [
+      [
+        0.3,
+        1.86
+      ],
+      [
+        5.4,
+        6.66
+      ]
+    ],
+    "seconds": 6.99
+  },
+  "/audio/dictation/14.mp3": {
+    "lines": [
+      "While she does all the work, we'll have all the fun.",
+      "Yeah, and get wasted out of our minds."
+    ],
+    "times": [
+      [
+        0.22,
+        3.16
+      ],
+      [
+        3.46,
+        5.52
+      ]
+    ],
+    "seconds": 5.76
+  },
+  "/audio/dictation/16.mp3": {
+    "lines": [
+      "Let's go.",
+      "What's next?",
+      "You'll see."
+    ],
+    "times": [
+      [
+        0.4,
+        1.38
+      ],
+      [
+        1.8,
+        2.4
+      ],
+      [
+        3.08,
+        5.26
+      ]
+    ],
+    "seconds": 4.93
+  },
+  "/audio/dictation/17.mp3": {
+    "lines": [
+      "You have to learn to listen.",
+      "This is not some game."
+    ],
+    "times": [
+      [
+        0.3,
+        2.54
+      ],
+      [
+        3.88,
+        5.56
+      ]
+    ],
+    "seconds": 5.09
+  },
+  "/audio/dictation/20.mp3": {
+    "lines": [
+      "Tell me, does one choose to be alone?",
+      "No, one doesn't.",
+      "One doesn't even choose to be a wolf."
+    ],
+    "times": [
+      [
+        0.18,
+        3.32
+      ],
+      [
+        4.52,
+        5.74
+      ],
+      [
+        6.68,
+        8.46
+      ]
+    ],
+    "seconds": 8.61
+  },
+  "/audio/dictation/21.mp3": {
+    "lines": [
+      "How does this thing work?",
+      "I mean, how do I make it work?",
+      "No, you don't.",
+      "I just turned it on for you."
+    ],
+    "times": [
+      [
+        0.1,
+        2.14
+      ],
+      [
+        2.14,
+        4.2
+      ],
+      [
+        4.18,
+        5.08
+      ],
+      [
+        5.08,
+        7.22
+      ]
+    ],
+    "seconds": 7.25
+  }
+}

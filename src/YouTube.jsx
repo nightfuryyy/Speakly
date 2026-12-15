@@ -3,7 +3,7 @@ import { practiceId } from './libraryStore'
 import React, { useState, useEffect, useRef } from 'react'
 import { ExternalLink, LoaderCircle, Repeat, Play, ChevronDown, Pause } from 'lucide-react'
 import { clock } from './subtitles'
-import { videoLink, transcript, generateSubs } from './youtube'
+import { videoLink, transcript, generateSubs, fetchNativeCaptions } from './youtube'
 
 export function YouTubeImport({ onImport, settings, config, AISettings }) {
   const ui = useUiText()
@@ -11,7 +11,12 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
   const [title, name] = useState('')
   const [url, change] = useState('')
   const [start, setStart] = useState(0)
-  const [auto, automatic] = useState(true)
+  const [fullCaptions, setFullCaptions] = useState(true)
+  const nativeAvailable = settings.geminiRender || location.hostname === 'speakly-redesign.vigilanthibiscus32.chatgpt.site'
+  const [source, selectSource] = useState(nativeAvailable ? 'native' : 'gemini')
+  const native = source === 'native'
+  const auto = source === 'gemini'
+  const manual = source === 'manual'
   const [pasted, paste] = useState('')
   const [file, attach] = useState(null)
   const [error, fail] = useState('')
@@ -37,8 +42,10 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
     wait(true)
     const timer = setTimeout(() => request.abort(), 75000)
     try {
-      if (!auto && file?.size > 5000000) throw Error('Phụ đề cần nhỏ hơn 5 MB.')
-      const cues = auto
+      if (manual && file?.size > 5000000) throw Error('Phụ đề cần nhỏ hơn 5 MB.')
+      const cues = native
+        ? await fetchNativeCaptions(video, fullCaptions ? 0 : +start, request.signal, fullCaptions)
+        : auto
         ? await generateSubs(settings, video, +start, request.signal)
         : transcript(file ? await file.text() : pasted)
       const id = await practiceId(['youtube', video.id], cues)
@@ -50,6 +57,7 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
             title: title.trim() || 'YouTube · ' + video.id,
             cues,
             generated: auto,
+            ...(native ? { captionSource: 'supadata', fullCaptions } : {}),
           },
           persist,
         )
@@ -113,14 +121,18 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
         </button>
       )}
       <div className="switch">
-        {['Tự tạo với Gemini', 'Nhập phụ đề'].map((label, i) => (
+        {[
+          ...(nativeAvailable ? [['native', 'Lấy phụ đề có sẵn']] : []),
+          ['gemini', 'Tự tạo với Gemini'],
+          ['manual', 'Nhập phụ đề'],
+        ].map(([mode, label]) => (
           <button
             key={label}
             type="button"
             disabled={busy}
-            className={auto === !i ? 'selected' : ''}
+            className={source === mode ? 'selected' : ''}
             onClick={() => {
-              automatic(!i)
+              selectSource(mode)
               fail('')
             }}
           >
@@ -128,9 +140,13 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
           </button>
         ))}
       </div>
-      {auto ? (
+      {!manual ? (
         <>
-          <label>
+          {native && <label><span>{ui('Lấy phụ đề toàn bộ video')}</span>
+            <input type="checkbox" disabled={busy} checked={fullCaptions}
+              onChange={(e) => setFullCaptions(e.target.checked)} />
+          </label>}
+          {(!native || !fullCaptions) && <label>
             {ui("Bắt đầu từ giây")}
             <input
               type="number"
@@ -142,9 +158,11 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
               value={start}
               onChange={(e) => setStart(e.target.value)}
             />
-          </label>
+          </label>}
           <p>
-            {ui('Gửi link công khai cho Gemini để chép tối đa 2 phút, từ {time}. Lời thoại và mốc do AI tạo có thể sai. Dùng key Free Tier chưa bật thanh toán.', { time: clock(+start) })}
+            {native && fullCaptions ? ui('Dùng phụ đề tiếng Anh có sẵn của toàn bộ video. Không yêu cầu AI chép lại.') : native
+              ? ui('Lấy tối đa 2 phút phụ đề tiếng Anh có sẵn, từ {time}. Không yêu cầu AI chép lại.', { time: clock(+start) })
+              : ui('Gửi link công khai cho Gemini để chép tối đa 2 phút, từ {time}. Lời thoại và mốc do AI tạo có thể sai. Dùng key Free Tier chưa bật thanh toán.', { time: clock(+start) })}
           </p>
         </>
       ) : (
@@ -188,15 +206,17 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
       </p>
       {error && (
         <div role="alert" className="error">
-          {error}
+          {ui(error)}
         </div>
       )}
-      <button className="primary" disabled={busy || (!auto && !file && !pasted.trim())}>
+      <button className="primary" disabled={busy || (manual && !file && !pasted.trim())}>
         {busy ? (
           <>
             <LoaderCircle className="spin" />
-            {ui("Đang tạo phụ đề…")}
+            {ui(native ? "Đang lấy phụ đề…" : "Đang tạo phụ đề…")}
           </>
+        ) : native ? (
+          ui("Lấy phụ đề tiếng Anh")
         ) : auto ? (
           ready ? (
             ui("Tạo bài với Gemini")
@@ -256,6 +276,8 @@ export function YouTubePlayer({ id, from, to, rate, setRate, disabled = false, o
   const [attempt, retry] = useState(0)
   const params = useRef()
   params.current = { videoId: id, startSeconds: Math.max(0, from), endSeconds: to }
+  const loopRef = useRef(false)
+  loopRef.current = loop
   const locked = useRef()
   locked.current = disabled
   useEffect(() => {
@@ -299,6 +321,7 @@ export function YouTubePlayer({ id, from, to, rate, setRate, disabled = false, o
                   else off?.()
                 }
                 play(data === 1)
+                if (data === 0 && loopRef.current && !locked.current) target.loadVideoById(params.current)
               }
             },
             onError: ({ data }) => {
@@ -342,8 +365,9 @@ export function YouTubePlayer({ id, from, to, rate, setRate, disabled = false, o
       const p = player.current
       if (!p) return
       const now = p.getCurrentTime()
-      if (now >= to - 0.045) {
-        if (loop) p.seekTo(Math.max(0, from), true)
+      // The player owns the exact end. This fallback only acts on an overrun.
+      if (now >= to + 0.09) {
+        if (loop) p.loadVideoById(params.current)
         else p.pauseVideo()
       }
     }, 40)
@@ -355,8 +379,8 @@ export function YouTubePlayer({ id, from, to, rate, setRate, disabled = false, o
     if (playing) p.pauseVideo()
     else {
       off?.()
-      p.seekTo(Math.max(0, from), true)
-      p.playVideo()
+      // seekTo clears the iframe API's endSeconds, even after cueVideoById.
+      p.loadVideoById(params.current)
     }
   }
   return (

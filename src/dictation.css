@@ -594,3 +594,143 @@
     padding: 14px;
   }
 }
+
+.dictSegmentation { display: grid; gap: .45rem; margin-block: .65rem; justify-items: start; }
+.dictTrim { margin-block: .7rem; font-size: .9rem; }
+.dictTrim summary { cursor: pointer; width: fit-content; }
+.dictTrim p { margin-block: .45rem; }
+.dictTrim > div { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.dictTrim label { display: grid; grid-template-columns: auto auto; gap: .3rem; }
+.dictTrim output { text-align: right; font-variant-numeric: tabular-nums; }
+.dictTrim input { grid-column: 1 / -1; width: min(28vw, 9rem); }
+
+.dictScenes {
+  padding: 18px;
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+
+.dictScenes .row {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.dictScenes h2,
+.dictScenes strong {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.dictScenes h2 {
+  font-size: 21px;
+}
+
+.dictScenes h2 svg {
+  color: var(--accent);
+  width: 19px;
+}
+
+.dictScenes .row span,
+.dictScenes small {
+  font: 500 .8125rem/1.5 var(--font-mono);
+  color: var(--muted);
+}
+
+.dictScenes ol {
+  position: relative;
+  margin: -4px;
+  padding: 4px;
+  list-style: none;
+  max-height: min(19rem, 42vh);
+  overflow-y: auto;
+  scroll-padding: 4px;
+}
+
+.dictScenes li + li {
+  margin-top: 6px;
+}
+
+.dictScenes button {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  text-align: left;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: .875rem;
+}
+
+.dictScenes button:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-muted);
+}
+
+.dictScenes button[aria-current],
+.dictScenes button[aria-current] small {
+  color: var(--accent-dark);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dictSceneLink,
+.dictSceneJump {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 44px;
+  text-align: left;
+}
+
+.dictSceneJump {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .dictSceneJump {
+    display: flex;
+    margin: -8px 0 8px;
+  }
+}
+
+.videoScenes {
+  grid-column: 1 / -1;
+  padding: 14px 18px;
+}
+
+.videoScenes .dictSegmentation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  gap: 6px 14px;
+}
+
+.videoScenes .bordered {
+  min-height: 44px;
+  color: var(--accent-dark);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.videoScenes small {
+  font-size: .875rem;
+  line-height: 1.4;
+  color: var(--body);
+}
+
+.videoScenes small[role="alert"] {
+  color: var(--danger);
+}
+
+@media (max-width: 900px) {
+  .videoScenes {
+    margin-bottom: 14px;
+    padding: 12px;
+  }
+}

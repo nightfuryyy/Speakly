@@ -81,6 +81,8 @@ export function parseSubs(text) {
           start: group[0].start,
           end: w.end,
           words: group,
+          cueStart: start,
+          cueEnd: end,
           speakerChange: /^\s*[-–—]/.test(line) || /<v\s/i.test(line),
           text: group.map((x) => x.word).join(' '),
           split: group.length !== words.length && words.some((x) => x.estimated),
@@ -145,4 +147,42 @@ export function joinFragments(cues) {
     } else result.push({ ...cue, words: [...cue.words] })
   }
   return result
+}
+
+// A rolling caption track can keep its first line visible until the third
+// starts. Its display end is not the end of that line's speech. Detect the
+// pattern across the track before correcting individual ends; a few crossing
+// cues (e.g. people talking over each other) are not enough.
+export function nativeCaptionCues(rows) {
+  const sorted = rows.filter(r=>Number.isFinite(r?.start)&&Number.isFinite(r?.end)&&
+    r.start>=0&&r.end>r.start&&r.end-r.start<=60&&typeof r.text==='string'&&r.text.length<=1500)
+    .sort((a,b)=>a.start-b.start)
+    .filter((r,i,all)=>!i||r.start!==all[i-1].start||r.end!==all[i-1].end||r.text!==all[i-1].text)
+  function overlap(i) {
+    const [line,next,third] = [sorted[i],sorted[i+1],sorted[i+2]]
+    return next && third && next.start-line.start>=.18 && third.start-next.start>=.18 &&
+      line.end-next.start>=.15
+  }
+  const isHeld = i => overlap(i) && Math.abs(sorted[i].end-sorted[i+2].start)<=.055
+  let candidates=0, held=0
+  for(let i=0;i<sorted.length-2;i++) {
+    if(!overlap(i)) continue
+    candidates++
+    if(isHeld(i)) held++
+  }
+  const rolling = held>=5 && held/candidates >= .7
+  const cues=[]
+  for(let i=0;i<sorted.length;i++) {
+    const {start,end:displayEnd,text}=sorted[i]
+    const end = rolling && isHeld(i) ? sorted[i+1].start : displayEnd
+    const spoken = timedWords(text,start,end)
+    if(!spoken.length) continue
+    cues.push({
+      start,end,cueStart:start,cueEnd:end,words:spoken,text:spoken.map(w=>w.word).join(' '),
+      speakerChange:/^\s*[-–—]/.test(text)||/<v\s/i.test(text),
+      // Keep entire original caption rows; per-word times are still estimates.
+      captionNoise:/[♪♫]|[\[(]\s*(?:music|singing|applause|cheering|crowd noise|inaudible)\b/i.test(text),
+    })
+  }
+  return cues
 }

@@ -128,9 +128,9 @@
 
 .navGroup .groupTitle {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
   height: 22px;
@@ -154,7 +154,7 @@
   position: relative;
   height: 36px;
   padding: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 450;
   color: var(--body);
   white-space: nowrap;
@@ -172,7 +172,7 @@
 }
 
 .navPage.current {
-  color: var(--ink);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -187,12 +187,11 @@
 }
 
 /* Align single-page "Tiến độ" cluster cleanly with the other 3 clusters */
-.navGroup:last-child::before {
-  content: 'TỔNG QUAN';
+.navOverview {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
   height: 22px;
@@ -203,14 +202,14 @@
   white-space: nowrap;
 }
 
-.navGroup:last-child.activeGroup::before {
+.navGroup.activeGroup .navOverview {
   color: var(--accent);
 }
 
 .navGroup:last-child .groupTitle {
   position: relative;
   font-family: var(--font-sans);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 450;
   letter-spacing: 0;
   text-transform: none;
@@ -268,7 +267,7 @@
     border-left: 0;
     padding-left: 0;
   }
-  .navGroup:last-child::before {
+  .navOverview {
     display: none;
   }
   .navGroup .groupTitle,
@@ -312,8 +311,8 @@
     padding: 0 2px;
   }
   .navPage {
-    height: 38px;
-    font-size: 12.5px;
+    height: 42px;
+    font-size: 14px;
     padding: 0 2px;
   }
 }
@@ -348,36 +347,27 @@
   }
   .navGroup .groupTitle,
   .navGroup:last-child .groupTitle {
-    font-size: 12px;
-    height: 36px;
+    font-size: .875rem;
+    min-height: 42px;
   }
   .activeGroup .navSubset {
-    gap: clamp(6px, 2.6vw, 18px);
+    flex-wrap: wrap;
+    gap: 0 clamp(8px, 3vw, 16px);
   }
   .navPage {
-    font-size: 11.5px;
-    height: 34px;
+    font-size: .875rem;
+    min-height: 42px;
   }
-}
-
-@media (max-width: 360px) {
-  .navGroup .groupTitle,
-  .navGroup:last-child .groupTitle {
-    font-size: 11.5px;
-  }
-  .activeGroup .navSubset {
-    gap: 7px;
-  }
-  .navPage {
-    font-size: 11px;
-  }
-}
-
-@media (max-width: 420px) {
   .activeGroup .navSubset:has(.navPage:nth-child(5)) {
-    justify-content: space-between;
-    gap: 2px;
-    padding-inline: 0;
+    gap: 0 10px;
+  }
+}
+
+@media (max-width: 370px) {
+  .navGroup .groupTitle,
+  .navGroup:last-child .groupTitle,
+  .navPage {
+    font-size: .8125rem;
   }
 }
 
@@ -420,36 +410,307 @@
 }
 
 /* Keep the language control visible without widening the header on phones. */
+.uiLanguageControl {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  border-radius: var(--r-sm);
+}
+
+.uiLanguageControl > span {
+  display: none;
+}
+
+.uiLanguageControl svg {
+  position: absolute;
+  right: 6px;
+  pointer-events: none;
+}
+
 .uiLanguagePicker {
-  max-width: 7.5rem;
-  color: inherit;
+  appearance: none;
   cursor: pointer;
-  font: inherit;
-  font-size: 0.82rem;
-  padding: 0.25rem 0.4rem;
-  border: 1px solid currentColor;
-  border-radius: 6px;
+  font-size: .875rem;
+  padding: 0 26px 0 10px;
+  min-height: 36px;
+  border: none;
   background: transparent;
 }
 
-.uiLanguagePicker:focus-visible {
-  outline: 2px solid currentColor;
+.uiLanguageControl:focus-within {
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-@media (max-width: 420px) {
-  .headerTop {
+@media (max-width: 650px) {
+  .headerTop,
+  .headerTop .user {
     gap: 6px;
   }
+  .headerTop .ai,
+  .headerTop .streak {
+    min-height: 40px;
+    white-space: nowrap;
+  }
+  .uiLanguageControl > span {
+    display: block;
+    padding: 10px 25px 10px 9px;
+    font-size: .875rem;
+  }
+  .uiLanguagePicker {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    width: 100%;
+    opacity: 0;
+  }
+}
+
+@media (max-width: 420px) {
   .headerTop .brandText {
     display: none;
   }
-  .headerTop .user,
-  .uiLanguagePicker {
-    min-width: 0;
+  .activeGroup .navSubset:has(.navPage:nth-child(5)) {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
   }
-  .uiLanguagePicker {
-    max-width: 5.75rem;
-    font-size: 1rem;
+  .navSubset:has(.navPage:nth-child(5)) .navPage {
+    white-space: normal;
+    height: auto;
+    padding: 5px 0;
+  }
+}
+
+/* Give the sample and recorder priority over the optional ways to practise. */
+.speakingTitle {
+  align-items: center;
+  padding-bottom: 0;
+  border: 0;
+  margin-bottom: 20px;
+}
+
+.speakingTitle p {
+  color: var(--body);
+  font-size: 1rem;
+  line-height: 1.45;
+  margin-top: 5px;
+}
+
+.speakingActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.speakingActions .bordered {
+  margin: 0;
+  min-height: 42px;
+  white-space: nowrap;
+}
+
+main > .dueToday {
+  margin-bottom: 16px;
+  font-size: .875rem;
+}
+
+aside .quickStart {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 0;
+}
+
+aside .quickStart button {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 12px 16px;
+  gap: 12px;
+  font-weight: 550;
+  font-size: 1rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+aside .quickStart button:hover:not(:disabled) {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+aside .quickStart small {
+  color: var(--muted);
+}
+
+aside .dailyIcon {
+  background: transparent;
+  color: var(--accent);
+  width: 22px;
+  height: auto;
+  margin-right: 4px;
+}
+
+[data-speaking-step] .heroText {
+  padding-block: 20px;
+}
+
+[data-speaking-step] .exercise {
+  padding-block: 22px;
+}
+
+.speakingSteps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  list-style: none;
+  margin: 0 0 22px;
+  padding: 0;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 500;
+}
+
+.speakingSteps li,
+.speakingSteps span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+}
+
+.speakingSteps li + li::before {
+  content: '';
+  width: clamp(16px, 3vw, 42px);
+  height: 1px;
+  background: var(--line-strong);
+  margin: 0 8px 0 15px;
+}
+
+.speakingSteps span {
+  flex: none;
+  background: var(--surface-muted);
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  font-size: .8125rem;
+}
+
+.speakingSteps [aria-current] {
+  color: var(--accent-dark);
+  font-weight: 650;
+}
+
+.speakingSteps [aria-current] span,
+[data-speaking-step="0"] .sample,
+[data-speaking-step="2"] .actions button:first-child {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+
+[data-speaking-step="0"] .sample:hover:not(:disabled),
+[data-speaking-step="2"] .actions button:first-child:hover:not(:disabled) {
+  background: var(--accent-dark);
+  color: white;
+}
+
+[data-speaking-step="0"] .mic:not(:hover) {
+  background: var(--surface);
+  color: var(--accent);
+}
+
+[data-speaking-step] .tools,
+[data-speaking-step] .recorder {
+  margin-top: 18px;
+}
+
+@media (max-width: 900px) {
+  .speakingTitle {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .speakingActions {
+    width: 100%;
+  }
+  .speakingActions .bordered {
+    flex: 1;
+    padding: 0 8px;
+  }
+  aside .quickStart {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .speakingTitle {
+    margin-bottom: 12px;
+    gap: 10px;
+  }
+  .speakingTitle p {
+    font-size: .875rem;
+  }
+  .speakingSteps li {
+    gap: 3px;
+  }
+  .speakingActions {
+    gap: 6px;
+    align-items: stretch;
+  }
+  .speakingActions .bordered {
+    white-space: normal;
+    height: auto;
+    font-size: .875rem;
+    padding: 5px;
+  }
+  .speakingActions .mobileTopics svg:last-child {
+    display: none;
+  }
+  aside .quickStart button {
+    font-size: .875rem;
+    gap: 6px;
+    padding: 10px;
+  }
+  [data-speaking-step] .heroText {
+    padding-block: 14px;
+  }
+  [data-speaking-step] .exercise {
+    padding-block: 16px;
+  }
+  [data-speaking-step] .tools {
+    margin-top: 14px;
+  }
+  [data-speaking-step] .sample,
+  [data-speaking-step] .rate {
+    height: 44px;
+    font-size: .875rem;
+  }
+  .speakingSteps {
+    gap: 8px;
+    justify-content: space-evenly;
+    margin-bottom: 16px;
+    font-size: .8125rem;
+  }
+  .speakingSteps li {
+    gap: 4px;
+  }
+  .speakingSteps li + li::before {
+    display: none;
+  }
+  .speakingSteps span {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+@media (max-width: 420px) {
+  .speakingActions .bordered {
+    font-size: .8125rem;
+    padding: 4px 2px;
+  }
+  .speakingActions .mobileTopics svg,
+  .speakingActions .saved svg {
+    display: none;
   }
 }

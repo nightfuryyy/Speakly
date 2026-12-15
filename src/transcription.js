@@ -176,6 +176,7 @@ export function liveSession(settings, signal, update) {
     timer,
     idle
   const queue = []
+  let queuedBytes = 0
   let resolve
   const result = new Promise((done) => {
     resolve = done
@@ -195,6 +196,8 @@ export function liveSession(settings, signal, update) {
   function send(input) {
     if (closed) return
     if (!ready) {
+      queuedBytes += input.audio?.data?.length || 0
+      if (queuedBytes > 1024 * 1024) { finish(failure); return }
       queue.push(input)
       return
     }
@@ -225,6 +228,7 @@ export function liveSession(settings, signal, update) {
       if (msg.setupComplete) {
         ready = true
         clearTimeout(timer)
+        queuedBytes = 0
         for (const item of queue.splice(0)) send(item)
         if (ended) endStream()
         return
@@ -259,11 +263,15 @@ export function liveSession(settings, signal, update) {
         controller.signal,
       )
       if (closed) return
-      if (!token.name) throw Error(failure)
-      ws = new WebSocket(
-        'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=' +
-          encodeURIComponent(token.name),
-      )
+      if (typeof token.liveTicket === 'string' && /^[a-f0-9]{48}$/.test(token.liveTicket)) {
+        ws = new WebSocket('wss://speakly-gemini-probe-sg.onrender.com/live', ['speakly-live', token.liveTicket])
+      } else {
+        if (!token.name) throw Error(failure)
+        ws = new WebSocket(
+          'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=' +
+            encodeURIComponent(token.name),
+        )
+      }
       ws.binaryType = 'arraybuffer'
       ws.onopen = () => {
         if (!closed) ws.send(JSON.stringify({ setup }))

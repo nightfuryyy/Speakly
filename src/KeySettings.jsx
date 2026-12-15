@@ -117,6 +117,7 @@ export function KeySettings({ settings, save, back }) {
           {ui("Tải .env")}
         </button>
       </div>
+      {settings.geminiRender && <p><strong>{ui("Gemini qua Render Singapore")}</strong> · {ui("Quản lý khóa Gemini trong Environment của Render. Không cần dán khóa vào Speakly.")}</p>}
       {managed && (
         <small>
           {ui("Key .env trên máy chủ đã sẵn sàng. Bản xem trước chỉ dùng key qua máy chủ và không xuất key này. Nạp .env khác nếu muốn thay cả bộ.")}

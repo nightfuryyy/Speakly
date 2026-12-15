@@ -4,10 +4,16 @@ import { readKeys } from './env.js'
 // A private server identifies credentials with non-secret slot numbers.
 // Only explicitly supplied client credentials go directly to the providers.
 export const isSlot = (value) => /^server-(gemini|groq)-[1-9]\d*$/.test(value)
+let configuredGemini=[]
+export const managedGeminiKeys = () => configuredGemini
 export async function providerFetch(url, opts, model) {
   const key = opts.headers['x-goog-api-key'] || opts.headers.Authorization?.replace(/^Bearer /, '')
   const operation = providerOperation(String(url), model)
-  if (!isSlot(key)) return checkedFetch(url, opts, operation, 'direct')
+  if (!isSlot(key)) {
+    if (configuredGemini.length && String(url).startsWith('https://generativelanguage.googleapis.com/'))
+      throw Error('Speakly đang dùng Gemini qua Render. Chọn key máy chủ trong Cài đặt AI.')
+    return checkedFetch(url, opts, operation, 'direct')
+  }
   return checkedFetch('/__speakly/provider', {
     method: 'POST',
     credentials: 'same-origin',
@@ -51,5 +57,7 @@ export async function defaults(signal) {
       { length: Math.min(100, data[name] || 0) },
       (_, idx) => 'server-' + name + '-' + (idx + 1),
     )
-  return { gemini: slots('gemini'), groq: slots('groq'), orpheus: data.orpheus }
+  const gemini = slots('gemini')
+  configuredGemini = data.geminiRender === true ? gemini : []
+  return { gemini, groq: slots('groq'), orpheus: data.orpheus, managedSignIn: data.managedSignIn === true, geminiRender: data.geminiRender === true }
 }

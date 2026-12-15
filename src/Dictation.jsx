@@ -12,6 +12,8 @@ import {
   ChevronDown,
   Headphones,
   CheckCheck,
+  Check,
+  ListVideo,
   LoaderCircle,
   Lightbulb,
   History,
@@ -19,8 +21,11 @@ import {
 } from 'lucide-react'
 import { localClips, scoreText, words, shuffle } from './dictation'
 import { loadAudio, slice } from './movieAudio'
+import { wav } from './audio'
 import { YouTubePlayer } from './YouTube.jsx'
 import { clock } from './subtitles'
+import { captionRows, filmRows, sceneInput, sceneClips, hasSceneWindow, chooseScenes, sceneMin, transcriptBatches } from './segmentDialogue.js'
+import filmAlignment from './film-caption-times.json'
 import { useContent } from './Curriculum'
 import './mistakes.css'
 
@@ -28,7 +33,7 @@ const mistakesKey = 'speakly-dictation-mistakes'
 const mistakesLimit = 12
 
 function exerciseKey(clip, movie, dialogue) {
-  return JSON.stringify([movie?.id ?? null, dialogue, movie ? clip.index : clip.url])
+  return JSON.stringify([movie?.id ?? null, dialogue, clip.semanticId ?? (movie ? clip.index : clip.url)])
 }
 
 export function dictationBank(films, dialogues) {
@@ -94,8 +99,8 @@ function AudioExercise({ clip, movie, rate, setRate, paused }) {
     async function decode() {
       const audio = await loadAudio(movie, clip, 0, controller.signal)
       if (controller.signal.aborted) return
-      const from = clip.origin == null && clip.url ? 0 : clip.start
-      const to = clip.end ?? audio.samples.length / audio.rate
+      const from = clip.origin == null && clip.url ? 0 : (clip.playFrom ?? clip.start)
+      const to = clip.playTo ?? clip.end ?? audio.samples.length / audio.rate
       const first = Math.max(0, Math.round((from - audio.origin) * audio.rate))
       const cut = audio.samples.subarray(first, Math.round((to - audio.origin) * audio.rate))
       if (!cut.length) throw Error()
@@ -330,6 +335,7 @@ function Round({
   dialogue,
   review,
   onGrade,
+  sceneNav,
 }) {
   const ui = useUiText()
   const { film: films } = useContent()
@@ -356,10 +362,14 @@ function Round({
   const focusWords = review && missedWords(clip, review.wordIndexes)
   const jump = clip.lines.map((line, i) => {
     const index = movie
-      ? clip.index + i
+      ? (clip.sourceIndexes?.[i] ?? clip.index + i)
       : films[clip.film].cues.findIndex((c) => c.text === line && Math.abs(c.start - clip.start) < 24)
     return index < 0 ? null : () => onSpeak(movie ? -1 : clip.film, index)
   })
+  const [trimFrom,setTrimFrom] = useState(0)
+  const [trimTo,setTrimTo] = useState(0)
+  const playFrom = Math.max(0,(clip.playFrom ?? clip.start) + trimFrom)
+  const playTo = Math.max(playFrom+.4,(clip.playTo ?? clip.end) + trimTo)
   const yt = movie?.youtube
   return (
     <section className="training card dictMain" data-guide-key={[clip.film, clip.index, clip.start, dialogue].join(':')}>
@@ -373,7 +383,14 @@ function Round({
           <span>{clip.title}</span>
         </div>
       </div>
-      <div className="dictBody">
+      <div className="dictBody" ref={sceneNav?.exercise} tabIndex={sceneNav ? -1 : undefined}>
+        {sceneNav && (
+          <button type="button" className="dictSceneJump" aria-controls="dictScenes" onClick={sceneNav.showList}>
+            <ListVideo />
+            {sceneNav.current < 0 ? ui('Cảnh AI đã chọn') :
+              ui('Chọn cảnh · {current}/{total}', { current: sceneNav.current + 1, total: sceneNav.total })}
+          </button>
+        )}
         {review && (
           <div className="dictReview">
             <strong>{ui("Đang ôn lỗi")}</strong>
@@ -383,14 +400,27 @@ function Round({
         {yt ? (
           <YouTubePlayer
             id={yt}
-            from={clip.start}
-            to={clip.end}
+            from={playFrom}
+            to={playTo}
             {...{ rate, setRate }}
             disabled={paused}
           />
         ) : (
           <AudioExercise {...{ clip, movie, rate, setRate, paused }} />
         )}
+        {yt && clip.semanticId && <details className="dictTrim">
+          <summary>{ui('Tinh chỉnh điểm cắt')}</summary>
+          <p>{ui('Kéo nhẹ điểm đầu hoặc cuối nếu phụ đề lệch lời thoại.')}</p>
+          <div>
+            <label>{ui('Điểm đầu')} <output>{clock(playFrom,true)}</output>
+              <input type="range" min={-1} max={1} step={.1} value={trimFrom} onChange={e=>setTrimFrom(+e.target.value)} />
+            </label>
+            <label>{ui('Điểm cuối')} <output>{clock(playTo,true)}</output>
+              <input type="range" min={-1} max={1} step={.1} value={trimTo} onChange={e=>setTrimTo(+e.target.value)} />
+            </label>
+            <button type="button" className="bordered" onClick={()=>{setTrimFrom(0);setTrimTo(0)}}>{ui('Về mốc tự động')}</button>
+          </div>
+        </details>}
         {movie?.generated && (
           <p className="modeHelp">{ui("Đáp án do Gemini chép lại, có thể khác lời nói thực tế.")}</p>
         )}
@@ -464,12 +494,13 @@ function Round({
     </section>
   )
 }
-function Deck({ pool, ...props }) {
+function Deck({ pool, scene, nextScene, ...props }) {
   const ui = useUiText()
-  const [order, setOrder] = useState(() => shuffle(pool.length))
+  const [order, setOrder] = useState(() => scene ? [] : shuffle(pool.length))
   const [round, setRound] = useState(0)
   function next() {
-    setOrder(order.length > 1 ? order.slice(1) : shuffle(pool.length, order[0]))
+    if (scene) nextScene()
+    else setOrder(order.length > 1 ? order.slice(1) : shuffle(pool.length, order[0]))
     setRound((x) => x + 1)
     window.scrollTo(0, 0)
   }
@@ -483,8 +514,44 @@ function Deck({ pool, ...props }) {
     )
   // A film can gain its first dialogue on a later page. Keep an existing
   // answer when appending clips; never index an empty or shortened shuffle.
-  const clip = pool[order[0]] ?? pool[0]
-  return <Round key={round + ':' + (clip.url || clip.index)} {...props} next={next} only={pool.length === 1} clip={clip} />
+  const clip = scene ?? pool[order[0]] ?? pool[0]
+  return <Round key={round + ':' + (clip.semanticId || clip.url || clip.index)} {...props} next={next} only={pool.length === 1} clip={clip} />
+}
+
+function SceneList({ clips, current, onPick, target }) {
+  const ui = useUiText()
+  const list = useRef(null)
+  useEffect(() => {
+    // Follow Next inside the list without moving the page away from the player.
+    const row = list.current.children[current]
+    if (!row) return
+    const top = row.offsetTop, bottom = top + row.offsetHeight
+    const box = list.current
+    if (top < box.scrollTop) box.scrollTop = top
+    else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight
+  }, [current])
+  return (
+    <section className="card dictScenes" aria-labelledby="dictSceneTitle">
+      <div className="row">
+        <h2 id="dictSceneTitle"><ListVideo />{ui('Cảnh AI đã chọn')}</h2>
+        <span role="status">{current >= 0 && `${current + 1} / `}{clips.length}</span>
+      </div>
+      <ol id="dictScenes" ref={list}>
+        {clips.map((clip, i) => (
+          <li key={clip.semanticId}>
+            <button type="button" ref={i === Math.max(0, current) ? target : null}
+              aria-current={i === current || undefined} onClick={() => onPick(clip, i)}>
+              <span>
+                <strong>{ui('Cảnh {number}', { number: i + 1 })}{i === current && <Check size={16} />}</strong>
+                <small>{clock(clip.start)} – {clock(clip.end)}</small>
+              </span>
+              <span>{Math.round(clip.end - clip.start)} {ui('giây')}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
 }
 
 function missedWords(clip, wordIndexes) {
@@ -556,10 +623,22 @@ function MistakeReview({ mistakes, exercises, selected, onReview, mastered }) {
   )
 }
 
-export function Dictation({ localMovie, offset, results, ...props }) {
+const groupingKey = 'speakly-dialogue-scenes-v4'
+function loadGroups() {
+  try { return new Map(JSON.parse(localStorage.getItem(groupingKey)) || []) } catch { return new Map() }
+}
+function segmentFingerprint(rows) {
+  // Cache only the numeric boundaries, not a copy of captions or credentials.
+  let hash = 2166136261
+  for (const row of rows) for (const c of JSON.stringify([row.track, row.index, row.start, row.end, row.text, row.turn]))
+    hash = Math.imul(hash ^ c.charCodeAt(0), 16777619)
+  return rows.length + ':' + (hash >>> 0).toString(36)
+}
+
+export function Dictation({ localMovie, offset, results, settings, open, preferredSource, ...props }) {
   const ui = useUiText()
   const { film: films, dictation: { examples, singles, bundledExercises } } = useContent()
-  const [source, setSource] = useState(localMovie ? 'local' : 'all')
+  const [source, setSource] = useState(preferredSource ?? (localMovie ? 'local' : 'all'))
   const [dialogue, change] = useState(
     () => !localMovie || localClips(localMovie, offset, true).length > 0,
   )
@@ -567,16 +646,137 @@ export function Dictation({ localMovie, offset, results, ...props }) {
   const [selected, selectReview] = useState(null)
   const [mastered, setMastered] = useState(false)
   const movie = source === 'local' ? localMovie : null
+  const originalFilm = useMemo(() => examples.filter((c) => source !== 'all' && c.film === +source), [examples, source])
+  const rows = useMemo(() => movie ? captionRows(movie, offset) : filmRows(originalFilm, filmAlignment),
+    [movie, offset, originalFilm])
+  const whole = Boolean(movie?.youtube)
+  const input = useMemo(() => sceneInput(rows, whole), [rows, whole])
+  const batches = useMemo(() => whole ? transcriptBatches(input.rows) : [{from:0,end:input.rows.length}],
+    [whole, input])
+  const limit = whole ? batches.length * 20 : 3
+  const eligible = useMemo(() => hasSceneWindow(input), [input])
+  const audioAvailable = Boolean(movie?.media) || (!movie && originalFilm.length > 0)
+  const fingerprint = useMemo(() => segmentFingerprint(input.rows), [input])
+  const [groups, setGroups] = useState(loadGroups)
+  const [selectedPlan, selectPlan] = useState('')
+  const [sceneId, setSceneId] = useState(null)
+  const sceneTarget = useRef(null)
+  const exercise = useRef(null)
+  const [groupState, setGroupState] = useState(null)
+  const task = useRef(null)
+  const ready = settings?.provider === 'gemini' && settings.confirmed && settings.key
+  const busyGrouping = groupState?.fingerprint === fingerprint && groupState.status === 'busy'
+  const canResume = (groups.get(fingerprint)?.done ?? 0) > 0 &&
+    groups.get(fingerprint)?.done < batches.length
+  const groupClips = useMemo(() => sceneClips(input, groups.get(fingerprint)?.ranges, limit)
+    .map(({clip}) => clip).sort((a,b) => a.start-b.start), [groups, fingerprint, input, limit])
+  const useSemantic = dialogue && selectedPlan === fingerprint && groupClips.length > 0
+  // A later batch can add an earlier scene from its overlap. Pin the exercise
+  // by its transcript identity, never by its position in the sorted list.
+  const sceneIndex = useSemantic ? Math.max(0, groupClips.findIndex(c => c.semanticId === sceneId)) : -1
+  useEffect(() => () => task.current?.abort(), [fingerprint, settings?.key, settings?.model, ready, movie?.media])
+  useEffect(() => {
+    try { localStorage.setItem(groupingKey, JSON.stringify([...groups].slice(-20))) } catch {}
+  }, [groups])
+
+  function activateScene(clip) {
+    change(true)
+    selectPlan(fingerprint)
+    setSceneId(clip.semanticId)
+    selectReview(null)
+  }
+
+  async function segment() {
+    if (!eligible) return
+    if (task.current && !task.current.signal.aborted) return
+    if (groupClips.length) {
+      if (!useSemantic) activateScene(groupClips[0])
+      if (groups.get(fingerprint)?.done === batches.length) return
+    }
+    if (!ready) { open?.('ai'); return }
+    const controller = new AbortController()
+    task.current = controller
+    let expired = false
+    let timer
+    try {
+      const saved = groups.get(fingerprint)
+      let ranges = saved?.done === batches.length ? [] : saved?.ranges ?? []
+      for (let i = saved?.done === batches.length ? 0 : saved?.done ?? 0; i < batches.length; i++) {
+        setGroupState({fingerprint,status:'busy',part:i+1,total:batches.length})
+        timer = setTimeout(() => { expired = true; controller.abort() }, 70000)
+        const batch = batches[i]
+        const batchInput = whole ? sceneInput(input.rows.slice(batch.from,batch.end), true) : input
+        const checked = await chooseScenes(settings, batchInput, controller.signal, audioAvailable && (async (clip, signal) => {
+          const audio = await loadAudio(movie, clip, 0, signal)
+          signal.throwIfAborted()
+          // Downsample to 12kHz mono to keep uploads small; average source samples to reduce aliasing.
+          const rate = 12000, from = Math.max(0, Math.round((clip.start-audio.origin)*audio.rate))
+          const to = Math.min(audio.samples.length, Math.round((clip.end-audio.origin)*audio.rate))
+          if (to-from < (sceneMin - .1)*audio.rate || (to-from)/audio.rate < clip.end-clip.start-.25) throw Error('incomplete_audio')
+          const samples = new Float32Array(Math.floor((to-from)*rate/audio.rate))
+          for (let i=0;i<samples.length;i++) {
+            const a = from + Math.floor(i*audio.rate/rate), b = Math.min(to, from + Math.max(Math.floor(i*audio.rate/rate)+1,Math.floor((i+1)*audio.rate/rate)))
+            let sum = 0
+            for (let j=a;j<b;j++) sum += audio.samples[j]
+            samples[i] = sum/(b-a)
+          }
+          const bytes = new Uint8Array(await wav([samples],rate).arrayBuffer())
+          let str = ''
+          for (let i=0;i<bytes.length;i+=8192) str += String.fromCharCode(...bytes.subarray(i,i+8192))
+          return {mimeType:'audio/wav', data:btoa(str)}
+        }), undefined, whole ? 20 : 3)
+        clearTimeout(timer)
+        if (controller.signal.aborted || task.current !== controller) return
+        const globalRanges = checked.ranges.map(([a,b]) => [a+batch.from,b+batch.from])
+        const merged = sceneClips(input,[...ranges,...globalRanges],limit)
+        // Enter the first successful result once. Further results must not
+        // reset an active exercise, a mistake review or the user's chosen mode.
+        if (!ranges.length && merged.length) {
+          activateScene(merged.reduce((a, b) => a.clip.start <= b.clip.start ? a : b).clip)
+        }
+        ranges = merged.map(x=>x.range)
+        setGroups((old) => new Map([...old, [fingerprint, {ranges,done:i+1}]].slice(-20)))
+      }
+      setGroupState({ fingerprint, status: ranges.length ? 'ready' : 'empty' })
+    } catch {
+      if (task.current === controller && (!controller.signal.aborted || expired))
+        setGroupState({ fingerprint, status: 'error' })
+    } finally {
+      clearTimeout(timer)
+      if (task.current === controller) {
+        task.current = null
+        if (controller.signal.aborted && !expired)
+          setGroupState((value) => value?.fingerprint === fingerprint && value.status === 'busy' ? null : value)
+      }
+    }
+  }
   const pool = useMemo(
-    () =>
-      movie
-        ? localClips(movie, offset, dialogue)
+    () => useSemantic ? groupClips
+      : movie ? localClips(movie, offset, dialogue)
         : (dialogue ? examples : singles).filter((d) => source === 'all' || d.film === +source),
-    [movie, offset, source, dialogue, singles, examples],
+    [movie, offset, source, dialogue, singles, examples, useSemantic, groupClips],
   )
-  const exercises = useMemo(() => availableExercises(localMovie, offset, bundledExercises), [localMovie, offset, bundledExercises])
+  const exercises = useMemo(() => {
+    const original = new Map(availableExercises(localMovie, offset, bundledExercises))
+    for (const clip of groupClips)
+      original.set(exerciseKey(clip, movie, true), { clip, movie, dialogue: true })
+    return original
+  }, [localMovie, offset, bundledExercises, groupClips, movie])
   const review = exercises.get(selected)
   const reviewMistake = mistakes.find(({ key }) => key === selected)
+  const current = review ? groupClips.findIndex(c => c.semanticId === review.clip.semanticId) : sceneIndex
+  function showList() {
+    sceneTarget.current?.focus({ preventScroll: true })
+    sceneTarget.current?.scrollIntoView({ block: 'center' })
+  }
+  function pickScene(clip, i) {
+    if (i !== current) activateScene(clip)
+    requestAnimationFrame(() => {
+      exercise.current?.focus({ preventScroll: true })
+      exercise.current?.scrollIntoView({ block: 'start' })
+    })
+  }
+  const sceneNav = groupClips.length ? { current, total: groupClips.length, exercise, showList } : null
 
   useEffect(() => {
     try {
@@ -610,8 +810,40 @@ export function Dictation({ localMovie, offset, results, ...props }) {
   const average = results.length
     ? Math.round(results.reduce((sum, r) => sum + r.score, 0) / results.length)
     : null
+  // On a YouTube import, keep scene selection next to the video even when
+  // the options rail moves below the exercise. Never request AI on import.
+  const segmentation = (
+    <div className="dictSegmentation">
+      {source !== 'all' && <small>{ui('Mỗi cảnh dài 10–30 giây.')}</small>}
+      <button className="bordered" disabled={!eligible ||
+          busyGrouping}
+        onClick={useSemantic ? () => { selectPlan(''); selectReview(null) } : segment}>
+        {busyGrouping ? ui('Đang xét khối {part}/{total}…', { part: groupState.part, total: groupState.total }) :
+          ui(useSemantic ? 'Dùng đoạn gốc' : canResume ? 'Quét tiếp phụ đề' : 'Chia đoạn bằng AI')}
+      </button>
+      {busyGrouping && whole && <button className="bordered" onClick={() => task.current?.abort()}>{ui('Dừng quét')}</button>}
+      {!busyGrouping && useSemantic && canResume && <button className="bordered" onClick={segment}>{ui('Quét tiếp phụ đề')}</button>}
+      <small>
+        {source === 'all' ? ui('Chọn một bộ phim hoặc video để chia đoạn.') :
+          !eligible ? ui('Chưa có cảnh hội thoại liên tục từ 10 giây. Các đoạn gốc vẫn dùng được.') :
+          audioAvailable ? ui('Gemini xem phụ đề và nghe các đoạn ứng viên để lọc nhạc, tạp âm.') :
+          ui('YouTube: chỉ lọc theo phụ đề, chưa kiểm tra được nhạc và tạp âm.')}
+      </small>
+      {whole && eligible && <small>{ui('Quét phụ đề theo khối tối đa 20.000 từ. Cảnh tìm được hiện ngay sau mỗi khối.')}</small>}
+      {!whole && input.rows.length < rows.length &&
+        <small>{ui('Chỉ phân tích phần đầu nguồn đã nhập.')}</small>}
+      {groupState?.fingerprint === fingerprint && groupState.status === 'empty' &&
+        <small role="status">{ui('Chưa tìm thấy cảnh phù hợp trong khoảng 10–30 giây.')}</small>}
+      {groupState?.fingerprint === fingerprint && groupState.status === 'error' &&
+        <small role="alert">{ui(canResume ? 'Quét tạm dừng. Kết quả đã tìm vẫn còn; bạn có thể quét tiếp.' :
+          'Chưa chia lại được. Speakly vẫn giữ các đoạn gốc; bạn có thể thử lại.')}</small>}
+    </div>
+  )
   return (
     <div className="grid dictation">
+      {whole && <section className="card videoScenes" aria-label={ui('Chia đoạn để nghe chép')}>
+        {segmentation}
+      </section>}
       {review ? (
         <Round
           key={selected}
@@ -620,12 +852,16 @@ export function Dictation({ localMovie, offset, results, ...props }) {
           review={reviewMistake ?? { wordIndexes: [] }}
           next={() => selectReview(null)}
           onGrade={onGrade}
+          sceneNav={sceneNav}
         />
       ) : (
-        <Deck key={source + '-' + dialogue} {...{ pool, movie, dialogue, onGrade, ...props }} />
+        <Deck key={source + '-' + dialogue + '-' + (useSemantic ? fingerprint : 'original')}
+          scene={groupClips[sceneIndex]}
+          nextScene={() => setSceneId(groupClips[(sceneIndex + 1) % groupClips.length].semanticId)}
+          {...{ pool, movie, dialogue, onGrade, sceneNav, ...props }} />
       )}
       <aside>
-        <MistakeReview {...{ mistakes, exercises, selected, onReview, mastered }} />
+        {sceneNav && <SceneList clips={groupClips} current={current} onPick={pickScene} target={sceneTarget} />}
         <section className="card dictOptions">
           <h2>
             <SlidersHorizontal />
@@ -666,11 +902,17 @@ export function Dictation({ localMovie, offset, results, ...props }) {
               </button>
             ))}
           </div>
-          <p>
-            <Shuffle size={16} />
-            {ui('{count} đoạn · Thứ tự ngẫu nhiên', { count: pool.length })}
-          </p>
+          {!whole && segmentation}
+          {useSemantic ? (
+            <button type="button" className="dictSceneLink" aria-controls="dictScenes" onClick={showList}>
+              <ListVideo />
+              {ui('{count} đoạn · Theo thứ tự lời thoại', { count: pool.length })}
+            </button>
+          ) : (
+            <p><Shuffle size={16} />{ui('{count} đoạn · Thứ tự ngẫu nhiên', { count: pool.length })}</p>
+          )}
         </section>
+        <MistakeReview {...{ mistakes, exercises, selected, onReview, mastered }} />
         <section className="card dictHistory">
           <h2>
             <History />

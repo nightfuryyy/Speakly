@@ -480,7 +480,7 @@ function Scene({ movie, cue, position, ...props }) {
     </div>
   )
 }
-function Transcript({ movie, index, move, offset, shift }) {
+function Transcript({ movie, index, move, offset, shift, onDictation }) {
   const ui = useUiText()
   const [search, query] = useState('')
   const [input, edit] = useState(offset)
@@ -514,6 +514,7 @@ function Transcript({ movie, index, move, offset, shift }) {
         <h2>{ui("Lời thoại")}</h2>
         <small>{matches.length} {ui("câu")}</small>
       </div>
+      {onDictation && <button className="bordered" onClick={onDictation}>{ui("Chia đoạn để nghe chép")}</button>}
       <label className="search">
         <Search size={17} />
         <input
@@ -589,7 +590,7 @@ function Transcript({ movie, index, move, offset, shift }) {
     </aside>
   )
 }
-export function Cinema({ localMovie, position: savedPosition, setPosition, ...props }) {
+export function Cinema({ localMovie, position: savedPosition, setPosition, onDictation, ...props }) {
   const ui = useUiText()
   const [mode, setMode] = useState(0)
   const { film: films } = useContent()
@@ -634,7 +635,9 @@ export function Cinema({ localMovie, position: savedPosition, setPosition, ...pr
                     ? 'Blender · CC BY · '
                     : 'Phim kinh điển · ') + movie.year
               : movie.youtube
-                ? movie.generated
+                ? movie.captionSource === 'supadata'
+                  ? ui("Phụ đề YouTube")
+                  : movie.generated
                   ? ui("Phụ đề Gemini")
                   : ui("Phụ đề của bạn")
                 : ui("Tệp của bạn")}
@@ -670,6 +673,7 @@ export function Cinema({ localMovie, position: savedPosition, setPosition, ...pr
         movie={movie}
         index={position.index}
         offset={position.offset}
+        onDictation={onDictation && (() => onDictation(slot))}
         move={move}
         shift={(v) => setPosition({ ...position, offset: v })}
       />
