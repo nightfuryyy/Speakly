@@ -72,7 +72,7 @@ import {
   MessageCircle,
 } from 'lucide-react'
 import { Curriculum, SourcePicker, useContent, useCurriculum } from './Curriculum'
-import { readTopicPosition, useLessonPosition } from './lessonPosition'
+import { useLessonPosition } from './lessonPosition'
 import { sentenceKey } from './content'
 import { Art, HeroArt, backgrounds } from './Art'
 import { analyze } from './coach'
@@ -915,7 +915,6 @@ function Practice({
   const [live, stream] = useState(false)
   const [partial, preview] = useState('')
   const ready = settings.provider === 'gemini' && settings.key && settings.confirmed
-  const canStream = homeState !== 'new' && ready
   const [listening, recognize] = useState(false)
   const [regionBlocked, setRegionBlocked] = useState(false)
   const [error, setError] = useState('')
@@ -998,7 +997,7 @@ function Practice({
     let session
     const control = new AbortController()
     // Revoking AI stops streaming without discarding an ongoing local take.
-    const liveControl = live && canStream ? new AbortController() : null
+    const liveControl = live && ready ? new AbortController() : null
     control.signal.addEventListener('abort', () => liveControl?.abort(), { once: true })
     recorder.current = { control, live: liveControl }
     try {
@@ -1216,7 +1215,7 @@ function Practice({
                   ' · ' + ui('Nhấn để dừng')
                 : ui("Nhấn để ghi âm")}
           </div>
-          {canStream && stage === 'idle' && (
+          {ready && stage === 'idle' && (
             <div className="liveChoice">
               <LiveDisclosure />
               <button className="keyLink" aria-pressed={live} onClick={() => stream(!live)}>
@@ -1226,7 +1225,7 @@ function Practice({
               {live && <small>{ui("Khi ghi, micrô gửi âm thanh trực tiếp tới Google.")}</small>}
             </div>
           )}
-          {recording && live && canStream && (
+          {recording && live && ready && (
             <p className="liveText" lang="en">
               {partial || ui("Đang nghe…")}
             </p>
@@ -1586,7 +1585,7 @@ function App() {
   const [dictationSource, setDictationSource] = useState(null)
   const [position, setPosition] = useState({ movie: 0, index: 0, offset: 0 })
   useEffect(() => () => localMovie?.media?.close?.(), [localMovie])
-  useLessonPosition(screen === 0 ? 'topic' : screen === 3 ? 'film' : null,
+  const resumeSpeaking = useLessonPosition(screen === 0 ? 'topic' : screen === 3 ? 'film' : null,
     screen === 0 ? topics : film, screen === 0 ? id : position.movie,
     screen === 0 ? index : position.index, catalog.pending, (slot, line) => {
       if (screen === 0) { setId(slot); move(line) }
@@ -1796,11 +1795,8 @@ function App() {
     restart((n) => n + 1)
   }
   function go(page, topicId, sentence, hash = routes[page]) {
-    if (page === 0 && screen !== 0 && topicId == null) {
-      const previous = readTopicPosition(topics)
-      topicId = previous?.slot
-      sentence = previous?.line
-    }
+    // An explicit sentence (library, saved list, etc.) always wins.
+    if (page === 0 && screen !== 0 && topicId == null) resumeSpeaking()
     topicId ??= id
     sentence ??= (page === fiveMinuteScreen && screen === 0) || (page === 0 && inRoutine) ? index : 0
     const url = location.pathname + location.search + hash
@@ -1905,10 +1901,17 @@ function App() {
   const active = routine.active?.step < 4 && publicRoutineIds.includes(routine.active.id) ? routine.active : null
   const today = routineDay(new Date(now))
   const routineDue = showQuickStart && publicRoutineIds.some(id => routine.reviews[id] <= today)
-  const isNew = !stats.done.length && !saved.length && !routine.active && !cardCounts?.total && !results.length
-  const homeState = screen === 0 ? (isNew ? 'new' : 'returning') : undefined
   const streakDays = streak(stats.days)
-  const dictationsDue = showQuickStart ? mistakeCount(localMovie, position.movie === -1 ? position.offset : 0, dictation) : 0
+  const dictationOffset = position.movie === -1 ? position.offset : 0
+  const dictationsDue = React.useMemo(
+    () => showQuickStart ? mistakeCount(localMovie, dictationOffset, dictation) : 0,
+    [showQuickStart, localMovie, dictationOffset, dictation],
+  )
+  // All recording screens update days. Only Speaking marks sentences done.
+  const isNew = !stats.done.length && !Object.values(stats.days).some(count => count > 0) &&
+    !bookmarks.length && !routine.active && !routine.paused?.length && !Object.keys(routine.reviews).length &&
+    !cardCounts.total && !results.length && !dictationsDue
+  const homeState = screen === 0 ? (isNew ? 'new' : 'returning') : undefined
   const dueItems = [
     cardsDue && [ui('{count} thẻ', { count: cardsDue }), () => go(9)],
     sentencesDue && [ui('{count} câu ôn', { count: sentencesDue }), () => go(7)],

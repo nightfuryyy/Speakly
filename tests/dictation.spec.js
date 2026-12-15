@@ -165,6 +165,7 @@ test('pick a scene during a scan, keep its playback, then grade and jump to the 
   await p.goto('/#nghe-chep')
   await click(p, 'YouTube')
   await p.getByLabel('Link YouTube').fill(sample)
+  await click(p, 'Tự tạo với Gemini')
   await click(p, 'Cài đặt Gemini')
   await p.locator('#key').fill('mockOnly')
   await p.getByRole('checkbox', { name: /Free Tier/ }).check()
@@ -286,6 +287,7 @@ test('public Youtube link via configured Gemini sends only clean URL and selecte
   await p.goto('/#nghe-chep')
   await click(p, 'YouTube')
   await p.getByLabel('Link YouTube').fill(sample + '&foo=private')
+  await click(p, 'Tự tạo với Gemini')
   await click(p, 'Cài đặt Gemini')
   await p.locator('#key').fill('fake-key')
   await p.getByRole('checkbox', { name: /Free Tier/ }).check()
@@ -343,3 +345,89 @@ test('library finds a speaking topic by its accented or unaccented name', async 
   await latte.click()
   await expect(p.locator('body')).toContainText('Could I get an iced latte, please?')
 })
+
+async function startSceneScan(page, waitForResult) {
+  await mockPlayer(page)
+  await page.route('https://generativelanguage.googleapis.com/**', async route => {
+    await waitForResult
+    await route.fulfill({
+      json: { candidates: [{ content: { parts: [{ text: '{"ranges":[[1,3]]}' }] } }] },
+    })
+  })
+  await page.goto('/')
+  await click(page, 'YouTube')
+  await page.getByLabel('Link YouTube').fill(sample)
+  await click(page, 'Tự tạo với Gemini')
+  await click(page, 'Cài đặt Gemini')
+  await page.locator('#key').fill('mockOnly')
+  await page.getByRole('checkbox', { name: /Free Tier/ }).check()
+  await click(page, 'Lưu cài đặt')
+  await click(page, 'Nhập phụ đề')
+  await page.locator('dialog textarea').fill([
+    '0:00 Please tell me how you made it.',
+    '0:04 Would you like to see my kitchen?',
+    '0:08 I really would love to visit it.',
+    '0:12 Let us get started right away.',
+  ].join('\n'))
+  await click(page, 'Dùng bản chép lời')
+  await click(page, 'Chia đoạn bằng AI')
+}
+
+for (const switchMode of [false, true]) {
+  test('the first scan result preserves a newer draft ' + (switchMode ? 'after changing modes' : 'in place'), async ({ page }) => {
+    const pending = Promise.withResolvers()
+    await startSceneScan(page, pending.promise)
+    if (switchMode) await click(page, 'Một câu')
+    await page.locator('#dictText').fill('My answer in progress')
+    pending.resolve()
+    await expect(page.getByRole('region', { name: 'Cảnh AI đã chọn' }).getByRole('button')).toHaveCount(1)
+    await expect(button(page, switchMode ? 'Một câu' : 'Hội thoại')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('#dictText')).toHaveValue('My answer in progress')
+    await expect(page.locator('.dictTrim')).toHaveCount(0)
+  })
+}
+
+test('a cached scene mistake is due on Home until successfully reviewed', async ({ page }) => {
+  await startSceneScan(page)
+  await expect(page.locator('.dictTrim')).toHaveCount(1)
+  await page.locator('#dictText').fill('oops')
+  await click(page, 'Chấm điểm')
+  const retry = page.locator('.dictMistakes button')
+  await expect(retry).toHaveCount(1)
+  await page.getByLabel('Nguồn âm thanh').selectOption('all')
+  await expect(retry).toHaveCount(1)
+  await click(page, 'Hôm nay')
+  await click(page, '1 việc đến hạn')
+  await click(page, '1 đoạn nghe chép')
+  await retry.click()
+  await expect(page.locator('.dictTrim')).toHaveCount(1)
+  await page.locator('#dictText').fill('Please tell me how you made it. Would you like to see my kitchen? I really would love to visit it.')
+  await click(page, 'Chấm điểm')
+  await expect(retry).toHaveCount(0)
+  await click(page, 'Hôm nay')
+  await expect(page.locator('[data-resume-bar]')).toHaveAttribute('data-kind', 'position')
+})
+
+for (const allowed of [false, true]) {
+  test('hosted YouTube import uses the worker caption permission: ' + allowed, async ({ page }) => {
+    const origin = 'https://speakly-redesign.vigilanthibiscus32.chatgpt.site'
+    await page.routeWebSocket('**/*', socket => socket.close())
+    await page.route(origin + '/**', async route => {
+      const { pathname, search } = new URL(route.request().url())
+      if (pathname === '/__speakly/config')
+        return route.fulfill({ json: { gemini: Number(allowed), groq: 0, geminiRender: allowed, managedSignIn: !allowed } })
+      if (pathname.startsWith('/__speakly/')) return route.fulfill({ status: 403 })
+      return route.fulfill({ response: await page.request.get(pathname + search) })
+    })
+    await page.goto(origin)
+    if (allowed) await expect(button(page, 'Cài đặt AI')).toHaveAttribute('title', 'Đã nạp cấu hình cá nhân')
+    else {
+      await click(page, 'Cài đặt AI')
+      await expect(page.getByRole('link', { name: 'Đăng nhập bằng ChatGPT' })).toBeVisible()
+      await page.keyboard.press('Escape')
+    }
+    await click(page, 'YouTube')
+    await expect(page.locator('.ytForm .switch .selected')).toHaveText(allowed ? 'Lấy phụ đề có sẵn' : 'Nhập phụ đề')
+    await expect(button(page, 'Lấy phụ đề có sẵn')).toHaveCount(Number(allowed))
+  })
+}

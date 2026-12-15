@@ -192,3 +192,8 @@ test('method requests give Qwen a coaching brief, not the navigation manual or u
   assert.match(nav[0].content, /Nhập hàng loạt/)
   assert.match(nav[0].content, /Gợi ý theo quy tắc/)
 })
+
+test('the English dictation shortcut takes priority over the generic review keyword', () => {
+  assert.match(guideAdvice('How do I review my dictation mistakes?', 4, {}, 'en'), /Review dictation mistakes/)
+  assert.match(guideAdvice('When should I review?', 7, {}, 'en'), /Review saved sentences/)
+})

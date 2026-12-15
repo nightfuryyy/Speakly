@@ -144,3 +144,9 @@ test('Gemini account limit stops Gemini key and model retries, but not Groq', as
   await assert.rejects(probeModel({ ...config, model: models[0] }), /Hãy chờ/)
   assert.deepEqual(slots(sent), [base.key, base.groq[0]])
 })
+
+test('a Groq outage after a regional refusal cannot retry Gemini', async t => {
+  const sent = transport(t, (_, n) => n === 1 ? failure(400, { reason: 'region' }) : failure(503))
+  await assert.rejects(feedback(), /Groq/)
+  assert.deepEqual(slots(sent), [base.key, base.groq[0]])
+})

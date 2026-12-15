@@ -154,7 +154,9 @@ export function guideAdvice(question, helpTopic, state, language = 'vi', { provi
     const song = !handbookTopics[4].test(q) && (handbookTopics[10].test(q) || helpTopic === 10)
     return en ? englishManual[song ? 10 : 4] : manual[song ? 10 : 4][1]
   }
-  const match = handbookTopics.findLastIndex(pattern => pattern.test(q))
+  // A generic "review" can also refer to dictation mistakes.
+  const match = handbookTopics.findLastIndex((pattern, i) =>
+    pattern.test(q) && !(i === 7 && handbookTopics[4].test(q)))
   if (match < 0) return needsAI
   if (match === 12 && !state?.ai?.geminiConfigured) return en
     ? 'Transcription requires AI. You can still select Listen back and compare your recording with the sample yourself.'

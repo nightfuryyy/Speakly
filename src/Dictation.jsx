@@ -70,7 +70,7 @@ function loadMistakes() {
 export function mistakeCount(movie, offset, bank) {
   const mistakes = loadMistakes()
   if (!mistakes.length) return 0
-  const exercises = availableExercises(movie, offset, bank.bundledExercises)
+  const exercises = availableExercises(movie, offset, bank, loadGroups())
   return mistakes.filter(({ key }) => exercises.has(key)).length
 }
 
@@ -327,6 +327,7 @@ function Round({
   review,
   onGrade,
   sceneNav,
+  markActivity,
 }) {
   const ui = useUiText()
   const { film: films } = useContent()
@@ -363,7 +364,8 @@ function Round({
   const playTo = Math.max(playFrom+.4,(clip.playTo ?? clip.end) + trimTo)
   const yt = movie?.youtube
   return (
-    <section className="training card dictMain" data-guide-key={[clip.film, clip.index, clip.start, dialogue].join(':')}>
+    <section className="training card dictMain" onInputCapture={markActivity} onClickCapture={markActivity}
+      data-guide-key={[clip.film, clip.index, clip.start, dialogue].join(':')}>
       <div className="filmHero">
         <img src="/cinema.svg" alt="" />
         <div className="filmLabel">
@@ -550,17 +552,34 @@ function missedWords(clip, wordIndexes) {
   return [...new Set(wordIndexes.map((index) => expected[index]).filter(Boolean))]
 }
 
-function availableExercises(localMovie, offset, bundledExercises) {
-  if (!localMovie) return bundledExercises
-  const available = new Map(bundledExercises)
-  for (const dialogue of [false, true]) {
-    for (const clip of localClips(localMovie, offset, dialogue)) {
-      available.set(exerciseKey(clip, localMovie, dialogue), {
-        clip,
-        movie: localMovie,
-        dialogue,
-      })
+// The due count and the review queue must resolve exactly the same clips,
+// including cached scenes even when the source picker is on "all".
+function availableExercises(localMovie, offset, bank, groups) {
+  if (!localMovie && !groups.size) return bank.bundledExercises
+  const available = new Map(bank.bundledExercises)
+  function add(clip, movie, dialogue) {
+    available.set(exerciseKey(clip, movie, dialogue), { clip, movie, dialogue })
+  }
+  function addScenes(rows, movie) {
+    const whole = Boolean(movie?.youtube)
+    const input = sceneInput(rows, whole)
+    const plan = groups.get(segmentFingerprint(input.rows))
+    if (!plan?.ranges?.length) return
+    const limit = whole ? transcriptBatches(input.rows).length * 20 : 3
+    for (const { clip } of sceneClips(input, plan.ranges, limit)) add(clip, movie, true)
+  }
+  if (localMovie) {
+    for (const dialogue of [false, true])
+      for (const clip of localClips(localMovie, offset, dialogue)) add(clip, localMovie, dialogue)
+    if (groups.size) addScenes(captionRows(localMovie, offset), localMovie)
+  }
+  if (groups.size) {
+    const films = new Map()
+    for (const clip of bank.examples) {
+      if (!films.has(clip.film)) films.set(clip.film, [])
+      films.get(clip.film).push(clip)
     }
+    for (const clips of films.values()) addScenes(filmRows(clips, filmAlignment), null)
   }
   return available
 }
@@ -628,7 +647,8 @@ function segmentFingerprint(rows) {
 
 export function Dictation({ localMovie, offset, results, settings, open, preferredSource, ...props }) {
   const ui = useUiText()
-  const { film: films, dictation: { examples, singles, bundledExercises } } = useContent()
+  const { film: films, dictation } = useContent()
+  const { examples, singles } = dictation
   const [source, setSource] = useState(preferredSource ?? (localMovie ? 'local' : 'all'))
   const [dialogue, change] = useState(
     () => !localMovie || localClips(localMovie, offset, true).length > 0,
@@ -655,6 +675,8 @@ export function Dictation({ localMovie, offset, results, settings, open, preferr
   const exercise = useRef(null)
   const [groupState, setGroupState] = useState(null)
   const task = useRef(null)
+  const activity = useRef(0)
+  function markActivity() { activity.current++ }
   const ready = settings?.provider === 'gemini' && settings.confirmed && settings.key
   const busyGrouping = groupState?.fingerprint === fingerprint && groupState.status === 'busy'
   const canResume = (groups.get(fingerprint)?.done ?? 0) > 0 &&
@@ -687,6 +709,7 @@ export function Dictation({ localMovie, offset, results, settings, open, preferr
     if (!ready) { open?.('ai'); return }
     const controller = new AbortController()
     task.current = controller
+    const startedAt = activity.current
     let expired = false
     let timer
     try {
@@ -720,9 +743,8 @@ export function Dictation({ localMovie, offset, results, settings, open, preferr
         if (controller.signal.aborted || task.current !== controller) return
         const globalRanges = checked.ranges.map(([a,b]) => [a+batch.from,b+batch.from])
         const merged = sceneClips(input,[...ranges,...globalRanges],limit)
-        // Enter the first successful result once. Further results must not
-        // reset an active exercise, a mistake review or the user's chosen mode.
-        if (!ranges.length && merged.length) {
+        // Keep results selectable without taking over a newer exercise or draft.
+        if (!ranges.length && merged.length && activity.current === startedAt) {
           activateScene(merged.reduce((a, b) => a.clip.start <= b.clip.start ? a : b).clip)
         }
         ranges = merged.map(x=>x.range)
@@ -747,12 +769,8 @@ export function Dictation({ localMovie, offset, results, settings, open, preferr
         : (dialogue ? examples : singles).filter((d) => source === 'all' || d.film === +source),
     [movie, offset, source, dialogue, singles, examples, useSemantic, groupClips],
   )
-  const exercises = useMemo(() => {
-    const original = new Map(availableExercises(localMovie, offset, bundledExercises))
-    for (const clip of groupClips)
-      original.set(exerciseKey(clip, movie, true), { clip, movie, dialogue: true })
-    return original
-  }, [localMovie, offset, bundledExercises, groupClips, movie])
+  const exercises = useMemo(() => availableExercises(localMovie, offset, dictation, groups),
+    [localMovie, offset, dictation, groups])
   const review = exercises.get(selected)
   const reviewMistake = mistakes.find(({ key }) => key === selected)
   const current = review ? groupClips.findIndex(c => c.semanticId === review.clip.semanticId) : sceneIndex
@@ -793,6 +811,9 @@ export function Dictation({ localMovie, offset, results, settings, open, preferr
   }
 
   function onReview(key) {
+    markActivity()
+    const entry = exercises.get(key)
+    if (entry?.clip.semanticId) setSource(entry.movie ? 'local' : String(entry.clip.film))
     selectReview(key)
     setMastered(false)
     window.scrollTo(0, 0)
@@ -844,12 +865,13 @@ export function Dictation({ localMovie, offset, results, settings, open, preferr
           next={() => selectReview(null)}
           onGrade={onGrade}
           sceneNav={sceneNav}
+          markActivity={markActivity}
         />
       ) : (
         <Deck key={source + '-' + dialogue + '-' + (useSemantic ? fingerprint : 'original')}
           scene={groupClips[sceneIndex]}
           nextScene={() => setSceneId(groupClips[(sceneIndex + 1) % groupClips.length].semanticId)}
-          {...{ pool, movie, dialogue, onGrade, sceneNav, ...props }} />
+          {...{ pool, movie, dialogue, onGrade, sceneNav, markActivity, ...props }} />
       )}
       <aside>
         {sceneNav && <SceneList clips={groupClips} current={current} onPick={pickScene} target={sceneTarget} />}
@@ -882,6 +904,7 @@ export function Dictation({ localMovie, offset, results, settings, open, preferr
                 key={i}
                 aria-pressed={dialogue === !i}
                 onClick={() => {
+                  markActivity()
                   change(!i)
                   selectReview(null)
                 }}

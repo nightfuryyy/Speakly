@@ -20,13 +20,6 @@ function storedTopic() {
   return null
 }
 
-export function readTopicPosition(topics) {
-  const position = storedTopic()
-  if (!position) return null
-  const slot = topics.findIndex((item, i) => identity('topic', item, i) === position.id)
-  return topics[slot]?.lines[position.line] ? { slot, line: position.line } : null
-}
-
 // Keep each browser history entry independent. Never serialize a lesson object,
 // imported media, private text, audio, conversations or provider settings.
 export function useLessonPosition(kind, items, slot, line, pending, restore) {
@@ -89,4 +82,11 @@ export function useLessonPosition(kind, items, slot, line, pending, restore) {
       history.replaceState({ ...history.state, speaklyPosition: position }, '')
     } catch { /* The host may forbid changes to history. */ }
   }, [kind, items, slot, line, pending, restore])
+
+  // A fresh non-speaking route may not have requested topics yet. Reuse the
+  // initial restore path so the fallback cannot replace an unloaded remote ID.
+  return function resumeSpeaking() {
+    initial.current = true
+    waiting.current = null
+  }
 }

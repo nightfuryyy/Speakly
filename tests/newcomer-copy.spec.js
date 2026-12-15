@@ -18,7 +18,13 @@ test('without AI: no deployment instructions or inaccessible live controls', asy
   await button(page, 'Dùng cấu hình này').click()
   await expect(button(page, 'Chép trực tiếp · Google')).toBeVisible()
   await expect(page.getByRole('contentinfo')).toContainText('Chép trực tiếp · Google')
-  await page.goto('/#tien-do')
+  // A full reload intentionally clears manual credentials.
+  await button(page.getByRole('navigation'), 'Hôm nay').click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('main')).toHaveAttribute('data-user-state', 'new')
+  await expect(button(page, 'Chép trực tiếp · Google')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('contentinfo')).toContainText('Chép trực tiếp · Google')
+  await button(page.getByRole('navigation'), 'Tiến độ').click()
   await expect(page.getByRole('contentinfo')).not.toContainText('Chép trực tiếp · Google')
 })
 
@@ -64,4 +70,17 @@ test('offline turn uses the matching sample only after an answer, with no scorin
   await expect(comparison).toHaveText('Câu mẫu: A medium, please.')
   await expect(page.getByRole('main')).not.toContainText(/điểm phát âm|Nhận xét của AI|Cài đặt AI để nhận xét/i)
   expect(requests).toEqual([])
+})
+
+test('a recording in Conversation counts as prior practice without completing a Speaking sentence', async ({ page }) => {
+  await page.goto('/#hoi-thoai')
+  await page.getByLabel('Dùng tệp ghi âm').setInputFiles('public/audio/0-0.mp3')
+  await expect(button(page, 'Nghe lại')).toBeVisible()
+  await button(page.getByRole('navigation'), 'Luyện nói').click()
+  await expect(page.getByRole('main')).toHaveAttribute('data-user-state', 'returning')
+  await expect(page.locator('[data-resume-bar]')).toBeVisible()
+  await expect(button(page, 'Chép trực tiếp · Google')).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('main')).toHaveAttribute('data-user-state', 'returning')
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('speakly-stats')).done)).toEqual([])
 })

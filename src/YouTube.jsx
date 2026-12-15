@@ -13,8 +13,12 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
   const [url, change] = useState('')
   const [start, setStart] = useState(0)
   const [fullCaptions, setFullCaptions] = useState(true)
-  const nativeAvailable = settings.geminiRender || location.hostname === 'speakly-redesign.vigilanthibiscus32.chatgpt.site'
-  const [source, selectSource] = useState(nativeAvailable ? 'native' : 'gemini')
+  // The worker grants the captions route only to callers with active Render access.
+  const nativeAvailable = settings.geminiRender === true
+  const ready = settings.provider === 'gemini' && settings.confirmed && settings.key
+  const [choice, selectSource] = useState(null)
+  const source = choice === 'native' && !nativeAvailable ? 'manual'
+    : choice ?? (nativeAvailable ? 'native' : ready ? 'gemini' : 'manual')
   const native = source === 'native'
   const auto = source === 'gemini'
   const manual = source === 'manual'
@@ -25,7 +29,6 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
   const [setup, configure] = useState(false)
   const controller = useRef()
   useEffect(() => () => controller.current?.abort(), [])
-  const ready = settings.provider === 'gemini' && settings.confirmed && settings.key
   async function submit(e) {
     e.preventDefault()
     fail('')
@@ -174,13 +177,19 @@ export function YouTubeImport({ onImport, settings, config, AISettings }) {
               value={pasted}
               disabled={!!file}
               maxLength={500000}
-              onChange={(e) => paste(e.target.value)}
+              onChange={(e) => {
+                selectSource('manual')
+                paste(e.target.value)
+              }}
               placeholder={'0:05  What can I do for you?\n0:09  Could I sit down?'}
             />
           </label>
           <label>
             {ui("Hoặc chọn tệp SRT / VTT")}
-            <input type="file" accept=".srt,.vtt,.txt" onChange={(e) => attach(e.target.files[0])} />
+            <input type="file" accept=".srt,.vtt,.txt" onChange={(e) => {
+              selectSource('manual')
+              attach(e.target.files[0])
+            }} />
           </label>
           <p>
             {ui("Trong phần mô tả video, chọn “Hiện bản chép lời” và sao chép kèm mốc thời gian. Không cần API key.")}

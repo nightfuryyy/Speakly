@@ -125,8 +125,9 @@ export async function coachRequest(settings, parts, signal, textPrompt) {
         ...(model === hydrogen ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}),
       },
     }
+    let response
     try {
-      const response = await pooled(
+      response = await pooled(
         settings, 'Gemini', model,
         (key, index) => {
           keyIndex = index
@@ -136,13 +137,6 @@ export async function coachRequest(settings, parts, signal, textPrompt) {
         signal,
         { coaching: true, limit: 2 - sends, keyIndex },
       )
-      if (response.status === 400 &&
-          (await response.clone().json().catch(() => null))?.error?.reason === 'region' &&
-          canUseGroqBackup(settings) && typeof textPrompt === 'string' && textPrompt.trim()) {
-        signal?.throwIfAborted()
-        return await groqCoachRequest(settings, textPrompt, signal)
-      }
-      return { response, model, provider: 'Gemini' }
     } catch (error) {
       signal?.throwIfAborted()
       const { scope, status } = error.cause || {}
@@ -157,6 +151,14 @@ export async function coachRequest(settings, parts, signal, textPrompt) {
       )
       return { response, model: groqCoachModel, provider: 'Groq' }
     }
+    // A failed Groq request must never re-enter the Gemini retry loop.
+    if (response.status === 400 && canUseGroqBackup(settings) &&
+        typeof textPrompt === 'string' && textPrompt.trim() &&
+        (await response.clone().json().catch(() => null))?.error?.reason === 'region') {
+      signal?.throwIfAborted()
+      return groqCoachRequest(settings, textPrompt, signal)
+    }
+    return { response, model, provider: 'Gemini' }
   }
 }
 

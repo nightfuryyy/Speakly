@@ -165,6 +165,7 @@ test('saved reviews route through the due list, then appear under tomorrow, not 
 for (const [key, progress] of [
   ['speakly-flashcards', { cards: [{ id: 'one', front: 'Hello', back: 'Chào' }], schedule: {} }],
   ['speakly-dictation', [{ score: 81, dialogue: false }]],
+  ['speakly-stats', { days: { '2020-1-1': 1 }, done: [] }],
 ]) {
   test(key + ' alone counts as a returning learner', async ({ page }) => {
     await seedNewcomer(page, 'new', { [key]: progress })
@@ -240,4 +241,14 @@ test('a two-line topic and translation still leave the sample within a short scr
   await page.evaluate(() => document.fonts.ready)
   const sample = await button(page, 'Nghe mẫu').boundingBox()
   expect(sample.y + sample.height).toBeLessThanOrEqual(667)
+})
+
+test('a scheduled five-minute review stays visible after clearing the active routine', async ({ page }) => {
+  await seedNewcomer(page, 'new', {
+    'speakly-five-minute': { active: null, reviews: { 'scene-bus': '2020-01-01' }, intervals: {} },
+  })
+  await page.goto('/')
+  await button(resume(page), '1 việc đến hạn').click()
+  await button(resume(page), 'Lộ trình 5 phút').click()
+  await expect(main(page)).toContainText('Tự nhớ lại')
 })
