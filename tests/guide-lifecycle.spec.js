@@ -63,7 +63,7 @@ test('another tab revoking consent clears history and aborts the in-flight reque
   const consent = page.locator('.guideProgressConsent input')
   await expect(consent).not.toBeChecked()
   await consent.check()
-  await ask(page)
+  await ask(page, 'Tôi nên học gì tiếp?')
   expect(await page.evaluate(() => window.questions[0].body.messages[0].content)).toContain('"progress"')
   await reply(page, 'Private progress')
   await expect(page.locator('.guideLog')).toContainText('Private progress')

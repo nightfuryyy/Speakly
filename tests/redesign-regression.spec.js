@@ -86,7 +86,7 @@ test('credentials never persist when remembering preferences, including legacy c
   await click(page, 'Cài đặt AI')
   await expect(page.locator('#key')).toHaveValue('')
   await expect(page.getByLabel(/Nhớ model/)).toBeChecked()
-  await page.locator('#key').fill('newDummy')
+  await page.locator('#key').fill('AQ.newDummy')
   await page.getByRole('checkbox', { name: /Free Tier/ }).check()
   await click(page, 'Lưu cài đặt')
   expect(await page.evaluate(() => localStorage.getItem('speakly-settings'))).not.toContain('Dummy')

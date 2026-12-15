@@ -1,3 +1,5 @@
+import { nativeKeyValid } from './nativeKey.js'
+
 export function readKeys(source) {
   const groups = { gemini: [], groq: [] }
   const byIndex = new Map()
@@ -14,8 +16,7 @@ export function readKeys(source) {
       .match(/^(GEMINI|GROQ)_API_KEY(?:_(\d+))?\s*=\s*["']?([a-zA-Z0-9_.-]+)["']?\s*(?:#.*)?$/)
     if (!match) continue
     const [, kind, number, key] = match
-    if ((kind === 'GROQ' && !key.startsWith('gsk_')) || (kind === 'GEMINI' && !/^(AQ\.|AIza)/.test(key)))
-      continue
+    if (!nativeKeyValid(kind.toLowerCase(), key)) continue
     const pool = groups[kind.toLowerCase()]
     if (kind === 'GROQ') byIndex.set(Number(number || 1), key)
     if (!pool.includes(key)) pool.push(key)

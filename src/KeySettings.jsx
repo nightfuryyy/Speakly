@@ -3,7 +3,7 @@ import { Select } from './Select.jsx'
 import React, { useLayoutEffect, useState } from 'react'
 import { Upload, Download, Plus, X, ChevronLeft } from 'lucide-react'
 import { readKeys, formatEnv } from './env'
-import { isSlot } from './provider'
+import { isSlot, nativeKeyValid } from './nativeKey.js'
 const distinct = (a) => [...new Set(a.map((s) => s.trim()).filter(Boolean))]
 export function KeySettings({ settings, save, back }) {
   const ui = useUiText()
@@ -33,12 +33,18 @@ export function KeySettings({ settings, save, back }) {
   useLayoutEffect(() => {
     patch(old => ({ ...old, groqRecordingFallback: !!settings.groqRecordingFallback, recordingChoice: undefined }))
   }, [settings.groqRecordingFallback])
-  const gemini = distinct(group.gemini),
-    groq = distinct(group.groq)
+  const allGemini = distinct(group.gemini)
+  const personalGemini = allGemini.some(key => !isSlot(key))
+  const gemini = personalGemini ? allGemini.filter(key => !isSlot(key)) : allGemini
+  const allGroq = distinct(group.groq)
+  const personalGroq = allGroq.some(key => !isSlot(key))
+  const groq = personalGroq ? allGroq.filter(key => !isSlot(key)) : allGroq
+  // The edited list may still display a managed slot; Orpheus must use an
+  // index in the effective list, not the original mixed draft.
+  const orpheus = groq.indexOf(allGroq[(group.orpheus || 0) - 1]) + 1
   const managed = [...gemini, ...groq].some(isSlot)
-  const invalid =
-    gemini.some((k) => !isSlot(k) && !/^(AQ\.|AIza)[\w.-]+$/.test(k)) ||
-    groq.some((k) => !isSlot(k) && !/^gsk_[\w-]+$/.test(k))
+  const invalid = gemini.some(key => !nativeKeyValid('gemini', key, true)) ||
+    groq.some(key => !nativeKeyValid('groq', key, true))
   const missing = !gemini.length && !groq.length
   const update = (pool) => {
     set(pool)
@@ -68,7 +74,7 @@ export function KeySettings({ settings, save, back }) {
   function download() {
     const link = document.createElement('a')
     const url = URL.createObjectURL(
-      new Blob([formatEnv({ gemini, groq, orpheus: group.orpheus })], { type: 'text/plain' }),
+      new Blob([formatEnv({ gemini, groq, orpheus })], { type: 'text/plain' }),
     )
     link.href = url
     link.download = 'Speakly-keys.txt'
@@ -77,16 +83,16 @@ export function KeySettings({ settings, save, back }) {
   }
   function apply() {
     if (invalid || missing || !agree) return
-    const router = !gemini.length && settings.provider === 'router'
+    const preserveTextProvider = !gemini.length && ['router', 'compatible'].includes(settings.provider)
     save({
       ...settings,
       ...prefs,
-      orpheus: group.orpheus,
-      provider: router ? 'router' : 'gemini',
-      automatic: managed,
-      key: router ? settings.key : gemini[0] || '',
+      orpheus,
+      provider: preserveTextProvider ? settings.provider : 'gemini',
+      automatic: (gemini.length ? isSlot(gemini[0]) : !preserveTextProvider && managed),
+      key: preserveTextProvider ? settings.key : gemini[0] || '',
       spares: gemini.slice(1),
-      confirmed: !!gemini.length,
+      confirmed: preserveTextProvider ? settings.confirmed : !!gemini.length,
       available: undefined,
       groq,
       groqConfirmed: !!groq.length,
@@ -122,10 +128,13 @@ export function KeySettings({ settings, save, back }) {
           {ui("Tải tệp khóa")}
         </button>
       </div>
-      {settings.geminiRender && <p><strong>{ui("Gemini qua Render Singapore")}</strong> · {ui("Quản lý khóa Gemini trong Environment của Render. Không cần dán khóa vào Speakly.")}</p>}
+      {settings.geminiRender && !personalGemini && <p><strong>{ui("Gemini qua Render Singapore")}</strong> · {ui("Quản lý khóa Gemini trong Environment của Render. Không cần dán khóa vào Speakly.")}</p>}
+      {personalGemini && <p>{ui('Key riêng gửi thẳng từ trình duyệt đến Google, không qua Render. Google có thể giới hạn theo vùng hoặc yêu cầu gói phù hợp. Chỉ dùng key riêng được giới hạn quyền; tiện ích trình duyệt và mã của trang có thể truy cập key đang nhập.')}</p>}
+      {personalGroq && <p>{ui('Key Groq riêng gọi thẳng từ trình duyệt. Speakly không dùng key Groq máy chủ khi bạn thêm key Groq riêng.')}</p>}
       {managed && (
         <small>
           {ui("Khóa trên máy chủ đã sẵn sàng. Bản xem trước không xuất các khóa này. Nạp tệp khóa khác để thay cả bộ.")}
+          {personalGemini && ' ' + ui('Nếu nhập key Gemini riêng, Speakly chỉ dùng các key Gemini riêng bạn đã nhập.')}
         </small>
       )}
       {status && <small role="status">{status}</small>}
@@ -136,7 +145,7 @@ export function KeySettings({ settings, save, back }) {
           update({
             ...group,
             [name]: arr,
-            orpheus: i ? distinct(arr).indexOf(groq[group.orpheus - 1]) + 1 : group.orpheus,
+            orpheus: i ? distinct(arr).indexOf(allGroq[group.orpheus - 1]) + 1 : group.orpheus,
           })
         return (
           <details className="keyList" key={name}>
@@ -151,7 +160,10 @@ export function KeySettings({ settings, save, back }) {
                   autoComplete="off"
                   readOnly={isSlot(key)}
                   value={isSlot(key) ? '••••••••' : key}
-                  onChange={(e) => replace(list.map((s, j) => (j === n ? e.target.value.trim() : s)))}
+                  onChange={(e) => {
+                    const raw = e.target.value.trim()
+                    if (!isSlot(raw)) replace(list.map((s, j) => (j === n ? raw : s)))
+                  }}
                 />
                 <button
                   type="button"
@@ -170,8 +182,8 @@ export function KeySettings({ settings, save, back }) {
               <label>
                 {ui("Key dùng cho Orpheus")}
                 <Select
-                  value={group.orpheus || 0}
-                  onChange={(e) => set({ ...group, orpheus: +e.target.value })}
+                  value={orpheus}
+                  onChange={(e) => set({ ...group, orpheus: allGroq.indexOf(groq[+e.target.value - 1]) + 1 })}
                 >
                   <option value={0}>{ui("Thay phiên tất cả key Groq")}</option>
                   {groq.map((_, j) => (
@@ -197,8 +209,8 @@ export function KeySettings({ settings, save, back }) {
           </details>
         )
       })}
-      {group.orpheus > 0 && (
-        <small>{ui('Orpheus chỉ dùng key số {index}. Chép lời dùng Gemini.', { index: group.orpheus })}</small>
+      {orpheus > 0 && (
+        <small>{ui('Orpheus chỉ dùng key số {index}. Chép lời dùng Gemini.', { index: orpheus })}</small>
       )}
       <small>
         {ui("Key thay phiên theo lượt. Hạn mức dùng chung theo dự án Gemini hoặc tổ chức Groq. Khi gặp 429, cả nhóm chờ theo phản hồi của dịch vụ.")}

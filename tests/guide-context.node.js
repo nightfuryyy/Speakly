@@ -82,11 +82,11 @@ test('calls the Qwen transport once on explicit ask with sanitised application c
     assert.equal(payload.model, 'qwen/qwen3.8-27b')
     assert.match(payload.messages[0].content, /"routine":"recall"/)
     assert.match(payload.messages[0].content, /"flashcards":7/)
-    assert.doesNotMatch(options.body,/PRIVATE_DRAFT|TEST_API_VALUE/)
+    assert.doesNotMatch(options.body,/PRIVATE_DRAFT|gsk_TEST_API_VALUE/)
     return Response.json({ choices: [{ message: { content: 'Thử nhớ câu trước khi mở bài mẫu.' } }] })
   })
   const response = await askGuide(
-    { groqConfirmed: true, groq: ['TEST_API_VALUE'] },
+    { groqConfirmed: true, groq: ['gsk_TEST_API_VALUE'] },
     { screen: 8, route: 'five_minute', routineStep: 'recall', sharePlan: true, due: { flashcards: 7 }, draft: 'PRIVATE_DRAFT' },
     'vi', [], 'Bây giờ học gì?', new AbortController().signal,
   )

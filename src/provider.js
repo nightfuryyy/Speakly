@@ -1,18 +1,28 @@
 import { checkedFetch, reportError } from './clientErrors.js'
 import { providerOperation } from './errorCodes.js'
 import { readKeys } from './env.js'
+import { isSlot, nativeKeyMessage, nativeKeyValid } from './nativeKey.js'
+export { isSlot } from './nativeKey.js'
 // A private server identifies credentials with non-secret slot numbers.
 // Only explicitly supplied client credentials go directly to the providers.
-export const isSlot = (value) => /^server-(gemini|groq)-[1-9]\d*$/.test(value)
-let configuredGemini=[]
+let configuredGemini = []
 export const managedGeminiKeys = () => configuredGemini
 export async function providerFetch(url, opts, model) {
-  const key = opts.headers['x-goog-api-key'] || opts.headers.Authorization?.replace(/^Bearer /, '')
+  const origin = new URL(url).origin
+  const provider = origin === 'https://generativelanguage.googleapis.com' ? 'gemini'
+    : origin === 'https://api.groq.com' ? 'groq'
+    : origin === 'https://openrouter.ai' ? 'router'
+    : null
+  const google = opts.headers['x-goog-api-key']
+  const bearer = opts.headers.Authorization
+  const key = provider === 'gemini' ? google : bearer?.match(/^Bearer (\S+)$/)?.[1]
+  if (!nativeKeyValid(provider, key, true) || (provider === 'gemini' ? bearer : google))
+    throw Error(nativeKeyMessage)
   const operation = providerOperation(String(url), model)
   if (!isSlot(key)) {
-    if (configuredGemini.length && String(url).startsWith('https://generativelanguage.googleapis.com/'))
-      throw Error('Speakly đang dùng Gemini qua Render. Chọn key máy chủ trong Cài đặt AI.')
-    return checkedFetch(url, opts, operation, 'direct')
+    return checkedFetch(url, {
+      ...opts, credentials: 'omit', redirect: 'error', cache: 'no-store',
+    }, operation, 'direct')
   }
   return checkedFetch('/__speakly/provider', {
     method: 'POST',
@@ -58,6 +68,7 @@ export async function defaults(signal) {
       (_, idx) => 'server-' + name + '-' + (idx + 1),
     )
   const gemini = slots('gemini')
-  configuredGemini = data.geminiRender === true ? gemini : []
+  if (signal?.aborted) return
+  configuredGemini = gemini
   return { gemini, groq: slots('groq'), orpheus: data.orpheus, managedSignIn: data.managedSignIn === true, geminiRender: data.geminiRender === true }
 }

@@ -1,0 +1,19 @@
+.studio {display:grid;gap:1rem;min-width:0;overflow-wrap:anywhere}
+.studio form,.studioPreview {display:grid;gap:.75rem}
+.studioFields,.studioActions {display:flex;flex-wrap:wrap;gap:.5rem}
+.studioFields label {flex:1 1 9rem;min-width:0}
+.studio label:not(.studioChoice) {display:grid;gap:.35rem}
+.studio textarea,.studio select {width:100%;max-width:100%;font:inherit;padding:.55rem}
+.studio textarea {min-height:5rem}
+.studio button {min-height:44px;padding-inline:.75rem}
+.studioQuiz,.studioList {display:grid;gap:.6rem;margin:0;padding-left:1.4rem}
+.studioQuiz fieldset {min-width:0}
+.studioChoice {display:flex;align-items:center;gap:.5rem;min-height:44px}
+.studioTranslation {margin:.35rem 0}
+.studio h3 {margin:0}
+.studioPreview {border-block:1px solid var(--line,#8e96a2);padding-block:1rem}
+.studioTopic,.studioTopicText {display:grid;gap:.5rem}
+.studioTopic h4,.studioTopic p {margin:0}
+.studioTopic input[type=checkbox] {width:auto}
+.studio input[type=number] {max-width:7rem}
+.studio .studioTopic .studioChoice {display:flex;flex:1 1 10rem;align-self:end}

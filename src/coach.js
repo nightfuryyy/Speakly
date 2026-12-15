@@ -1,4 +1,6 @@
-import { checkedFetch, reportError } from './clientErrors.js'
+import { compatibleRequest } from './compatible.js'
+import { providerFetch } from './provider.js'
+import { reportError } from './clientErrors.js'
 import { coachRequest, groqCoachRequest, geminiRecordingRequest } from './gemini.js'
 import { dialoguePrompt, readDialogue } from './dialogue.js'
 const encode = (blob) =>
@@ -86,9 +88,13 @@ async function generateExercise(settings, prompt, controller, operation, validat
     controller.abort()
   }, 45000)
   try {
-    const { response, model, provider } = await coachRequest(settings, [{ text: prompt }], controller.signal, prompt)
+    const custom = settings.provider === 'compatible'
+    const { response, model, provider } = custom ? await compatibleRequest(settings, prompt, controller.signal)
+      : await coachRequest(settings, [{ text: prompt }], controller.signal, prompt)
     if (!response.ok) throw Error(providerFailure(response.status))
-    const data = JSON.parse(coachText(await response.json(), provider) || '{}') || {}
+    const result = await response.json()
+    const raw = custom ? result?.choices?.[0]?.message?.content : coachText(result, provider)
+    const data = JSON.parse(raw?.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1') || '{}') || {}
     controller.signal.throwIfAborted()
     return { ...validate(data), model, provider, requestedModel: settings.model }
   } catch (error) {
@@ -167,15 +173,17 @@ Return ONLY a JSON object of strings: {"content":"Vietnamese interview coaching,
       ? await geminiRecordingRequest(settings, parts, signal.signal, recording)
       : gemini
       ? await coachRequest(settings, parts, signal.signal, audio ? buildPrompt(false) : prompt)
+      : settings.provider === 'compatible'
+      ? await compatibleRequest(settings, prompt, signal.signal)
       : {
-          response: await checkedFetch(url, {
+          response: await providerFetch(url, {
             method: 'POST',
             headers,
             body: JSON.stringify(body),
             signal: signal.signal,
             redirect: 'error',
             credentials: 'omit',
-          }, 'openrouter_chat', 'direct'),
+          }),
         }
     if (!response.ok) throw Error(providerFailure(response.status))
     const data = await response.json()
@@ -222,6 +230,7 @@ Return ONLY a JSON object of strings: {"content":"Vietnamese interview coaching,
       throw Error('AI trả về định dạng chưa phù hợp. Bạn có thể thử lại.')
     }
     if (err instanceof TypeError) throw Error('Không kết nối được với AI. Kiểm tra kết nối mạng và key.')
+    if (settings.provider === 'compatible' && err.cause?.status) throw Error(providerFailure(err.cause.status))
     throw err
   } finally {
     clearTimeout(timeout)

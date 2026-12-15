@@ -1,3 +1,4 @@
+import { compatibleReady } from './compatible.js'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, BookOpen, LoaderCircle, Play, Save, Sparkles, Trash2 } from 'lucide-react'
 import { useUiLanguage, useUiText } from './UiLanguage.jsx'
@@ -51,12 +52,12 @@ function Transcript({ dialogue }) {
   )
 }
 
-export function DialogueLibrary({ initialView, settings, open, onStart, onExit }) {
+export function DialogueLibrary({ initialView, settings, open, onStart, onExit, draft }) {
   const ui = useUiText()
   const language = useUiLanguage()
-  const [description, describe] = useState('')
-  const [level, setLevel] = useState('B1')
-  const [size, setSize] = useState(4)
+  const [description, describe] = useState(draft?.topic || '')
+  const [level, setLevel] = useState(draft?.level || 'B1')
+  const [size, setSize] = useState(draft?.size || 4)
   const [view, setView] = useState(initialView)
   const [saved, setSaved] = useState(loadSaved)
   const [preview, setPreview] = useState(null)
@@ -65,7 +66,8 @@ export function DialogueLibrary({ initialView, settings, open, onStart, onExit }
   const [busy, setBusy] = useState(false)
   const request = useRef(null)
   const heading = useRef(null)
-  const ready = settings.provider === 'gemini' && settings.confirmed && settings.key
+  const custom = compatibleReady(settings)
+  const ready = custom || (settings.provider === 'gemini' && settings.confirmed && settings.key)
   const backup = canUseGroqBackup(settings)
   const library = view === 'saved'
   const lesson = preview?.dialogue
@@ -219,7 +221,7 @@ export function DialogueLibrary({ initialView, settings, open, onStart, onExit }
           </div>
           <p className="roleplayNote">{ui('Mỗi lượt có lời của đối phương, câu trả lời mẫu và bản dịch tiếng Việt.')}</p>
           <p className="roleplayNote">
-            {ui(backup
+            {ui(custom ? 'Khi bạn bấm tạo, API riêng nhận mô tả và lựa chọn của bạn. Chỉ gửi văn bản.' : backup
               ? 'Khi bạn bấm tạo, Gemini nhận mô tả và lựa chọn của bạn. Groq có thể nhận cùng văn bản nếu Gemini không khả dụng.'
               : 'Khi bạn bấm tạo, Gemini nhận mô tả và lựa chọn của bạn.')}
             {' '}{ui('Không nhập khóa API hoặc thông tin riêng tư.')}
@@ -232,7 +234,7 @@ export function DialogueLibrary({ initialView, settings, open, onStart, onExit }
               </>
             ) : ready ? (
               <button className="primary" disabled={!description.trim()} onClick={generate}>
-                <Sparkles /> {ui(backup ? 'Tạo với Gemini hoặc Groq' : 'Tạo với Gemini')}
+                <Sparkles /> {ui(custom ? 'Tạo với API riêng' : backup ? 'Tạo với Gemini hoặc Groq' : 'Tạo với Gemini')}
               </button>
             ) : (
               <button className="primary" aria-haspopup="dialog" onClick={() => open('ai')}>

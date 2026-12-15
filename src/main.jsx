@@ -1,3 +1,7 @@
+import { compatibleEndpoint, compatibleKeyMatches, compatiblePresets, compatibleReady, compatibleRequest } from './compatible.js'
+import { Studio } from './Studio.jsx'
+import { AudioStudio } from './AudioStudio.jsx'
+import { audioKinds, audioPrompt, audioInstructions, validateAudio } from './studioAudio.js'
 import { applyNewcomerPreview } from './newcomerPreview.js'
 import { installErrorReports } from './clientErrors.js'
 import { Select, SpeedSelect } from './Select.jsx'
@@ -20,6 +24,7 @@ import { ProgressSync, useProgressSync } from './ProgressSync.jsx'
 import { DataBackup } from './DataBackup'
 import { BookOpen, CopyPlus } from 'lucide-react'
 import { KeySettings } from './KeySettings'
+import { nativeKeyMessage, nativeKeyValid } from './nativeKey.js'
 import { defaults, isSlot, managedGeminiKeys } from './provider'
 import { resetKeyOrder } from './quota'
 import { speech, clearVoice } from './voice'
@@ -142,6 +147,16 @@ function screenFromHash() {
 }
 const levels = { A1: 'Cơ bản', A2: 'Sơ cấp', B1: 'Trung cấp', B2: 'Trung cao cấp' }
 const wave = [4, 9, 16, 25, 12, 31, 46, 23, 15, 30, 51, 37, 17, 26, 40, 19, 10, 5]
+const MicActivity = React.createContext(null)
+const studioMicNotice = 'Dừng hoặc hủy ghi âm trước khi mở công cụ tạo bài.'
+const studioAudioPlugins = Object.freeze(Object.fromEntries(audioKinds.map(kind => [
+  kind, {
+    ...(kind === 'dictation' ? { vi: 'Nghe chép', en: 'Dictation' } : { vi: 'Bài hát luyện tập', en: 'Practice song' }),
+    schema: '{' + audioPrompt(kind) + '}', instructions: audioInstructions(kind),
+    validate: data => validateAudio(kind, data), Component: AudioStudio,
+  },
+])))
+
 const initial = { provider: 'gemini', model: models[0], key: '', confirmed: false }
 const settingsStorageKey = 'speakly-settings'
 const groqOptOut = 'speakly-groq-fallback-off'
@@ -237,6 +252,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
   const probe = useRef()
   useLayoutEffect(() => () => probe.current?.abort(), [])
   async function inspect(test = false) {
+    if (value.provider !== 'compatible' && !nativeKeyValid(value.provider, value.key, true)) return
     check(true)
     notify('')
     const controller = new AbortController()
@@ -244,6 +260,15 @@ function AISettings({ settings, save, voiceOnly = false }) {
     const timer = setTimeout(() => controller.abort(), test ? 45000 : 15000)
     try {
       if (test) {
+        if (value.provider === 'compatible') {
+          const { response } = await compatibleRequest(value, 'Reply with Hello.', controller.signal)
+          const data = await response.json()
+          controller.signal.throwIfAborted()
+          if (typeof data?.choices?.[0]?.message?.content !== 'string' || !data.choices[0].message.content.trim())
+            throw Error('API không trả về nội dung văn bản.')
+          notify(ui('API riêng đã trả lời thành công.'))
+          return
+        }
         await probeModel(value, controller.signal)
         if (controller.signal.aborted) return
         notify(ui('{model} đã phản hồi yêu cầu văn bản. Hạn mức có thể thay đổi.', { model: value.model }))
@@ -262,6 +287,17 @@ function AISettings({ settings, save, voiceOnly = false }) {
         model: !found.length || found.includes(prev.model) ? prev.model : found[0],
       }))
     } catch (err) {
+      if (value.provider === 'compatible') {
+        if (probe.current !== controller) return
+        const status = err.cause?.status
+        const safe = [
+          'API không trả về nội dung văn bản.',
+          'Không kết nối được API riêng. Kiểm tra HTTPS, mạng và quyền gọi từ trình duyệt (CORS).',
+        ].includes(err.message) ? err.message : 'Không kiểm tra được API riêng. Kiểm tra URL, model và key.'
+        notify(ui(status === 401 ? 'API key không hợp lệ. Hãy kiểm tra trong Cài đặt AI.'
+          : status === 429 ? 'Đã chạm giới hạn AI (429).' : safe))
+        return
+      }
       notify(
         err instanceof TypeError || controller.signal.aborted
           ? ui('Không kết nối được Google. Thử lại sau.')
@@ -274,11 +310,25 @@ function AISettings({ settings, save, voiceOnly = false }) {
   }
   const [visible, show] = useState(false)
   const gem = value.provider === 'gemini'
+  const custom = value.provider === 'compatible'
+  const validNativeKey = !custom && nativeKeyValid(value.provider, value.key, true)
+  const slots = managedGeminiKeys()
+  const managedGemini = gem && isSlot(value.key)
+  const chooseGemini = personal => {
+    probe.current?.abort()
+    notify('')
+    show(false)
+    set(old => ({
+      ...old, key: personal ? '' : slots[0], spares: personal ? [] : slots.slice(1),
+      automatic: !personal, confirmed: !personal, geminiSeparate: false, available: undefined,
+      ...(personal && old.voice === 'gemini' ? { voice: 'device' } : {}),
+    }))
+  }
   const patch = (changes) => set({ ...value, ...changes })
   if (keys)
     return (
       <KeySettings
-        settings={settings}
+        settings={value}
         save={(s) => save({ ...s, pending: undefined, remember: value.remember })}
         back={() => manage(false)}
       />
@@ -291,7 +341,8 @@ function AISettings({ settings, save, voiceOnly = false }) {
         if (
           !checking &&
           value.key.trim() &&
-          (!gem || (value.confirmed && value.available?.length !== 0))
+          (!gem || (value.confirmed && value.available?.length !== 0)) &&
+          (custom ? compatibleReady(value) : validNativeKey)
         )
           save({ ...value, pending: undefined, key: value.key.trim() })
       }}
@@ -300,7 +351,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
         {ui("AI là tùy chọn. Không có key, bạn vẫn nghe mẫu, ghi âm và tự so sánh. Thêm key Gemini miễn phí để nhận nhận xét phát âm và cách dùng từ.")}
       </p>
       <div className="switch">
-        {['gemini', 'router'].map((p, i) => (
+        {['gemini', 'router', 'compatible'].map((p, i) => (
           <button
             key={p}
             type="button"
@@ -314,7 +365,11 @@ function AISettings({ settings, save, voiceOnly = false }) {
                 const draft = drafts.current[p] || {
                   ...initial,
                   provider: p,
-                  automatic: value.automatic,
+                  geminiRender: value.geminiRender,
+                  automatic: p === 'gemini' && slots.length > 0,
+                  ...(p === 'gemini' && slots.length > 0 ? {
+                    key: slots[0], spares: slots.slice(1), confirmed: true,
+                  } : {}),
                   groq: value.groq,
                   groqConfirmed: value.groqConfirmed,
                   groqFallback: value.groqFallback,
@@ -330,10 +385,23 @@ function AISettings({ settings, save, voiceOnly = false }) {
               }
             }}
           >
-            {i ? 'OpenRouter Free' : 'Gemini'}
+            {['Gemini', 'OpenRouter Free', 'OpenAI-compatible'][i]}
           </button>
         ))}
       </div>
+      {gem && slots.length > 0 && (
+        <label>
+          {ui('Nguồn key Gemini')}
+          <Select value={managedGemini ? 'managed' : 'personal'} disabled={checking}
+            onChange={e => chooseGemini(e.target.value === 'personal')}>
+            <option value="managed">{ui('Key máy chủ (khuyên dùng)')}</option>
+            <option value="personal">{ui('Key Gemini riêng')}</option>
+          </Select>
+        </label>
+      )}
+      {gem && !managedGemini && (
+        <p className="note">{ui('Key riêng gửi thẳng từ trình duyệt đến Google, không qua Render. Google có thể giới hạn theo vùng hoặc yêu cầu gói phù hợp. Chỉ dùng key riêng được giới hạn quyền; tiện ích trình duyệt và mã của trang có thể truy cập key đang nhập.')}</p>
+      )}
       <label>
         {ui("Mô hình")}
         {gem ? (
@@ -352,14 +420,39 @@ function AISettings({ settings, save, voiceOnly = false }) {
               <option key={m}>{m}</option>
             ))}
           </Select>
+        ) : custom ? (
+          <input required disabled={checking} maxLength={150} value={value.compatibleModel || ''} placeholder="vendor/model"
+            onChange={e => patch({ compatibleModel: e.target.value.trim(), confirmed: false })} />
         ) : (
           <input value="openrouter/free" readOnly />
         )}
       </label>
+      {custom && <>
+        <label>Base URL
+          <input type="url" disabled={checking} required maxLength={250} placeholder="https://openrouter.ai/api/v1"
+            value={value.compatibleURL || ''} onChange={e => patch({ compatibleURL: e.target.value, key: '', confirmed: false })} />
+        </label>
+        <div className="row compatiblePresets" role="group" aria-label={ui('Địa chỉ API thường dùng')}>
+          {Object.entries(compatiblePresets).map(([name, base]) => (
+            <button type="button" className="keyLink" key={name}
+              disabled={checking} aria-pressed={value.compatibleURL === base}
+              onClick={() => {
+                if (value.compatibleURL !== base) patch({ compatibleURL: base, compatibleModel: '', key: '', confirmed: false })
+              }}>{name}</button>
+          ))}
+        </div>
+        {value.key && compatibleEndpoint(value.compatibleURL) && !compatibleKeyMatches(compatibleEndpoint(value.compatibleURL), value.key) &&
+          <small role="alert">{ui('Key này không dùng được với địa chỉ đã chọn. Không dán key OpenAI trực tiếp.')}</small>}
+        {value.compatibleURL && !compatibleEndpoint(value.compatibleURL) && <small role="alert">{ui('Chọn Base URL HTTPS công khai. Không gửi key OpenAI trực tiếp từ trình duyệt.')}</small>}
+        {compatibleEndpoint(value.compatibleURL) && <small>{compatibleEndpoint(value.compatibleURL)}</small>}
+        <label className="agree"><input type="checkbox" required disabled={checking} checked={!!value.confirmed}
+          onChange={e => patch({ confirmed: e.target.checked })} />
+          {ui('Tôi tin cậy địa chỉ này, API cho phép gọi từ trình duyệt (CORS) và tôi đã kiểm tra giá. Chỉ gửi văn bản trực tiếp; không gửi bản ghi hay tự đổi dịch vụ.')}</label>
+      </>}
       <p>
         {gem
           ? ui('Gemini nghe bản ghi, góp ý phát âm và sửa cách dùng từ. Khi nhập câu, bạn chỉ nhận góp ý về văn bản.')
-          : ui('OpenRouter chỉ nhận văn bản. Nhập lời bạn nói hoặc dùng micrô trên bàn phím để nhận góp ý về từ vựng và ngữ pháp.')}
+          : custom ? ui('Chỉ hỗ trợ tác vụ văn bản.') : ui('OpenRouter chỉ nhận văn bản. Nhập lời bạn nói hoặc dùng micrô trên bàn phím để nhận góp ý về từ vựng và ngữ pháp.')}
       </p>
       <button
         type="button"
@@ -371,22 +464,22 @@ function AISettings({ settings, save, voiceOnly = false }) {
       </button>
       <p className="note">
         <LockKeyhole size={17} />
-        {value.automatic
+        {value.automatic && !custom
           ? ui('Tự nạp cấu hình cá nhân khi mở trang. Chỉ sử dụng dự án Free Tier chưa bật thanh toán.')
           : ui('Key bạn nhập chỉ ở trong bộ nhớ đến khi tải lại trang.')}{' '}
         {ui("Khi dùng AI, dữ liệu được gửi tới nhà cung cấp. Tránh chia sẻ thông tin riêng tư. Khi hết hạn mức, Speakly tuân theo thời gian chờ của nhà cung cấp.")}
       </p>
       {isSlot(value.key) ? (
         <div className="note">
-          {ui('Số khóa đã nạp: Gemini {gemini} · Groq {groq}. Khóa nằm trên máy chủ cá nhân. Nạp tệp khóa khác để thay thế.', {
-            gemini: 1 + (value.spares?.length || 0), groq: value.groq?.length || 0,
-          })}
+          {ui('Gemini: {gemini} key máy chủ.', { gemini: 1 + (value.spares?.length || 0) })}
+          {value.groq?.some(isSlot) && ' ' + ui('Groq: {groq} key máy chủ.', { groq: value.groq.filter(isSlot).length })}
+          {value.groq?.some(key => !isSlot(key)) && ' ' + ui('Groq: {groq} key riêng (gọi từ trình duyệt).', { groq: value.groq.filter(key => !isSlot(key)).length })}
         </div>
       ) : (
         <div>
           <div className="row">
             <label htmlFor="key">API key</label>
-            <a
+            {!custom && <a
               target="_blank"
               rel="noreferrer"
               href={
@@ -394,7 +487,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
               }
             >
               {ui("Lấy key")} <ExternalLink size={14} />
-            </a>
+            </a>}
           </div>
           <div className="pass">
             <input
@@ -404,14 +497,18 @@ function AISettings({ settings, save, voiceOnly = false }) {
               autoCapitalize="off"
               spellCheck="false"
               type={visible ? 'text' : 'password'}
-              placeholder={gem ? ui("Nhập Gemini API key") : ui("Nhập OpenRouter API key")}
+              placeholder={custom ? "API key" : gem ? ui("Nhập Gemini API key") : ui("Nhập OpenRouter API key")}
               required
               pattern="\S+"
               value={value.key}
+              aria-invalid={!custom && !!value.key && !validNativeKey || undefined}
+              aria-describedby={!custom && !!value.key && !validNativeKey ? 'native-key-warning' : undefined}
               onChange={(e) => {
+                const key = e.target.value.trim()
+                if (isSlot(key)) return
                 notify('')
                 patch({
-                  key: e.target.value.trim(),
+                  key,
                   confirmed: false,
                   available: undefined,
                   spares: [],
@@ -430,6 +527,13 @@ function AISettings({ settings, save, voiceOnly = false }) {
           </div>
         </div>
       )}
+      {!custom && !!value.key && !validNativeKey && <small id="native-key-warning" role="alert">{ui(nativeKeyMessage)}</small>}
+      {custom && <div className="modelCheck">
+        <button type="button" className="bordered" disabled={checking || !compatibleReady(value)}
+          onClick={() => inspect(true)}>{ui('Kiểm tra kết nối')}</button>
+        <small>{ui('Gửi một câu mẫu, có thể tốn hạn mức.')}</small>
+        {notice && <small role="status">{notice}</small>}
+      </div>}
       {gem && !isSlot(value.key) && (
         <label className="agree">
           <input
@@ -486,7 +590,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
             <button
               className="bordered"
               type="button"
-              disabled={checking || !value.key || !value.confirmed}
+              disabled={checking || !validNativeKey || !value.confirmed}
               onClick={() => inspect()}
             >
               {checking ? ui("Đang kiểm tra…") : ui("Kiểm tra model")}
@@ -500,7 +604,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
             <small>
               <button
                 type="button"
-                disabled={checking || !value.confirmed}
+                disabled={checking || !validNativeKey || !value.confirmed}
                 className="probe"
                 onClick={() => inspect(true)}
               >
@@ -527,7 +631,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
         <button
           type="submit"
           className="primary"
-          disabled={checking || (gem && value.available?.length === 0)}
+          disabled={checking || (gem && value.available?.length === 0) || (!custom && !!value.key && !validNativeKey)}
         >
           {ui("Lưu cài đặt")}
         </button>
@@ -955,6 +1059,14 @@ function Practice({
     panel = useRef()
   const recording = stage === 'recording',
     blocked = stage !== 'idle' || busy
+  const markMic = React.useContext(MicActivity)
+  const micId = React.useId()
+  const micActive = recording || stage === 'waiting'
+  useLayoutEffect(() => {
+    if (!micActive) return
+    markMic?.(micId, true)
+    return () => markMic?.(micId, false)
+  }, [markMic, micId, micActive])
   const step = clip && !replacing ? 2 : heardSample || recording || replacing ? 1 : 0
   const primary = !homeState ? null : step === 0 ? 'sample' : step === 1 ? 'mic' : replayed ? 'next' : 'replay'
   const gem = settings.provider === 'gemini'
@@ -1370,7 +1482,7 @@ function Practice({
           )}
           {typed && !result && (
             <label className="answer">
-              {clip ? ui('Nhập lời vừa nói để OpenRouter sửa cách dùng từ') : ui("Câu trả lời của bạn")}
+              {clip ? ui(settings.provider === 'compatible' ? 'Nhập lời vừa nói để API riêng sửa cách dùng từ' : 'Nhập lời vừa nói để OpenRouter sửa cách dùng từ') : ui("Câu trả lời của bạn")}
               <textarea
                 autoFocus
                 lang="en"
@@ -1439,7 +1551,7 @@ function Practice({
                   ? ui("Đang phân tích…")
                   : backup || autoReview
                     ? ui('Nhận xét với Gemini hoặc Groq')
-                    : ui('Nhận xét với {provider}', { provider: gem ? 'Gemini' : 'OpenRouter' })}
+                    : ui('Nhận xét với {provider}', { provider: gem ? 'Gemini' : settings.provider === 'compatible' ? 'OpenAI-compatible' : 'OpenRouter' })}
               </button>
               {reviewStatus && (
                 <>
@@ -1589,6 +1701,16 @@ function App() {
   const [id, setId] = useState(0)
   const [index, move] = useState(0)
   const [dialog, modal] = useState('')
+  const studioDraft = useRef(null)
+  const activeMics = useRef(new Set())
+  const [micInUse, setMicInUse] = useState(false)
+  const markMic = React.useCallback((id, active) => {
+    if (active) activeMics.current.add(id)
+    else activeMics.current.delete(id)
+    setMicInUse(activeMics.current.size > 0)
+  }, [])
+  const [studioDraftRevision, reviseStudioDraft] = useState(0)
+  const [dialogueDraft, setDialogueDraft] = useState(null)
   const [settings, setSettings] = useState(() => {
     const defaults = { ...initial, groqRecordingFallback: recordingPreference() }
     try {
@@ -1650,9 +1772,11 @@ function App() {
       } else next.groqRecordingFallback = settings.groqRecordingFallback && recordingPreference()
       value = next
     }
-    const managed = managedGeminiKeys()
-    if (value !== initial && value.provider === 'gemini' && value.key && managed.length)
-      value = { ...value, key: managed[0], spares: managed.slice(1), automatic: true, geminiRender: true }
+    if (value !== initial && value.provider === 'gemini' && value.key && !isSlot(value.key)) {
+      // An explicitly entered Gemini key is used directly, even if the site's
+      // managed counts arrive later. Never mix a private key and relay slots.
+      value = { ...value, automatic: false, spares: (value.spares || []).filter(key => !isSlot(key)) }
+    }
     if (settings.key !== value.key || !sameKeys(settings.spares, value.spares)) resetKeyOrder('Gemini')
     if (!sameKeys(settings.groq, value.groq)) resetKeyOrder('Groq')
     clearVoice()
@@ -1684,7 +1808,6 @@ function App() {
         setSettings((old) => {
           if (controller.signal.aborted) return old
           if (pool.geminiRender && old.provider === 'gemini' && (old.key || old.groqConfirmed)) {
-            if (old.key) return { ...old, key: pool.gemini[0], spares: pool.gemini.slice(1), automatic: true, geminiRender: true }
             return { ...old, geminiRender: true }
           }
           return !old.key && !old.groqConfirmed
@@ -1765,7 +1888,8 @@ function App() {
     function fail() {
       if (!active()) return
       finish()
-      warn('Không phát được âm thanh. Hãy thử giọng khác hoặc nhấn phát lại.')
+      if (options.onFailure) options.onFailure()
+      else warn('Không phát được âm thanh. Hãy thử giọng khác hoặc nhấn phát lại.')
     }
     const clips = []
     function next() {
@@ -1817,7 +1941,8 @@ function App() {
       function noVoice() {
         if (!active()) return
         finish()
-        warn('Không phát được giọng thiết bị. Hãy cài giọng tiếng Anh hoặc chọn giọng AI trong Cài đặt AI.')
+        if (options.onFailure) options.onFailure()
+        else warn('Không phát được giọng thiết bị. Hãy cài giọng tiếng Anh hoặc chọn giọng AI trong Cài đặt AI.')
       }
       if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return noVoice()
       const utterance = new SpeechSynthesisUtterance(text)
@@ -1857,6 +1982,7 @@ function App() {
     }
   }
   function open(name) {
+    if (name === 'studio' && activeMics.current.size) return
     off()
     warn('')
     modal(name)
@@ -1869,7 +1995,21 @@ function App() {
       open(name)
     }
   }
+  function openStudioFromGuide(draft) {
+    if (activeMics.current.size) return
+    if (draft.kind === 'dialogue') {
+      modal('')
+      go(1)
+      setDialogueDraft(draft)
+      role('create')
+    } else {
+      studioDraft.current = draft
+      reviseStudioDraft(n => n + 1)
+      open('studio')
+    }
+  }
   const close = () => modal('')
+  const closeAI = () => dialog === 'studio-ai' ? modal('studio') : close()
   function chooseSource(source) {
     off()
     // This action is available only in the library. Keep local uploads,
@@ -1912,6 +2052,7 @@ function App() {
     close()
     warn('')
     role(false)
+    setDialogueDraft(null)
     navigate(page)
     pinConversation(null)
     setId(topicId)
@@ -2132,7 +2273,15 @@ function App() {
       },
     }
   }
+  const studioEntry = <>
+    <button className="bordered aiStudioEntry" type="button" aria-haspopup="dialog" disabled={micInUse}
+      aria-describedby={micInUse ? 'studio-mic-notice' : undefined} onClick={openDialog('studio')}>
+      <Sparkles size={18} /> {ui('Tạo bài luyện với AI')}
+    </button>
+    {micInUse && <small id="studio-mic-notice">{ui(studioMicNotice)}</small>}
+  </>
   return (
+    <MicActivity.Provider value={markMic}>
     <Curriculum.Provider value={{ ...catalog.data, dictation }}>
       <a
         className="skipLink"
@@ -2257,6 +2406,7 @@ function App() {
             </button>
           )}
         </div>}
+        {!inRoutine && [1, 4, 8, 10].includes(screen) && !roleplay && studioEntry}
         <SourcePicker catalog={catalog} library={screen === 6} onChange={chooseSource}
           openLibrary={() => go(6)} />
         {playing.startsWith('loading:') && (
@@ -2282,10 +2432,10 @@ function App() {
           <Flashcards {...{ listen, off, playing, rate }} />
         ) : chat && roleplay ? (
           <Roleplay
-            initialView={roleplay}
+            key={session} initialView={roleplay} draft={dialogueDraft}
             {...{ Practice, settings, open, listen, off, playing, rate, setRate }}
             onRecord={recorded}
-            onExit={() => role(false)}
+            onExit={() => { setDialogueDraft(null); role(false) }}
           />
         ) : screen === 8 || inRoutine ? (
           <Study key={session} catalogPending={catalog.pending}
@@ -2421,6 +2571,7 @@ function App() {
             </div>
           </>
         )}
+        {!inRoutine && screen === 0 && studioEntry}
       </main>
       <footer className="siteFooter">
         <div className="wrap">
@@ -2455,7 +2606,7 @@ function App() {
         </div>
       </footer>
       <Guide screen={navScreen} {...{ settings, dialog, open }} getLearningState={guideLearningState}
-        sourceVersion={catalog.data}
+        sourceVersion={catalog.data} openStudio={openStudioFromGuide} studioBlocked={micInUse}
         viewKey={[screen, id, index, session, roleplay, position.movie, position.index, position.offset].join(':')} />
       {error && (
         <button className="toast" onClick={() => warn('')}>
@@ -2490,8 +2641,8 @@ function App() {
           <YouTubeImport {...{ settings, config, AISettings }} onImport={importSource} />
         </Dialog>
       )}
-      {(dialog === 'ai' || dialog === 'voice') && (
-        <Dialog title={ui("Cài đặt AI")} close={close}>
+      {(dialog === 'ai' || dialog === 'voice' || dialog === 'studio-ai') && (
+        <Dialog title={ui("Cài đặt AI")} close={closeAI}>
           {managedSignIn && (
             <p><a className="bordered" target="_top" href="/signin-with-chatgpt?return_to=/">
               {ui("Đăng nhập bằng ChatGPT")}
@@ -2499,7 +2650,7 @@ function App() {
           )}
           {disabledAI && (location.hostname.endsWith('.chatgpt.site') ||
             ['http://127.0.0.1:4174', 'http://127.0.0.1:4184'].includes(location.origin)) && (
-            <button className="bordered" onClick={() => { toggleAI(false); close() }}>
+            <button className="bordered" onClick={() => { toggleAI(false); closeAI() }}>
               {ui("Bật lại AI từ cấu hình máy chủ")}
             </button>
           )}
@@ -2508,8 +2659,18 @@ function App() {
             settings={settings}
             save={(s) => {
               config(s)
-              close()
+              closeAI()
             }}
+          />
+        </Dialog>
+      )}
+      {dialog === 'studio' && (
+        <Dialog title={ui('Tạo bài luyện với AI')} close={() => { studioDraft.current = null; off(); close() }}>
+          <Studio key={studioDraftRevision} {...{ settings, listen, off, playing }}
+            plugins={studioAudioPlugins} sendCompatible={compatibleRequest}
+            draft={studioDraft}
+            openSettings={() => open('studio-ai')}
+            openDialogue={() => { studioDraft.current = null; go(1); role('create'); scrollToStart() }}
           />
         </Dialog>
       )}
@@ -2599,6 +2760,7 @@ function App() {
         </Dialog>
       )}
     </Curriculum.Provider>
+    </MicActivity.Provider>
   )
 }
 // Preview fixtures are unavailable on hosted production builds, and restricted

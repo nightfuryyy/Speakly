@@ -11,7 +11,7 @@ const click = (p, name) => button(p, name).click()
 const host = 'https://generativelanguage.googleapis.com/**'
 async function setup(p, inspect = false) {
   await click(p, 'Cài đặt AI')
-  await p.locator('#key').fill('mockKeyOnly')
+  await p.locator('#key').fill('AQ.mockKeyOnly')
   await expect(button(p, 'Kiểm tra model')).toBeDisabled()
   await p.getByRole('dialog').getByRole('checkbox', { name: /Free Tier/ }).check()
   if (inspect) {
@@ -67,8 +67,8 @@ test('models list stays within free allowlist, custom interview model and follow
 }) => {
   const questions = []
   await p.route(host, async (r) => {
-    expect(r.request().headers()['x-goog-api-key']).toBe('mockKeyOnly')
-    expect(r.request().url()).not.toContain('mockKeyOnly')
+    expect(r.request().headers()['x-goog-api-key']).toBe('AQ.mockKeyOnly')
+    expect(r.request().url()).not.toContain('AQ.mockKeyOnly')
     if (r.request().method() === 'GET')
       return r.fulfill({
         json: {
@@ -129,7 +129,7 @@ test('models list stays within free allowlist, custom interview model and follow
   await click(p, 'Bỏ qua')
   await expect(p.locator('.sessionStats')).toContainText('2/4')
   expect(await p.evaluate(() => JSON.stringify(localStorage))).not.toMatch(
-    /mockKeyOnly|I develop/,
+    /AQ.mockKeyOnly|I develop/,
   )
   expect(await p.evaluate(() => localStorage.getItem('speakly-interview-profile'))).toContain('Frontend Developer')
 })
@@ -247,7 +247,7 @@ test('explicit text probe, unlisted models blocked, key cleared on reload', asyn
   })
   await p.goto('/')
   await click(p, 'Cài đặt AI')
-  await p.locator('#key').fill('mockKeyOnly')
+  await p.locator('#key').fill('AQ.mockKeyOnly')
   await p.getByRole('dialog').getByRole('checkbox', { name: /Free Tier/ }).check()
   await click(p, 'Kiểm tra model')
   await expect(button(p, 'Lưu cài đặt')).toBeDisabled()

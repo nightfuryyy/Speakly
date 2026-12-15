@@ -10,7 +10,7 @@ const reply = (route, value) =>
 async function setup(p, route) {
   await p.goto(route)
   await click(p, 'Cài đặt AI')
-  await p.locator('#key').fill('mockKeyOnly')
+  await p.locator('#key').fill('AQ.mockKeyOnly')
   await p
     .getByRole('dialog')
     .getByRole('checkbox', { name: /Free Tier/ })

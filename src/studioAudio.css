@@ -1,0 +1,18 @@
+.studioAudio { min-width: 0; max-width: 100%; padding-block: 1rem; }
+.studioAudio h3, .studioAudio h4 { margin: 0 0 .6rem; }
+.studioAudio h3 { display: flex; align-items: center; gap: .5rem; }
+.studioAudioNote { margin-block: .25rem 1rem; line-height: 1.5; }
+.studioAudioActions, .studioAudioParts { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin-block: .8rem; }
+.studioAudioActions button, .studioAudioParts button, .studioAudioSpeed select { min-height: 44px; }
+.studioAudioParts span { padding-inline: .25rem; }
+.studioAudioSpeed { display: inline-flex; gap: .45rem; align-items: center; }
+.studioAudio textarea { width: 100%; max-width: 100%; min-height: 90px; display: block; margin-top: .5rem; font: inherit; }
+.studioAudioResult, .studioAudioLyrics li { border: 1px solid currentColor; border-radius: .7rem; padding: .75rem; }
+.studioAudioResult p { margin-block: .4rem; overflow-wrap: anywhere; }
+.studioAudioLyrics { display: grid; gap: .6rem; padding-inline-start: 1.5rem; }
+.studioAudioLyrics li[data-current] { outline: 2px solid currentColor; outline-offset: 1px; }
+.studioAudioLyric { line-height: 2; overflow-wrap: anywhere; }
+.studioAudioBlank { display: inline-block; max-width: 100%; margin-inline: .2rem; }
+.studioAudioBlank input { width: 8rem; max-width: 100%; font: inherit; min-height: 44px; }
+.studioAudioTranslation { margin: .4rem 0 0; line-height: 1.5; overflow-wrap: anywhere; }
+.studioAudioSrOnly { clip: rect(0,0,0,0); clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; position: absolute; white-space: nowrap; }
