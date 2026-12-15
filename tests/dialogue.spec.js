@@ -15,7 +15,7 @@ const respond = (route, value) => route.fulfill({
 
 async function setup(page) {
   await click(page, 'Cài đặt Gemini để tạo hội thoại')
-  await page.locator('#key').fill('mockOnly')
+  await page.locator('#key').fill('AQ.mockOnly')
   await page.getByRole('checkbox', { name: /Free Tier/ }).check()
   await click(page, 'Lưu cài đặt')
 }
@@ -53,7 +53,7 @@ test('mobile interview: explicit generation, preview, edit, save, offline replay
   const prompt = calls[0].contents[0].parts[0].text
   expect(prompt).toContain(original)
   expect(prompt).toContain('exactly 3 exchanges at CEFR B2')
-  expect(JSON.stringify(calls)).not.toMatch(/PRIVATE_PROFILE|mockOnly|inlineData/)
+  expect(JSON.stringify(calls)).not.toMatch(/PRIVATE_PROFILE|AQ.mockOnly|inlineData/)
   expect(await saved(page)).toEqual([])
   await click(page, 'Sửa yêu cầu')
   await expect(description(page)).toHaveValue(original)

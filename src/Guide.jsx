@@ -3,6 +3,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Bot, Send, X, Trash2, LocateFixed, HelpCircle } from 'lucide-react'
 import { manual, guideAdvice, askGuide, containsKey } from './guide'
+import { guideStudioDraft, guideUsesCurrentContext } from './guideStudio.js'
 import { speakingHelp } from './guideStudy.js'
 import { guideFocus, guideLabel, safeGuideContext, recommendGuideStep } from './guideContext.js'
 import './guide.css'
@@ -37,7 +38,7 @@ function focusSnapshot(screen) {
   }
 }
 
-export function Guide({ screen, settings, dialog, open, getLearningState, viewKey, sourceVersion }) {
+export function Guide({ screen, settings, dialog, open, getLearningState, viewKey, sourceVersion, openStudio, studioBlocked }) {
   const ui = useUiText()
   const language = useUiLanguage()
   const [sharePlan, setShare] = useState(allowsProgress)
@@ -204,12 +205,24 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
       ])
       return
     }
+    const studio = openStudio && guideStudioDraft(q)
+    if (studio) {
+      append(old => [...old.slice(-15), { role: 'user', content: q }, {
+        role: 'assistant', studio,
+        content: ui('Mình đã soạn yêu cầu. Mở bản nháp để kiểm tra rồi bấm tạo.'),
+      }])
+      type('')
+      return
+    }
+    const contextual = guideUsesCurrentContext(q)
     const share = sharing.current && allowsProgress()
     applyConsent(share)
-    const rawContext = currentContext(share)
-    const state = safeGuideContext(rawContext, language)
+    const rawContext = contextual ? currentContext(share) : undefined
+    const state = contextual ? safeGuideContext(rawContext, language) : {
+      ai: { geminiConfigured: Boolean(settings.key && settings.provider === 'gemini' && settings.confirmed) },
+    }
     const direct = speakingHelp(q, language)
-    const message = { role: 'user', content: q, section, online: online && !direct, shared: share }
+    const message = { role: 'user', content: q, section, online: online && !direct, shared: contextual && share, contextual }
     const controller = new AbortController()
     request.current = { controller, message, signature: signature() }
     append((old) => [...old.slice(-15), message])
@@ -238,8 +251,8 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
     if (request.current.signature !== signature()) return cancelRequest()
     request.current = null
     const local = !answer
-    if (local) answer = direct || guideAdvice(q, helpTopic, state, language, { providerFailed: online })
-    append((old) => [...old, { role: 'assistant', content: answer, local, note, online: !local, shared: share }])
+    if (local) answer = direct || guideAdvice(q, contextual ? helpTopic : undefined, state, language, { providerFailed: online })
+    append((old) => [...old, { role: 'assistant', content: answer, local, note, online: !local, shared: contextual && share, contextual }])
     wait(false)
   }
   const widget = (
@@ -297,6 +310,13 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
             {log.map((m, i) => (
               <div key={i} className={'guideLine ' + m.role}>
                 {m.content}
+                {m.studio && <button className="bordered guideCreate" type="button" disabled={studioBlocked} onClick={() => {
+                  if (studioBlocked) return
+                  cancelRequest()
+                  toggle(false)
+                  openStudio(m.studio)
+                }}>{ui('Mở bản nháp bài luyện')}</button>}
+                {m.studio && studioBlocked && <small>{ui('Dừng hoặc hủy ghi âm trước khi mở công cụ tạo bài.')}</small>}
                 {m.note && <small>{m.note}</small>}
                 {m.local && <small>{ui("Sổ tay trên máy")}</small>}
               </div>
@@ -316,7 +336,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
           <div className="guideNote">
             {online ? (
               <>
-                {ui('Khi gửi, Groq nhận câu hỏi, tối đa 4 tin nhắn gần nhất và trạng thái thao tác. Không tự gửi bản ghi hay nội dung bài riêng.')}
+                {ui('Khi gửi, Groq nhận câu hỏi và tối đa 4 tin nhắn liên quan. Chỉ gửi trạng thái khi câu hỏi cần đến. Không tự gửi bản ghi hay nội dung bài riêng.')}
                 <label className="guideProgressConsent">
                   <input type="checkbox" checked={sharePlan} onChange={(e) => setSharePlan(e.target.checked)} />
                   {ui('Dùng thống kê học và lịch ôn để cá nhân hóa')}
@@ -324,7 +344,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
               </>
             ) : (
               <>
-                {ui("Sổ tay trên máy chỉ hướng dẫn cách dùng Speakly.")}{' '}
+                {ui("Khi chưa có AI, mình có thể hướng dẫn Speakly và soạn bản nháp yêu cầu tạo bài.")}{' '}
                 {!host && (
                   <button
                     onClick={() => {

@@ -49,6 +49,7 @@ const customFollowUps = [
 
 export function Roleplay({
   initialView = 'preset',
+  draft,
   Practice,
   settings,
   open,
@@ -115,7 +116,7 @@ export function Roleplay({
   }
 
   if (!session && view !== 'preset') {
-    return <DialogueLibrary initialView={view} {...{ settings, open }} onExit={exit} onStart={startDialogue} />
+    return <DialogueLibrary initialView={view} {...{ settings, open, draft }} onExit={exit} onStart={startDialogue} />
   }
 
   if (!session) {

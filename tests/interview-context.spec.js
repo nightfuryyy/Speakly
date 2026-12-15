@@ -12,7 +12,7 @@ const button = (page, name) => page.getByRole('button', { name, exact: true })
 
 async function configureGemini(page) {
   await button(page, 'Cài đặt AI').click()
-  await page.locator('#key').fill('mockKeyOnly')
+  await page.locator('#key').fill('AQ.mockKeyOnly')
   await page.getByRole('dialog').getByRole('checkbox', { name: /Free Tier/ }).check()
   await button(page, 'Lưu cài đặt').click()
 }

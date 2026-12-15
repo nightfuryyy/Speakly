@@ -273,3 +273,10 @@ body:has(.recorder.live) .guideToggle,
 .guideProgressConsent input {
   margin: 0.15rem 0 0;
 }
+
+.guideLine .guideCreate {
+  display: block;
+  margin-block-start: .55rem;
+  min-height: 44px;
+  text-align: start;
+}

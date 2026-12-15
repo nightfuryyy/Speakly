@@ -26,7 +26,7 @@ test('a provider location denial on 403 does not rotate through other keys', asy
       return Response.json({ error: { message: 'User location is not supported for the API use.' } }, { status: 403 })
     }
     await assert.rejects(
-      transcribe({ provider: 'gemini', key: 'test-one', spares: ['test-two'], confirmed: true },
+      transcribe({ provider: 'gemini', key: 'AQ.test-one', spares: ['AQ.test-two'], confirmed: true },
         new Blob([new Uint8Array([1,2,3])]), new AbortController().signal),
       error => error.cause.kind === 'region' && error.cause.status === 403,
     )

@@ -147,7 +147,8 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
     interview.currentJob || title.trim() || interview.preferences || interview.job,
   )
   const geminiReady = settings.provider === 'gemini' && settings.key && settings.confirmed
-  const providerName = settings.provider === 'gemini' ? 'Gemini' : 'OpenRouter'
+  const customProvider = settings.provider === 'compatible'
+  const providerName = settings.provider === 'gemini' ? 'Gemini' : customProvider ? 'OpenAI-compatible' : 'OpenRouter'
 
   useLayoutEffect(() => {
     setGenerating(false)
@@ -567,7 +568,9 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                   </div>
                 </fieldset>
                 <small id="interview-context-privacy">
-                  {backup
+                  {customProvider
+                    ? ui('Chỉ khi bấm nhận xét, API riêng bạn đã chọn mới nhận hồ sơ phỏng vấn đã điền và câu trả lời dạng văn bản. Không gửi bản ghi. Tránh nhập thông tin riêng tư.')
+                    : backup
                     ? ui('Gemini nhận bối cảnh khi tạo câu hỏi, kèm câu trả lời khi nhận xét. Nếu Gemini bận hoặc hết lượt, Groq có thể nhận cùng nội dung dạng văn bản. Tắt dự phòng trong Cài đặt AI. Tránh nhập thông tin riêng tư.')
                     : ui('Khi bạn tạo câu hỏi, Gemini nhận bối cảnh đã điền. Khi bạn yêu cầu nhận xét, {provider} nhận bối cảnh cùng câu trả lời. Tránh nhập thông tin riêng tư.', { provider: providerName })}
                 </small>
@@ -624,7 +627,7 @@ export function Interview({ Practice, settings, open, listen, off, playing, rate
                   {settings.key ? (
                     <>
                       <Check />
-                      {settings.provider === 'gemini' ? ui("Cài đặt Gemini") : 'OpenRouter Free'}
+                      {settings.provider === 'gemini' ? ui("Cài đặt Gemini") : customProvider ? 'OpenAI-compatible' : 'OpenRouter Free'}
                     </>
                   ) : (
                     ui("Cài đặt AI phỏng vấn")

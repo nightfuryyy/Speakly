@@ -2008,3 +2008,18 @@ textarea {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* API addresses stay individually tappable even in a narrow settings dialog. */
+.settings .compatiblePresets {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: .25rem .55rem;
+}
+.settings .compatiblePresets .keyLink {
+  min-height: 44px;
+}
+.settings .compatiblePresets .keyLink[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  font-weight: 700;
+}
