@@ -63,6 +63,36 @@
   flex: 1;
 }
 
+.readingCheck {
+  margin: 24px 0 0;
+  padding: 16px 18px;
+  text-align: left;
+  line-height: 1.55;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+.readingCheck h3 {
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.readingCheck p, .lessonAid p {
+  margin: 7px 0;
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.lessonAid summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .readingBody .passage {
   text-align: left;
   margin: 22px auto 16px;

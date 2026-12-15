@@ -132,15 +132,15 @@ test('saved category and level outside the current library leave public results 
       'speakly-library-filters',
       JSON.stringify({
         category: 'Công nghệ',
-        level: 'B2',
-        query: 'deadline',
+        level: 'C1',
+        query: 'meet a deadline',
       }),
     ),
   )
   await page.goto('/#kho-bai-noi')
   await expect(page.getByLabel('Chủ đề bài nói')).toHaveValue('')
   await expect(page.getByLabel('Trình độ bài nói')).toHaveValue('')
-  await expect(page.getByLabel('Tìm bài nói')).toHaveValue('deadline')
+  await expect(page.getByLabel('Tìm bài nói')).toHaveValue('meet a deadline')
   await expect(page.getByText('1 bài phù hợp')).toBeVisible()
   await expect(button(page, 'Hỏi tôi một câu')).toBeEnabled()
 })

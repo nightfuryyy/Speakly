@@ -1,0 +1,92 @@
+.advancedPractice {
+  display: grid;
+  gap: 1rem;
+  max-width: 1060px;
+  margin-inline: auto;
+}
+
+.advancedPractice > .advancedBack {
+  justify-self: start;
+  min-height: 44px;
+}
+
+.advancedPractice .advancedIntro {
+  max-width: 66ch;
+  color: var(--body);
+  margin: 0;
+  line-height: 1.55;
+}
+
+.advancedGroup {
+  display: grid;
+  gap: .75rem;
+  margin-block: .35rem;
+}
+
+.advancedGroup h2 { font-size: 1.2rem; }
+
+.advancedCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: .7rem;
+}
+
+.advancedCard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  text-align: start;
+  width: 100%;
+  min-height: 108px;
+  gap: .75rem;
+  padding: .9rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+.advancedCard:hover { border-color: var(--accent); }
+.advancedCard:focus-visible { outline-offset: 3px; }
+
+.advancedCard strong {
+  display: block;
+  color: var(--ink);
+  font-size: 1rem;
+  margin-bottom: .3rem;
+}
+
+.advancedCard small {
+  display: block;
+  font-size: .875rem;
+  color: var(--body);
+  line-height: 1.4;
+}
+
+.advancedIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-sm);
+  color: var(--accent-dark);
+  background: var(--accent-soft);
+}
+
+body:has(.advancedPractice[data-mic]) .guideToggle { display: none; }
+
+@media (max-width: 780px) {
+  .advancedCards { grid-template-columns: minmax(0, 1fr); }
+  .advancedCard { min-height: 75px; }
+}
+
+@media (max-width: 370px) {
+  .headerNavRow .groupTitle { padding-inline: 1px; }
+}
+
+@media (max-width: 650px) {
+  /* The floating guide must not cover an answer, option or recording control. */
+  body:has(.advancedPractice[data-active-drill]) .guideToggle { display: none; }
+}

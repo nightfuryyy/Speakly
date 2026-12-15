@@ -79,7 +79,7 @@ const validators = {
   'speakly-library-filters': fields({
     category: optional(text),
     type: optional(oneOf('', 'audio', 'text')),
-    level: optional(oneOf('', 'A2', 'B1', 'B2')),
+    level: optional(oneOf('', 'A1', 'A2', 'B1', 'B2')),
     query: optional(text),
     unfinished: optional(bool),
   }),

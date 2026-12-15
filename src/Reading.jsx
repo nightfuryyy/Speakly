@@ -15,7 +15,7 @@ import {
 import { PronunciationPanel } from './PronunciationPanel.jsx'
 import { useLessonPosition } from './lessonPosition'
 import { useContent } from './Curriculum'
-import { limitReadingText, readingTextLimit, splitReadingText } from './passages'
+import { limitReadingText, readingCheck, readingTextLimit, splitReadingText } from './passages'
 
 export function VoicePicker({ settings, voice, change, open, disabled }) {
   const ui = useUiText()
@@ -64,6 +64,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
   const voice = preferred?.settings === settings ? preferred.voice
     : article.deviceVoiceOnly ? 'device' : settings.voice || 'device'
   const lines = article.lines
+  const check = readingCheck(article, idx)
   const all = sentence === -1 || !lines[sentence]
   const target = all ? article.text ?? lines.join(' ') : lines[sentence]
   const sample = idx < 0 || article.deviceVoiceOnly
@@ -110,7 +111,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                   <span>
                     <BookOpen size={16} /> {article.level} · {lines.length} {ui("câu")}
                   </span>
-                  <h2>{article.title}</h2>
+                  <h2>{ui(article.title)}</h2>
                 </div>
                 <AudioLines />
               </div>
@@ -141,7 +142,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                   ))}
                 </p>
                 {all ? (
-                  <small>{ui("Chạm vào một câu để nghe và luyện riêng.")}{article.deviceVoiceOnly && voice === 'device' ? ui("Bài này dùng giọng đọc trên thiết bị.") : ''}</small>
+                  <small>{ui("Chạm vào một câu để nghe và luyện riêng.")} {article.deviceVoiceOnly && voice === 'device' ? ui("Bài này dùng giọng đọc trên thiết bị.") : ''}</small>
                 ) : (
                   <div className="lineControl">
                     <button
@@ -193,6 +194,18 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                 {!clip && !blocked && (
                   <small>{ui("Ghi tối đa 90 giây · Có thể tự nghe và sửa không cần key")}</small>
                 )}
+                {all && check && (
+                  <section className="readingCheck" aria-label={ui('Tự kiểm tra sau khi đọc')}>
+                    <h3>{ui('Tự kiểm tra sau khi đọc')}</h3>
+                    <p lang="en">{check.question}</p>
+                    <details className="lessonAid">
+                      <summary>{ui('Xem câu trả lời gợi ý')}</summary>
+                      <p lang="en">{check.answer}</p>
+                      <p><strong lang="en">{check.phrase}</strong> · <span lang="vi">{check.meaning}</span></p>
+                      <p><strong>{ui('Nói theo cách của bạn')}</strong> · {ui(check.task)}</p>
+                    </details>
+                  </section>
+                )}
               </div>
             </section>
             <aside>
@@ -212,7 +225,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                 >
                   {passages.map((p, i) => (
                     <option key={i} value={i}>
-                      {p.level} · {p.title}
+                      {p.level} · {ui(p.title)}
                     </option>
                   ))}
                   {custom && <option value="-1">{ui("Đoạn văn của bạn")}</option>}
@@ -253,7 +266,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                   <Lightbulb />
                   {ui("Mẹo luyện đọc")}
                 </h2>
-                <p>{article.tip}</p>
+                <p>{ui(article.tip)}</p>
               </section>
             </aside>
           </div>

@@ -103,6 +103,8 @@ export function toExercise(item) {
       return {
         id: slug,
         title,
+        ...(level && { level }),
+        ...(m.category && { category: m.category }),
         text: first.text_en,
         tip: first.tip_vi,
         question: prompt.prompt_en,

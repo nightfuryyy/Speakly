@@ -1,0 +1,142 @@
+.advSpeaking,
+.advSpeaking .advRecord,
+.advSpeaking .advSpeakPrompt,
+.advSpeaking .advSpeakReview,
+.advSpeaking .advPartner,
+.advSpeaking .advResponses,
+.advSpeaking > label,
+.advSpeaking .advStorySetup label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .55rem;
+}
+
+.advSpeaking {
+  width: min(100%, 46rem);
+  min-width: 0;
+  gap: .95rem;
+  font-size: 1rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.advSpeaking :is(button, select, input[type="text"]) {
+  min-height: 44px;
+  height: auto;
+  font-size: 1rem;
+  line-height: 1.35;
+  scroll-margin-block: 110px;
+}
+
+.advSpeaking button {
+  padding: .5rem .8rem;
+  white-space: normal;
+}
+
+.advSpeaking small {
+  display: block;
+  color: var(--body);
+  font-size: .9rem;
+}
+
+.advSpeaking [tabindex="-1"] {
+  scroll-margin-block-start: 112px;
+}
+
+.advSpeaking .advStorySetup {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: .8rem;
+}
+
+.advSpeaking :is(.advSpeakPrompt, .advPartner, .advSpeakSuccess, .advRetry, [role="alert"]) {
+  padding: .95rem;
+  border-radius: var(--r-md);
+}
+
+.advSpeaking .advSpeakPrompt {
+  border-inline-start: 3px solid var(--accent);
+  background: var(--surface-muted);
+}
+
+.advSpeaking :is(.advSpeakPrompt, .advPartner) p {
+  font-size: 1.12rem;
+  color: var(--ink);
+}
+
+.advSpeaking .advOutline {
+  margin: 0;
+  padding-inline-start: 1.7rem;
+}
+
+.advSpeaking .advOutline li + li { margin-top: .55rem; }
+
+.advSpeaking .advOutline li::marker {
+  color: var(--accent-dark);
+  font-weight: 600;
+}
+
+.advSpeaking .advOutline input[type="text"] {
+  width: 100%;
+  margin-top: .25rem;
+  padding: .5rem .7rem;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+}
+
+.advSpeaking .advOutline label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: .65rem;
+  cursor: pointer;
+}
+
+.advSpeaking .advOutline input[type="checkbox"] { accent-color: var(--accent); }
+
+.advSpeaking :is(.advSpeakButtons, .advClock, .advSpeakReview > div) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.advSpeaking .advSpeakButtons button { flex: 1 1 9rem; }
+.advSpeaking .advClock strong { font: 600 1.65rem var(--font-mono); }
+
+.advSpeaking progress {
+  width: 100%;
+  height: .45rem;
+  accent-color: var(--accent);
+}
+
+.advSpeaking .advSpeakReview > div {
+  padding-top: .5rem;
+  border-top: 1px solid var(--line);
+}
+
+.advSpeaking .advPartner {
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.advSpeaking .advPartner > span {
+  color: var(--accent-dark);
+  font-weight: 600;
+  font-size: .9rem;
+}
+.advSpeaking .advPartner button { justify-self: start; }
+.advSpeaking .advResponses button {
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.advSpeaking :is(.advRetry, [role="alert"]) {
+  color: var(--ink-mid);
+  background: var(--amber-soft);
+}
+.advSpeaking .advSpeakSuccess {
+  background: var(--emerald-soft);
+  color: var(--ink-mid);
+}
