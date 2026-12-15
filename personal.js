@@ -177,8 +177,9 @@ await preview({
           } catch (error) {
             trace.reason = trace.stage === 'request' ? 'bad_request' :
               error?.name === 'TimeoutError' ? 'timeout' : trace.stage === 'decode' ? 'decode' : 'network'
-            if (!res.headersSent) res.writeHead(trace.stage === 'request' ? 400 : 502)
-            res.end()
+            if (!res.headersSent) res.writeHead(trace.stage === 'request' ? 400 : 502,
+              trace.reason === 'decode' ? { 'Content-Type': 'application/json' } : {})
+            res.end(trace.reason === 'decode' ? JSON.stringify({ error: { reason: 'schema' } }) : undefined)
           }
         })
       },

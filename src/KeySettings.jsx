@@ -1,6 +1,6 @@
 import { useUiText } from './UiLanguage.jsx'
 import { Select } from './Select.jsx'
-import React, { useState } from 'react'
+import React, { useLayoutEffect, useState } from 'react'
 import { Upload, Download, Plus, X, ChevronLeft } from 'lucide-react'
 import { readKeys, formatEnv } from './env'
 import { isSlot } from './provider'
@@ -28,7 +28,11 @@ export function KeySettings({ settings, save, back }) {
     geminiSeparate: !!settings.geminiSeparate,
     groqSeparate: !!settings.groqSeparate,
     groqFallback: settings.groqFallback !== false,
+    groqRecordingFallback: !!settings.groqRecordingFallback,
   })
+  useLayoutEffect(() => {
+    patch(old => ({ ...old, groqRecordingFallback: !!settings.groqRecordingFallback, recordingChoice: undefined }))
+  }, [settings.groqRecordingFallback])
   const gemini = distinct(group.gemini),
     groq = distinct(group.groq)
   const managed = [...gemini, ...groq].some(isSlot)
@@ -206,7 +210,15 @@ export function KeySettings({ settings, save, back }) {
             checked={prefs.groqFallback}
             onChange={(e) => patch({ ...prefs, groqFallback: e.target.checked })}
           />
-          {ui('Dùng Groq dự phòng khi Gemini bận hoặc hết lượt. Groq chỉ nhận văn bản, gồm bản chép lời và bối cảnh phỏng vấn nếu có.')}
+          {ui('Dùng Groq dự phòng cho văn bản khi Gemini bận hoặc hết lượt. Gửi câu trả lời, bản chép lời và ngữ cảnh nếu có.')}
+        </label>
+      )}
+      {!!gemini.length && !!groq.length && (
+        <label className="agree">
+          <input type="checkbox" checked={!settings.groqRecorded && prefs.groqRecordingFallback}
+            disabled={!!settings.groqRecorded}
+            onChange={(e) => patch({ ...prefs, groqRecordingFallback: e.target.checked, recordingChoice: e.target.checked })} />
+          {ui('Tự chuyển bản ghi sang Groq khi Gemini lỗi. Groq có thể chép lời và nhận xét văn bản kèm ngữ cảnh. Thử lại sau ít nhất 5 giây, rồi về Gemini lần cuối.')}
         </label>
       )}
       <label>

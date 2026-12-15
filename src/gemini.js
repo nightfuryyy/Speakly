@@ -60,11 +60,11 @@ function generate(model, key, body, signal) {
   })
 }
 
-export async function geminiRequest(settings, body, signal) {
+export async function geminiRequest(settings, body, signal, recording) {
   check(settings)
   const model = settings.model
   return pooled(settings, 'Gemini', model, (key) => generate(model, key, body, signal), signal, {
-    generation: true,
+    generation: true, recording,
   })
 }
 
@@ -95,19 +95,39 @@ function groqText(key, prompt, signal) {
   })
 }
 
-// Explicit recovery after Gemini transcription is denied. This path cannot
-// accept audio or call Gemini, even when its credentials remain configured.
-export async function groqCoachRequest(settings, prompt, signal) {
+// Text-only feedback after Groq transcription or a recoverable Gemini failure.
+// This path cannot accept audio or call Gemini.
+export async function groqCoachRequest(settings, prompt, signal, recording) {
   return {
     response: await pooled(settings, 'Groq', groqCoachModel,
-      (key) => groqText(key, prompt, signal), signal, { coaching: true, limit: 1 }),
+      (key) => groqText(key, prompt, signal), signal, { coaching: true, limit: 1, recording }),
     model: groqCoachModel,
     provider: 'Groq',
   }
 }
 
-// Only feedback and interview generation allow failover. Probes, captions,
-// audio uploads, Live and TTS remain bound to the user's chosen provider.
+function coachBody(model, parts) {
+  return {
+    contents: [{ role: 'user', parts }],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      ...(model === hydrogen ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}),
+    },
+  }
+}
+
+// Exactly one attempt. Audio retries use the recording controller rather
+// than recursively entering the text/model fallback below.
+export async function geminiRecordingRequest(settings, parts, signal, recording) {
+  const model = settings.model
+  return {
+    response: await geminiRequest(settings, coachBody(model, parts), signal, recording),
+    model, provider: 'Gemini',
+  }
+}
+
+// Feedback, interview questions and dialogue exercises allow text failover.
+// Probes, captions, audio uploads, Live and TTS never use this fallback.
 // One action: <= 2 Gemini attempts and <= 3 total, under one caller deadline.
 export async function coachRequest(settings, parts, signal, textPrompt) {
   check(settings)
@@ -118,13 +138,7 @@ export async function coachRequest(settings, parts, signal, textPrompt) {
   const fallback = eligible.find((m) => m !== settings.model)
   let sends = 0, keyIndex
   for (const model of [settings.model, fallback].filter(Boolean)) {
-    const body = {
-      contents: [{ role: 'user', parts }],
-      generationConfig: {
-        responseMimeType: 'application/json',
-        ...(model === hydrogen ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}),
-      },
-    }
+    const body = coachBody(model, parts)
     let response
     try {
       response = await pooled(

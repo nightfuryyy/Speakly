@@ -24,6 +24,8 @@ import { defaults, isSlot, managedGeminiKeys } from './provider'
 import { resetKeyOrder } from './quota'
 import { speech, clearVoice } from './voice'
 import { transcribe, transcribeWhisper, liveSession } from './transcription'
+import { canRetryRecording, recordingBackupKey, recordingMessage, recordingPreference,
+  reviewRecording, saveRecordingPreference } from './recordingRetry.js'
 import { ResumeBar, SpeakingSteps, useSpeakingShortcuts } from './SpeakingHome'
 import { tomorrowCount } from './reviewDates'
 import { OfflineFeedback } from './OfflineFeedback'
@@ -226,6 +228,9 @@ function AISettings({ settings, save, voiceOnly = false }) {
   const [keys, manage] = useState(voiceOnly || !!settings.pending)
 
   const [value, set] = useState(settings)
+  useLayoutEffect(() => {
+    set(old => ({ ...old, groqRecordingFallback: settings.groqRecordingFallback, recordingChoice: undefined }))
+  }, [settings.groqRecordingFallback])
   const drafts = useRef({})
   const [checking, check] = useState(false)
   const [notice, notify] = useState('')
@@ -314,6 +319,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
                   groqConfirmed: value.groqConfirmed,
                   groqFallback: value.groqFallback,
                   groqRecorded: value.groqRecorded,
+                  groqRecordingFallback: value.groqRecordingFallback,
                   groqVoice: value.groqVoice,
                   groqSeparate: value.groqSeparate,
                   orpheus: value.orpheus,
@@ -456,7 +462,15 @@ function AISettings({ settings, save, voiceOnly = false }) {
             checked={value.groqFallback !== false}
             onChange={(e) => patch({ groqFallback: e.target.checked })}
           />
-          {ui('Dùng Groq dự phòng khi Gemini bận hoặc hết lượt. Groq chỉ nhận văn bản, gồm bản chép lời và bối cảnh phỏng vấn nếu có.')}
+          {ui('Dùng Groq dự phòng cho văn bản khi Gemini bận hoặc hết lượt. Gửi câu trả lời, bản chép lời và ngữ cảnh nếu có.')}
+        </label>
+      )}
+      {gem && value.groqConfirmed && (
+        <label className="agree">
+          <input type="checkbox" checked={!value.groqRecorded && !!value.groqRecordingFallback}
+            disabled={!!value.groqRecorded}
+            onChange={(e) => patch({ groqRecordingFallback: e.target.checked, recordingChoice: e.target.checked })} />
+          {ui('Tự chuyển bản ghi sang Groq khi Gemini lỗi. Groq có thể chép lời và nhận xét văn bản kèm ngữ cảnh. Thử lại sau ít nhất 5 giây, rồi về Gemini lần cuối.')}
         </label>
       )}
       {gem && value.groqConfirmed && (
@@ -499,7 +513,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
             {ui('{count} yêu cầu tới model này trong phiên · Không tự chuyển sang model tính phí.', { count: calls(value.model) })}
           </small>
           <small>
-            {ui('Khi nhận xét hoặc tạo câu hỏi, nếu model bận hay hết hạn mức riêng, Speakly có thể thử thêm một lần với model Gemini Free Tier khác.')}
+            {ui('Khi nhận xét, tạo câu hỏi hoặc hội thoại, nếu model bận hay hết hạn mức riêng, Speakly có thể thử thêm một lần với model Gemini Free Tier khác.')}
           </small>
         </div>
       )}
@@ -689,6 +703,16 @@ function Training({
         const count = chat ? ui("Lượt") : ui("Câu")
         return (
           <div className="training card" data-speaking-step={chat ? undefined : step}>
+            {chat && (
+              <div className="dialogueLinks">
+                <button disabled={blocked} onClick={() => startRole('create')}>
+                  <Sparkles /> {ui('Tạo hội thoại với AI')}
+                </button>
+                <button disabled={blocked} onClick={() => startRole('saved')}>
+                  <BookOpen /> {ui('Hội thoại của tôi')}
+                </button>
+              </div>
+            )}
             <div className="hero" style={{ '--banner': backgrounds[id % backgrounds.length] }}>
               <HeroArt id={id} />
               <div className="heroText">
@@ -800,7 +824,7 @@ function Training({
               {practice}
               {!chat && <CardButton key={en} front={en} back={vi} source={topic.name} />}
               {chat && (
-                <button className="tryRole" disabled={blocked} onClick={startRole}>
+                <button className="tryRole" disabled={blocked} onClick={() => startRole('preset')}>
                   <MessagesSquare size={17} />
                   {ui("Nhập vai theo mục tiêu")}
                   <ChevronRight size={16} />
@@ -917,6 +941,9 @@ function Practice({
   const ready = settings.provider === 'gemini' && settings.key && settings.confirmed
   const [listening, recognize] = useState(false)
   const [regionBlocked, setRegionBlocked] = useState(false)
+  const [manualSpeechFailed, setManualSpeechFailed] = useState(false)
+  const [reviewStatus, setReviewStatus] = useState(null)
+  const disclosureId = React.useId()
   const [error, setError] = useState('')
   const [text, setText] = useState(previousAnswer)
   const [writing, edit] = useState(!!previousAnswer)
@@ -936,7 +963,8 @@ function Practice({
   const backup = canUseGroqBackup(settings)
   const groqSpeechReady = settings.groqConfirmed && settings.groq?.some(Boolean)
   const prefersGroqRecording = gem && settings.groqRecorded === true && (ready || groqSpeechReady)
-  const needsSpeechRecovery = !!(clip && (prefersGroqRecording || (ready && regionBlocked)))
+  const autoReview = !!clip && canRetryRecording(settings)
+  const needsSpeechRecovery = !!(clip && (prefersGroqRecording || (ready && regionBlocked && !autoReview)))
   // Invalidate synchronously when committing settings, not on the next
   // animation frame. A transport may ignore abort or finish parsing late.
   useLayoutEffect(() => {
@@ -945,6 +973,8 @@ function Practice({
     preview('')
     stream(false)
     setRegionBlocked(false)
+    setManualSpeechFailed(false)
+    setReviewStatus(null)
     return () => {
       const pending = request.current
       request.current = null
@@ -1069,7 +1099,17 @@ function Practice({
     feedback(null)
     setError('')
   }
+  function cancelReview() {
+    const pending = request.current
+    request.current = null
+    pending?.abort()
+    wait(false)
+    recognize(false)
+    setReviewStatus(null)
+  }
   async function submit(groqOnly = false) {
+    if (request.current || blocked) return
+    setManualSpeechFailed(false)
     if (groqOnly && (!needsSpeechRecovery || !groqSpeechReady)) return
     if (!groqOnly && !settings.key) {
       open('ai')
@@ -1081,6 +1121,24 @@ function Practice({
     const ctrl = new AbortController()
     request.current = ctrl
     try {
+      if (autoReview && !groqOnly) {
+        setReviewStatus({ phase: 'prepare' })
+        const blob = await speechUpload(clip.blob)
+        ctrl.signal.throwIfAborted()
+        const response = await reviewRecording({
+          settings, interview, blob, reference: compare ? reference : null,
+          transcript: spoken, topic, target: sample, question: chat ? en : null,
+          history, signal: ctrl.signal,
+          onTranscript: value => {
+            if (request.current === ctrl && !ctrl.signal.aborted) heard(value)
+          },
+          onProgress: info => {
+            if (request.current === ctrl && !ctrl.signal.aborted) setReviewStatus(info)
+          },
+        })
+        if (request.current === ctrl && !ctrl.signal.aborted) feedback(response)
+        return
+      }
       const transcript = gem && clip ? spoken || (await recognizeClip(ctrl, groqOnly)) : ''
       const blob = groqOnly ? null : clip && gem ? await speechUpload(clip.blob) : clip?.blob
       ctrl.signal.throwIfAborted()
@@ -1101,6 +1159,11 @@ function Practice({
       if (request.current === ctrl && !ctrl.signal.aborted) feedback(response)
     } catch (err) {
       if (request.current === ctrl) {
+        if (autoReview) {
+          if (!ctrl.signal.aborted)
+            setError(recordingMessage(ui, err.cause || { provider: 'Gemini', phase: 'transcribe' }))
+          return
+        }
         if (err.cause?.kind === 'region' && err.cause?.model === 'gemini-transcribe-1') setRegionBlocked(true)
         setError(err.message)
       }
@@ -1108,6 +1171,7 @@ function Practice({
       if (request.current === ctrl) {
         request.current = null
         wait(false)
+        setReviewStatus(null)
       }
     }
   }
@@ -1136,6 +1200,7 @@ function Practice({
   }
   async function checkWords(whisper = false) {
     off()
+    setManualSpeechFailed(false)
     wait(true)
     setError('')
     const ctrl = new AbortController()
@@ -1144,6 +1209,7 @@ function Practice({
       await recognizeClip(ctrl, whisper)
     } catch (e) {
       if (request.current === ctrl) {
+        setManualSpeechFailed(!whisper)
         if (e.cause?.kind === 'region' && e.cause?.model === 'gemini-transcribe-1') setRegionBlocked(true)
         setError(e.message)
       }
@@ -1284,13 +1350,13 @@ function Practice({
               <small>{ui("Google chỉ nhận bản ghi, không xem trước câu mẫu.")}</small>
             </>
           )}
-          {clip && ready && !needsSpeechRecovery && !spoken && error && settings.groqConfirmed && (
+          {clip && ready && (!autoReview || manualSpeechFailed) && !needsSpeechRecovery && !spoken && error && settings.groqConfirmed && (
             <section className="backupSpeech">
               <button className="sttBtn" disabled={busy} onClick={() => checkWords(true)}>
                 {ui("Chép bằng Groq")}
               </button>
               <small>
-                {ui("Chỉ khi bấm nút này, bản ghi mới được gửi tới Groq để chép lời. Gemini vẫn là lựa chọn mặc định.")}
+                {ui('Nút này chỉ gửi bản ghi cho Groq để chép lời, không yêu cầu nhận xét.')}
               </small>
             </section>
           )}
@@ -1348,24 +1414,46 @@ function Practice({
             )
           ) : (
             <>
+              {clip && ready && groqSpeechReady && !autoReview && !busy && (
+                <button type="button" className="keyLink" onClick={() => open('ai')}>
+                  {ui('Bật dự phòng bản ghi trong Cài đặt AI')}
+                </button>
+              )}
+              {autoReview && !reviewStatus && (
+                <small id={disclosureId}>
+                  {ui(spoken
+                    ? 'Gemini nhận bản ghi. Nếu Gemini lỗi, Groq chỉ nhận bản chép lời và ngữ cảnh để nhận xét.'
+                    : 'Khi bấm, Gemini nhận bản ghi. Nếu có lỗi, Groq có thể nhận bản ghi để chép lời và văn bản kèm ngữ cảnh để nhận xét.')}{' '}
+                  {ui('Groq có thể thử lại sau ít nhất 5 giây, rồi Gemini thử lần cuối. Tắt dự phòng bản ghi trong Cài đặt AI.')}{' '}
+                  {compare && ui('Chỉ Gemini nhận mẫu phim.')}
+                </small>
+              )}
               <button
                 className="primary"
                 disabled={busy || (typed && !text.trim())}
+                aria-describedby={autoReview && !reviewStatus ? disclosureId : undefined}
                 onClick={() => submit()}
               >
                 {busy ? <LoaderCircle className="spin" /> : <Sparkles />}
                 {busy && !listening
                   ? ui("Đang phân tích…")
-                  : backup
+                  : backup || autoReview
                     ? ui('Nhận xét với Gemini hoặc Groq')
                     : ui('Nhận xét với {provider}', { provider: gem ? 'Gemini' : 'OpenRouter' })}
               </button>
-              {backup && (
+              {reviewStatus && (
+                <>
+                  <small role="status">{reviewStatus.phase === 'prepare'
+                    ? ui('Đang chuẩn bị bản ghi…') : recordingMessage(ui, reviewStatus)}</small>
+                  <button type="button" className="keyLink" onClick={cancelReview}>{ui('Hủy nhận xét')}</button>
+                </>
+              )}
+              {backup && !autoReview && (
                 <small>
                   {ui('Nếu Gemini bận hoặc hết lượt, Groq chỉ nhận văn bản của lượt này, gồm ngữ cảnh và câu trả lời hoặc bản chép lời. Không gửi âm thanh dự phòng. Có thể tắt trong Cài đặt AI.')}
                 </small>
               )}
-              <small>
+              {!autoReview && <small>
                 {gem && clip && settings.key && !spoken
                   ? ui('Gemini chép lời rồi nghe bản ghi để nhận xét (2 yêu cầu, chưa tính lần thử lại).') +
                     (compare ? ' ' + ui('Gửi cả mẫu phim khi nhận xét.') : '')
@@ -1376,7 +1464,7 @@ function Practice({
                         ? 'Khi nhận xét, Gemini nhận bản ghi, phần phụ đề đã chọn và đoạn âm thanh gốc.'
                         : 'Khi nhận xét, Gemini nhận bản ghi, phần phụ đề đã chọn.')
                       : ui('Bản ghi sẽ được gửi tới Gemini khi bạn yêu cầu nhận xét.')}
-              </small>
+              </small>}
             </>
           ) : (
             <div className="result" aria-live="polite">
@@ -1436,6 +1524,8 @@ function Practice({
                 <small>
                   {result.provider === 'Groq'
                     ? ui('Groq · {model} · Chỉ nhận xét văn bản, không chấm phát âm.', result)
+                    : result.textOnly
+                      ? ui('Gemini · {model} · Chỉ nhận xét văn bản, không chấm phát âm.', result)
                     : result.model === result.requestedModel
                       ? ui('Mô hình: {model}', result)
                       : ui('Đã dùng {model} thay cho {requestedModel}.', result)}
@@ -1500,7 +1590,7 @@ function App() {
   const [index, move] = useState(0)
   const [dialog, modal] = useState('')
   const [settings, setSettings] = useState(() => {
-    const defaults = { ...initial }
+    const defaults = { ...initial, groqRecordingFallback: recordingPreference() }
     try {
       defaults.groqFallback = localStorage.getItem(groqOptOut) !== '1'
       defaults.groqRecorded = localStorage.getItem(groqRecordingPreference) === '1'
@@ -1515,6 +1605,29 @@ function App() {
     return defaults
   })
   const [managedSignIn, setManagedSignIn] = useState(false)
+  const [policyError, setPolicyError] = useState(false)
+  const policyChannel = useRef(null)
+  useLayoutEffect(() => {
+    // A settings change invalidates Practice's active request and sleep via
+    // its layout-effect cleanup. Other tabs can revoke but never grant here.
+    const revoke = () => setSettings(old => old.groqRecordingFallback
+      ? { ...old, groqRecordingFallback: false } : old)
+    const changed = event => {
+      if (event.key === null || (event.key === recordingBackupKey && !recordingPreference())) revoke()
+    }
+    window.addEventListener('storage', changed)
+    try {
+      const channel = new BroadcastChannel(recordingBackupKey)
+      channel.onmessage = event => { if (event.data === 'off') revoke() }
+      policyChannel.current = channel
+    } catch {}
+    if (!recordingPreference()) revoke()
+    return () => {
+      window.removeEventListener('storage', changed)
+      policyChannel.current?.close()
+      policyChannel.current = null
+    }
+  }, [])
   const [disabledAI, setDisabledAI] = useState(() => {
     try { return sessionStorage.getItem('speakly-ai-off') === '1' } catch { return false }
   })
@@ -1526,6 +1639,17 @@ function App() {
     } catch {}
   }
   function config(value) {
+    if (value !== initial) {
+      // An unrelated save from a stale dialog must not grant consent again.
+      const { recordingChoice, ...next } = value
+      if (typeof recordingChoice === 'boolean') {
+        const saved = saveRecordingPreference(recordingChoice)
+        next.groqRecordingFallback = saved && recordingChoice
+        setPolicyError(!saved)
+        if (!next.groqRecordingFallback) policyChannel.current?.postMessage('off')
+      } else next.groqRecordingFallback = settings.groqRecordingFallback && recordingPreference()
+      value = next
+    }
     const managed = managedGeminiKeys()
     if (value !== initial && value.provider === 'gemini' && value.key && managed.length)
       value = { ...value, key: managed[0], spares: managed.slice(1), automatic: true, geminiRender: true }
@@ -1535,6 +1659,7 @@ function App() {
     toggleAI(value === initial)
     setSettings(value === initial ? {
       ...initial, groqFallback: settings.groqFallback, groqRecorded: settings.groqRecorded,
+      groqRecordingFallback: settings.groqRecordingFallback,
     } : value)
     try {
       if (value.groqFallback === false) localStorage.setItem(groqOptOut, '1')
@@ -2157,6 +2282,7 @@ function App() {
           <Flashcards {...{ listen, off, playing, rate }} />
         ) : chat && roleplay ? (
           <Roleplay
+            initialView={roleplay}
             {...{ Practice, settings, open, listen, off, playing, rate, setRate }}
             onRecord={recorded}
             onExit={() => role(false)}
@@ -2244,9 +2370,9 @@ function App() {
               <Training
                 homeState={homeState}
                 completed={stats.done.length > 0}
-                startRole={() => {
+                startRole={(view) => {
                   off()
-                  role(true)
+                  role(view)
                   scrollToStart()
                 }}
                 key={screen + '-' + key + '-' + session}
@@ -2342,6 +2468,12 @@ function App() {
           {ui(libNotice)}
           <X />
         </button>
+      )}
+      {policyError && (
+        <div className="toast" role="alert">
+          {ui('Không lưu được lựa chọn dự phòng bản ghi. Đã tắt trong tab này. Kiểm tra bộ nhớ trình duyệt trước khi dùng lại.')}
+          <button type="button" className="icon" aria-label={ui('Đóng')} onClick={() => setPolicyError(false)}><X /></button>
+        </div>
       )}
       {dialog === 'batch' && (
         <Dialog title={ui("Nhập hàng loạt")} close={close}>

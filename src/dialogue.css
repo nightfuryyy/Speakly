@@ -1,0 +1,161 @@
+.dialogueLinks,
+.dialogueOptions,
+.dialogueButtons,
+.dialogueStudio [role="status"] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dialogueLinks {
+  justify-content: space-between;
+  padding: 2px clamp(12px, 3vw, 24px);
+  border-bottom: 1px solid var(--line);
+}
+
+.dialogueLinks button,
+.dialogueStudio > .roleplayHeading button {
+  min-height: 44px;
+  color: var(--accent-dark);
+  font-size: .84rem;
+  font-weight: 600;
+  gap: 6px;
+}
+
+.dialogueStudio {
+  max-width: 820px;
+  margin-inline: auto;
+  padding: 10px clamp(16px, 4vw, 32px) clamp(18px, 4vw, 32px);
+  line-height: 1.55;
+}
+
+.dialogueStudio > .roleplayHeading {
+  border-bottom: 1px solid var(--line);
+  gap: 0 12px;
+  padding-bottom: 8px;
+}
+
+.dialogueStudio h2 {
+  margin: 20px 0 14px;
+  font-size: clamp(1.5rem, 2.8vw, 2rem);
+}
+
+.dialogueStudio h3 {
+  font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+  margin: 8px 0 4px;
+}
+
+.dialogueStudio [role="status"] {
+  color: var(--emerald);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.dialogueInput {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.dialogueInput textarea {
+  display: block;
+  margin: 6px 0 10px;
+  width: 100%;
+  padding: 12px;
+  font-size: 16px;
+  font-weight: 400;
+  resize: vertical;
+  border: 1px solid var(--field);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.dialogueButtons button:not(.primary, .bordered) {
+  border-radius: var(--r-sm);
+  min-height: 40px;
+  color: var(--accent-dark);
+  background: var(--accent-soft);
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.dialogueOptions {
+  margin: 20px 0 8px;
+  gap: 12px 28px;
+}
+
+.dialogueStudio .roleplayActions {
+  gap: 10px;
+}
+
+.dialogueStudio .bordered {
+  min-height: 44px;
+  height: auto;
+}
+
+.dialogueStudio,
+.roleplayBanner > div,
+.roleplayLive .role,
+.roleplayPromptHelp {
+  overflow-wrap: anywhere;
+}
+
+.dialogueScript {
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.dialogueScript li {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  border-bottom: 1px solid var(--line);
+  padding-block: 14px;
+}
+
+.dialogueScript strong {
+  font-size: 13px;
+  color: var(--accent-dark);
+}
+
+.dialogueScript p[lang="vi"] {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.savedDialogue {
+  padding-top: 16px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.savedDialogue summary {
+  cursor: pointer;
+  padding-top: 8px;
+  color: var(--accent-dark);
+  font-size: 14px;
+}
+
+@media (max-width: 580px) {
+  .dialogueScript li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dialogueScript li > div + div {
+    padding-left: 16px;
+  }
+  .dialogueLinks {
+    gap: 0 6px;
+  }
+  .dialogueLinks button {
+    font-size: .8rem;
+  }
+  .dialogueLinks button > svg {
+    width: 14px;
+  }
+  .dialogueOptions label {
+    display: grid;
+    flex: 1;
+    gap: 4px;
+  }
+}

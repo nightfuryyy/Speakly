@@ -13,6 +13,7 @@ import {
   Volume2,
 } from 'lucide-react'
 import './roleplay.css'
+import { DialogueLibrary } from './DialogueLibrary'
 
 import { roleplayPresets } from './studyLessons'
 import { useContent } from './Curriculum'
@@ -47,6 +48,7 @@ const customFollowUps = [
 ]
 
 export function Roleplay({
+  initialView = 'preset',
   Practice,
   settings,
   open,
@@ -68,6 +70,7 @@ export function Roleplay({
   const [goal, setGoal] = useState('')
   const [role, setRole] = useState('')
   const [firstQuestion, setFirstQuestion] = useState('')
+  const [view, setView] = useState(initialView)
   const [session, setSession] = useState(null)
   const [entries, setEntries] = useState([])
   const currentScenario = scenarios.find(({ id }) => id === scenarioId)
@@ -92,6 +95,14 @@ export function Roleplay({
     )
   }
 
+  function startDialogue(dialogue, saved) {
+    off()
+    setView(saved ? 'saved' : 'create')
+    setEntries([])
+    setSession({ ...dialogue, size: dialogue.turns.length })
+    window.scrollTo(0, 0)
+  }
+
   function reset() {
     off()
     setEntries([])
@@ -101,6 +112,10 @@ export function Roleplay({
   function exit() {
     off()
     onExit()
+  }
+
+  if (!session && view !== 'preset') {
+    return <DialogueLibrary initialView={view} {...{ settings, open }} onExit={exit} onStart={startDialogue} />
   }
 
   if (!session) {
@@ -197,6 +212,8 @@ export function Roleplay({
     )
   }
 
+  const scripted = view !== 'preset'
+  const title = scripted ? session.title : ui(session.title)
   const step = entries.length
   if (step === session.size) {
     const answered = entries.filter((entry) => entry.answered).length
@@ -207,7 +224,7 @@ export function Roleplay({
           <div>
             <h2>{ui("Tổng kết hội thoại")}</h2>
             <p>
-              {ui(session.title)}
+              {title}
               {custom ? ' · ' + session.goal : ''}
             </p>
           </div>
@@ -260,7 +277,10 @@ export function Roleplay({
   }
 
   const previous = entries.at(-1)
-  const en = previous?.reply || session.prompts[step]
+  // A saved script stays replayable even after requesting feedback. A generated
+  // follow-up must not displace the next line or invalidate its translation.
+  const line = scripted ? session.turns[step] : null
+  const en = line?.en || previous?.reply || session.prompts[step]
   const last = step === session.size - 1
   const speaking = playing === 'roleplay' || playing === 'loading:roleplay'
   const history = entries.map(({ question, answer }) => ({ question, answer }))
@@ -282,9 +302,9 @@ export function Roleplay({
         voice,
       }}
       chat
-      offlineHint={!custom && !previous?.reply ? exampleByPrompt.get(en) : null}
+      offlineHint={line?.answer || (!custom && !previous?.reply ? exampleByPrompt.get(en) : null)}
       topic={{
-        level: 'B1',
+        level: line ? session.level : 'B1',
         role: session.role,
         goal: session.goal,
         roleplay: true,
@@ -319,8 +339,9 @@ export function Roleplay({
           <section className="card roleplay roleplayLive" data-guide-key={step} aria-label={ui("Luyện hội thoại nhập vai")}>
             <div className="roleplayBanner">
               <div>
-                <h2>{ui(session.title)}</h2>
-                <p>{custom ? session.goal : ui(session.summary)}</p>
+                <h2>{title}</h2>
+                {line && <p>{session.level} · {ui('Bạn · {role}', { role: session.learner })}</p>}
+                <p>{line || custom ? session.goal : ui(session.summary)}</p>
               </div>
               <p>
                 {ui("Lượt")}{' '}
@@ -330,6 +351,7 @@ export function Roleplay({
               </p>
             </div>
             <div className="exercise">
+              {line && <div className="role">{session.role}</div>}
               <h3 lang="en" aria-live="polite">
                 {en}
               </h3>
@@ -345,7 +367,21 @@ export function Roleplay({
                 </button>
                 <SpeedSelect label={ui("Tốc độ câu hỏi")} {...{ rate, setRate, off }} disabled={blocked} />
               </div>
-              {previous?.reply && (previous.translation || previous.hint) && (
+              {line && voice !== 'device' && (
+                <small>{ui('{provider} nhận văn bản khi bấm nghe.', { provider: voice === 'gemini' ? 'Gemini' : 'Groq' })}</small>
+              )}
+              {line ? (
+                <details className="roleplayPromptHelp">
+                  <summary>{ui('Dịch và gợi ý')}</summary>
+                  <p lang="vi">{line.vi}</p>
+                  <p lang="en">{line.answer}</p>
+                  <p lang="vi">{line.answerVi}</p>
+                  <button className="keyLink" disabled={blocked}
+                    onClick={() => listen('dialogueAnswer', line.answer, null, rate, false, { voice })}>
+                    <Volume2 /> {ui(playing.endsWith('dialogueAnswer') ? 'Dừng phát' : 'Nghe câu trả lời mẫu')}
+                  </button>
+                </details>
+              ) : previous?.reply && (previous.translation || previous.hint) && (
                 <details className="roleplayPromptHelp">
                   <summary>{ui("Dịch và gợi ý")}</summary>
                   {previous.translation && <p>{previous.translation}</p>}
@@ -356,7 +392,7 @@ export function Roleplay({
             </div>
             <div className="roleplayActions">
               <button type="button" className="bordered" disabled={blocked} onClick={reset}>
-                <ArrowLeft /> {ui("Chọn tình huống")}
+                <ArrowLeft /> {ui(scripted ? view === 'saved' ? 'Hội thoại của tôi' : 'Tạo hội thoại với AI' : 'Chọn tình huống')}
               </button>
               <button
                 type="button"
