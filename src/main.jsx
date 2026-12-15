@@ -1,4 +1,5 @@
 import { compatibleEndpoint, compatibleKeyMatches, compatiblePresets, compatibleReady, compatibleRequest } from './compatible.js'
+import { IpaPractice } from './IpaPractice.jsx'
 import { Studio } from './Studio.jsx'
 import { AudioStudio } from './AudioStudio.jsx'
 import { audioKinds, audioPrompt, audioInstructions, validateAudio } from './studioAudio.js'
@@ -41,6 +42,7 @@ import React, { useState, useRef, useEffect, useEffectEvent, useLayoutEffect } f
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import {
+  AudioLines,
   Clapperboard,
   BriefcaseBusiness,
   LibraryBig,
@@ -1947,6 +1949,7 @@ function App() {
       if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return noVoice()
       const utterance = new SpeechSynthesisUtterance(text)
       utterance.lang = 'en-US'
+      if (options.deviceVoice) utterance.voice = options.deviceVoice
       utterance.rate = speed
       current.current = utterance
       utterance.onend = next
@@ -1982,7 +1985,7 @@ function App() {
     }
   }
   function open(name) {
-    if (name === 'studio' && activeMics.current.size) return
+    if ((name === 'studio' || name === 'ipa') && activeMics.current.size) return
     off()
     warn('')
     modal(name)
@@ -2370,7 +2373,14 @@ function App() {
             {screen !== 0 && <span className="eyebrow">{ui(groupName)}</span>}
             <h1>{ui(screen === 8 ? 'Luyện đọc và nói' : heading)}</h1>
             {screen === 0 && (
-              <p>{ui("Nghe và ghi âm ngay, không cần cài đặt AI.")}</p>
+              <>
+                <button className="ipaEntry" type="button" aria-haspopup="dialog" disabled={micInUse}
+                  aria-label={ui('Luyện phát âm IPA')} title={ui(micInUse ? 'Dừng ghi âm trước khi luyện IPA.' : 'Luyện phát âm IPA')}
+                  onClick={openDialog('ipa')}>
+                  <AudioLines size={17} aria-hidden="true" />{ui('Luyện IPA')}
+                </button>
+                <p>{ui("Nghe và ghi âm ngay, không cần cài đặt AI.")}</p>
+              </>
             )}
           </div>
           {[0, 3, 4, 6].includes(screen) && (
@@ -2665,6 +2675,11 @@ function App() {
               closeAI()
             }}
           />
+        </Dialog>
+      )}
+      {dialog === 'ipa' && (
+        <Dialog title={ui('Luyện phát âm IPA')} close={() => { off(); close() }}>
+          <IpaPractice {...{ listen, off, playing, wordAudio }} />
         </Dialog>
       )}
       {dialog === 'studio' && (
