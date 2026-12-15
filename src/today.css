@@ -104,9 +104,13 @@
 }
 
 /* Keep destinations in place; only render the active group's pages. */
-.headerNavRow nav {
+.primaryNav {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.groupTitle svg {
+  display: none;
 }
 
 .headerNavRow button:focus-visible {
@@ -319,17 +323,150 @@
   .headerTop .brandText {
     display: none;
   }
-  /* Share spare room with longer labels like Advanced and Learn with films. */
-  .headerNavRow nav,
-  .navSubset:has(.navPage:nth-child(5)) {
-    grid-template-columns: repeat(5, auto);
-  }
+  /* Share spare room with longer labels like Learn with films. */
   .navSubset:has(.navPage:nth-child(5)) {
     display: grid;
+    grid-template-columns: repeat(5, auto);
     gap: 0;
   }
   .navSubset:has(.navPage:nth-child(5)) .navPage {
     padding-inline: 3px;
+  }
+}
+
+/* One navigation landmark, same keyboard order as desktop. Only the five
+   primary destinations move; context and the Guide stay beside the lesson. */
+@media (max-width: 700px), (max-width: 1000px) and (max-height: 500px) {
+  :root {
+    --nav-row: max(44px, 2.5rem);
+    --dock-height: max(60px, 3.75rem);
+    --dock-space: calc(var(--dock-height) + var(--safe-bottom) + 1px);
+    scroll-padding-top: calc(var(--nav-row) + 10px + var(--safe-top));
+    scroll-padding-bottom: calc(var(--dock-space) + 12px);
+  }
+  :root:not(:has(.navSubset)) {
+    scroll-padding-top: calc(10px + var(--safe-top));
+  }
+  .primaryNav {
+    position: fixed;
+    inset-inline: 0;
+    bottom: var(--keyboard-inset, 0px);
+    background: var(--surface);
+    border-top: 1px solid var(--line-strong);
+    box-shadow: 0 -3px 14px rgb(40 40 32 / 5%);
+    padding: 0 var(--safe-inline) var(--safe-bottom);
+  }
+  .groupTitle {
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    min-height: var(--dock-height);
+    font-size: clamp(.75rem, 3.35vw, .875rem);
+    line-height: 1.2;
+    padding-inline: 1px;
+  }
+  .groupTitle svg {
+    display: block;
+    width: 21px;
+    height: 21px;
+  }
+  .groupTitle::after {
+    top: 0;
+    bottom: auto;
+    width: min(64%, 54px);
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+  }
+  .headerNavRow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding-inline: max(5px, var(--safe-inline));
+    border: 0;
+  }
+  .headerNavRow:has(.navSubset) {
+    border-top: 1px solid var(--line);
+  }
+  .headerNavRow nav {
+    width: min(740px, 100%);
+    min-height: 1px;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+  }
+  .navSubset {
+    border: none;
+    gap: clamp(2px, 2vw, 12px);
+  }
+  .navPage {
+    min-width: 44px;
+    padding-inline: 2px;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  .navPage svg {
+    display: none;
+  }
+  .headerTop :is(.ai, .streak, .uiLanguagePicker) {
+    min-height: 44px;
+  }
+  .siteFooter {
+    padding-bottom: calc(var(--dock-space) + 18px);
+  }
+  .toast {
+    bottom: calc(var(--dock-space) + 10px);
+  }
+}
+
+@media (max-width: 490px) {
+  .headerTop:has(.streak) .brandText {
+    display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .user:has(.streak):has(.guideAnchor) .ai {
+    min-width: 44px;
+  }
+  .user:has(.streak):has(.guideAnchor) .ai span {
+    display: none;
+  }
+  .navSubset:not(:has(.navPage:nth-child(5))) .navPage {
+    flex-shrink: 0;
+    max-width: 36%;
+    overflow-wrap: normal;
+  }
+}
+
+@media (min-width: 350px) and (max-width: 420px) {
+  .headerTop:not(:has(.streak)) .brandText {
+    display: flex;
+  }
+}
+
+@media (max-width: 370px) {
+  .primaryNav {
+    grid-template-columns: 1fr 1fr .9fr 1fr 1.1fr;
+  }
+  .navSubset:has(.navPage:nth-child(5)) .navPage {
+    font-size: .75rem;
+    padding-inline: 1px;
+  }
+}
+
+@media (min-width: 540px) and (max-width: 1000px) and (max-height: 500px) {
+  :root {
+    --dock-height: max(48px, 3rem);
+  }
+  .groupTitle {
+    flex-direction: row;
+    gap: 6px;
+    font-size: .8125rem;
+  }
+  .groupTitle svg {
+    width: 18px;
+    height: 18px;
   }
 }
 
@@ -578,5 +715,19 @@ aside .dailyIcon {
   .speakingActions .mobileTopics svg,
   .speakingActions .saved svg {
     display: none;
+  }
+}
+
+/* Keep play and speed paired on small phones, even with longer EN labels. */
+@media (max-width: 370px) {
+  main .tools:has(.rate) {
+    gap: 6px;
+  }
+  main .tools:has(.rate) .sample {
+    max-width: calc(100% - 100px);
+    min-height: 44px;
+    height: auto;
+    padding-inline: 8px;
+    gap: 5px;
   }
 }

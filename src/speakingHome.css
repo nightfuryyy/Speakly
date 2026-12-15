@@ -242,3 +242,15 @@ main[data-user-state] aside .quickStart > :only-child {
     margin: 5px 0 0;
   }
 }
+
+/* On short phones a full-size waveform would put half of Record behind the
+   dock. Keep the default lesson's microphone visible on a 375 × 667 screen. */
+@media (max-width: 650px) and (max-height: 700px) {
+  main[data-user-state] .heroText { padding-block: 5px; }
+  main[data-user-state] .exercise { padding-top: 8px; }
+  main[data-user-state] .ipa { margin-top: 4px; }
+  main[data-user-state] .translation { margin-top: 4px; }
+  main[data-user-state] .recorder { margin-top: 9px; }
+  main[data-user-state] .sound { height: 72px; }
+  main[data-user-state] .mic { width: 56px; height: 56px; }
+}

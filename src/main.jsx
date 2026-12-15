@@ -132,11 +132,11 @@ const nav = [
   ['Nâng cao', Layers],
 ]
 const groups = [
-  ['Hôm nay', [0,1,5]],
-  ['Kho bài', [6,8,3,10,4]],
-  ['Ôn tập', [7,9]],
-  ['Tiến độ', [2]],
-  ['Nâng cao', [12]],
+  ['Hôm nay', [0,1,5], Mic],
+  ['Kho bài', [6,8,3,10,4], LibraryBig],
+  ['Ôn tập', [7,9], Layers],
+  ['Tiến độ', [2], ChartColumn],
+  ['Nâng cao', [12], Trophy],
 ]
 const routes = [
   '',
@@ -244,6 +244,7 @@ function Dialog({ title, close, children }) {
           <button aria-label={ui("Đóng")} className="icon" onClick={close}>
             <X />
           </button>
+          <span className="guideAnchor" />
         </div>
         {children}
       </section>
@@ -2349,27 +2350,32 @@ function App() {
             <button
               title={settings.automatic ? ui("Đã nạp cấu hình cá nhân") : undefined}
               className="bordered ai"
+              aria-label={ui("Cài đặt AI")}
               disabled={inAdvanced && micInUse}
               aria-haspopup="dialog"
               onClick={openDialog('ai')}
             >
               <Settings size={16} />
-              {ui("Cài đặt AI")}{(settings.key || settings.pending || settings.groqConfirmed) && <i />}
+              <span>{ui("Cài đặt AI")}</span>{(settings.key || settings.pending || settings.groqConfirmed) && <i />}
             </button>
+            {groupPages.length === 1 && <span className="guideAnchor" />}
           </div>
         </div>
         <div className="headerNavRow">
           <nav className="wrap" aria-label={ui("Điều hướng")}>
-            {groups.map(([name, pages]) => (
-              <button
-                key={name}
-                className="groupTitle"
-                aria-current={name === groupName ? 'true' : undefined}
-                onClick={() => screen === pages[0] ? scrollToStart() : go(pages[0])}
-              >
-                {ui(name)}
-              </button>
-            ))}
+            <div className="primaryNav">
+              {groups.map(([name, pages, Icon]) => (
+                <button
+                  key={name}
+                  className="groupTitle"
+                  aria-current={name === groupName ? 'true' : undefined}
+                  onClick={() => screen === pages[0] ? scrollToStart() : go(pages[0])}
+                >
+                  <Icon aria-hidden="true" />
+                  {ui(name)}
+                </button>
+              ))}
+            </div>
             {groupPages.length > 1 && (
               <div className="navSubset" role="group" aria-label={ui(groupName)}>
                 {groupPages.map(i => {
@@ -2389,6 +2395,7 @@ function App() {
               </div>
             )}
           </nav>
+          {groupPages.length > 1 && <span className="guideAnchor" />}
         </div>
       </header>
       <main id="main-content" className="wrap" tabIndex={-1} data-user-state={homeState}>

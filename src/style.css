@@ -49,10 +49,11 @@
   --z-guide: 30;
   --z-toast: 40;
   --safe-top: env(safe-area-inset-top);
+  --safe-bottom: env(safe-area-inset-bottom);
   --safe-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
   --nav-row: max(42px, 2.5rem);
   --guide-inset: 18px;
-  --guide-clearance: calc(54px + var(--guide-inset) + env(safe-area-inset-bottom));
+  --guide-clearance: calc(54px + var(--guide-inset) + var(--safe-bottom));
 
   font-family: var(--font-sans);
   color: var(--ink);
@@ -1824,8 +1825,8 @@ textarea {
   }
 }
 
-@media (max-height: 500px), (max-width: 650px) {
-  /* Match the pinned rows for focus, hash targets and scrollIntoView. */
+@media (max-height: 500px) and (min-width: 1001px) {
+  /* Short, wide desktop windows still have both pinned rows. */
   :root {
     scroll-padding-top: calc(2 * var(--nav-row) + 1rem + var(--safe-top));
   }
@@ -2079,6 +2080,37 @@ textarea {
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* Common lesson controls: keep the real hit areas thumb sized. */
+@media (max-width: 700px), (max-width: 1000px) and (max-height: 500px) {
+  main .training .foot button,
+  .training .modes button,
+  .training .lineControl button,
+  .training .interviewHelp summary,
+  .training .interviewContextJump,
+  .training .playExtras :is(button, select),
+  .pageTitle .addSource .bordered {
+    min-height: 44px;
+  }
+  .training .playExtras button,
+  .training .lineControl button,
+  .training .foot button {
+    min-width: 44px;
+  }
+  .training .selectControl.filmSelect {
+    min-height: 46px;
+  }
+  .training .playExtras {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .training .playExtras time {
+    white-space: nowrap;
+  }
+  .training .playExtras > div {
+    margin-inline-start: auto;
   }
 }
 
