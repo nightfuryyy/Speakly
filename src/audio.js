@@ -125,7 +125,7 @@ export async function record(signal, onLevel, onDone, maxSeconds = 45, onSamples
       NotAllowedError: 'Chưa có quyền dùng micrô.',
       SecurityError: 'Trình duyệt đang chặn quyền dùng micrô.',
       NotFoundError: 'Máy không tìm thấy micrô. Hãy kết nối hoặc chọn thiết bị thu âm.',
-      NotReadableError: 'Không đọc được micrô. Thử đóng ứng dụng khác đang dùng micrô.',
+      NotReadableError: 'Không thu được âm thanh từ micrô. Thử đóng ứng dụng khác đang dùng micrô.',
       AbortError: 'Thiết bị đã ngắt kết nối khi đang mở micrô.',
       InvalidStateError: 'Trang chưa sẵn sàng ghi âm. Hãy quay lại tab Speakly rồi thử lại.',
       OverconstrainedError: 'Micrô không hỗ trợ cấu hình ghi âm. Hãy thử chọn thiết bị khác.',

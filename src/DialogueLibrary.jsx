@@ -152,7 +152,7 @@ export function DialogueLibrary({ initialView, settings, open, onStart, onExit, 
       {library ? (
         <>
           <p className="roleplayNote">{ui(saved.length
-            ? 'Các bài này chỉ có trên trình duyệt này. Bạn có thể luyện lại mà không cần AI.'
+            ? 'Các bài này chỉ được lưu trên trình duyệt hiện tại. Bạn có thể luyện lại mà không cần AI.'
             : 'Chưa có bài nào. Chọn “Tạo hội thoại với AI” để soạn bài đầu tiên.')}</p>
           {saved.map(({ id, dialogue }) => (
             <article key={id} className="savedDialogue">
@@ -187,7 +187,7 @@ export function DialogueLibrary({ initialView, settings, open, onStart, onExit, 
             <button className="bordered" onClick={() => { setPreview(null); setError('') }}>
               <ArrowLeft /> {ui('Sửa yêu cầu')}
             </button>
-            <button className="bordered" onClick={() => onStart(lesson, false)}>{ui('Luyện không lưu')}</button>
+            <button className="bordered" onClick={() => onStart(lesson, false)}>{ui('Luyện ngay (không lưu)')}</button>
             <button className="primary" onClick={save}><Save /> {ui('Lưu hội thoại')}</button>
           </div>
         </>
@@ -219,7 +219,7 @@ export function DialogueLibrary({ initialView, settings, open, onStart, onExit, 
               </Select>
             </label>
           </div>
-          <p className="roleplayNote">{ui('Mỗi lượt có lời của đối phương, câu trả lời mẫu và bản dịch tiếng Việt.')}</p>
+          <p className="roleplayNote">{ui('Mỗi lượt có lời của người đối thoại, câu trả lời mẫu và bản dịch tiếng Việt.')}</p>
           <p className="roleplayNote">
             {ui(custom ? 'Khi bạn bấm tạo, API riêng nhận mô tả và lựa chọn của bạn. Chỉ gửi văn bản.' : backup
               ? 'Khi bạn bấm tạo, Gemini nhận mô tả và lựa chọn của bạn. Groq có thể nhận cùng văn bản nếu Gemini không khả dụng.'

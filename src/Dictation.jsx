@@ -220,7 +220,7 @@ function Comparison({ result, lines, answer, jump }) {
           <span>{result.score}%</span>
         </strong>
         <div>
-          <h2>{ui("Độ tương đồng")}</h2>
+          <h2>{ui("Độ chính xác")}</h2>
           <div className="counts">
             {Object.entries(labels).map(([key, label]) => (
               <span className={key} key={key}>
@@ -830,7 +830,7 @@ export function Dictation({ localMovie, offset, results, settings, open, preferr
       <button className="bordered" disabled={!eligible ||
           busyGrouping}
         onClick={useSemantic ? () => { selectPlan(''); selectReview(null) } : segment}>
-        {busyGrouping ? ui('Đang xét khối {part}/{total}…', { part: groupState.part, total: groupState.total }) :
+        {busyGrouping ? ui('Đang quét phần {part}/{total}…', { part: groupState.part, total: groupState.total }) :
           ui(useSemantic ? 'Dùng đoạn gốc' : canResume ? 'Quét tiếp phụ đề' : 'Chia đoạn bằng AI')}
       </button>
       {busyGrouping && whole && <button className="bordered" onClick={() => task.current?.abort()}>{ui('Dừng quét')}</button>}
@@ -838,16 +838,16 @@ export function Dictation({ localMovie, offset, results, settings, open, preferr
       <small>
         {source === 'all' ? ui('Chọn một bộ phim hoặc video để chia đoạn.') :
           !eligible ? ui('Chưa có cảnh hội thoại liên tục từ 10 giây. Các đoạn gốc vẫn dùng được.') :
-          audioAvailable ? ui('Gemini xem phụ đề và nghe các đoạn ứng viên để lọc nhạc, tạp âm.') :
+          audioAvailable ? ui('Gemini đọc phụ đề và nghe thử các đoạn dự kiến để lọc bỏ nhạc, tạp âm.') :
           ui('YouTube: chỉ lọc theo phụ đề, chưa kiểm tra được nhạc và tạp âm.')}
       </small>
-      {whole && eligible && <small>{ui('Quét phụ đề theo khối tối đa 20.000 từ. Cảnh tìm được hiện ngay sau mỗi khối.')}</small>}
+      {whole && eligible && <small>{ui('Quét phụ đề theo từng phần (tối đa 20.000 từ). Cảnh tìm được hiện ngay sau mỗi phần.')}</small>}
       {!whole && input.rows.length < rows.length &&
         <small>{ui('Chỉ phân tích phần đầu nguồn đã nhập.')}</small>}
       {groupState?.fingerprint === fingerprint && groupState.status === 'empty' &&
         <small role="status">{ui('Chưa tìm thấy cảnh phù hợp trong khoảng 10–30 giây.')}</small>}
       {groupState?.fingerprint === fingerprint && groupState.status === 'error' &&
-        <small role="alert">{ui(canResume ? 'Quét tạm dừng. Kết quả đã tìm vẫn còn; bạn có thể quét tiếp.' :
+        <small role="alert">{ui(canResume ? 'Đã tạm dừng quét. Kết quả đã tìm vẫn còn; bạn có thể quét tiếp.' :
           'Chưa chia lại được. Speakly vẫn giữ các đoạn gốc; bạn có thể thử lại.')}</small>}
     </div>
   )

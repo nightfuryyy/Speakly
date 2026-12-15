@@ -60,7 +60,7 @@ test('explicit auto-save excludes private data; reload revalidates grant and sto
     localStorage.setItem('speakly-settings', '{"key":"PRIVATE"}')
   })
   await connect(page)
-  await click(page, 'Bật tự lưu trong thẻ này')
+  await click(page, 'Bật tự lưu trên tab này')
   await click(page, 'Hôm nay')
   await click(page, 'Lưu câu')
   await expect.poll(() => db.current.data?.['speakly-stars']).toEqual(['0-0'])
@@ -83,7 +83,7 @@ test('explicit auto-save excludes private data; reload revalidates grant and sto
 test('a newer remote copy cannot be overwritten; restoring requires explicit confirmation and leaves private groups untouched', async ({ page, request, baseURL }) => {
   const db = await hosted({ page, request, baseURL })
   await connect(page)
-  await click(page, 'Bật tự lưu trong thẻ này')
+  await click(page, 'Bật tự lưu trên tab này')
   db.current = { ...db.current, revision: randomUUID(), data: { 'speakly-stars': ['1-2'] } }
   await click(page, 'Hôm nay')
   await click(page, 'Lưu câu')

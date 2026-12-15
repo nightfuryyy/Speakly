@@ -59,7 +59,7 @@ function DueMenu({ items, count }) {
       document.removeEventListener('focusin', dismiss)
     }
   }, [expanded])
-  const title = ui('{count} việc đến hạn', { count })
+  const title = ui('{count} mục cần ôn', { count })
   return (
     <div ref={wrap} className="resumeDue" onKeyDown={e => {
       if (expanded && e.key === 'Escape') {

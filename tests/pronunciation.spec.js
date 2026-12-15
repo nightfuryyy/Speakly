@@ -177,7 +177,7 @@ test('cancel, stale completion and a stalled retry preserve the recording', asyn
   await panel.getByRole('button', { name: action }).click()
   await expect(panel.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '25%')
   await page.clock.fastForward(121_000)
-  await expect(panel).toContainText('Kiểm tra bị gián đoạn')
+  await expect(panel).toContainText('Quá trình kiểm tra bị gián đoạn')
   await expect(panel.getByRole('button', { name: action })).toBeEnabled()
 })
 
@@ -217,7 +217,7 @@ test('a stalled lazy import times out before the worker starts and ignores late 
   await expect.poll(() => !!stalled).toBe(true)
   await expect(panel.getByRole('button', { name: 'Hủy kiểm tra' })).toBeEnabled()
   await page.clock.fastForward(121_000)
-  await expect(panel).toContainText('Kiểm tra bị gián đoạn')
+  await expect(panel).toContainText('Quá trình kiểm tra bị gián đoạn')
   await stalled.continue()
   await page.waitForLoadState('networkidle')
   expect(modelRequests).toEqual([])

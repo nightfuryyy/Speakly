@@ -7,8 +7,8 @@ import { feedbackWords, pronunciationCue } from './pronunciation-feedback.js'
 const supportedLines = new Set(passages.flatMap(p => p.lines))
 const copy = {
   vi: {
-    title: 'Phản hồi phát âm trên máy',
-    explain: 'Bản thu không được tải lên khi dùng nút này. Lần đầu có thể tải khoảng 75 MB (mô hình và bộ phân tích).',
+    title: 'Kiểm tra phát âm trên máy',
+    explain: 'Bản thu được xử lý ngay trên máy, không gửi lên mạng. Lần đầu có thể tải khoảng 75 MB (mô hình và bộ phân tích).',
     line: 'Chọn một câu có sẵn trong bài đọc để dùng tính năng này.',
     record: 'Ghi âm hoặc chọn tệp âm thanh ở trên trước khi kiểm tra.',
     action: 'Kiểm tra phát âm trên máy', again: 'Kiểm tra lại', cancel: 'Hủy kiểm tra',
@@ -17,7 +17,7 @@ const copy = {
     engine: 'Đang khởi động bộ phân tích…', engineHint: 'Lần đầu có thể cần tải thêm khoảng 13 MB.',
     scoring: 'Đang đối chiếu từng âm…',
     cancelled: 'Đã hủy kiểm tra. Bản thu vẫn còn để bạn thử lại.',
-    timeout: 'Kiểm tra bị gián đoạn. Kiểm tra kết nối rồi thử lại với bản thu này.',
+    timeout: 'Quá trình kiểm tra bị gián đoạn. Hãy kiểm tra kết nối mạng rồi thử lại với bản thu này.',
     unclear: 'Chưa chấm được. Hãy đọc đúng câu, nói rõ hơn và thử thu lại ở nơi yên tĩnh.',
     unavailable: 'Chưa tải hoặc chạy được bộ kiểm tra trên thiết bị này. Hãy thử lại hoặc tiếp tục tự nghe bản thu.',
     unsupported: 'Tính năng này cần trình duyệt hỗ trợ trên trang HTTPS hoặc localhost. Bạn vẫn có thể nghe lại bản thu.',
@@ -27,7 +27,7 @@ const copy = {
     matched: 'Khớp mẫu', practice: 'Cần luyện', uncertain: 'Chưa rõ',
     summary: (practice, unclear) => practice ? practice + ' từ cần luyện' :
       unclear ? unclear + ' từ chưa đủ rõ' : 'Các từ đều khớp mẫu',
-    choose: 'Chọn một từ để xem từng âm.', word: 'Từ', next: 'Từ cần luyện tiếp', focus: 'Từ cần luyện',
+    choose: 'Chọn một từ để xem từng âm.', word: 'Từ', next: 'Từ cần luyện tiếp theo', focus: 'Từ cần luyện',
     sounds: 'Âm mẫu', first: 'Âm đầu', last: 'Âm cuối', single: 'Âm duy nhất', middle: i => 'Âm thứ ' + i,
     unclearSound: 'Chưa nghe đủ rõ để nhận xét âm này. Hãy thử đọc lại cả từ.',
     unclearWord: 'Chưa nghe đủ rõ để nhận xét từ này. Hãy thử đọc lại cả câu.',

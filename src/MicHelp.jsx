@@ -61,7 +61,7 @@ export function FileRecording({ onPick, busy, limit }) {
           }}
         />
       </label>
-      <small>{ui("Đọc trên máy · tối đa")} {limit} {ui("giây")}</small>
+      <small>{ui("Xử lý trên máy · tối đa")} {limit} {ui("giây")}</small>
     </div>
   )
 }

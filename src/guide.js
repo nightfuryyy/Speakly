@@ -19,7 +19,7 @@ export const manual = [
   ],
   [
     'Theo phim',
-    'Nguồn xem thêm mở trang ngoài, có câu hỏi để tự luyện, không tính hoàn thành. Trong Speakly, chọn phim và lời thoại. Chọn Câu, Cụm từ (chạm từ đầu và từ cuối) hoặc Từ. Nghe thoại gốc, lặp lại, chỉnh tốc độ, nhại theo rồi ghi âm. Chỉnh đoạn để sửa điểm cắt. Độ lệch dịch cả phụ đề. Mốc từng từ có thể ước lượng. Chỉ gửi mẫu phim cho Gemini nếu tích chọn.',
+    'Nguồn xem thêm mở trang ngoài, có câu hỏi để tự luyện, không tính hoàn thành. Trong Speakly, chọn phim và lời thoại. Chọn Câu, Cụm từ (chạm từ đầu và từ cuối) hoặc Từ. Nghe thoại gốc, lặp lại, chỉnh tốc độ, nói theo rồi ghi âm. Chỉnh đoạn để sửa điểm cắt. Độ lệch dịch cả phụ đề. Mốc từng từ có thể ước lượng. Chỉ gửi mẫu phim cho Gemini nếu tích chọn.',
   ],
   [
     'Nghe chép',
@@ -39,7 +39,7 @@ export const manual = [
   ],
   [
     'Luyện đọc',
-    'Mở Kho bài nói từ Luyện nói hoặc Luyện đọc. Lọc theo chủ đề, trình độ hoặc Có bản thu gốc. Hỏi tôi một câu chọn bài ngẫu nhiên. Tự trả lời để tập nói trước khi xem mẫu. Nghe nhại để nghe mẫu, Nghe chép cho bài có audio gốc. Tài liệu của tôi hiển thị bài đã chọn. Chọn bài từ tài liệu, Nghe bản gốc nếu có, ghi âm, Tự trả lời. Có thể Nạp gói bài học JSON. Trong Bài đọc, chọn bài hoặc dán Văn bản riêng rồi Dùng đoạn này. Chọn Cả đoạn hoặc Từng câu. Nghe mẫu, chọn tốc độ, ghi âm, Nghe mẫu rồi nghe mình. Chọn giọng thiết bị, Gemini hoặc Groq đã cấu hình.',
+    'Mở Kho bài nói từ Luyện nói hoặc Luyện đọc. Lọc theo chủ đề, trình độ hoặc Có bản thu gốc. Chọn câu ngẫu nhiên chọn bài ngẫu nhiên. Tự trả lời để tập nói trước khi xem mẫu. Shadowing để nghe và nói theo mẫu, Nghe chép cho bài có audio gốc. Tài liệu của tôi hiển thị bài đã chọn. Chọn bài từ tài liệu, Nghe bản gốc nếu có, ghi âm, Tự trả lời. Có thể Nạp gói bài học JSON. Trong Bài đọc, chọn bài hoặc dán Văn bản riêng rồi Dùng đoạn này. Chọn Cả đoạn hoặc Từng câu. Nghe mẫu, chọn tốc độ, ghi âm, Nghe mẫu rồi nghe lại. Chọn giọng thiết bị, Gemini hoặc Groq đã cấu hình.',
   ],
   [
     'Flashcard',
@@ -116,7 +116,7 @@ const handbookTopics = [
   /\b(luyen mot cum tu|loi thoai|theo phim|xem phim|films?|movies?)\b/,
   /\b(nghe chep|on (?:lai )?loi|dictation|review (?:my )?mistakes)\b/,
   /\b(phong van|mo ta cong viec|interview|job description)\b/,
-  /\b(thu vien|hang loat|mua phim|library|bulk import)\b/,
+  /\b(thu vien|hang loat|mua phim|nhieu tap phim|library|bulk import)\b/,
   /\b(on tap|luu cau|can on lai|cau da luu|review|saved sentences?)\b/,
   /\b(luyen doc|kho bai noi|tai lieu cua toi|van ban rieng|so giong minh|reading practice|custom text|compare my recording|speaking library)\b/,
   /\b(flashcards?|tao the|the cua toi|the theo hai chieu|the den han)\b/,

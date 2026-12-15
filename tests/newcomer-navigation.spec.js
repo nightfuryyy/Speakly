@@ -50,17 +50,17 @@ test('5 minutes stays in Today, completes four real steps and returns to the sam
   await expect(main(page)).toContainText('Bước 1/4')
   await expect(button(main(page), 'Bài đọc')).toHaveCount(0)
   await button(page, 'Nghe mẫu').click()
-  await button(page, 'Tiếp tục ghi âm').click()
+  await button(page, 'Sang bước ghi âm').click()
   await expect(main(page)).toContainText('Bước 2/4')
   const tone = Float32Array.from({ length: 16_000 }, (_, i) => 0.2 * Math.sin(i / 12))
   await page.getByLabel('Dùng tệp ghi âm', { exact: true }).setInputFiles({
     name: 'practice.wav', mimeType: 'audio/wav', buffer: Buffer.from(await wav([tone], 16_000).arrayBuffer()),
   })
-  await button(page, 'Đã sửa một điểm').click()
+  await button(page, 'Xong bước này').click()
   await expect(main(page)).toContainText('Bước 3/4')
   await button(page, 'Nhập câu trả lời').click()
   await page.getByLabel('Câu trả lời của bạn', { exact: true }).fill('I meet my team at nine.')
-  await button(page, 'Hoàn thành câu mới').click()
+  await button(page, 'Hoàn thành trả lời').click()
   await expect(main(page)).toContainText('Bước 4/4')
   await button(page, 'Hẹn ôn ngày mai').click()
   await expect(button(page, 'Về Luyện nói')).toHaveAttribute('data-primary', 'true')
@@ -122,7 +122,7 @@ for (const width of [390, 1440]) {
     await expectAligned(language, button(page, 'Cài đặt AI'))
     if (width === 1440) expect((await language.boundingBox()).height).toBe(38)
     await button(page, 'Cài đặt AI').click()
-    await expectNativeSelect(combo(page.getByRole('dialog'), 'Mô hình'))
+    await expectNativeSelect(combo(page.getByRole('dialog'), 'Model'))
     await page.keyboard.press('Escape')
     for (const [path, name, action, extra = []] of [
       ['/', 'Tốc độ nghe', 'Nghe mẫu'],

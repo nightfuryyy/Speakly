@@ -72,10 +72,10 @@ const stages = ['listen', 'record', 'respond', 'schedule', 'complete', 'recall']
 const stageLabels = {
   listen: ['Nghe mẫu', 'Listen to sample'],
   record: ['Ghi âm và sửa', 'Record and improve'],
-  respond: ['Nói câu mới', 'Say a new sentence'],
+  respond: ['Tự trả lời', 'Say a new sentence'],
   schedule: ['Hẹn ôn lại', 'Schedule review'],
   complete: ['Đã hoàn thành buổi luyện', 'Session complete'],
-  recall: ['Tự nhớ lại', 'Recall on your own'],
+  recall: ['Thử nhớ lại', 'Recall on your own'],
 }
 
 export function guideFocus(document, screen) {
@@ -196,8 +196,8 @@ export function recommendGuideStep(state, language = 'vi') {
     sentence_grade: en
       ? 'Choose “Hard”, “Good” or “Easy” to schedule this sentence.'
       : 'Chọn “Khó”, “Vừa” hoặc “Dễ” để hẹn ôn câu này.',
-    sentence_complete: en ? 'This review session is complete. You can stop here.' : 'Bạn đã hoàn thành phiên ôn tập. Bạn có thể nghỉ tại đây.',
-    flash_complete: en ? 'This round of cards is complete. You can stop here.' : 'Bạn đã hoàn thành lượt luyện thẻ. Bạn có thể nghỉ tại đây.',
+    sentence_complete: en ? 'This review session is complete. You can stop here.' : 'Bạn đã hoàn thành phiên ôn tập, có thể dừng nghỉ tại đây.',
+    flash_complete: en ? 'This round of cards is complete. You can stop here.' : 'Bạn đã hoàn thành lượt luyện thẻ, có thể dừng nghỉ tại đây.',
     dictation_result: en ? 'Compare your answer word by word before moving on.' : 'Đối chiếu từng từ trong bài chép trước khi sang đoạn khác.',
     typing: en ? 'Finish typing your answer before changing lessons.' : 'Nhập xong câu trả lời trước khi đổi bài.',
     feedback: en ? 'Read the feedback before leaving this exercise.' : 'Xem nhận xét trước khi rời bài luyện này.',

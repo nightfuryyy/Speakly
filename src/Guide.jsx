@@ -15,7 +15,7 @@ const tips = [
   'Cách luyện một cụm từ?',
   'Làm sao ôn lại lỗi sai?',
   'Cách tập theo mô tả công việc?',
-  'Nhập một mùa phim thế nào?',
+  'Nhập nhiều tập phim cùng lúc thế nào?',
   'Khi nào cần ôn lại?',
   'Làm sao so giọng mình với mẫu?',
   'Cách học thẻ theo hai chiều?',
@@ -286,7 +286,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
           <div className="guideBar">
             <Bot />
             <b>{ui("Trợ lý Speakly")}</b>
-            <button aria-label={ui("Xóa trò chuyện")} onClick={clear}>
+            <button aria-label={ui("Xóa cuộc trò chuyện")} onClick={clear}>
               <Trash2 size={17} />
             </button>
             <button aria-label={ui("Đóng trợ lý")} onClick={closePanel}>
@@ -344,7 +344,7 @@ export function Guide({ screen, settings, dialog, open, getLearningState, viewKe
               </>
             ) : (
               <>
-                {ui("Khi chưa có AI, mình có thể hướng dẫn Speakly và soạn bản nháp yêu cầu tạo bài.")}{' '}
+                {ui("Khi chưa có AI, mình có thể hướng dẫn cách dùng Speakly và soạn bản nháp yêu cầu tạo bài.")}{' '}
                 {!host && (
                   <button
                     onClick={() => {

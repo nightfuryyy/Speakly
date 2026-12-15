@@ -80,7 +80,7 @@ export const interviewTracks = [
       },
       {
         en: 'Tell me about a disagreement during a code review. How did you resolve it?',
-        vi: 'Hãy kể về một lần bất đồng khi rà soát mã. Bạn đã giải quyết thế nào?',
+        vi: 'Hãy kể về một lần bất đồng khi review code. Bạn đã giải quyết thế nào?',
         tip: 'Trình bày cả hai góc nhìn và căn cứ giúp hai bên đi đến quyết định.',
         example:
           'A teammate wanted to extract a shared component, and I worried the two screens would evolve differently. We compared the upcoming designs and agreed to share the input while keeping the layouts separate.',

@@ -22,7 +22,7 @@ export function TopicPractice({lesson,lang,listen,playing,off}) {
         <span>{t('Nghe trước, ẩn tiếng Anh','Listen first, hide English')}</span></label>
     </div>
     <strong role="status">{t('Mục','Item')} {i+1}/{items.length}</strong>
-    <p>{t('Nghe câu mẫu, nhắc lại thành tiếng rồi kiểm tra nội dung. Bài không chấm phát âm.','Listen, repeat aloud, then check the text. This exercise does not score pronunciation.')}</p>
+    <p>{t('Nghe câu mẫu, đọc theo thành tiếng rồi mở xem nội dung. Bài này không chấm phát âm.','Listen, repeat aloud, then check the text. This exercise does not score pronunciation.')}</p>
     <div className="studioActions">
       <button type="button" className="primary" onClick={()=>listen(id,item.sentence,undefined,1,false,{voice:'device'})}>
         {playing===id?t('Dừng nghe','Stop playback'):t('Nghe câu mẫu','Hear the sentence')}

@@ -107,12 +107,12 @@ export function recordingMessage(ui, info) {
   const advice = (status === 401 || status === 402 || (status === 403 && kind !== 'region') ||
     kind === 'key' || kind === 'billing' || kind === 'permission')
     ? ui('Kiểm tra quyền và gói miễn phí trong Cài đặt AI.')
-    : kind === 'region' ? ui('Dịch vụ từ chối yêu cầu theo khu vực.')
+    : kind === 'region' ? ui('Dịch vụ chưa hỗ trợ tại khu vực này.')
     : wait > 0 && (status === 429 || wait > 5) ? ui('Thử lại sau {seconds} giây.', { seconds: wait })
     : kind === 'timeout' ? ui('Đã hết thời gian chờ.')
     : kind === 'network' ? ui('Kiểm tra kết nối mạng rồi thử lại.')
     : !status && phase === 'transcribe' ? ui('Kiểm tra lại âm thanh và thử lại.')
-    : ui('Đã dừng thử tự động.')
+    : ui('Đã dừng tự động thử lại.')
   return title + (status ? ' (HTTP ' + status + ')' : '') + '. ' + advice + ' ' +
     ui('Bản ghi vẫn còn trên màn hình này.') +
     (requestId ? ' ' + ui('Mã đối chiếu: {id}', { id: requestId }) : '')

@@ -151,7 +151,7 @@ const MicActivity = React.createContext(null)
 const studioMicNotice = 'Dừng hoặc hủy ghi âm trước khi mở công cụ tạo bài.'
 const studioAudioPlugins = Object.freeze(Object.fromEntries(audioKinds.map(kind => [
   kind, {
-    ...(kind === 'dictation' ? { vi: 'Nghe chép', en: 'Dictation' } : { vi: 'Bài hát luyện tập', en: 'Practice song' }),
+    ...(kind === 'dictation' ? { vi: 'Nghe chép', en: 'Dictation' } : { vi: 'Học qua bài hát', en: 'Practice song' }),
     schema: '{' + audioPrompt(kind) + '}', instructions: audioInstructions(kind),
     validate: data => validateAudio(kind, data), Component: AudioStudio,
   },
@@ -348,7 +348,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
       }}
     >
       <p className="settingsLead">
-        {ui("AI là tùy chọn. Không có key, bạn vẫn nghe mẫu, ghi âm và tự so sánh. Thêm key Gemini miễn phí để nhận nhận xét phát âm và cách dùng từ.")}
+        {ui("AI là tùy chọn. Không có key, bạn vẫn nghe mẫu, ghi âm và tự so sánh. Thêm key Gemini miễn phí để nhận góp ý phát âm và cách dùng từ.")}
       </p>
       <div className="switch">
         {['gemini', 'router', 'compatible'].map((p, i) => (
@@ -403,7 +403,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
         <p className="note">{ui('Key riêng gửi thẳng từ trình duyệt đến Google, không qua Render. Google có thể giới hạn theo vùng hoặc yêu cầu gói phù hợp. Chỉ dùng key riêng được giới hạn quyền; tiện ích trình duyệt và mã của trang có thể truy cập key đang nhập.')}</p>
       )}
       <label>
-        {ui("Mô hình")}
+        {ui("Model")}
         {gem ? (
           <Select
             disabled={checking || value.available?.length === 0}
@@ -557,7 +557,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
           checked={!!value.remember}
           onChange={(e) => patch({ remember: e.target.checked })}
         />
-        {ui("Nhớ model và người đọc trên thiết bị này (không lưu key)")}
+        {ui("Nhớ model và giọng đọc trên thiết bị này (không lưu key)")}
       </label>
       {gem && value.groqConfirmed && (
         <label className="agree">
@@ -574,7 +574,7 @@ function AISettings({ settings, save, voiceOnly = false }) {
           <input type="checkbox" checked={!value.groqRecorded && !!value.groqRecordingFallback}
             disabled={!!value.groqRecorded}
             onChange={(e) => patch({ groqRecordingFallback: e.target.checked, recordingChoice: e.target.checked })} />
-          {ui('Tự chuyển bản ghi sang Groq khi Gemini lỗi. Groq có thể chép lời và nhận xét văn bản kèm ngữ cảnh. Thử lại sau ít nhất 5 giây, rồi về Gemini lần cuối.')}
+          {ui('Tự chuyển bản ghi sang Groq khi Gemini lỗi. Groq có thể chép lời và nhận xét văn bản kèm ngữ cảnh. Nếu lỗi, hệ thống sẽ thử lại sau ít nhất 5 giây rồi thử Gemini thêm một lần cuối.')}
         </label>
       )}
       {gem && value.groqConfirmed && (
@@ -737,7 +737,7 @@ function LiveDisclosure() {
   const ui = useUiText()
   const [target, setTarget] = useState(null)
   useLayoutEffect(() => setTarget(document.getElementById('live-disclosure')), [])
-  return target && createPortal(' ' + ui('Khi bật “Chép trực tiếp · Google”, âm thanh được gửi đến Google ngay trong lúc ghi.'), target)
+  return target && createPortal(' ' + ui('Khi bật “Nhận diện trực tiếp · Google”, âm thanh được gửi đến Google ngay trong lúc ghi.'), target)
 }
 
 function Training({
@@ -1162,7 +1162,7 @@ function Practice({
             session.end().then((res) => {
               if (liveControl.signal.aborted) return
               if (res.error || !res.text)
-                setError(res.error || 'Live chưa nhận được lời. Hãy chép lại bằng Transcribe 1.')
+                setError(res.error || 'Chế độ nhận diện trực tiếp chưa bắt được lời. Hãy thử nhận diện lại bản ghi.')
               else heard(res)
               preview('')
               wait(false)
@@ -1398,7 +1398,7 @@ function Practice({
               <LiveDisclosure />
               <button className="keyLink" aria-pressed={live} onClick={() => stream(!live)}>
                 <i />
-                {ui("Chép trực tiếp · Google")}
+                {ui("Nhận diện trực tiếp · Google")}
               </button>
               {live && <small>{ui("Khi ghi, micrô gửi âm thanh trực tiếp tới Google.")}</small>}
             </div>
@@ -1453,7 +1453,7 @@ function Practice({
                   ? ui("Đang chép…")
                   : spoken
                     ? recognition.source === 'Gemini Transcribe Live 1'
-                      ? ui("Chép lại với mốc từng từ")
+                      ? ui("Nhận diện lại từng từ")
                       : ui("Chép lại bằng Gemini")
                     : chat
                       ? ui("Chép lời với Gemini")
@@ -1488,7 +1488,7 @@ function Practice({
                 lang="en"
                 maxLength={interview ? 2400 : 800}
                 value={text}
-                placeholder="Type your answer here…"
+                placeholder={ui("Nhập câu trả lời tiếng Anh…")}
                 disabled={busy}
                 onChange={(e) => setText(e.target.value)}
               />
@@ -1639,7 +1639,7 @@ function Practice({
                     : result.textOnly
                       ? ui('Gemini · {model} · Chỉ nhận xét văn bản, không chấm phát âm.', result)
                     : result.model === result.requestedModel
-                      ? ui('Mô hình: {model}', result)
+                      ? ui('Model: {model}', result)
                       : ui('Đã dùng {model} thay cho {requestedModel}.', result)}
                 </small>
               )}
@@ -2293,7 +2293,7 @@ function App() {
           document.getElementById('main-content')?.focus()
         }}
       >
-        {ui("Bỏ qua đến nội dung chính")}
+        {ui("Chuyển đến nội dung chính")}
       </a>
       <header>
         <div className="wrap headerTop">
@@ -2585,7 +2585,7 @@ function App() {
                 <span>Speakly</span>
               </div>
               <p className="siteFooterQuote">
-                {ui("Mỗi ngày một câu,")} <em>{ui("rõ ràng hơn.")}</em>
+                {ui("Mỗi ngày một câu,")} <em>{ui("nói rõ hơn một chút.")}</em>
               </p>
               <p className="siteFooterNote">
                 {ui("Luyện phát âm, hội thoại, nghe chép và phỏng vấn tiếng Anh. Tiến độ được lưu trên thiết bị theo mặc định.")}<span id="live-disclosure" />
@@ -2593,7 +2593,7 @@ function App() {
             </div>
             <div className="siteFooterCol">
               <span className="eyebrow">
-                {ui("Quyền riêng tư & vận hành")}
+                {ui("Quyền riêng tư & dữ liệu")}
               </span>
               <ul className="siteFooterList">
                 <li>{ui("Bản ghi chỉ gửi tới AI khi bạn chọn chép lời hoặc nhận xét")}</li>
@@ -2604,7 +2604,7 @@ function App() {
           </div>
           <div className="siteFooterBar">
             <span>{ui("Speakly · Luyện giao tiếp tiếng Anh")}</span>
-            <span>{ui("Không theo dõi")}</span>
+            <span>{ui("Không theo dõi người dùng")}</span>
           </div>
         </div>
       </footer>

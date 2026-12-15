@@ -18,7 +18,7 @@ test('mic blocked by permissions policy offers tab and file fallback without con
   await expect(p.getByRole('alert')).toContainText('quyền dùng micrô')
   await expect(p.getByRole('link', { name: 'Mở ở tab riêng' })).toHaveAttribute('href', p.url())
   await p.getByLabel('Dùng tệp ghi âm').setInputFiles('public/audio/reading/0-1.mp3')
-  await expect(p.getByRole('button', { name: 'Nghe mẫu rồi nghe mình' })).toBeVisible()
+  await expect(p.getByRole('button', { name: 'Nghe mẫu rồi nghe lại' })).toBeVisible()
   await expect(p.locator('.micHelp')).toHaveCount(0)
   expect(sent).toHaveLength(0)
   const download = p.getByRole('link', { name: 'Tải bản ghi WAV' })

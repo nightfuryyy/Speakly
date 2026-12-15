@@ -42,7 +42,7 @@ function TextPractice({lesson,lang,listen,playing}) {
     <label>{lesson.kind==='writing'?t('Viết câu trả lời của bạn','Write your answer'):t('Thử nói hoặc viết câu của bạn','Try saying or writing your answer')}<textarea lang="en" maxLength={1200}/></label>
     <details><summary>{t('Hiện câu mẫu và mẹo','Reveal example and tip')}</summary><p lang="en">{p.example}</p>{play('example',p.example)}
     <Translate text={p.exampleVi} lang={lang}/><p lang="en">{p.tip}</p><Translate text={p.tipVi} lang={lang}/></details>
-    {lesson.kind==='pronunciation'&&<small>{t('Giọng thiết bị dùng để nghe mẫu; bài này không tự chấm điểm phát âm.','Device speech is for listening; this drill does not score pronunciation.')}</small>}</>
+    {lesson.kind==='pronunciation'&&<small>{t('Chỉ dùng giọng đọc của thiết bị để nghe mẫu; bài này không chấm điểm phát âm.','Device speech is for listening; this drill does not score pronunciation.')}</small>}</>
 }
 
 export function Studio({settings,listen,off,playing,openSettings,openDialogue,draft,plugins={},sendCompatible}) {
@@ -147,7 +147,7 @@ export function Studio({settings,listen,off,playing,openSettings,openDialogue,dr
   const Render=lesson&&Object.hasOwn(plugins,lesson.kind)?plugins[lesson.kind].Component:null
   return <div className="studio">
     <p>{t('Chọn dạng bài, trình độ và chủ đề. AI tạo bài mới để bạn luyện ngay hoặc lưu trên trình duyệt.','Choose a type, level and topic. AI writes a new exercise to practise now or save in this browser.')}</p>
-    {openDialogue&&<button type="button" className="keyLink" onClick={openDialogue}>{t('Mở trình tạo hội thoại nhập vai','Open the role-play dialogue builder')}</button>}
+    {openDialogue&&<button type="button" className="keyLink" onClick={openDialogue}>{t('Tạo hội thoại nhập vai','Open the role-play dialogue builder')}</button>}
     <form onSubmit={generate}>
       <div className="studioFields"><label>{t('Dạng bài','Exercise type')}<select value={kind} onChange={e=>setKind(e.target.value)} disabled={busy}>
         {Object.entries(modes).map(([k,v])=><option key={k} value={k}>{t(v.vi,v.en)}</option>)}
@@ -169,7 +169,7 @@ export function Studio({settings,listen,off,playing,openSettings,openDialogue,dr
         {busy&&<button type="button" onClick={cancel}>{t('Hủy','Cancel')}</button>}
       </div>
     </form>
-    {!persistence&&<p role="status">{t('Trình duyệt không cho lưu lâu dài. Bạn vẫn có thể luyện và mở lại bài tạm khi cửa sổ này còn mở.','Browser storage is unavailable. You can still practise and reopen temporary exercises while this window is open.')}</p>}
+    {!persistence&&<p role="status">{t('Trình duyệt hiện không cho lưu dữ liệu. Bạn vẫn có thể luyện và mở lại bài tạm khi cửa sổ này còn mở.','Browser storage is unavailable. You can still practise and reopen temporary exercises while this window is open.')}</p>}
     {error&&<p role="alert">{error}</p>}
     {audioError&&lesson&&<p role="alert">{t('Không phát được âm thanh trên trình duyệt. Kiểm tra giọng đọc tiếng Anh hoặc thử phát lại.','Audio could not play in this browser. Check the English voice or try playback again.')}</p>}
     {notice&&<p role="status">{notice==='saved'?t('Đã lưu trên trình duyệt này.','Saved in this browser.'):notice==='session'?t('Đã lưu tạm trong cửa sổ này.','Saved temporarily in this window.'):t('Đã xóa bài.','Exercise deleted.')}</p>}

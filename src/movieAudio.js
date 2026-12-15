@@ -68,7 +68,7 @@ export async function openMedia(file) {
       } catch {}
     }
     throw Error(
-      'Không đọc được đường tiếng. Thử tệp MP3, WAV hoặc MP4 có âm thanh AAC trong trình duyệt mới hơn.',
+      'Không đọc được phần âm thanh. Thử tệp MP3, WAV hoặc MP4 có âm thanh AAC trong trình duyệt mới hơn.',
     )
   }
 }
@@ -78,7 +78,7 @@ export async function loadAudio(movie, cue, offset, signal) {
     const start = cue.start + offset,
       end = cue.end + offset
     if (start >= movie.media.duration || end <= 0)
-      throw Error('Câu này nằm ngoài tệp âm thanh. Hãy chỉnh độ lệch phụ đề hoặc chọn câu khác.')
+      throw Error('Mốc thời gian câu này vượt quá độ dài tệp âm thanh. Hãy chỉnh độ lệch phụ đề hoặc chọn câu khác.')
     try {
       return await movie.media.extract(
         Math.max(0, start - 1.5),

@@ -99,7 +99,7 @@ test('import a video locally with SRT, revise sync and replace with timestamped 
   await expect(p.locator('.editCut')).toContainText('ước lượng')
   await p.getByLabel('Độ lệch phụ đề').fill('90')
   await click(p, 'Áp dụng')
-  await expect(p.getByRole('alert')).toContainText('ngoài tệp')
+  await expect(p.getByRole('alert')).toContainText('vượt quá độ dài tệp')
   await p.getByLabel('Độ lệch phụ đề').fill('0')
   await click(p, 'Áp dụng')
   await expect(p.locator('.sentence')).toHaveText('Could I get')

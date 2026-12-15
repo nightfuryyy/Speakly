@@ -38,7 +38,7 @@ Can I pay by card?|kæn aɪ peɪ baɪ kɑːrd|Tôi thanh toán bằng thẻ đư
 Where can I check in?|wɛr kən aɪ tʃɛk ɪn|Tôi có thể làm thủ tục ở đâu?|Nối âm /k/ của “check” với “in”, tránh ngắt giữa hai từ.
 Here is my passport.|hɪr ɪz maɪ ˈpæspɔːrt|Đây là hộ chiếu của tôi.|Mở miệng rộng khi đọc /æ/ và nhấn âm đầu của “passport”.
 I'm flying to London.|aɪm ˈflaɪɪŋ tə ˈlʌndən|Tôi sẽ bay đến London.|Đọc “flying” thành hai nhịp, kết thúc bằng âm mũi /ŋ/.
-I have one bag to check.|aɪ hæv wʌn bæɡ tə tʃɛk|Tôi có một túi cần ký gửi.|Giữ rung ở cổ khi kết thúc “bag” bằng âm /ɡ/.
+I have one bag to check.|aɪ hæv wʌn bæɡ tə tʃɛk|Tôi có một kiện hành lý cần ký gửi.|Giữ rung ở cổ khi kết thúc “bag” bằng âm /ɡ/.
 Could I have a window seat?|kʊd aɪ hæv ə ˈwɪndoʊ siːt|Cho tôi chỗ cạnh cửa sổ được không?|Kéo dài /iː/ trong “seat” để phân biệt với “sit”.
 Where is gate twelve?|wɛr ɪz ɡeɪt twɛlv|Cổng số mười hai ở đâu?|Kết thúc “twelve” bằng cách chạm răng trên vào môi dưới và rung nhẹ.
 Is the flight on time?|ɪz ðə flaɪt ɑːn taɪm|Chuyến bay có đúng giờ không?|Nối liền /f/ và /l/ ở đầu “flight”, tránh thêm nguyên âm ở giữa.
@@ -80,7 +80,7 @@ I'm looking for a jacket.|aɪm ˈlʊkɪŋ fər ə ˈdʒækɪt|Tôi đang tìm m�
 Do you have this in blue?|du ju hæv ðɪs ɪn bluː|Bạn có mẫu này màu xanh dương không?|Khép môi ở /b/, rồi chạm đầu lưỡi lên lợi ở /l/ trong “blue”.
 Can I try it on?|kæn aɪ traɪ ɪt ɑːn|Tôi thử được không?|Đọc liền “try it on”, lướt nhẹ từ âm /aɪ/ sang /ɪ/.
 I usually wear a medium.|aɪ ˈjuːʒuəli wɛr ə ˈmiːdiəm|Tôi thường mặc cỡ vừa.|Khi đọc “usually”, thử phát âm /ʒ/ giống /ʃ/ nhưng có rung ở cổ.
-It's a bit too small.|ɪts ə bɪt tuː smɔːl|Nó hơi nhỏ quá.|Đọc liền /sm/ ở đầu từ “small” với âm /s/ nhẹ.
+It's a bit too small.|ɪts ə bɪt tuː smɔːl|Cái này hơi nhỏ.|Đọc liền /sm/ ở đầu từ “small” với âm /s/ nhẹ.
 Do you have a larger size?|du ju hæv ə ˈlɑːrdʒɚ saɪz|Bạn có cỡ lớn hơn không?|Kết thúc “size” bằng /z/ có rung, khác với /s/ ở đầu từ.
 I'll take it.|aɪl teɪk ɪt|Tôi lấy cái này.|Nối âm /k/ của “take” với nguyên âm /ɪ/ trong “it”.`,
     [
@@ -261,7 +261,7 @@ I haven't received it yet.|aɪ ˈhævənt rɪˈsiːvd ɪt jɛt|Tôi vẫn chưa 
 I've already checked with my neighbors.|aɪv ɔːlˈrɛdi tʃɛkt wɪð maɪ ˈneɪbɚz|Tôi đã hỏi hàng xóm rồi.|Đọc “neighbors” với /eɪ/ ở âm đầu và /z/ ở cuối.
 The address on file is correct.|ði əˈdrɛs ɑːn faɪl ɪz kəˈrɛkt|Địa chỉ lưu trong hệ thống là đúng.|Nhấn âm cuối trong “correct” và giữ cụm /kt/.
 Could you check where it was left?|kʊd ju tʃɛk wɛr ɪt wəz lɛft|Bạn kiểm tra giúp xem hàng được để ở đâu nhé?|Nối “where it”, đọc nhẹ “was” rồi nhấn “left”.
-I'd prefer a replacement.|aɪd prɪˈfɝː ə rɪˈpleɪsmənt|Tôi muốn được gửi lại hàng hơn.|Nhấn âm sau của “prefer” và âm “place” trong “replacement”.
+I'd prefer a replacement.|aɪd prɪˈfɝː ə rɪˈpleɪsmənt|Tôi muốn được đổi hàng mới hơn.|Nhấn âm sau của “prefer” và âm “place” trong “replacement”.
 When can I expect an update?|wɛn kən aɪ ɪkˈspɛkt ən ˈʌpdeɪt|Khi nào tôi sẽ nhận được thông tin mới ạ?|Nhấn âm đầu của danh từ “update”, khác với động từ “update”.`,
     [
       ['What does the tracking page show?', 'Trang theo dõi hiển thị gì?', 1],

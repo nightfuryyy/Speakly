@@ -141,7 +141,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                   ))}
                 </p>
                 {all ? (
-                  <small>{ui("Chạm vào một câu để nghe và luyện riêng.")}{article.deviceVoiceOnly && voice === 'device' ? ui("Bài này dùng giọng đọc trên thiết bị.") : ''}</small>
+                  <small>{ui("Chạm vào một câu để nghe và luyện riêng.")}{article.deviceVoiceOnly && voice === 'device' ? ' ' + ui("Bài này dùng giọng đọc trên thiết bị.") : ''}</small>
                 ) : (
                   <div className="lineControl">
                     <button
@@ -180,7 +180,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                 {clip && (
                   <button className="compareAB" disabled={blocked} onClick={() => say(true)}>
                     <Headphones size={18} />
-                    {playing === 'compare' ? ui("Dừng so sánh") : ui("Nghe mẫu rồi nghe mình")}
+                    {playing === 'compare' ? ui("Dừng so sánh") : ui("Nghe mẫu rồi nghe lại")}
                   </button>
                 )}
                 {practice}
