@@ -11,6 +11,8 @@ import {
   LoaderCircle,
   Files,
   LibraryBig,
+  BookOpenText,
+  ChevronDown,
   Music2,
   Check,
 } from 'lucide-react'
@@ -19,6 +21,9 @@ import { clock } from './subtitles'
 import { matchFiles, readPair } from './batch'
 import { catalog, addTitle, loadTitle, removeTitle, pairIdentity } from './libraryStore'
 
+import { lazySection } from './lazySection.jsx'
+
+const WorkVocabulary = lazySection(() => import('./WorkVocabulary.jsx'), 'WorkVocabulary')
 let libraryFilters = { query: '', source: 'all', limit: 30 }
 const folded = (s = '') =>
   s
@@ -146,6 +151,7 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
   const [busy, setBusy] = useState(false)
   const [error, fail] = useState('')
   const [filters, setFilters] = useState(libraryFilters)
+  const [vocabularyOpen, setVocabularyOpen] = useState(false)
   const { query, source, limit } = filters
   const [deleting, deletion] = useState(false)
   const [confirm, ask] = useState('')
@@ -251,6 +257,23 @@ export function Library({ revision, onLaunch, onDelete, onSentence, openSong, op
   }
   return (
     <div className="libraryPage">
+      <section className="workVocab">
+        <button type="button" className="shelfEntry" aria-expanded={vocabularyOpen}
+          aria-label={language === 'vi' ? 'Từ vựng theo chủ đề' : 'Vocabulary by topic'}
+          aria-describedby="work-vocabulary-description"
+          aria-controls="work-vocabulary-panel" style={{ margin: 0, justifyContent: 'flex-start' }}
+          onClick={() => setVocabularyOpen(!vocabularyOpen)}>
+          <BookOpenText aria-hidden="true" />
+          <span>
+            {language === 'vi' ? 'Từ vựng theo chủ đề' : 'Vocabulary by topic'}
+            <small id="work-vocabulary-description">{language === 'vi'
+              ? 'Giới thiệu, phỏng vấn, công nghệ và quản lý'
+              : 'Introductions, interviews, technology and management'}</small>
+          </span>
+          <ChevronDown aria-hidden="true" style={{ marginLeft: 'auto', transform: vocabularyOpen ? 'rotate(180deg)' : undefined }} />
+        </button>
+        <div id="work-vocabulary-panel" hidden={!vocabularyOpen}>{vocabularyOpen && <WorkVocabulary />}</div>
+      </section>
       <section className="card searchLibrary">
         <label>
           <Search />
