@@ -2,14 +2,12 @@ import React, { useId, useRef, useState } from 'react'
 import { ArrowRight, ArrowRightLeft, ChevronDown, Mic, Square, Volume2 } from 'lucide-react'
 import { isVoiced } from './ipaPractice.js'
 import { pronunciationCue } from './pronunciation-feedback.js'
-import teacherData from './ipaTeacherData.js'
 
-export function IpaTeacher({ sound, word, other, lang, t, changeSound, busy, stop, playing, playLine, repeatLine, voiceError }) {
+export function IpaTeacher({ model, sound, word, other, lang, t, changeSound, busy, stop, playing, playLine, repeatLine, voiceError }) {
   const [stage, setStage] = useState(0)
   const [open, setOpen] = useState(true)
   const stepButtons = useRef([])
   const id = useId()
-  const model = teacherData[sound]
   const guide = model[lang]
   const steps = [t('Tạo âm', 'Shape'), t('Tự sửa', 'Check'), t('Ghép câu', 'Build up')]
   const lines = [

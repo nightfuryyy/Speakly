@@ -1,3 +1,4 @@
+import { PracticePack } from './PracticePack.jsx'
 import React, { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ExternalLink, Mic, Play, Search, Square, Volume2 } from 'lucide-react'
 import { record } from './audio.js'
@@ -5,13 +6,18 @@ import { localUsVoice } from './ipaPractice.js'
 import { Select } from './Select.jsx'
 import { useUiLanguage, useUiText } from './UiLanguage.jsx'
 import { dictionaryUrl, selectTraps, trapGroups } from './wordTraps.js'
-import items from './wordTrapData.js'
+import bundled from './wordTrapData.js'
 import './wordTraps.css'
 
-const filters = Object.entries(trapGroups).filter(([slug]) =>
-  items.some(item => slug === 'workplace' ? item.workplace : item.group === slug))
+const sources = { word: bundled }
 
-export function WordTraps({ listen, off, playing, wordAudio, markMic }) {
+export function WordTraps(props) {
+  return <PracticePack sources={sources}>{({ word }) => <WordSession {...props} items={word} />}</PracticePack>
+}
+
+function WordSession({ items, listen, off, playing, wordAudio, markMic }) {
+  const filters = Object.entries(trapGroups).filter(([slug]) =>
+    items.some(item => slug === 'workplace' ? item.workplace : item.group === slug))
   const lang = useUiLanguage()
   const t = (vi, en) => lang === 'en' ? en : vi
   const [query, setQuery] = useState('')

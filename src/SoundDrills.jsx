@@ -1,10 +1,11 @@
+import { PracticePack } from './PracticePack.jsx'
 import React, { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronRight, ExternalLink, RotateCcw, Square, Volume2 } from 'lucide-react'
 import { useUiLanguage } from './UiLanguage.jsx'
 import { localUsVoice } from './ipaPractice.js'
 import { dictionaryUrl } from './wordTraps.js'
 import { drillOptions, referenceUrl } from './soundDrillLogic.js'
-import drills from './soundDrills.json'
+import bundled from './soundDrills.json'
 import './wordTraps.css'
 import './soundDrills.css'
 
@@ -14,7 +15,11 @@ const modes = {
   linking: ['Nối âm', 'Linking'],
 }
 
-export function SoundDrills({ listen, playing, off, wordAudio }) {
+export function SoundDrills(props) {
+  return <PracticePack sources={bundled}>{data => <DrillSession {...props} drills={data} />}</PracticePack>
+}
+
+function DrillSession({ drills, listen, playing, off, wordAudio }) {
   const lang = useUiLanguage()
   const t = (vi, en) => lang === 'en' ? en : vi
   const [mode, setMode] = useState('stress')

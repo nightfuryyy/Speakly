@@ -1,13 +1,23 @@
+import { PracticePack } from './PracticePack.jsx'
 import React, { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { Headphones, Mic, Square, Volume2 } from 'lucide-react'
 import { record } from './audio.js'
 import { contrasts, localUsVoice } from './ipaPractice.js'
+import teacherData from './ipaTeacherData.js'
 import { IpaTeacher } from './IpaTeacher.jsx'
 import { Select } from './Select.jsx'
 import { useUiLanguage, useUiText } from './UiLanguage.jsx'
 import './ipaPractice.css'
 
-export function IpaPractice({ listen, off, playing, wordAudio }) {
+const sources = { ipa: Object.entries(teacherData).map(([sound, data]) => ({ sound, ...data })) }
+
+export function IpaPractice(props) {
+  return <PracticePack sources={sources}>{({ ipa }) =>
+    <IpaSession {...props} guides={Object.fromEntries(ipa.map(row => [row.sound, row]))} />
+  }</PracticePack>
+}
+
+function IpaSession({ guides, listen, off, playing, wordAudio }) {
   const lang = useUiLanguage()
   const t = (vi, en) => lang === 'en' ? en : vi
   const [pair, setPair] = useState(contrasts[0])
@@ -49,7 +59,7 @@ export function IpaPractice({ listen, off, playing, wordAudio }) {
           ))}
         </Select>
       </div>
-      <IpaRound key={pair.id + index} {...{ pair, index, t, lang, listen, playing, off, wordAudio, busy, setBusy }}
+      <IpaRound key={pair.id + index} {...{ guides, pair, index, t, lang, listen, playing, off, wordAudio, busy, setBusy }}
         onResult={correct => setResults(old => [...old, correct])}
         useBuiltIn={choose} />
       <div className="ipaFooter">
@@ -65,7 +75,7 @@ export function IpaPractice({ listen, off, playing, wordAudio }) {
   )
 }
 
-function IpaRound({ pair, index, t, lang, listen, playing, off, wordAudio, busy, setBusy, onResult, useBuiltIn }) {
+function IpaRound({ guides, pair, index, t, lang, listen, playing, off, wordAudio, busy, setBusy, onResult, useBuiltIn }) {
   const ui = useUiText()
   const { words, before, after } = pair.rounds[index]
   const [selected, select] = useState(0)
@@ -249,7 +259,7 @@ function IpaRound({ pair, index, t, lang, listen, playing, off, wordAudio, busy,
           )
         })}
       </div>
-      <IpaTeacher {...{ sound, word, lang, t, busy, stop, playing, playLine }}
+      <IpaTeacher model={guides[sound]} {...{ sound, word, lang, t, busy, stop, playing, playLine }}
         other={pair.phones[1 - selected]} changeSound={() => changeSide(1 - selected)}
         repeatLine={line => mode(true, line)} voiceError={error === 'guideVoice' ? guideError : ''} />
       <div className="ipaModes" role="group" aria-label={t('Cách luyện', 'Practice mode')}>

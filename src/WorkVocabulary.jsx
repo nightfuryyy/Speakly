@@ -1,14 +1,13 @@
+import { PracticePack } from './PracticePack.jsx'
 import React, { useState, useRef, useId } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Select } from './Select.jsx'
 import { useUiLanguage } from './UiLanguage.jsx'
 import { workTopics, splitExample, sameExpression } from './workVocabulary.js'
-import data from './workVocabularyData.json'
+import bundled from './workVocabularyData.json'
 import './workVocabulary.css'
 
-const groups = Object.entries(workTopics).map(([id, name]) => ({
-  id, name, cards: data.filter(row => row.topic === id),
-})).filter(group => group.cards.length)
+const sources = { vocabulary: bundled }
 
 function Exercise({ row, t, recall }) {
   const [answer, setAnswer] = useState('')
@@ -60,6 +59,13 @@ function Exercise({ row, t, recall }) {
 }
 
 export function WorkVocabulary() {
+  return <PracticePack sources={sources}>{({ vocabulary }) => <VocabularySession data={vocabulary} />}</PracticePack>
+}
+
+function VocabularySession({ data }) {
+  const groups = Object.entries(workTopics).map(([id, name]) => ({
+    id, name, cards: data.filter(row => row.topic === id),
+  })).filter(group => group.cards.length)
   const lang = useUiLanguage()
   const t = (vi, en) => lang === 'vi' ? vi : en
   const [topic, setTopic] = useState(groups[0]?.id)

@@ -1,4 +1,5 @@
 import { builtinId } from './builtinIds.js'
+import { practiceKinds } from './practiceCatalog.js'
 import { validExercise, validId } from './contentContract.js'
 
 export const sourceKey = 'speakly-content-source'
@@ -48,6 +49,8 @@ export function mergePage(kind, bundled, page, previous) {
       const slot = slots.get(id)
       if (!validId(kind, id) || loaded.has(id) || !validExercise(kind, exercise) ||
           (exercise.id != null && id !== kind + ':' + exercise.id)) throw Error()
+      if (practiceKinds.includes(kind) && (builtinId(kind, exercise) !== id ||
+          (kind === 'ipa' && slot === undefined))) throw Error()
       const item = { ...exercise }
       if (kind === 'topic') {
         // Existing positions map directly to saved sentences and starter cards.
