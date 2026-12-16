@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { validateManifest } from './validate.js'
 
 // All SQL names are hardcoded. Values, including Unicode and JSON, are bound
-// through mysql2. No concatenation of input identifiers or credentials.
+// by the selected driver. No concatenation of input identifiers or credentials.
 const schema = {
   content_items: [
     'id',
@@ -111,7 +111,12 @@ export async function applyManifest(db, manifest) {
     await db.commit()
     return { inserted, verified }
   } catch (err) {
-    await db.rollback()
+    try {
+      await db.rollback()
+    } catch {
+      if (!err.message?.startsWith('Commit not confirmed'))
+        throw Error('Rollback not confirmed. Check database state before retrying.')
+    }
     throw err
   }
 }

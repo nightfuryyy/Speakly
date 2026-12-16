@@ -1,24 +1,26 @@
-// node scripts/seed/index.js [--dry-run | --apply --database NAME | --verify --database NAME]
+// node scripts/seed/index.js --apply --database NAME [--https]
 import { buildManifest, report } from './manifest.js'
 import { applyManifest, verifyManifest } from './database.js'
 import { connectionOptions } from './connection.js'
 
-const usage = 'npm run content:seed -- [--dry-run | --apply --database NAME | --verify --database NAME]'
+const usage = 'npm run content:seed -- [--dry-run | --apply --database NAME [--https] | --verify --database NAME [--https]]'
 
 async function run(args) {
   const [mode = '--dry-run', flag, name] = args
+  const https = args.length === 4 && args[3] === '--https'
   if (mode === '--help' && args.length === 1) return console.log(usage)
   const dry = mode === '--dry-run' && args.length <= 1
-  if (!dry && !(['--verify', '--apply'].includes(mode) && args.length === 3 && flag === '--database')) {
+  if (!dry && !(['--verify', '--apply'].includes(mode) && (args.length === 3 || https) && flag === '--database')) {
     throw new Error(usage)
   }
   const manifest = buildManifest()
   const summary = report(manifest)
   if (dry) return console.log(JSON.stringify({ mode: 'dry-run', ...summary }, null, 2))
 
-  const options = connectionOptions(process.env.TIDB_SEED_DATABASE_URL, name)
-  const mysql = await import('mysql2/promise')
-  const db = await mysql.createConnection(options)
+  const raw = process.env.TIDB_SEED_DATABASE_URL
+  const db = https
+    ? (await import('./https.js')).connectHttpsSeed(raw, name)
+    : await (await import('mysql2/promise')).createConnection(connectionOptions(raw, name))
   try {
     const [[row]] = await db.execute('SELECT DATABASE() AS db_name')
     if (row.db_name !== name) throw new Error('Unexpected database.')
@@ -35,14 +37,14 @@ run(process.argv.slice(2)).catch((err) => {
   const message = err.message
   if (
     message === usage ||
-    /^(Expected a matching|Unexpected database|Seed conflict|Missing seed|Invalid built-in)/.test(
+    /^(Expected a matching|Unexpected database|Seed conflict|Missing seed|Invalid built-in|Commit not confirmed|Rollback not confirmed)/.test(
       message,
     )
   ) {
     console.error(message)
   } else {
     console.error(
-      'Seed failed. Check local assets, the schema, TLS and the permissions of the seed account.',
+      'Seed failed. Check local assets, the schema, transport and the permissions of the seed account.',
     )
   }
   process.exitCode = 1

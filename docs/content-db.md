@@ -47,7 +47,7 @@ Dùng **TiDB Cloud Starter hoặc Essential tương thích MySQL**, TiDB 8.5 tr�
 
 | Nơi dùng | Bí mật riêng | Quyền trên 5 bảng | Cách kết nối |
 | --- | --- | --- | --- |
-| Máy nhập liệu tin cậy | `TIDB_SEED_DATABASE_URL` | `SELECT, INSERT` tạm thời | `mysql2` qua TLS, cổng 4000 |
+| Máy nhập liệu tin cậy | `TIDB_SEED_DATABASE_URL` | `SELECT, INSERT` tạm thời | `mysql2` qua TLS, cổng 4000; hoặc driver HTTPS với `--https` |
 | Máy chủ phục vụ web | `TIDB_DATABASE_URL` | Chỉ `SELECT` | [@tidbcloud/serverless](https://docs.pingcap.com/developer/serverless-driver/) qua HTTPS |
 
 Thay `<host>` bằng tên máy chủ đầy đủ kết thúc bằng `.tidbcloud.com` từ **Connect** của đúng cụm và nhánh. Tên người dùng phải gồm cả tiền tố nếu Connect hiển thị tiền tố. Mã hóa ký tự đặc biệt trong tên người dùng và mật khẩu theo quy tắc URL (ví dụ, `@` thành `%40`). Tên cơ sở dữ liệu dài 1–64 ký tự, chỉ dùng chữ ASCII, chữ số và dấu gạch dưới. Không dùng `test` hay tên cơ sở dữ liệu hệ thống. Không thêm tham số truy vấn, không tắt xác minh TLS.
@@ -132,6 +132,8 @@ Chỉ chạy trên kho thử đã xác nhận. Ưu tiên để kho bí mật c�
 )
 ```
 
+Nếu môi trường không đến được cổng 4000 nhưng truy cập được [driver TiDB qua HTTPS](https://docs.pingcap.com/tidbcloud/serverless-driver-config/), giữ nguyên URL cấp cho tài khoản nhập và thêm `--https` ở cuối mỗi lệnh. Máy chủ mới chỉ nhận chuỗi của tài khoản đọc. Trình nhập HTTPS chỉ dùng lược đồ đã tạo và giao dịch của driver; nếu mất phản hồi khi xác nhận giao dịch, chạy `--verify` bằng kết nối độc lập trước khi thử lại. Kiểm thử giao dịch mô phỏng dùng `node --experimental-sqlite --test tests/content-seed-https.node.js` trên Node 22.12.
+
 Lần đầu, trình nhập so sánh theo khóa, chỉ chèn hàng thiếu và đọc lại trước khi xác nhận giao dịch. `--verify` chỉ đọc. Lần nhập thứ hai phải thêm **0 hàng** ở cả 5 bảng. Nếu một bản ghi cùng khóa khác nội dung, giao dịch dừng thay vì ghi đè. Kiểm tra đúng phiên bản mã, đúng cơ sở dữ liệu và đối chiếu khác biệt. Không xóa bảng hoặc tắt khóa ngoại để ép nhập.
 
 Kết thúc phiên nhập và thu hồi quyền tạm ngay cả khi thử không thành công. Người quản trị chạy trên đúng tài khoản thử:
@@ -151,7 +153,7 @@ Khóa tài khoản nhập nếu không dùng nữa. Không sao chép bí mật n
 
 Cài `TIDB_DATABASE_URL` của **tài khoản chỉ đọc** vào kho bí mật phía máy chủ của đúng môi trường thử. Nếu dùng Cloudflare Workers riêng, [thiết lập Secret](https://developers.cloudflare.com/workers/configuration/secrets/) thay vì biến công khai. Tạo phiên bản thử chưa phát hành. Lưu ý lệnh `wrangler secret put` thông thường triển khai ngay. Nếu nơi lưu trữ không cấp bí mật cho mã máy chủ, giữ bản tĩnh thay vì nhúng URL vào ứng dụng.
 
-[API chỉ đọc](../worker/content.js) dùng [driver của TiDB Cloud](https://docs.pingcap.com/tidbcloud/integrate-tidbcloud-with-cloudflare/) qua [Fetch của Workers](https://developers.cloudflare.com/workers/runtime-apis/fetch/), không cần mở socket MySQL trong Worker. Driver này đang ở giai đoạn preview. `execute(sql, params)` của [driver HTTP](https://github.com/tidbcloud/serverless-js) xử lý tham số ở phía thư viện, không phải `PREPARE` trên TiDB. Giữ nguyên danh sách loại được đọc, tên bảng cố định và tham số `?` cho giá trị. Trình nhập chạy độc lập, dùng prepared statement của `mysql2`.
+[API chỉ đọc](../worker/content.js) dùng [driver của TiDB Cloud](https://docs.pingcap.com/tidbcloud/integrate-tidbcloud-with-cloudflare/) qua [Fetch của Workers](https://developers.cloudflare.com/workers/runtime-apis/fetch/), không cần mở socket MySQL trong Worker. Driver này đang ở giai đoạn preview. `execute(sql, params)` của [driver HTTP](https://github.com/tidbcloud/serverless-js) xử lý tham số ở phía thư viện, không phải `PREPARE` trên TiDB. Giữ nguyên danh sách loại được đọc, tên bảng cố định và tham số `?` cho giá trị. Trình nhập chạy độc lập, dùng prepared statement của `mysql2` ở chế độ TCP và ràng buộc giá trị qua adapter riêng ở chế độ HTTPS.
 
 ### Chọn cách chạy
 
