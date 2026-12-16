@@ -1,6 +1,8 @@
 import { useUiText } from './UiLanguage.jsx'
+import { IeltsLevelGuide } from './IeltsLevelGuide.jsx'
+import { cefrLabel } from './cefrLabel.js'
 import { Select, SpeedSelect } from './Select.jsx'
-import React, { useState } from 'react'
+import React, { useId, useState } from 'react'
 import {
   CheckCircle2,
   Headphones,
@@ -17,6 +19,7 @@ import './speakingLibrary.css'
 const fold = (s) => s.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
 export function SpeakingLibrary({ items, done, select, filters, setFilters, loading }) {
   const ui = useUiText()
+  const levelGuide = useId()
   const { type, query, unfinished } = filters
   const patch = (p) => setFilters({ ...filters, ...p })
   const categories = [...new Set(items.map((i) => i.category || 'Công việc'))]
@@ -90,22 +93,24 @@ export function SpeakingLibrary({ items, done, select, filters, setFilters, load
             <option key={s} value={s}>{ui(s)}</option>
           ))}
         </Select>
-        <Select
-          value={level}
-          aria-label={ui("Trình độ bài nói")}
-          onChange={(e) => patch({ level: e.target.value })}
-        >
-          <option value="">{ui("Mọi trình độ")}</option>
-          {levels.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </Select>
         <Select value={type} aria-label={ui("Loại bài nói")} onChange={(e) => patch({ type: e.target.value })}>
           <option value="">{ui("Mọi loại bài")}</option>
           <option value="audio">{ui("Có bản thu gốc")}</option>
           <option value="text">{ui("Đoạn mẫu")}</option>
         </Select>
+        <Select
+          value={level}
+          aria-describedby={levelGuide}
+          aria-label={ui("Trình độ bài nói")}
+          onChange={(e) => patch({ level: e.target.value })}
+        >
+          <option value="">{ui("Mọi trình độ")}</option>
+          {levels.map((s) => (
+            <option key={s} value={s}>{cefrLabel(s)}</option>
+          ))}
+        </Select>
       </div>
+      <IeltsLevelGuide id={levelGuide} />
       <div className="shelfStats">
         <strong>{ui('{count} bài phù hợp', { count: filtered.length })}</strong>
         <label>
@@ -127,7 +132,7 @@ export function SpeakingLibrary({ items, done, select, filters, setFilters, load
           filtered.map((v) => (
             <article key={v.id}>
               <div className="shelfMeta">
-                {v.audio ? <Headphones size={17} /> : <BookOpen size={17} />} {v.level || 'B1'} ·{' '}
+                {v.audio ? <Headphones size={17} /> : <BookOpen size={17} />} {cefrLabel(v.level || 'B1')} ·{' '}
                 {ui(v.category || 'Công việc')}
                 {done.includes(v.id) && <CheckCircle2 size={18} aria-label={ui("Đã hoàn tất")} />}
               </div>

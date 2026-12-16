@@ -1,3 +1,4 @@
+import { cefrLabel } from './cefrLabel.js'
 import { PracticePack } from './PracticePack.jsx'
 import React, { useState, useRef, useId } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
@@ -111,7 +112,7 @@ function VocabularySession({ data }) {
         </Select>}
         <div ref={panel} tabIndex={-1} role="group" aria-labelledby={id}>
           <p className="wvCounter" aria-live="polite" id={id}>
-            {t(...group.name)} · {row.level} · {index + 1}/{group.cards.length}
+            {t(...group.name)} · {cefrLabel(row.level)} · {index + 1}/{group.cards.length}
           </p>
           <Exercise key={row.id + ':' + recall} {...{ row, t, recall }} />
         </div>

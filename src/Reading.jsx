@@ -1,3 +1,4 @@
+import { cefrLabel } from './cefrLabel.js'
 import { useUiText } from './UiLanguage.jsx'
 import { Select, SpeedSelect } from './Select.jsx'
 import React, { useState } from 'react'
@@ -110,7 +111,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
               <div className="readingHero">
                 <div>
                   <span>
-                    <BookOpen size={16} /> {article.level} · {lines.length} {ui("câu")}
+                    <BookOpen size={16} /> {cefrLabel(article.level)} · {lines.length} {ui("câu")}
                   </span>
                   <h2>{ui(article.title)}</h2>
                 </div>
@@ -227,7 +228,7 @@ export function Reading({ Practice, settings, open, listen, off, playing, rate, 
                 >
                   {passages.map((p, i) => (
                     <option key={i} value={i}>
-                      {p.level} · {ui(p.title)}
+                      {ui(p.title)} · {cefrLabel(p.level)}
                     </option>
                   ))}
                   {custom && <option value="-1">{ui("Đoạn văn của bạn")}</option>}

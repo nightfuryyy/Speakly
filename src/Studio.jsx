@@ -1,4 +1,6 @@
-import React,{useLayoutEffect,useRef,useState} from 'react'
+import { IeltsLevelGuide } from './IeltsLevelGuide.jsx'
+import { cefrLabel } from './cefrLabel.js'
+import React,{useId,useLayoutEffect,useRef,useState} from 'react'
 import {useUiLanguage} from './UiLanguage.jsx'
 import {TopicPractice} from './TopicPractice.jsx'
 import {catalog,levels,topicLimit,studioConfigured,studioGenerate,studioRead,studioSave,studioRemove,studioStorage,studioMemoryLesson} from './studio.js'
@@ -49,6 +51,7 @@ export function Studio({settings,listen,off,playing,openSettings,openDialogue,dr
   const lang=useUiLanguage()
   const t=(vi,en)=>local(lang,vi,en)
   const [kind,setKind]=useState(draft?.current?.kind||'speaking')
+  const levelGuide=useId()
   const [level,setLevel]=useState(draft?.current?.level||'B1')
   const [topic,setTopic]=useState(draft?.current?.topic||'')
   const [count,setCount]=useState(draft?.current?.count??10)
@@ -151,7 +154,8 @@ export function Studio({settings,listen,off,playing,openSettings,openDialogue,dr
     <form onSubmit={generate}>
       <div className="studioFields"><label>{t('Dạng bài','Exercise type')}<select value={kind} onChange={e=>setKind(e.target.value)} disabled={busy}>
         {Object.entries(modes).map(([k,v])=><option key={k} value={k}>{t(v.vi,v.en)}</option>)}
-      </select></label><label>{t('Trình độ CEFR','CEFR level')}<select value={level} onChange={e=>setLevel(e.target.value)} disabled={busy}>{levels.map(x=><option key={x}>{x}</option>)}</select></label></div>
+      </select></label><label className="studioLevel">{t('Trình độ CEFR','CEFR level')}<select aria-describedby={levelGuide} value={level} onChange={e=>setLevel(e.target.value)} disabled={busy}>{levels.map(x=><option key={x} value={x}>{cefrLabel(x)}</option>)}</select></label></div>
+      <IeltsLevelGuide id={levelGuide} />
       {kind==='topic'&&<><div className="studioActions">
         <button type="button" disabled={busy} onClick={()=>setTopic(t('Các loài động vật và cách nói về chúng','Animals and how to talk about them'))}>{t('Các loài động vật','Animals')}</button>
         <button type="button" disabled={busy} onClick={()=>setTopic(t('Thành ngữ tiếng Anh thường dùng hằng ngày','Common everyday English idioms'))}>{t('Thành ngữ','Idioms')}</button>
@@ -174,13 +178,13 @@ export function Studio({settings,listen,off,playing,openSettings,openDialogue,dr
     {audioError&&lesson&&<p role="alert">{t('Không phát được âm thanh trên trình duyệt. Kiểm tra giọng đọc tiếng Anh hoặc thử phát lại.','Audio could not play in this browser. Check the English voice or try playback again.')}</p>}
     {notice&&<p role="status">{notice==='saved'?t('Đã lưu trên trình duyệt này.','Saved in this browser.'):notice==='session'?t('Đã lưu tạm trong cửa sổ này.','Saved temporarily in this window.'):t('Đã xóa bài.','Exercise deleted.')}</p>}
     {lesson&&<section className="studioPreview"><h3 ref={heading} tabIndex={-1} lang={lang}>{t(lesson.titleVi,lesson.title)}</h3>
-      <p>{lesson.level} · {t(modes[lesson.kind].vi,modes[lesson.kind].en)}</p>
+      <p>{cefrLabel(lesson.level)} · {t(modes[lesson.kind].vi,modes[lesson.kind].en)}</p>
       <div key={version}>{Render?<Render kind={lesson.kind} exercise={lesson.payload} {...{lang,off,playing}} listen={studioListen}/>:lesson.kind==='topic'?<TopicPractice {...{lesson,lang,playing,off}} listen={studioListen}/>:<TextPractice {...{lesson,lang,playing}} listen={studioListen}/>}</div>
       <div className="studioActions">{!lesson.id&&<button type="button" onClick={store}>{persistence?t('Lưu bài','Save exercise'):t('Lưu tạm','Save temporarily')}</button>}
       <button type="button" onClick={()=>{off();setLesson(null)}}>{t('Đóng bài','Close exercise')}</button></div>
     </section>}
     <section><h3>{t('Bài của tôi','My exercises')}</h3>{!library.length?<p>{t('Chưa có bài đã lưu.','No saved exercises yet.')}</p>
-      :<ul className="studioList">{library.map(item=><li key={item.id}><div><strong lang={lang}>{t(item.titleVi,item.title)}</strong> · {item.level}</div>
+      :<ul className="studioList">{library.map(item=><li key={item.id}><div><strong lang={lang}>{t(item.titleVi,item.title)}</strong> · {cefrLabel(item.level)}</div>
         <div className="studioActions"><button type="button" onClick={()=>show(item)}>{t('Mở bài','Open exercise')}</button>
         <button type="button" aria-label={t('Xóa '+item.titleVi,'Delete '+item.title)} onClick={()=>remove(item.id)}>{t('Xóa','Delete')}</button></div></li>)}</ul>}
     </section>

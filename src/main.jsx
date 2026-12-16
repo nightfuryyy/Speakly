@@ -1,4 +1,6 @@
+import './ieltsLevelGuide.css'
 import { author as appAuthor } from '../package.json'
+import { cefrLabel, ieltsReference } from './cefrLabel.js'
 import { AdvancedPractice } from './AdvancedPractice.jsx'
 import { compatibleEndpoint, compatibleKeyMatches, compatiblePresets, compatibleReady, compatibleRequest } from './compatible.js'
 import { lazySection } from './lazySection.jsx'
@@ -671,7 +673,7 @@ function TopicList({ active, onSelect, all = false }) {
           <span>
             <strong>{ui(topics[i].name)}</strong>
             <small>
-              {topics[i].level} <b>•</b> {topics[i].lines.length} {ui("câu")}{i >= recordedTopics ? ' · ' + ui('Mới') : ''}
+              {cefrLabel(topics[i].level)} <b>•</b> {topics[i].lines.length} {ui("câu")}{i >= recordedTopics ? ' · ' + ui('Mới') : ''}
             </small>
           </span>
           <ChevronRight />
@@ -835,13 +837,16 @@ function Training({
             <div className="hero" style={{ '--banner': backgrounds[id % backgrounds.length] }}>
               <HeroArt id={id} />
               <div className="heroText">
-                <div className="tag">
-                  <span className="bars">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  {topic.level} · {ui(levels[topic.level])}
+                <div className="ieltsLessonLevel">
+                  <div className="tag">
+                    <span className="bars">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    {topic.level} · {ui(levels[topic.level])}
+                  </div>
+                  {ieltsReference(topic.level) && <span className="ieltsBadge">{ieltsReference(topic.level)}</span>}
                 </div>
                 <h2>{ui(topic.name)}</h2>
                 <div className="segment">

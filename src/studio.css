@@ -2,6 +2,7 @@
 .studio form,.studioPreview {display:grid;gap:.75rem}
 .studioFields,.studioActions {display:flex;flex-wrap:wrap;gap:.5rem}
 .studioFields label {flex:1 1 9rem;min-width:0}
+.studioFields .studioLevel {flex-basis:11rem}
 .studio label:not(.studioChoice) {display:grid;gap:.35rem}
 .studio textarea,.studio select {width:100%;max-width:100%;font:inherit;padding:.55rem}
 .studio textarea {min-height:5rem}

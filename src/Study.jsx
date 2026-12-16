@@ -1,3 +1,4 @@
+import { cefrLabel } from './cefrLabel.js'
 import { saveProgressGroup } from './progress.js'
 import { Select, SpeedSelect } from './Select.jsx'
 import { useUiText } from './UiLanguage.jsx'
@@ -348,7 +349,7 @@ export function Study(props) {
               <div className="readingHero">
                 <div>
                   <span>
-                    {item.level || 'B1'} · {ui(item.category || 'Công việc')} · {ui('Bài')} {index + 1}/
+                    {cefrLabel(item.level || 'B1')} · {ui(item.category || 'Công việc')} · {ui('Bài')} {index + 1}/
                     {items.length}
                   </span>
                   <h2>{dictation ? ui("Nghe chép từ tài liệu") : ui(item.title)}</h2>

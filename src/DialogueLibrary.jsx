@@ -1,7 +1,9 @@
 import { compatibleReady } from './compatible.js'
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useId, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, BookOpen, LoaderCircle, Play, Save, Sparkles, Trash2 } from 'lucide-react'
 import { useUiLanguage, useUiText } from './UiLanguage.jsx'
+import { IeltsLevelGuide } from './IeltsLevelGuide.jsx'
+import { cefrLabel } from './cefrLabel.js'
 import { Select } from './Select.jsx'
 import { canUseGroqBackup } from './gemini.js'
 import { generateDialogue } from './coach.js'
@@ -56,6 +58,7 @@ export function DialogueLibrary({ initialView, settings, open, onStart, onExit, 
   const ui = useUiText()
   const language = useUiLanguage()
   const [description, describe] = useState(draft?.topic || '')
+  const levelGuide = useId()
   const [level, setLevel] = useState(draft?.level || 'B1')
   const [size, setSize] = useState(draft?.size || 4)
   const [view, setView] = useState(initialView)
@@ -159,7 +162,7 @@ export function DialogueLibrary({ initialView, settings, open, onStart, onExit, 
               <div className="roleplayHeading">
                 <div>
                   <h3>{dialogue.title}</h3>
-                  <p>{dialogue.level} · {ui('{count} lượt hội thoại', { count: dialogue.turns.length })}</p>
+                  <p>{cefrLabel(dialogue.level)} · {ui('{count} lượt hội thoại', { count: dialogue.turns.length })}</p>
                 </div>
                 <div className="dialogueButtons">
                   <button className="primary" onClick={() => onStart(dialogue, true)}>
@@ -206,10 +209,10 @@ export function DialogueLibrary({ initialView, settings, open, onStart, onExit, 
             ))}
           </div>
           <div className="dialogueOptions">
-            <label className="roleplayTurnCount">
+            <label className="roleplayTurnCount dialogueLevel">
               {ui('Trình độ')}
-              <Select disabled={busy} value={level} onChange={event => setLevel(event.target.value)}>
-                {Object.keys(levels).map(value => <option key={value}>{value}</option>)}
+              <Select aria-describedby={levelGuide} disabled={busy} value={level} onChange={event => setLevel(event.target.value)}>
+                {Object.keys(levels).map(value => <option key={value} value={value}>{cefrLabel(value)}</option>)}
               </Select>
             </label>
             <label className="roleplayTurnCount">
@@ -219,6 +222,7 @@ export function DialogueLibrary({ initialView, settings, open, onStart, onExit, 
               </Select>
             </label>
           </div>
+          <IeltsLevelGuide id={levelGuide} />
           <p className="roleplayNote">{ui('Mỗi lượt có lời của người đối thoại, câu trả lời mẫu và bản dịch tiếng Việt.')}</p>
           <p className="roleplayNote">
             {ui(custom ? 'Khi bạn bấm tạo, API riêng nhận mô tả và lựa chọn của bạn. Chỉ gửi văn bản.' : backup

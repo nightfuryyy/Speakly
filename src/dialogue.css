@@ -83,6 +83,7 @@
   margin: 20px 0 8px;
   gap: 12px 28px;
 }
+.dialogueOptions .dialogueLevel .selectControl { min-width: min(100%, 185px); }
 
 .dialogueStudio .roleplayActions {
   gap: 10px;
@@ -155,7 +156,11 @@
   }
   .dialogueOptions label {
     display: grid;
-    flex: 1;
+    flex: 1 1 80px;
+    min-width: 0;
     gap: 4px;
+  }
+  .dialogueOptions .dialogueLevel {
+    flex-basis: 185px;
   }
 }
