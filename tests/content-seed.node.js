@@ -10,6 +10,8 @@ import { applyManifest, verifyManifest } from '../scripts/seed/database.js'
 import { toExercise } from '../src/contentAdapter.js'
 import { validExercise } from '../src/contentContract.js'
 import { builtinId } from '../src/builtinIds.js'
+import teacher from '../src/ipaTeacherData.js'
+import words from '../src/wordTrapData.js'
 import { topics } from '../src/lessons.js'
 import { interviewTracks } from '../src/interviewBank.js'
 import { situations } from '../src/situations.js'
@@ -28,12 +30,16 @@ const sources = {
   lesson: studyLessons,
   situation: situations,
   watch: watchSources,
+  ipa: Object.entries(teacher).map(([sound, data]) => ({ sound, ...data })),
+  word: words,
+  vocabulary: load('workVocabularyData'),
+  ...load('soundDrills'),
 }
 const manifest = buildManifest()
 const counts = {
-  content_items: 142,
-  content_segments: 449,
-  content_exercises: 248,
+  content_items: 357,
+  content_segments: 938,
+  content_exercises: 463,
   media_assets: 338,
   content_media: 398,
 }
@@ -68,6 +74,16 @@ for (const [kind, originals] of Object.entries(sources)) {
     })
   })
 }
+
+test('new practice IDs are independent of sort order; nested metadata stays server-side', () => {
+  assert.equal(builtinId('ipa', { sound: 'ɪ' }, 20), 'ipa:u-26a')
+  assert.equal(builtinId('word', { word: 'Wednesday' }, 18), 'word:wednesday')
+  const row = structuredClone(joined(manifest.content_items.find(r => r.kind === 'word')))
+  row.metadata.privateNote = row.exercises[0].metadata.vi.privateNote = 'not-for-the-browser'
+  assert.deepEqual(toExercise(row), words[0])
+  row.exercises[0].metadata.vi.note = { private: 'not-for-the-browser' }
+  assert.throws(() => toExercise(row))
+})
 
 test('public starter prompts retain local progress keys and original examples', () => {
   const cards = manifest.content_exercises.filter((row) => row.kind === 'flashcard')
@@ -120,6 +136,17 @@ test('validation fails before SQL for reordered, orphaned, malformed, private or
     (m) => (m.content_exercises[0].metadata.hint = 99),
     (m) => (m.media_assets[0].url = '/audio/../../private-media/take.mp3'),
     (m) => (m.content_media[0].asset_id = 'other'),
+    (m) => (m.content_segments.find(r => r.content_id.startsWith('ipa:')).ipa = 'z'),
+    (m) => (m.content_items.find(r => r.kind === 'word').metadata.source = 'https://example.org/'),
+    (m) => (m.content_segments.find(r => r.content_id.startsWith('vocabulary:')).text_en = 'No gap.'),
+    (m) => (m.content_exercises.find(r => r.kind === 'stress').metadata.answer = -1),
+    (m) => (m.content_exercises.find(r => r.content_id === 'stress:stress-answer').metadata.answer = 1),
+    (m) => (m.content_segments.find(r => r.content_id === 'word:restaurant').metadata.stress = 1),
+    (m) => (m.content_segments.find(r => r.content_id === 'word:restaurant').ipa = 'ɹɛs.tə.ɹɑnt'),
+    (m) => (m.content_segments.find(r => r.content_id === 'word:restaurant').ipa = 'ˈɹɛs.ˈtə.ɹɑnt'),
+    (m) => (m.content_exercises.find(r => r.kind === 'endings').metadata.choices = ['s', 's', 'z']),
+    (m) => (m.content_exercises.find(r => r.kind === 'linking').metadata.distractor = 0),
+    (m) => (m.content_exercises.find(r => r.kind === 'linking').metadata.drillEn = { private: true }),
   ]) {
     const bad = structuredClone(manifest)
     mutate(bad)

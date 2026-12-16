@@ -30,14 +30,17 @@ test('missing/unsafe bindings, unsupported kinds, writes and invalid cursors nev
 
 // Real serverless SDK; replace only its fetch transport. Exercise JSON decoding,
 // the joins, public projection, cache, and the boundary between API and UI.
-test('all nine published kinds, changed lyrics and lesson, cache isolation and TTL', async t => {
+test('all published kinds across pages, changed text, cache isolation and TTL', async t => {
   const db = buildManifest()
   const lyric = 'Ngôi sao trong bản kiểm thử'
   const lesson = 'We review the work together.'
   db.content_segments.find(r => r.content_id === 'song:twinkle-star').text_vi = lyric
   db.content_segments.find(r => r.content_id === 'lesson:work0').text_en = lesson
   db.content_items[0].metadata.privateNote = 'not-for-the-browser'
+  db.content_items.find(r => r.kind === 'ipa').metadata.en.privateNote = 'not-for-the-browser'
+  db.content_exercises.find(r => r.kind === 'linking').metadata.answer = 100
   let kind
+  let pages = 0
   const queries = []
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     assert.equal(new URL(url).protocol, 'https:')
@@ -48,7 +51,12 @@ test('all nine published kinds, changed lyrics and lesson, cache isolation and T
     assert.match(sql, /LIMIT \d+$/)
     queries.push(sql)
     const table = sql.match(/FROM (\w+)/)[1]
-    const list = db[table].filter(r => (r.content_id || r.id).startsWith(kind + ':'))
+    const after = sql.match(/sort_order > (\d+).*id > '([^']+)'/)
+    const list = db[table].filter(r => table === 'content_items'
+      ? r.kind === kind && r.status === 'published' && (!after || r.sort_order > +after[1] ||
+        (r.sort_order === +after[1] && r.id > after[2]))
+      : sql.includes("'" + r.content_id + "'"))
+      .slice(0, Number(sql.match(/LIMIT (\d+)$/)[1]))
       .map(r => r.asset_id ? { ...r, ...db.media_assets.find(a => a.id === r.asset_id) } : r)
     const types = Object.keys(list[0] || {}).map(name => ({
       name, type: name === 'metadata' ? 'JSON' : list.some(r => typeof r[name] === 'number') ? 'INT' : 'VARCHAR',
@@ -58,25 +66,36 @@ test('all nine published kinds, changed lyrics and lesson, cache isolation and T
     return Response.json({ types, rows }, { headers: { 'TiDB-Session': 'fixture' } })
   })
   for (kind of kinds) {
-    const response = await worker.fetch(request('kind=' + kind), config('demo'))
-    assert.equal(response.status, 200)
-    const page = await response.json()
-    assert.equal(page.skipped, 0)
-    assert.equal(page.items.length, db.content_items.filter(r => r.kind === kind).length)
-    assert.doesNotMatch(JSON.stringify(page), /dummy|not-for-the-browser|data:audio|mysql:/)
-    if (kind === 'song') assert.equal(page.items[0].exercise.lines[0].vi, lyric)
-    if (kind === 'lesson') assert.equal(page.items[0].exercise.text, lesson)
-    if (kind === 'topic') assert.equal(page.items[0].preset.prompts.length, 5)
-    assert.deepEqual(await (await worker.fetch(request('kind=' + kind), config('demo'))).json(), page)
+    const ids = []
+    let after = null
+    let skipped = 0
+    do {
+      const query = 'kind=' + kind + (after ? '&after=' + encodeURIComponent(after) : '')
+      const response = await worker.fetch(request(query), config('demo'))
+      assert.equal(response.status, 200)
+      const page = await response.json()
+      assert.ok(page.items.length <= 24)
+      skipped += page.skipped
+      ids.push(...page.items.map(row => row.id))
+      assert.doesNotMatch(JSON.stringify(page), /dummy|not-for-the-browser|data:audio|mysql:/)
+      if (kind === 'song') assert.equal(page.items[0].exercise.lines[0].vi, lyric)
+      if (kind === 'lesson') assert.equal(page.items[0].exercise.text, lesson)
+      if (kind === 'topic') assert.equal(page.items[0].preset.prompts.length, 5)
+      assert.deepEqual(await (await worker.fetch(request(query), config('demo'))).json(), page)
+      after = page.next
+      assert.ok(++pages <= 40)
+    } while (after)
+    assert.equal(skipped, kind === 'linking' ? 1 : 0)
+    assert.deepEqual(ids, db.content_items.filter(r => r.kind === kind).slice(skipped).map(r => r.id))
   }
-  assert.equal(queries.length, 4 * kinds.length)
+  assert.equal(queries.length, 4 * pages)
   assert.match(queries[0], /status = 'published'/)
   kind = 'topic'
   await worker.fetch(request('kind=topic'), config('other'))
   const later = Date.now() + 91_000
   t.mock.method(Date, 'now', () => later)
   await worker.fetch(request('kind=topic'), config('demo'))
-  assert.equal(queries.length, 4 * kinds.length + 8)
+  assert.equal(queries.length, 4 * pages + 8)
 })
 
 test('keysets use a deterministic tie break and bound scalar parameters, never offset', async () => {

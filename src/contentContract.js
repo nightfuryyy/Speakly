@@ -1,6 +1,8 @@
 // Shared by the Worker and the browser. Only these public exercise types can be
 // rendered. No arbitrary media fetches, HTML, SQL or object-store credentials.
-export const kinds = ['topic', 'film', 'dialogue', 'song', 'lesson', 'situation', 'passage', 'interview', 'watch']
+import { practiceKinds, validPractice } from './practiceCatalog.js'
+
+export const kinds = ['topic', 'film', 'dialogue', 'song', 'lesson', 'situation', 'passage', 'interview', 'watch', ...practiceKinds]
 
 export function validId(kind, id) {
   return typeof id === 'string' && id.startsWith(kind + ':') &&
@@ -39,6 +41,7 @@ function validCue(c) {
 }
 
 export function validExercise(kind, item) {
+  if (practiceKinds.includes(kind)) return validPractice(kind, item)
   if (!item || !text(kind === 'topic' ? item.name : kind === 'dialogue' ? item.url : item.title)) return false
   switch (kind) {
     case 'topic':

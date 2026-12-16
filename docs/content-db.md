@@ -30,8 +30,16 @@ Theo mặc định, lệnh nhập chỉ lập danh sách, kiểm tra dữ liệu
 | `lesson` | 24 | Bài nói tự soạn, không bao gồm tài liệu người dùng |
 | `situation` | 14 | Tình huống luyện nói gắn với chủ đề |
 | `watch` | 24 | Liên kết và đề luyện, không sao chép video hay bài trên trang nguồn |
+| `ipa` | 37 | Hướng dẫn khẩu hình, ví dụ từ, cụm và câu, câu hỏi tự kiểm tra |
+| `word` | 100 | Từ dễ đọc sai, phiên âm, âm tiết, trọng âm, ví dụ và mẹo song ngữ |
+| `vocabulary` | 42 | Cụm từ theo 7 chủ đề nghề nghiệp, câu mẫu và bài gợi nhớ |
+| `stress`, `endings`, `linking` | 12 mỗi loại | Chọn trọng âm, âm cuối, vị trí nối âm và xem lời giải |
 
-Bộ mẫu hiện có **142 mục, 449 đoạn, 248 bài tập, 338 tệp âm thanh và 398 liên kết tới tệp**. Nhiều mục dùng chung một tệp. Khi bổ sung bài, đối chiếu với kết quả chạy ở đúng phiên bản mã nguồn, không dùng các con số này để giới hạn dung lượng.
+Bộ mẫu hiện có **357 mục, 938 đoạn, 463 bài tập, 338 tệp âm thanh và 398 liên kết tới tệp**. Nhiều mục dùng chung một tệp. Khi bổ sung bài, đối chiếu với kết quả chạy ở đúng phiên bản mã nguồn, không dùng các con số này để giới hạn dung lượng.
+
+**Chuyển sang nơi triển khai khác:** giữ nguyên 5 bảng, mã nguồn và các tệp tĩnh của đúng phiên bản. Không cần Site cũ để đọc giáo trình. Dùng tài khoản chỉ đọc ở máy chủ mới và bản dựng Worker độc lập ở bước 4. Không sao chép bí mật hay thư mục riêng vào bản dựng. Đây không phải bản chuyển đăng nhập, đồng bộ cá nhân, tài liệu riêng, âm thanh đã tải lên hay tính năng AI.
+
+Kho đã có đủ 142 mục cũ đúng bản thì chỉ thêm 215 mục, 489 đoạn và 215 bài tập. Không cần sửa lược đồ hay nạp lại tệp. Nếu một hàng cũ khác bản, dừng để đối chiếu; không ghi đè. Để kiểm tra phân trang sau khi nhập, đọc `/__speakly/content?kind=word`, chuyển giá trị `next` thành tham số `after` cho tới khi nhận `null`. Bản mẫu đúng có 5 trang (24 + 24 + 24 + 24 + 4), 100 mã khác nhau, không bỏ qua mục nào. Kiểm tra tương tự cho 5 loại mới còn lại.
 
 ## Hai đường kết nối
 
@@ -174,7 +182,7 @@ Giữ nguyên các bí mật AI. Chỉ bổ sung **một** bí mật `TIDB_DATAB
 
 Trên **đúng địa chỉ thử** đã chạy máy chủ và nhận bí mật chỉ đọc:
 
-1. Mở `/__speakly/content?kind=song`. Với bộ mẫu, cần HTTP 200, 6 phần tử `items`, `skipped: 0`, `next: null`. Vào **Thư viện → Nguồn bài học → Nội dung từ TiDB**, kiểm tra chỉ báo số mục từ TiDB rồi thử phát bản hát, đọc lời Việt, làm bài điền từ và mở một đoạn phim. Chỉ thấy giao diện hoạt động chưa đủ chứng minh TiDB đã trả dữ liệu vì còn bản ngoại tuyến.
+1. Mở `/__speakly/content?kind=song`. Với bộ mẫu, cần HTTP 200, 6 phần tử `items`, `skipped: 0`, `next: null`. Vào **Thư viện → Nguồn bài học → Bài học từ máy chủ Speakly**, kiểm tra chỉ báo số mục từ TiDB rồi thử phát bản hát, đọc lời Việt, làm bài điền từ và mở một đoạn phim. Chỉ thấy giao diện hoạt động chưa đủ chứng minh TiDB đã trả dữ liệu vì còn bản ngoại tuyến.
 2. Mở `/__speakly/content?kind=topic&after=0%3Atopic%3Atopic-0`. Mục đầu phải là `topic:topic-1`. Khi có nhiều trang, dùng `next` của phản hồi trước làm `after` đã mã hóa URL. Loại không hỗ trợ phải trả 400; POST tới API phải trả 405. Không được trả thông tin đăng nhập, câu SQL hay lỗi gốc của driver.
 3. Thử riêng một môi trường không có bí mật: API trả 503, bản học có sẵn vẫn dùng được. Máy chủ tĩnh thuần túy không có API này. Không dùng HTML hoặc HTTP 200 từ trang thay thế của SPA làm bằng chứng kết nối.
 

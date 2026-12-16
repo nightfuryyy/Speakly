@@ -1,7 +1,10 @@
 // Convert a published item with ordered, joined children back into the same
 // public shape consumed by the offline exercises. Never spread database rows
 // onto UI objects: provider-only fields and attribution metadata stay separate.
+import { practiceKinds, toPractice } from './practiceCatalog.js'
+
 export function toExercise(item) {
+  if (practiceKinds.includes(item.kind)) return toPractice(item)
   const { kind, slug, title_en, title_vi, level, metadata: m, segments, exercises, media } = item
   const title = title_vi ?? title_en
   const track = (role, position = 0) =>

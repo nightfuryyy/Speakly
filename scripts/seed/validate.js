@@ -1,3 +1,4 @@
+import { practiceKinds, toPractice } from '../../src/practiceCatalog.js'
 import { lstatSync, realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve, sep } from 'node:path'
@@ -13,6 +14,7 @@ const builtins = new Set([
   'interview',
   'lesson',
   'situation',
+  ...practiceKinds,
 ])
 const hosts = new Set([
   'archive.org',
@@ -62,6 +64,7 @@ function localFile(path) {
 // connection. This is an importer for the public built-ins, not arbitrary JSON.
 export function validateManifest(manifest) {
   const items = new Map()
+  const practice = new Map()
   const assets = new Set()
   const positions = new Map()
   const next = (key, n) => {
@@ -94,6 +97,7 @@ export function validateManifest(manifest) {
     )
     next(kind, sort_order)
     items.set(id, row)
+    if (practiceKinds.includes(kind)) practice.set(id, { ...row, segments: [], exercises: [], media: [] })
     if (kind === 'film') {
       requireValid(
         text(m.credit) &&
@@ -130,6 +134,7 @@ export function validateManifest(manifest) {
     requireValid(valid, 'parent')
   }
   for (const s of manifest.content_segments) {
+    practice.get(s.content_id)?.segments.push(s)
     const parent = items.get(s.content_id)
     requireValid(
       parent &&
@@ -171,6 +176,7 @@ export function validateManifest(manifest) {
         metadata(q.metadata),
       'exercise',
     )
+    practice.get(q.content_id)?.exercises.push(q)
     const { hint, lineIndex, choices, answer } = q.metadata
     if (['roleplay', 'flashcard', 'cloze'].includes(q.kind)) {
       const index = q.kind === 'roleplay' ? hint : lineIndex
@@ -205,5 +211,13 @@ export function validateManifest(manifest) {
   for (const { content_id, role, position, asset_id } of manifest.content_media) {
     requireValid(items.has(content_id) && assets.has(asset_id) && text(role, 32), 'audio link')
     next('link:' + content_id + ':' + role, position)
+    requireValid(!practice.has(content_id), 'unexpected practice audio')
+  }
+  for (const row of practice.values()) {
+    try {
+      toPractice(row)
+    } catch {
+      throw Error('Invalid built-in ' + row.kind + ' practice.')
+    }
   }
 }

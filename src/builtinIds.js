@@ -2,6 +2,8 @@
 // catalogs are positional. Those slots are append-only: edits keep their ID.
 // New entries can instead specify a permanent slug independently of sort order.
 export function builtinSlug(kind, item, index) {
+  if (kind === 'ipa') return 'u-' + Array.from(item.sound, c => c.codePointAt(0).toString(16)).join('-')
+  if (kind === 'word') return item.word.toLowerCase()
   if (item.id) return item.id
   if (kind === 'watch') {
     // Links have no legacy index. Keep their IDs when the shelf is rearranged.

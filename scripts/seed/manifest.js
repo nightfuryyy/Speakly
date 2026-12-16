@@ -11,6 +11,7 @@ import { watchSources } from '../../src/watchSources.js'
 import { recordedTopics, topicAudio } from '../../src/topicAudio.js'
 import { lineStarts } from '../../src/songAudio.js'
 import { builtinId, builtinSlug } from '../../src/builtinIds.js'
+import { appendPractice } from './practice.js'
 import { validateManifest } from './validate.js'
 
 const catalog = (file) => JSON.parse(readFileSync(new URL('../../src/' + file, import.meta.url), 'utf8'))
@@ -270,6 +271,7 @@ export function buildManifest() {
     const row = item('watch', watch, i, titles, { url, kind, source, access, situation })
     row.exercise('speaking', task)
   })
+  appendPractice(item)
   // Break references to the offline catalog. Mutating a local QA fixture must
   // not affect another invocation in the same process.
   const result = structuredClone(manifest)
