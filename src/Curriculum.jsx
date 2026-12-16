@@ -54,7 +54,7 @@ export function useCurriculum(screen) {
     const wanted = more ? [more] : visible.filter(kind => !pages[kind])
     if (!wanted.length) return
     const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 6500)
+    const timeout = setTimeout(() => controller.abort(), 11000)
     let active = true
     async function read(kind) {
       const current = pages[kind]

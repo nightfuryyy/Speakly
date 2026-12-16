@@ -25,7 +25,7 @@ function RemotePack({ sources, children }) {
     if (snapshot) return
     const controller = new AbortController()
     let active = true
-    const timer = setTimeout(() => controller.abort(), 6500)
+    const timer = setTimeout(() => controller.abort(), 22000)
     const read = async ([kind, bundled]) => {
       try {
         return [kind, await readPack(kind, bundled, controller.signal)]

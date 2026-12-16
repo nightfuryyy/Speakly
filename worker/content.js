@@ -140,7 +140,7 @@ export async function contentResponse(request, env) {
   if (hit?.expires > Date.now()) return new Response(hit.body, { headers })
   if (limited()) return error(429, 'busy')
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 4500)
+  const timeout = setTimeout(() => controller.abort(), 9000)
   try {
     // Each call has its own HTTP handle. Do not share a stateful session
     // across requests or issue overlapping queries on one connection.
