@@ -1,0 +1,142 @@
+dialog:has(.wordTraps) {
+  width: min(95vw, 600px);
+  max-height: 94dvh;
+  overscroll-behavior: contain;
+  scroll-padding-top: 82px;
+}
+dialog:has(.wordTraps) > section {
+  padding: 0 clamp(12px, 4vw, 24px) 20px;
+}
+dialog:has(.wordTraps) .modalTitle {
+  color: var(--ink);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+  margin-bottom: 12px;
+  padding: 10px 0;
+  gap: 6px;
+}
+dialog:has(.wordTraps) .modalTitle h2 {
+  font-size: clamp(1.16rem, 4vw, 1.65rem);
+  line-height: 1.13;
+  overflow-wrap: anywhere;
+}
+dialog:has(.wordTraps) .modalTitle .icon { flex: none; width: 44px; height: 44px; }
+.wordTraps, .wtCard, .wtCoaching, .wtPractice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.wordTraps p { margin: 0; line-height: 1.5; color: var(--ink-mid); font-size: 1rem; }
+.wordTraps small, .wordTraps .wtSummary { font-size: .875rem; color: var(--body); display: block; }
+.wordTraps button, .wordTraps input, .wordTraps select, .wordTraps a {
+  min-height: 44px;
+  min-width: 0;
+  font-size: 1rem;
+}
+.wordTraps button {
+  border-radius: var(--r-sm);
+  color: var(--accent-dark);
+  font-size: .94rem;
+  font-weight: 600;
+  padding: 5px 9px;
+  gap: 5px;
+  height: auto;
+}
+.wordTraps button svg { flex-shrink: 0; }
+.wtSearch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.wtSearch label { min-width: 0; position: relative; }
+.wtSearch label svg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: 10px;
+  color: var(--body);
+  pointer-events: none;
+}
+.wtSearch input {
+  display: block;
+  border: 1px solid var(--field);
+  background: var(--surface);
+  width: 100%;
+  color: var(--ink);
+  padding: 6px 8px 6px 34px;
+  border-radius: var(--r-sm);
+}
+.wordTraps .wtSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-height: 32px;
+  margin: -4px 0;
+  gap: 0 8px;
+}
+.wtSummary button { margin-block: -6px; padding-inline: 4px; }
+.wtPager { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; }
+.wtPager button, .wtActions button { border: 1px solid var(--accent-line); background: var(--surface); }
+.wtCard {
+  padding: clamp(10px, 3vw, 18px);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--r-lg);
+}
+.wtHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.wtHeading > div { min-width: 0; flex: 1 1 160px; }
+.wtHeading h3 {
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 5.3vw, 2.3rem);
+  letter-spacing: -.03em;
+  font-weight: 500;
+  line-height: 1.1;
+  margin: 6px 0 2px;
+}
+.wtHeading .wtSample { border: 1px solid var(--accent-line); background: var(--accent-soft); }
+.wtStress { padding: 12px; border-radius: var(--r-md); background: var(--surface-muted); }
+.wtStress > strong { font-size: 1.28rem; color: var(--ink); font-weight: 500; }
+.wtBeats { display: flex; gap: 5px; flex-wrap: wrap; margin: 8px 0; align-items: baseline; }
+.wtBeats span {
+  font-size: 1.1rem;
+  color: var(--body);
+  background: var(--surface);
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  padding: 3px 9px;
+}
+.wtBeats [data-stressed="true"] { background: var(--accent-dark); color: white; font-weight: 650; font-size: 1.24rem; }
+.wtCoaching { gap: 8px; }
+.wtCoaching p b { font-weight: 650; color: var(--accent-dark); }
+.wtCoaching p:nth-child(2) b { color: var(--emerald); }
+.wtTabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: var(--r-sm); background: var(--surface-muted); }
+.wtTabs button { color: var(--body); padding: 4px; }
+.wtTabs [aria-pressed=true] { background: var(--accent-soft); color: var(--accent-dark); box-shadow: inset 0 -3px var(--accent); }
+.wtTarget { text-align: center; }
+.wtTarget strong { color: var(--ink); font-weight: 600; font-size: 1.125rem; }
+.wtActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.wtActions .wtRecord { color: white; background: var(--accent); border-color: var(--accent); }
+.wtActions > :only-child { grid-column: 1 / -1; }
+.wtSource { border-top: 1px solid var(--line); padding-top: 4px; }
+.wtSource a { display: inline-flex; align-items: center; gap: 4px; font-size: .94rem; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; }
+.wtSource a svg { flex-shrink: 0; }
+.wordTraps p[role="alert"] { color: var(--ink); border-radius: var(--r-md); background: var(--amber-soft); padding: 10px; }
+@media (max-width: 465px) {
+  .wtSearch { grid-template-columns: minmax(0, 1fr); }
+  .wordTraps, .wtCard, .wtPractice { gap: 10px; }
+  .wtSummary button { margin-block: -4px; }
+  .wtActions button { flex-wrap: wrap; padding-inline: 4px; }
+  .wtActions button svg { width: 16px; height: 16px; }
+  .wtHeading h3 { font-size: 1.6rem; }
+  .wtHeading > div { flex-basis: 145px; }
+  dialog:has(.wordTraps) .modalTitle { margin-bottom: 8px; padding: 4px 0; }
+}
+@media (max-width: 355px) {
+  .wtPager { gap: 4px; }
+  .wtHeading .wtSample { padding-inline: 6px; }
+  .wtActions button { font-size: .875rem; }
+}
+@media (hover: hover) {
+  .wordTraps button:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--accent-dark); }
+}

@@ -102,6 +102,7 @@ installErrorReports()
 // Keep the shell (including native dialogs) interactive while a section loads.
 // Some screen styles also apply to shared controls on the speaking page.
 const IpaPractice = lazySection(() => import('./IpaPractice.jsx'), 'IpaPractice')
+const WordTraps = lazySection(() => import('./WordTraps.jsx'), 'WordTraps')
 const Studio = lazySection(() => import('./StudioSection.jsx'), 'StudioSection')
 const Roleplay = lazySection(() => import('./Roleplay.jsx'), 'Roleplay')
 const Study = lazySection(() => import('./Study.jsx'), 'Study')
@@ -2007,7 +2008,7 @@ function App() {
     }
   }
   function open(name) {
-    if ((name === 'studio' || name === 'ipa' || inAdvanced) && activeMics.current.size) return
+    if ((name === 'studio' || name === 'ipa' || name === 'word-traps' || inAdvanced) && activeMics.current.size) return
     off()
     warn('')
     modal(name)
@@ -2406,11 +2407,18 @@ function App() {
             <h1>{ui(screen === 8 ? 'Luyện đọc và nói' : heading)}</h1>
             {screen === 0 && (
               <>
-                <button className="ipaEntry" type="button" aria-haspopup="dialog" disabled={micInUse}
-                  aria-label={ui('Luyện phát âm IPA')} title={ui(micInUse ? 'Dừng ghi âm trước khi luyện IPA.' : 'Luyện phát âm IPA')}
-                  onClick={openDialog('ipa')}>
-                  <AudioLines size={17} aria-hidden="true" />{ui('Luyện IPA')}
-                </button>
+                <div className="pronunciationEntries">
+                  <button className="ipaEntry" type="button" aria-haspopup="dialog" disabled={micInUse}
+                    aria-label={ui('Luyện phát âm IPA')} title={ui(micInUse ? 'Dừng ghi âm trước khi luyện IPA.' : 'Luyện phát âm IPA')}
+                    onClick={openDialog('ipa')}>
+                    <AudioLines size={17} aria-hidden="true" />{ui('Luyện IPA')}
+                  </button>
+                  <button className="ipaEntry" type="button" aria-haspopup="dialog" disabled={micInUse && dialog !== 'word-traps'}
+                    aria-label={ui('Từ dễ phát âm nhầm')} title={ui(micInUse ? 'Dừng ghi âm trước khi luyện từ.' : 'Từ dễ phát âm nhầm')}
+                    onClick={openDialog('word-traps')}>
+                    <BookOpen size={17} aria-hidden="true" />{ui('Từ dễ nhầm')}
+                  </button>
+                </div>
                 <p>{ui("Nghe và ghi âm ngay, không cần cài đặt AI.")}</p>
               </>
             )}
@@ -2712,6 +2720,11 @@ function App() {
               closeAI()
             }}
           />
+        </Dialog>
+      )}
+      {dialog === 'word-traps' && (
+        <Dialog title={ui('Từ dễ phát âm nhầm')} close={() => { off(); close() }}>
+          <WordTraps {...{ listen, off, playing, wordAudio, markMic }} />
         </Dialog>
       )}
       {dialog === 'ipa' && (
