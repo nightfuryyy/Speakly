@@ -1,0 +1,820 @@
+{
+  "stress": [
+    {
+      "id": "stress-answer",
+      "word": "answer",
+      "ipa": "ˈæn.sɚ",
+      "syllables": [
+        "æn",
+        "sɚ"
+      ],
+      "answer": 0,
+      "phrase": "a clear answer",
+      "source": "https://dictionary.cambridge.org/pronunciation/english/answer",
+      "vi": {
+        "focus": "Nhấn nhịp 1: /æn/",
+        "explanation": "Mở hàm cho /æ/ và nói nhịp đầu rõ hơn. Sau đó lướt qua /sɚ/. Chữ w không tạo âm."
+      },
+      "en": {
+        "focus": "Stress syllable 1: /æn/",
+        "explanation": "Open your jaw for /æ/ and make that first syllable stand out. Glide through /sɚ/. The w is silent."
+      }
+    },
+    {
+      "id": "stress-receipt",
+      "word": "receipt",
+      "ipa": "ɹɪˈsit",
+      "syllables": [
+        "ɹɪ",
+        "sit"
+      ],
+      "answer": 1,
+      "phrase": "Keep your receipt.",
+      "source": "https://dictionary.cambridge.org/us/pronunciation/english/receipt",
+      "vi": {
+        "focus": "Nhấn nhịp 2: /sit/",
+        "explanation": "Nói riêng /sit/ trước. Thêm /ɹɪ/ thật nhẹ ở đầu rồi đọc liền. Đừng cố phát âm chữ p."
+      },
+      "en": {
+        "focus": "Stress syllable 2: /sit/",
+        "explanation": "Say /sit/ first. Add a light /ɹɪ/ in front and blend the two beats. The p is silent."
+      }
+    },
+    {
+      "id": "stress-business",
+      "word": "business",
+      "ipa": "ˈbɪz.nɪs",
+      "syllables": [
+        "bɪz",
+        "nɪs"
+      ],
+      "answer": 0,
+      "phrase": "a small business",
+      "source": "https://dictionary.cambridge.org/pronunciation/english/business",
+      "vi": {
+        "focus": "Nhấn nhịp 1: /bɪz/",
+        "explanation": "Nói /bɪz/ rõ, rồi chuyển ngay sang /nɪs/. Chỉ có hai nhịp; đừng chen thêm nguyên âm sau /z/."
+      },
+      "en": {
+        "focus": "Stress syllable 1: /bɪz/",
+        "explanation": "Make /bɪz/ stand out, then go straight to /nɪs/. Keep two beats; don’t add a vowel after /z/."
+      }
+    },
+    {
+      "id": "stress-enough",
+      "word": "enough",
+      "ipa": "əˈnʌf",
+      "syllables": [
+        "ə",
+        "nʌf"
+      ],
+      "answer": 1,
+      "phrase": "We have enough.",
+      "source": "https://dictionary.cambridge.org/pronunciation/english/enough",
+      "vi": {
+        "focus": "Nhấn nhịp 2: /nʌf/",
+        "explanation": "Để hàm thả lỏng ở âm đầu /ə/. Cho /nʌf/ nổi hơn rồi dừng ở /f/, không thêm một tiếng sau đó."
+      },
+      "en": {
+        "focus": "Stress syllable 2: /nʌf/",
+        "explanation": "Keep the first vowel relaxed. Make /nʌf/ stand out, then end on /f/ without adding a vowel."
+      }
+    },
+    {
+      "id": "stress-restaurant",
+      "word": "restaurant",
+      "ipa": "ˈɹɛs.tə.ɹɑnt",
+      "syllables": [
+        "ɹɛs",
+        "tə",
+        "ɹɑnt"
+      ],
+      "answer": 0,
+      "phrase": "a quiet restaurant",
+      "source": "https://dictionary.cambridge.org/pronunciation/english/restaurant",
+      "vi": {
+        "focus": "Nhấn nhịp 1: /ɹɛs/",
+        "explanation": "Với mẫu ba nhịp, nói /ɹɛs/ rõ và lướt âm giữa /tə/, không kéo thành “tau”. Cách đọc gọn hai nhịp cũng nhấn đầu."
+      },
+      "en": {
+        "focus": "Stress syllable 1: /ɹɛs/",
+        "explanation": "In the three-syllable model, make /ɹɛs/ stand out and keep /tə/ light, not /taʊ/. The two-syllable variant also stresses the first syllable."
+      }
+    },
+    {
+      "id": "stress-understand",
+      "word": "understand",
+      "ipa": "ˌʌn.dɚˈstænd",
+      "syllables": [
+        "ʌn",
+        "dɚ",
+        "stænd"
+      ],
+      "answer": 2,
+      "phrase": "Now I understand.",
+      "source": "https://dictionary.cambridge.org/pronunciation/english/understand",
+      "vi": {
+        "focus": "Nhấn chính ở nhịp 3: /stænd/",
+        "explanation": "Bắt đầu từ /stænd/ như từ stand, rồi thêm /ʌn.dɚ/ trước nó. Nhịp đầu có thể nghe rõ, nhưng đừng nhấn mạnh bằng nhịp cuối."
+      },
+      "en": {
+        "focus": "Primary stress on syllable 3: /stænd/",
+        "explanation": "Start with /stænd/, like the word stand, then add /ʌn.dɚ/ in front. The first syllable can stand out a little, but not as much as the last."
+      }
+    },
+    {
+      "id": "stress-interview",
+      "word": "interview",
+      "ipa": "ˈɪn.tɚ.vju",
+      "syllables": [
+        "ɪn",
+        "tɚ",
+        "vju"
+      ],
+      "answer": 0,
+      "phrase": "a video interview",
+      "source": "https://dictionary.cambridge.org/pronunciation/english/interview",
+      "vi": {
+        "focus": "Nhấn nhịp 1: /ɪn/",
+        "explanation": "Nói rõ /ɪn/ rồi nối hai nhịp còn lại. Dù /vju/ có nguyên âm /u/ rõ, đừng lấy đó làm nhịp chính."
+      },
+      "en": {
+        "focus": "Stress syllable 1: /ɪn/",
+        "explanation": "Make /ɪn/ stand out and connect the two beats that follow. The /u/ in /vju/ stays clear, but it does not take primary stress."
+      }
+    },
+    {
+      "id": "stress-developer",
+      "word": "developer",
+      "ipa": "dɪˈvɛl.ə.pɚ",
+      "syllables": [
+        "dɪ",
+        "vɛl",
+        "ə",
+        "pɚ"
+      ],
+      "answer": 1,
+      "phrase": "a software developer",
+      "source": "https://dictionary.cambridge.org/pronunciation/english/developer",
+      "vi": {
+        "focus": "Nhấn nhịp 2: /vɛl/",
+        "explanation": "Đọc /vɛl/ riêng, rồi ghép /dɪ/ trước và /ə.pɚ/ sau. Thử gõ đúng một nhịp ở /vɛl/ khi nói cả từ."
+      },
+      "en": {
+        "focus": "Stress syllable 2: /vɛl/",
+        "explanation": "Say /vɛl/ by itself, then add /dɪ/ before it and /ə.pɚ/ after it. Tap once on /vɛl/ as you say the whole word."
+      }
+    },
+    {
+      "id": "stress-engineer",
+      "word": "engineer",
+      "ipa": "ˌɛn.dʒɪˈnɪɹ",
+      "syllables": [
+        "ɛn",
+        "dʒɪ",
+        "nɪɹ"
+      ],
+      "answer": 2,
+      "phrase": "I'm an engineer.",
+      "source": "https://dictionary.cambridge.org/pronunciation/english/engineer",
+      "vi": {
+        "focus": "Nhấn chính ở nhịp 3: /nɪɹ/",
+        "explanation": "Tập từ nhịp cuối /nɪɹ/ rồi thêm /ɛn.dʒɪ/. Nhịp /ɛn/ có nhấn phụ nhưng vẫn nhẹ hơn nhịp cuối."
+      },
+      "en": {
+        "focus": "Primary stress on syllable 3: /nɪɹ/",
+        "explanation": "Practice the final beat /nɪɹ/ first, then add /ɛn.dʒɪ/. The first syllable has secondary stress, but the last carries the main beat."
+      }
+    },
+    {
+      "id": "stress-analysis",
+      "word": "analysis",
+      "ipa": "əˈnæl.ə.sɪs",
+      "syllables": [
+        "ə",
+        "næl",
+        "ə",
+        "sɪs"
+      ],
+      "answer": 1,
+      "phrase": "data analysis",
+      "source": "https://dictionary.cambridge.org/us/pronunciation/english/analysis",
+      "vi": {
+        "focus": "Nhấn nhịp 2: /næl/",
+        "explanation": "Mở hàm hơn khi nói /æ/ trong /næl/. Cả hai âm /ə/ hai bên đều nhẹ; đọc qua nhanh thay vì nhấn đều từng tiếng."
+      },
+      "en": {
+        "focus": "Stress syllable 2: /næl/",
+        "explanation": "Open your jaw more for /æ/ in /næl/. Both /ə/ vowels around it stay light; don’t give every syllable equal weight."
+      }
+    },
+    {
+      "id": "stress-introduce",
+      "word": "introduce",
+      "ipa": "ˌɪn.tɹəˈdus",
+      "syllables": [
+        "ɪn",
+        "tɹə",
+        "dus"
+      ],
+      "answer": 2,
+      "phrase": "I'll introduce you.",
+      "source": "https://dictionary.cambridge.org/pronunciation/english/introduce",
+      "vi": {
+        "focus": "Nhấn chính ở nhịp 3: /dus/",
+        "explanation": "Tập /dus/ như một nhịp, kết bằng /s/. Sau đó thêm hai âm tiết đầu và giữ nhịp chính ở cuối."
+      },
+      "en": {
+        "focus": "Primary stress on syllable 3: /dus/",
+        "explanation": "Practice /dus/ as one beat ending in /s/. Add the first two syllables and keep the main stress at the end."
+      }
+    },
+    {
+      "id": "stress-education",
+      "word": "education",
+      "ipa": "ˌɛdʒ.əˈkeɪ.ʃən",
+      "syllables": [
+        "ɛdʒ",
+        "ə",
+        "keɪ",
+        "ʃən"
+      ],
+      "answer": 2,
+      "phrase": "access to education",
+      "source": "https://dictionary.cambridge.org/pronunciation/english/education",
+      "vi": {
+        "focus": "Nhấn chính ở nhịp 3: /keɪ/",
+        "explanation": "Làm cho /keɪ/ nổi bật rồi lướt qua /ʃən/. Nhịp đầu có nhấn phụ; nhịp cuối không phải là nhịp chính."
+      },
+      "en": {
+        "focus": "Primary stress on syllable 3: /keɪ/",
+        "explanation": "Make /keɪ/ stand out and move lightly through /ʃən/. The first syllable has secondary stress; the final one does not carry the main beat."
+      }
+    }
+  ],
+  "endings": [
+    {
+      "id": "ending-rice",
+      "word": "rice",
+      "ipa": "ɹaɪs",
+      "choices": [
+        "z",
+        "s",
+        "ʃ"
+      ],
+      "answer": 1,
+      "phrase": "Can I get a side of rice?",
+      "source": "https://dictionary.cambridge.org/us/pronunciation/english/rice",
+      "vi": {
+        "focus": "Âm cuối của rice là âm nào?",
+        "explanation": "Rice (cơm, gạo) kết thúc bằng tiếng xì /s/. Để hơi lướt qua khe nhỏ ngay sau răng trên. Nói liền /aɪ/ tới /s/, không thêm tiếng “sờ”. Nghe đối chiếu rise, từ kết thúc bằng /z/."
+      },
+      "en": {
+        "focus": "What is the final sound in rice?",
+        "explanation": "Rice ends in /s/. Let air pass through a narrow gap just behind your upper teeth. Go straight from /aɪ/ to /s/ without adding a vowel. Compare rise, which ends in /z/."
+      }
+    },
+    {
+      "id": "ending-prize",
+      "word": "prize",
+      "ipa": "pɹaɪz",
+      "choices": [
+        "z",
+        "s",
+        "ʃ"
+      ],
+      "answer": 0,
+      "phrase": "She won a prize.",
+      "source": "https://dictionary.cambridge.org/us/pronunciation/english/prize",
+      "vi": {
+        "focus": "Âm cuối của prize là âm nào?",
+        "explanation": "Prize (giải thưởng) có /z/, còn price (giá tiền) có /s/. Tập riêng /z/: giữ vị trí lưỡi như /s/, chạm nhẹ tay vào cổ để cảm nhận độ rung. Khi nói cả từ, không cần giữ tiếng rung suốt âm cuối."
+      },
+      "en": {
+        "focus": "What is the final sound in prize?",
+        "explanation": "Prize ends in /z/; price ends in /s/. With /z/ on its own, use the same tongue position as /s/ and touch your throat lightly to feel the buzz. In the full word, the buzz need not last through the whole sound."
+      }
+    },
+    {
+      "id": "ending-seat",
+      "word": "seat",
+      "ipa": "sit",
+      "choices": [
+        "d",
+        "θ",
+        "t"
+      ],
+      "answer": 2,
+      "phrase": "Please take a seat.",
+      "source": "https://dictionary.cambridge.org/us/pronunciation/english/seat",
+      "vi": {
+        "focus": "Âm cuối của seat là âm nào?",
+        "explanation": "Seat (chỗ ngồi) kết thúc bằng /t/. Đặt đầu lưỡi vào gờ ngay sau răng trên rồi dừng gọn. Bạn có thể nghe /t/ rất nhẹ; không cần bật hơi mạnh hay thêm tiếng “tờ”."
+      },
+      "en": {
+        "focus": "What is the final sound in seat?",
+        "explanation": "Seat ends in /t/. Put your tongue tip on the ridge just behind your upper teeth and stop cleanly. The /t/ may be very quiet; no strong release or extra vowel is needed."
+      }
+    },
+    {
+      "id": "ending-seed",
+      "word": "seed",
+      "ipa": "sid",
+      "choices": [
+        "d",
+        "t",
+        "s"
+      ],
+      "answer": 0,
+      "phrase": "Plant a seed.",
+      "source": "https://dictionary.cambridge.org/us/pronunciation/english/seed",
+      "vi": {
+        "focus": "Âm cuối của seed là âm nào?",
+        "explanation": "Seed (hạt giống) kết thúc bằng /d/. Đặt lưỡi cùng chỗ như /t/. Nghe cặp seat và seed: âm /i/ trong seed thường dài hơn một chút. Chốt từ gọn, không thêm tiếng “đờ”."
+      },
+      "en": {
+        "focus": "What is the final sound in seed?",
+        "explanation": "Seed ends in /d/, with the tongue in the same place as for /t/. Compare seat with seed: the /i/ in seed is often a little longer. Finish cleanly without adding a vowel."
+      }
+    },
+    {
+      "id": "ending-bath",
+      "word": "bath",
+      "ipa": "bæθ",
+      "choices": [
+        "t",
+        "θ",
+        "s"
+      ],
+      "answer": 1,
+      "phrase": "I need a hot bath.",
+      "source": "https://dictionary.cambridge.org/us/pronunciation/english/bath",
+      "vi": {
+        "focus": "Âm cuối của bath là âm nào?",
+        "explanation": "Âm cuối của bath là /θ/. Đặt đầu lưỡi sát răng cửa trên hoặc hơi lộ giữa hai hàm răng rồi để hơi thoát qua. Thử trước gương: đừng khép kín đường hơi như khi nói /t/."
+      },
+      "en": {
+        "focus": "What is the final sound in bath?",
+        "explanation": "Bath ends in /θ/. Put your tongue tip lightly against the upper front teeth or just between the teeth and let air through. Use a mirror: do not block the air completely as for /t/."
+      }
+    },
+    {
+      "id": "ending-sing",
+      "word": "sing",
+      "ipa": "sɪŋ",
+      "choices": [
+        "n",
+        "ŋɡ",
+        "ŋ"
+      ],
+      "answer": 2,
+      "phrase": "Let's sing.",
+      "source": "https://dictionary.cambridge.org/us/pronunciation/english/sing",
+      "vi": {
+        "focus": "Âm cuối của sing là âm nào?",
+        "explanation": "Âm /ŋ/ gần với “ng” cuối tiếng Việt trong “sang”; nguyên âm /ɪ/ của sing thì khác. Nâng phần sau của lưỡi, giữ đầu lưỡi thấp, để hơi ra mũi. Không thêm /ɡ/ sau /ŋ/."
+      },
+      "en": {
+        "focus": "What is the final sound in sing?",
+        "explanation": "The /ŋ/ is close to the final sound of Vietnamese sang, but sing has a different vowel. Raise the back of your tongue, keep the tip low, and let air out through your nose. Do not add /ɡ/ after /ŋ/."
+      }
+    },
+    {
+      "id": "ending-film",
+      "word": "film",
+      "ipa": "fɪlm",
+      "choices": [
+        "m",
+        "ləm",
+        "lm"
+      ],
+      "answer": 2,
+      "phrase": "Let's watch a film.",
+      "source": "https://dictionary.cambridge.org/us/pronunciation/english/film",
+      "vi": {
+        "focus": "Cụm phụ âm cuối của film là cụm nào?",
+        "explanation": "Với /lm/, giữ /l/ rồi khép môi cho /m/, gần với âm cuối trong “êm”. Nhìn gương để thấy hai môi khép ở cuối. Nói film trong một âm tiết, không chèn “ờ” giữa hai âm."
+      },
+      "en": {
+        "focus": "Which consonant cluster ends film?",
+        "explanation": "For /lm/, keep the /l/, then close your lips for /m/, like the last sound in Vietnamese êm. Watch your lips close in a mirror. Say film in one syllable, without a vowel between the two sounds."
+      }
+    },
+    {
+      "id": "ending-best",
+      "word": "best",
+      "ipa": "bɛst",
+      "choices": [
+        "st",
+        "s",
+        "t"
+      ],
+      "answer": 0,
+      "phrase": "I'll do my best.",
+      "source": "https://dictionary.cambridge.org/us/pronunciation/english/best",
+      "vi": {
+        "focus": "Cụm phụ âm cuối của best là cụm nào?",
+        "explanation": "Cụm /st/ đi từ tiếng xì /s/ sang động tác chặn hơi của /t/. Khi luyện chậm, giữ /s/ một chút rồi chạm đầu lưỡi vào gờ sau răng trên. Không cần bật /t/ mạnh hay thêm “tờ”."
+      },
+      "en": {
+        "focus": "Which consonant cluster ends best?",
+        "explanation": "For /st/, go from the /s/ hiss to the /t/ closure. In slow practice, hold /s/ briefly, then touch your tongue tip to the ridge behind your upper teeth. No strong release or extra vowel is needed."
+      }
+    },
+    {
+      "id": "ending-books",
+      "word": "books",
+      "ipa": "bʊks",
+      "choices": [
+        "k",
+        "ks",
+        "s"
+      ],
+      "answer": 1,
+      "phrase": "I borrowed two books.",
+      "source": "https://dictionary.cambridge.org/us/pronunciation/english/books",
+      "vi": {
+        "focus": "Cụm phụ âm cuối của books là cụm nào?",
+        "explanation": "Book có /k/; books thêm /s/. Chạm phần sau của lưỡi vào vòm mềm để tạo /k/, rồi chuyển thẳng sang tiếng xì /s/. Giữ cả cụm /ks/ trong một âm tiết."
+      },
+      "en": {
+        "focus": "Which consonant cluster ends books?",
+        "explanation": "Book ends in /k/; books adds /s/. Make the /k/ with the back of your tongue against the soft palate, then go straight into the /s/ hiss. Keep /ks/ in the same syllable."
+      }
+    },
+    {
+      "id": "ending-helped",
+      "word": "helped",
+      "ipa": "hɛlpt",
+      "choices": [
+        "t",
+        "d",
+        "ɪd"
+      ],
+      "answer": 0,
+      "phrase": "Thanks, that helped.",
+      "source": "https://opentextbooks.rug.nl/americanenglishphonetics2/chapter/2-2-the-past-participle-endings/",
+      "vi": {
+        "focus": "Đuôi -ed của helped được đọc thế nào?",
+        "explanation": "Help kết thúc bằng /p/, một âm vô thanh. Vì vậy đuôi -ed là /t/. Khép môi cho /p/, rồi chạm đầu lưỡi vào gờ sau răng trên cho /t/. Không thêm nguyên âm, không cần bật hai âm thật mạnh."
+      },
+      "en": {
+        "focus": "How is the -ed ending in helped pronounced?",
+        "explanation": "Help ends in the voiceless /p/, so -ed is /t/. Close your lips for /p/, then touch your tongue tip to the ridge behind your upper teeth for /t/. Add no vowel; neither stop needs a strong release."
+      }
+    },
+    {
+      "id": "ending-played",
+      "word": "played",
+      "ipa": "pleɪd",
+      "choices": [
+        "t",
+        "d",
+        "ɪd"
+      ],
+      "answer": 1,
+      "phrase": "Yesterday, we played.",
+      "source": "https://www.oxfordlearnersdictionaries.com/us/definition/english/play_1",
+      "vi": {
+        "focus": "Đuôi -ed của played được đọc thế nào?",
+        "explanation": "Play kết thúc bằng nguyên âm /eɪ/, nên đuôi -ed là /d/. Nối thẳng /eɪ/ với /d/. Played vẫn chỉ có một âm tiết; không đọc đuôi thành một tiếng riêng."
+      },
+      "en": {
+        "focus": "How is the -ed ending in played pronounced?",
+        "explanation": "Play ends in the vowel /eɪ/, so -ed is /d/. Go straight from /eɪ/ to /d/. Played still has just one syllable: do not pronounce the ending separately."
+      }
+    },
+    {
+      "id": "ending-waited",
+      "word": "waited",
+      "ipa": "ˈweɪ.tɪd",
+      "choices": [
+        "t",
+        "d",
+        "ɪd"
+      ],
+      "answer": 2,
+      "phrase": "I'm glad we waited.",
+      "source": "https://www.oxfordlearnersdictionaries.com/us/definition/english/wait_1",
+      "vi": {
+        "focus": "Đuôi -ed của waited được đọc thế nào?",
+        "explanation": "Wait kết thúc bằng /t/, nên -ed thêm một âm tiết nhẹ /ɪd/. Nhấn âm đầu, đọc lướt âm thứ hai. Trong giọng Mỹ, /t/ giữa từ đôi khi nghe gần như /d/ nhẹ; vẫn nghe hai âm tiết."
+      },
+      "en": {
+        "focus": "How is the -ed ending in waited pronounced?",
+        "explanation": "Wait ends in /t/, so -ed adds the weak syllable /ɪd/. Stress the first syllable and say the second one lightly. In American speech, the middle /t/ can sound like a quick /d/; listen for two syllables."
+      }
+    }
+  ],
+  "linking": [
+    {
+      "id": "link-pick-it",
+      "phrase": "Pick it up.",
+      "tokens": [
+        "Pick",
+        "it",
+        "up."
+      ],
+      "answer": 0,
+      "distractor": 1,
+      "sound": "k",
+      "kind": "consonant-vowel",
+      "source": "https://iastate.pressbooks.pub/teachingpronunciation/chapter/chapter-10-connected-speech/",
+      "vi": {
+        "focus": "Âm /k/ cuối “pick” nối sang nguyên âm của từ nào?",
+        "explanation": "Nâng phần sau lưỡi để khép âm /k/, rồi thả thẳng vào /ɪ/ của “it”. Đừng mở miệng thêm một nhịp “ơ” sau /k/. “It‿up” cũng có thể nối, nhưng đó là chỗ khác.",
+        "drill": "Nói “it” một lần → nói chậm “pick‿it” liền mạch → nói cả câu ở tốc độ thoải mái.",
+        "meaning": "Nhặt nó lên."
+      },
+      "en": {
+        "focus": "Which vowel follows the final /k/ in “pick” in one smooth movement?",
+        "explanation": "Raise the back of your tongue for /k/, then release straight into the /ɪ/ of “it”. Don’t insert a vowel after /k/. “It‿up” can also link, but it’s a different boundary.",
+        "drill": "Say “it” → say “pick‿it” slowly without a break → say the whole phrase at a comfortable pace."
+      }
+    },
+    {
+      "id": "link-come-in",
+      "phrase": "Please come in.",
+      "tokens": [
+        "Please",
+        "come",
+        "in."
+      ],
+      "answer": 1,
+      "distractor": 0,
+      "sound": "m",
+      "kind": "consonant-vowel",
+      "source": "https://iastate.pressbooks.pub/teachingpronunciation/chapter/chapter-10-connected-speech/",
+      "vi": {
+        "focus": "Âm /m/ cuối “come” nối sang nguyên âm của từ nào?",
+        "explanation": "Khép hai môi để tạo /m/, rồi mở môi vào ngay /ɪ/ của “in”. Đừng tách âm /m/ thành một tiếng riêng như “mờ”.",
+        "drill": "Khép môi ở cuối “come” → mở môi và nói “in” ngay → nói “Please come‿in”.",
+        "meaning": "Mời vào."
+      },
+      "en": {
+        "focus": "Which vowel follows the final /m/ in “come”?",
+        "explanation": "Close both lips for /m/, then open them straight into /ɪ/ in “in”. Don’t turn /m/ into a separate syllable.",
+        "drill": "Close your lips at the end of “come” → open and say “in” immediately → say “Please come‿in”."
+      }
+    },
+    {
+      "id": "link-turn-it",
+      "phrase": "Turn it off.",
+      "tokens": [
+        "Turn",
+        "it",
+        "off."
+      ],
+      "answer": 0,
+      "distractor": 1,
+      "sound": "n",
+      "kind": "consonant-vowel",
+      "source": "https://iastate.pressbooks.pub/teachingpronunciation/chapter/chapter-10-connected-speech/",
+      "vi": {
+        "focus": "Âm /n/ cuối “turn” nối sang nguyên âm của từ nào?",
+        "explanation": "Chạm đầu lưỡi vào gờ ngay sau răng cửa trên cho /n/, rồi hạ lưỡi nhẹ vào /ɪ/ của “it”. “It‿off” cũng có thể nói liền; lượt này chỉ tập âm /n/.",
+        "drill": "Tập “turn‿it” thật chậm, không ngắt sau /n/, rồi kéo dài cụm thành “Turn it off”.",
+        "meaning": "Tắt nó đi."
+      },
+      "en": {
+        "focus": "Which vowel follows the final /n/ in “turn”?",
+        "explanation": "Touch the tip of your tongue to the ridge just behind your upper teeth for /n/, then lower it gently into /ɪ/ in “it”. “It‿off” can also link; this round targets /n/.",
+        "drill": "Say “turn‿it” slowly with no break after /n/, then build up to “Turn it off”."
+      }
+    },
+    {
+      "id": "link-bag-is",
+      "phrase": "My bag is open.",
+      "tokens": [
+        "My",
+        "bag",
+        "is",
+        "open."
+      ],
+      "answer": 1,
+      "distractor": 0,
+      "sound": "ɡ",
+      "kind": "consonant-vowel",
+      "source": "https://iastate.pressbooks.pub/teachingpronunciation/chapter/chapter-10-connected-speech/",
+      "vi": {
+        "focus": "Âm /ɡ/ cuối “bag” nối sang nguyên âm của từ nào?",
+        "explanation": "Khép phần sau lưỡi cho /ɡ/, sau đó mở thẳng vào /ɪ/ của “is”. Không cần bật hơi mạnh. Bạn cũng có thể nói liền “is‿open”; chỗ đó không phải âm /ɡ/.",
+        "drill": "Tập “bag‿is” → thêm “open” → nói cả câu một lần, không chèn tiếng “gờ”.",
+        "meaning": "Túi của tôi đang mở."
+      },
+      "en": {
+        "focus": "Which vowel follows the final /ɡ/ in “bag”?",
+        "explanation": "Raise the back of your tongue to make the closure for /ɡ/, then release into /ɪ/ in “is”. No strong puff is needed. “Is‿open” can also link, but there’s no /ɡ/ there.",
+        "drill": "Say “bag‿is” → add “open” → say the full sentence without inserting a vowel after /ɡ/."
+      }
+    },
+    {
+      "id": "link-leave-it",
+      "phrase": "Leave it on.",
+      "tokens": [
+        "Leave",
+        "it",
+        "on."
+      ],
+      "answer": 0,
+      "distractor": 1,
+      "sound": "v",
+      "kind": "consonant-vowel",
+      "source": "https://iastate.pressbooks.pub/teachingpronunciation/chapter/chapter-10-connected-speech/",
+      "vi": {
+        "focus": "Âm /v/ cuối “leave” nối sang nguyên âm của từ nào?",
+        "explanation": "Để môi dưới chạm nhẹ răng trên và giữ giọng rung ở /v/. Rời môi khỏi răng để vào ngay /ɪ/ của “it”. “It‿on” cũng có thể nối; ở đây chỉ tìm chỗ nối của /v/.",
+        "drill": "Nói chậm “leave‿it”, nghe xem còn chút rung ở /v/ không, rồi nói cả câu nhẹ nhàng.",
+        "meaning": "Cứ để nó bật."
+      },
+      "en": {
+        "focus": "Which vowel follows the final /v/ in “leave”?",
+        "explanation": "Touch your upper teeth lightly to your lower lip and keep the voicing in /v/. Move the lip away straight into /ɪ/ in “it”. “It‿on” can also link; find the boundary with /v/.",
+        "drill": "Say “leave‿it” slowly, listening for voicing in /v/, then say the whole phrase comfortably."
+      }
+    },
+    {
+      "id": "link-hold-on",
+      "phrase": "Could you hold on?",
+      "tokens": [
+        "Could",
+        "you",
+        "hold",
+        "on?"
+      ],
+      "answer": 2,
+      "distractor": 1,
+      "sound": "d",
+      "kind": "consonant-vowel",
+      "source": "https://iastate.pressbooks.pub/teachingpronunciation/chapter/chapter-10-connected-speech/",
+      "vi": {
+        "focus": "Âm /d/ cuối “hold” nối sang nguyên âm của từ nào?",
+        "explanation": "Đưa đầu lưỡi từ vị trí cuối của /l/ đến chỗ khép nhẹ của /d/ gần gờ lợi, rồi thả thẳng sang nguyên âm của “on”. Đừng chèn “đờ” sau “hold”.",
+        "drill": "Tập “on” → “hold‿on” → “Could you hold on?”; tăng tốc vừa đủ mà vẫn nghe rõ cả cụm.",
+        "meaning": "Bạn chờ một chút được không?"
+      },
+      "en": {
+        "focus": "Which vowel follows the final /d/ in “hold”?",
+        "explanation": "After /l/, make a brief closure with your tongue tip at the ridge behind your upper teeth for /d/, and release into the vowel in “on”. Don’t add an extra syllable.",
+        "drill": "Say “on” → “hold‿on” → “Could you hold on?”; speed up only as far as you can stay clear."
+      }
+    },
+    {
+      "id": "link-those-apples",
+      "phrase": "Grab those apples.",
+      "tokens": [
+        "Grab",
+        "those",
+        "apples."
+      ],
+      "answer": 1,
+      "distractor": 0,
+      "sound": "z",
+      "kind": "consonant-vowel",
+      "source": "https://iastate.pressbooks.pub/teachingpronunciation/chapter/chapter-10-connected-speech/",
+      "vi": {
+        "focus": "Âm /z/ cuối “those” nối sang nguyên âm của từ nào?",
+        "explanation": "Giữ một tiếng rung ngắn ở /z/, rồi mở hàm để nói ngay /æ/ đầu “apples”. Chữ cuối “those” ghi âm /z/, không phải /s/.",
+        "drill": "Nói “those‿apples” hai lần, lần đầu chậm để thấy chuyển động, lần sau tự nhiên hơn. Thêm “grab” vào đầu.",
+        "meaning": "Lấy mấy quả táo kia đi."
+      },
+      "en": {
+        "focus": "Which vowel follows the final /z/ in “those”?",
+        "explanation": "Keep a short buzz at /z/, then open your jaw straight into /æ/ in “apples”. The final sound of “those” is /z/, not /s/.",
+        "drill": "Say “those‿apples” twice, slowly first and then naturally. Add “grab” at the beginning."
+      }
+    },
+    {
+      "id": "link-an-hour",
+      "phrase": "She left an hour ago.",
+      "tokens": [
+        "She",
+        "left",
+        "an",
+        "hour",
+        "ago."
+      ],
+      "answer": 2,
+      "distractor": 3,
+      "sound": "n",
+      "kind": "consonant-vowel",
+      "source": "https://iastate.pressbooks.pub/teachingpronunciation/chapter/chapter-10-connected-speech/",
+      "vi": {
+        "focus": "Âm /n/ cuối “an” nối sang nguyên âm của từ nào?",
+        "explanation": "Chữ h đầu “hour” không phát âm, nên âm /n/ đi ngay sang /aʊ/. Giữ đầu lưỡi chạm gờ lợi một nhịp ngắn, rồi hạ xuống để mở nguyên âm. “Hour‿ago” cũng có thể nối, nhưng lượt này tập /n/.",
+        "drill": "Nói “hour” không bật /h/ → thêm “an‿hour” → nói “She left an hour ago” thành một cụm.",
+        "meaning": "Cô ấy đã rời đi một tiếng trước."
+      },
+      "en": {
+        "focus": "Which vowel follows the final /n/ in “an”?",
+        "explanation": "The h in “hour” is silent, so /n/ can flow straight into /aʊ/. Touch the ridge briefly with your tongue tip, then lower it into the vowel. “Hour‿ago” can also link; here we’re working on /n/.",
+        "drill": "Say “hour” without /h/ → add “an‿hour” → say “She left an hour ago” as one thought."
+      }
+    },
+    {
+      "id": "link-bus-is",
+      "phrase": "The bus is here.",
+      "tokens": [
+        "The",
+        "bus",
+        "is",
+        "here."
+      ],
+      "answer": 1,
+      "distractor": 2,
+      "sound": "s",
+      "kind": "consonant-vowel",
+      "source": "https://iastate.pressbooks.pub/teachingpronunciation/chapter/chapter-10-connected-speech/",
+      "vi": {
+        "focus": "Âm /s/ cuối “bus” nối sang nguyên âm của từ nào?",
+        "explanation": "Giữ một tiếng xì ngắn, không rung, rồi đưa lưỡi vào vị trí của /ɪ/ ngay. Tránh bỏ /s/ của “bus” hoặc chèn một tiếng “sờ”.",
+        "drill": "Nói “is” → thêm “bus‿is” và giữ /s/ ngắn → nói cả câu như đang báo xe đã đến.",
+        "meaning": "Xe buýt đến rồi."
+      },
+      "en": {
+        "focus": "Which vowel follows the final /s/ in “bus”?",
+        "explanation": "Keep a brief, unvoiced hiss and move straight into /ɪ/. Don’t drop the final /s/ of “bus” or give it an extra syllable.",
+        "drill": "Say “is” → add “bus‿is”, keeping /s/ brief → say the whole sentence as if telling someone the bus has arrived."
+      }
+    },
+    {
+      "id": "link-set-an",
+      "phrase": "I set an alarm.",
+      "tokens": [
+        "I",
+        "set",
+        "an",
+        "alarm."
+      ],
+      "answer": 1,
+      "distractor": 0,
+      "sound": "t",
+      "kind": "consonant-vowel",
+      "source": "https://opentextbooks.rug.nl/americanenglishphonetics2/chapter/9-4-ambisyllabic-t-d-flapping-voicing-elision/",
+      "vi": {
+        "focus": "Âm /t/ cuối “set” nối sang nguyên âm của từ nào?",
+        "explanation": "Cho đầu lưỡi chạm gờ sau răng trên rồi chuyển thẳng sang nguyên âm của “an”. Ở tốc độ hội thoại kiểu Mỹ, /t/ ở đây có thể thành một cú chạm rất nhanh [ɾ]. Nói /t/ rõ hơn khi luyện chậm cũng được.",
+        "drill": "Tập “set‿an” ở tốc độ chậm → thêm “alarm” → nói cả câu. Chú ý đừng ngắt sau “set”; không cần cố bắt chước [ɾ].",
+        "meaning": "Tôi đã đặt báo thức."
+      },
+      "en": {
+        "focus": "Which vowel follows the final /t/ in “set”?",
+        "explanation": "Touch the ridge behind the upper teeth with your tongue tip and move straight into the vowel in “an”. In conversational American English, /t/ here can be a quick tap [ɾ]. A clearer /t/ at a slower pace is fine.",
+        "drill": "Say “set‿an” slowly → add “alarm” → say the entire sentence. Avoid a break after “set”; there’s no need to force a tap."
+      }
+    },
+    {
+      "id": "link-they-owe",
+      "phrase": "They owe me twenty dollars.",
+      "tokens": [
+        "They",
+        "owe",
+        "me",
+        "twenty",
+        "dollars."
+      ],
+      "answer": 0,
+      "distractor": 1,
+      "sound": "j",
+      "kind": "vowel-glide",
+      "source": "https://campusweb.howardcc.edu/ehicks/YE618/Mastering%20American%20Pronunciation/Sentenc_Stress_Linking_Blending_revised/Sentenc_Stress_Linking_Blending_revised_print.html",
+      "vi": {
+        "focus": "Cuối “they” là /eɪ/. Nó có thể lướt nhẹ sang nguyên âm của từ nào?",
+        "explanation": "Khi chuyển từ /eɪ/ của “they” sang /oʊ/ của “owe”, phần trước lưỡi đi qua một vị trí nghe hơi giống /j/ như đầu từ “yes”. Đó là chuyển tiếp nhẹ, không phải một tiếng “y” riêng và không phải lúc nào cũng rõ.",
+        "drill": "Nói chậm “they” và “owe”, rồi nói “they‿owe” liền. Đừng cố thêm tiếng “i” ở giữa. Sau đó đọc cả câu.",
+        "meaning": "Họ nợ tôi hai mươi đô la."
+      },
+      "en": {
+        "focus": "Which vowel can the /eɪ/ at the end of “they” glide into?",
+        "explanation": "Moving from /eɪ/ in “they” to /oʊ/ in “owe” can make a short /j/-like transition, a little like the start of “yes”. It isn’t a separate syllable or always audible.",
+        "drill": "Say “they” and “owe” slowly, then “they‿owe” without a break. Don’t add an extra “ee” sound. Now say the whole sentence."
+      }
+    },
+    {
+      "id": "link-grow-apples",
+      "phrase": "We grow apples here.",
+      "tokens": [
+        "We",
+        "grow",
+        "apples",
+        "here."
+      ],
+      "answer": 1,
+      "distractor": 0,
+      "sound": "w",
+      "kind": "vowel-glide",
+      "source": "https://campusweb.howardcc.edu/ehicks/YE618/Mastering%20American%20Pronunciation/Sentenc_Stress_Linking_Blending_revised/Sentenc_Stress_Linking_Blending_revised_print.html",
+      "vi": {
+        "focus": "Cuối “grow” là /oʊ/. Nó có thể lướt nhẹ sang nguyên âm của từ nào?",
+        "explanation": "Khi chuyển từ môi tròn của /oʊ/ trong “grow” sang miệng mở của /æ/ trong “apples”, bạn có thể nghe một chuyển động nhẹ giống /w/. Đừng cố phát âm /w/ thật rõ hoặc thêm một tiếng “u”.",
+        "drill": "Giữ môi tròn ở cuối “grow”, mở sang “apples” liền, rồi nói cả câu ở tốc độ thoải mái.",
+        "meaning": "Ở đây chúng tôi trồng táo."
+      },
+      "en": {
+        "focus": "Which vowel can the /oʊ/ at the end of “grow” glide into?",
+        "explanation": "As you move from rounded lips at the end of /oʊ/ in “grow” to the open /æ/ in “apples”, you may hear a slight /w/-like transition. Don’t force a pronounced /w/ or add an extra vowel.",
+        "drill": "Round your lips at the end of “grow”, open straight into “apples”, then say the full sentence comfortably."
+      }
+    }
+  ]
+}

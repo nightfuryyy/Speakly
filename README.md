@@ -19,7 +19,9 @@ Speakly là ứng dụng web luyện giao tiếp tiếng Anh cho người Việt
 
 ## Điểm nổi bật
 
-- **Góp ý phát âm ngay trên máy.** Trong **Luyện đọc → Từng câu**, Pronunciada gợi ý từ hoặc âm cần luyện ở các câu mẫu được hỗ trợ, không gửi bản thu. **Luyện IPA** là bài riêng để nghe phân biệt và nói theo cặp âm, không chấm phát âm.
+- **Góp ý phát âm ngay trên máy.** Trong **Luyện đọc → Từng câu**, Pronunciada gợi ý từ hoặc âm cần luyện ở các câu mẫu được hỗ trợ, không gửi bản thu. Trong **Luyện nói**, **Luyện phát âm IPA** hướng dẫn khẩu hình và luyện từ âm đến câu.
+- **Luyện các lỗi phát âm riêng.** Mục **Từ dễ nhầm** có 100 từ; **Nhịp và âm** có bài nghe chọn trọng âm, âm cuối và vị trí nối âm. Hai mục này không tự chấm bản ghi.
+- **Học từ vựng theo chủ đề.** Trong **Kho bài → Thư viện**, luyện 42 cụm từ về giới thiệu bản thân, phỏng vấn, dev, data science, dẫn dắt đội nhóm, PM và quản lý công việc.
 - **Tạo bài đúng chủ đề bạn muốn luyện.** Nhờ **Trợ lý Speakly** soạn một bản nháp, ví dụ “12 thành ngữ về làm việc nhóm, B1”. Bấm **Tạo bài** mới gửi yêu cầu tạo đến AI. Khi chưa bật AI, trợ lý vẫn chỉ cách dùng app từ sổ tay trên máy.
 - **Biến lời thoại thành bài luyện.** Nghe lặp một câu, cụm từ hay từ trong phim. Nhập tệp phim kèm phụ đề có quyền sử dụng, hoặc nhập liên kết YouTube công khai có phụ đề phù hợp để luyện nghe chép.
 - **Luyện ngắn hoặc tập sâu.** Buổi 5 phút dẫn bạn qua nghe mẫu, ghi âm, tự trả lời và hẹn ôn. Mục **Nâng cao** có bài nghe chép chỗ dễ sót, nói đuổi theo mẫu và kể lại cùng một chuyện trong 4, 3 rồi 2 phút.

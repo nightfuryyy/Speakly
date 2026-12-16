@@ -16,6 +16,10 @@
   .pronunciationEntries .ipaEntry { padding-inline: 7px; min-height: 36px; font-size: .8125rem; }
   .pronunciationEntries .ipaEntry svg { display: none; }
 }
+@media (max-width: 475px) {
+  .speakingTitle .pronunciationEntries { width: 100%; gap: 4px; }
+  .pronunciationEntries .ipaEntry { flex: 1 0 auto; min-width: 0; }
+}
 @media (max-width: 410px) {
   .speakingTitle .pageTitleHeading h1 { font-size: clamp(1.32rem, 6.5vw, 1.625rem); }
   .pronunciationEntries .ipaEntry { padding-inline: 5px; }

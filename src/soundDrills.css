@@ -1,0 +1,53 @@
+.sdProgress {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.soundDrills .sdSource {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 5px;
+  color: var(--accent-dark);
+  font-size: .92rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  margin-block: -5px;
+}
+.sdSource svg { flex: none; }
+.sdOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.sdOptions button {
+  color: var(--ink);
+  background: var(--surface-muted);
+  border: 1px solid var(--field);
+  font-size: 1.02rem;
+  overflow-wrap: anywhere;
+}
+.sdOptions[data-skill="endings"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sdOptions[data-skill="endings"] button { padding-inline: 3px; gap: 3px; }
+.sdOptions[data-skill="stress"] button:nth-child(3):last-child { grid-column: 1 / -1; }
+.sdOptions button:disabled { opacity: .78; }
+.sdOptions button[data-chosen=true] {
+  background: var(--amber-soft);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.sdOptions button[data-match=true] {
+  color: white;
+  background: var(--accent-dark);
+  opacity: 1;
+}
+.sdFeedback, .sdRepeat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.sdFeedback { background: var(--surface-muted); border-radius: var(--r-md); padding: 10px; }
+.sdFeedback strong { color: var(--accent-dark); }
+.sdRepeat p[lang] { font-weight: 600; font-size: 1.15rem; }
+.soundDrills .sdNext { background: var(--accent); color: white; }
