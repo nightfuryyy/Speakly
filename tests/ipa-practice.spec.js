@@ -245,3 +245,61 @@ test('a hidden tab stops an active microphone, does not keep a partial recording
   await expect(button(modal, 'Ghi âm')).toBeEnabled()
   await expect.poll(() => page.evaluate(() => window.testTrack.readyState)).toBe('ended')
 })
+
+test('teacher explains each side without speaking; practice only uses the chosen English line', async ({ page }) => {
+  await voice(page)
+  await page.setViewportSize({ width: 320, height: 640 })
+  const modal = await openPractice(page)
+  const picker = modal.getByRole('combobox')
+  await expect(modal).toContainText('Bắt đầu từ âm tiếng Việt')
+  for (const id of ['ɪ-i', 'θ-s', 'ð-d', 'l-ɹ', 'n-ŋ']) {
+    const contrast = contrasts.find(c => c.id === id)
+    await picker.selectOption(id)
+    for (const [i, symbol] of contrast.phones.entries()) {
+      if (i) await button(modal, 'Xem cách đọc âm /' + symbol + '/').click()
+      await expect(modal).toContainText('Luồng hơi')
+      await expect(modal).toContainText('Lưỡi')
+      await expect(modal).toContainText('Môi và hàm')
+      expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    }
+  }
+  await picker.selectOption('θ-s')
+  await button(modal, 'Tiếp: Tự sửa').press('Enter')
+  await expect(modal).toContainText('Lỗi hay gặp')
+  await expect(modal).toContainText('Tự kiểm tra')
+  await button(modal, 'Tiếp: Ghép câu').press('Enter')
+  const { default: guides } = await import('../src/ipaTeacherData.js')
+  const { sentence, phrase } = guides['θ']
+  await expect(modal).toContainText(sentence)
+  expect(await page.evaluate(() => window.calls)).toEqual([])
+  for (const text of [phrase, sentence]) {
+    await button(modal, 'Nghe chậm: ' + text).click()
+    await expect(button(modal, 'thin')).toBeDisabled()
+  }
+  expect(await page.evaluate(() => window.calls)).toEqual(
+    [phrase, sentence].map(text => ({ text, local: true, lang: 'en-US' })))
+  await button(modal, 'Tập nói: ' + sentence).click()
+  await expect(modal.getByRole('status')).toContainText(sentence)
+  await expect(button(modal, 'Ghi âm')).toBeFocused()
+  await expect(button(modal, 'Dừng ghi')).toHaveCount(0)
+  await expect(modal).toContainText('Tối đa 12 giây')
+  await button(modal, 'Xem cách đọc âm /s/').click()
+  await expect(modal.getByRole('status')).toContainText('sin')
+  await expect(modal.getByRole('status')).not.toContainText(sentence)
+})
+
+test('a recorded word pair never authorizes remote speech for an unrecorded sentence', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.speakCount = 0
+    speechSynthesis.getVoices = () => [{ localService: false, lang: 'en-US' }]
+    speechSynthesis.speak = () => { window.speakCount++ }
+  })
+  const modal = await openPractice(page)
+  await modal.getByRole('combobox').selectOption('t-d')
+  await button(modal, 'Ghép câu').click()
+  const { default: guides } = await import('../src/ipaTeacherData.js')
+  await button(modal, 'Nghe chậm: ' + guides.t.sentence).click()
+  await expect(modal.getByRole('alert')).toContainText('giọng Anh Mỹ')
+  await expect(button(modal, 'two')).toBeDisabled()
+  expect(await page.evaluate(() => window.speakCount)).toBe(0)
+})

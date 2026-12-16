@@ -1,8 +1,8 @@
 import React, { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { Headphones, Mic, Square, Volume2 } from 'lucide-react'
 import { record } from './audio.js'
-import { contrasts, isVoiced, localUsVoice } from './ipaPractice.js'
-import { pronunciationCue } from './pronunciation-feedback.js'
+import { contrasts, localUsVoice } from './ipaPractice.js'
+import { IpaTeacher } from './IpaTeacher.jsx'
 import { Select } from './Select.jsx'
 import { useUiLanguage, useUiText } from './UiLanguage.jsx'
 import './ipaPractice.css'
@@ -70,6 +70,7 @@ function IpaRound({ pair, index, t, lang, listen, playing, off, wordAudio, busy,
   const { words, before, after } = pair.rounds[index]
   const [selected, select] = useState(0)
   const [speaking, setSpeaking] = useState(false)
+  const [guided, setGuided] = useState(null)
   const [target, setTarget] = useState(null)
   const [heard, setHeard] = useState(false)
   const [answer, setAnswer] = useState(null)
@@ -83,15 +84,17 @@ function IpaRound({ pair, index, t, lang, listen, playing, off, wordAudio, busy,
   const recordButton = useRef(null)
   const word = words[selected]
   const sound = pair.phones[selected]
-  const mine = take?.word === word ? take.url : null
+  const repeatText = guided?.text ?? word
+  const limit = guided?.kind === 'sentence' ? 12 : 6
+  const mine = take?.text === repeatText ? take.url : null
   // Match both voices. A change of speaker would give away some answers
   // (e.g. “sit” vs “seat”) without having to distinguish the sounds.
   const builtIn = words.every(wordAudio)
   const answered = answer !== null
   useEffect(() => {
     // Chrome populates the list asynchronously after the first lookup.
-    if (!builtIn) window.speechSynthesis?.getVoices?.()
-  }, [builtIn])
+    window.speechSynthesis?.getVoices?.()
+  }, [])
   useLayoutEffect(() => {
     if (error) alert.current?.scrollIntoView({ block: 'nearest' })
   }, [error])
@@ -116,14 +119,21 @@ function IpaRound({ pair, index, t, lang, listen, playing, off, wordAudio, busy,
   useLayoutEffect(() => {
     if (speaking) recordButton.current?.focus()
   }, [speaking, mic])
+  useLayoutEffect(() => {
+    // A guide target requests practice; merely switching sides should not
+    // scroll a learner away from the new articulation guide.
+    if (guided) recordButton.current?.focus()
+  }, [guided])
   const stalled = useEffectEvent(() => {
     off()
-    setError(playing === 'ipa:mine' ? 'replay' : 'voice')
+    setError(playing === 'ipa:mine' ? 'replay' : playing.startsWith('ipa:guide:') ? 'guideVoice'
+      : playing === 'ipa:guided-compare' ? 'compareVoice' : 'voice')
   })
   useEffect(() => {
     if (!playing.startsWith('ipa:')) return
     // Some speech engines neither start nor emit an error if no voice is installed.
-    const timer = setTimeout(() => stalled(), 12000)
+    const wait = playing === 'ipa:guided-compare' ? 30000 : playing === 'ipa:mine' ? 18000 : 12000
+    const timer = setTimeout(() => stalled(), wait)
     return () => clearTimeout(timer)
   }, [playing])
   function stop() {
@@ -144,6 +154,25 @@ function IpaRound({ pair, index, t, lang, listen, playing, off, wordAudio, busy,
       voice: 'device', deviceVoice: voice.current, onFailure: () => setError('voice'), ...options,
     })
   }
+  // Guided phrases do not use the pair's audio eligibility: a bundled
+  // word does not mean a device has an on-device US voice for a sentence.
+  function playLine(token, text, kind, after) {
+    setError('')
+    const sample = kind === 'word' ? wordAudio(text) : null
+    const deviceVoice = sample ? undefined : localUsVoice(window.speechSynthesis?.getVoices?.() || [])
+    const onFailure = () => setError(after ? 'compareVoice' : 'guideVoice')
+    if (!sample && !deviceVoice) {
+      off()
+      onFailure()
+      return
+    }
+    listen(token, text, sample, 0.85, false, { voice: 'device', deviceVoice, after, onFailure })
+  }
+  function changeSide(side) {
+    stop()
+    setGuided(null)
+    select(side)
+  }
   function quiz() {
     const choice = target ?? Math.floor(Math.random() * 2)
     setTarget(choice)
@@ -156,8 +185,9 @@ function IpaRound({ pair, index, t, lang, listen, playing, off, wordAudio, busy,
     select(target)
     onResult(choice === target)
   }
-  function mode(speak) {
+  function mode(speak, line = null) {
     stop()
+    setGuided(line)
     setSpeaking(speak)
   }
   function resetMic() {
@@ -181,9 +211,9 @@ function IpaRound({ pair, index, t, lang, listen, playing, off, wordAudio, busy,
       session.finish = await record(controller.signal, () => {}, blob => {
         if (recorder.current !== session) return
         resetMic()
-        if (blob) setTake({ word, url: URL.createObjectURL(blob) })
+        if (blob) setTake({ text: repeatText, url: URL.createObjectURL(blob) })
         else setError('silence')
-      }, 6)
+      }, limit)
       if (recorder.current === session) setMic('recording')
     } catch (e) {
       if (recorder.current !== session) return
@@ -192,7 +222,10 @@ function IpaRound({ pair, index, t, lang, listen, playing, off, wordAudio, busy,
     }
   }
   const fallback = !builtIn && error === 'voice'
+  const guideError = t('Không phát được mẫu này. Bạn vẫn có thể tự đọc và ghi âm. Để nghe câu mẫu, hãy cài giọng Anh Mỹ trên máy.',
+    'This sample is unavailable. You can still read and record it. Install a local US English voice to hear sentences.')
   const messages = {
+    compareVoice: guideError,
     voice: builtIn
       ? t('Không phát được bản mẫu. Kiểm tra kết nối rồi thử lại.', 'Could not play the sample. Check your connection and try again.')
       : t('Không phát được giọng tiếng Anh. Cài giọng Anh Mỹ trên thiết bị hoặc thử cặp có bản thu.',
@@ -209,22 +242,21 @@ function IpaRound({ pair, index, t, lang, listen, playing, off, wordAudio, busy,
           return (
             <button type="button" key={example} disabled={busy} aria-pressed={selected === i}
               aria-label={(playing === token ? t('Dừng', 'Stop') : t('Nghe', 'Hear')) + ' ' + example + ' /' + pair.phones[i] + '/'}
-              onClick={() => { select(i); playSample(token, example) }}>
+              onClick={() => { changeSide(i); playSample(token, example) }}>
               <strong lang="en"><PlayIcon aria-hidden="true" />{example}</strong>
               <span lang="en-fonipa">/{before}<b>{pair.phones[i]}</b>{after}/</span>
             </button>
           )
         })}
       </div>
-      <p className="ipaCue" aria-live="polite">
-        <strong>/{sound}/ · {isVoiced(sound) ? t('Hữu thanh (rung cổ)', 'Voiced (throat vibrates)') : t('Vô thanh (không rung cổ)', 'Voiceless (no vibration)')}. </strong>
-        {pronunciationCue(sound, lang)}
-      </p>
+      <IpaTeacher {...{ sound, word, lang, t, busy, stop, playing, playLine }}
+        other={pair.phones[1 - selected]} changeSound={() => changeSide(1 - selected)}
+        repeatLine={line => mode(true, line)} voiceError={error === 'guideVoice' ? guideError : ''} />
       <div className="ipaModes" role="group" aria-label={t('Cách luyện', 'Practice mode')}>
         <button type="button" disabled={busy} aria-pressed={!speaking} onClick={() => mode(false)}>
           <Headphones aria-hidden="true" />{t('Nghe phân biệt', 'Listen')}
         </button>
-        <button type="button" disabled={busy} aria-pressed={speaking} onClick={() => mode(true)}>
+        <button type="button" disabled={busy} aria-pressed={speaking} onClick={() => mode(true, guided)}>
           <Mic aria-hidden="true" />{t('Nói theo', 'Repeat')}
         </button>
       </div>
@@ -261,7 +293,7 @@ function IpaRound({ pair, index, t, lang, listen, playing, off, wordAudio, busy,
         <div className="ipaExercise">
           <div role="status">
             {mic === 'waiting' ? t('Đang chờ quyền dùng micrô', 'Waiting for microphone access')
-              : mic === 'recording' ? t('Đang ghi âm', 'Recording') : t('Nói theo', 'Repeat')}: <strong lang="en">{word}</strong> · {t('âm', 'sound')} /{sound}/
+              : mic === 'recording' ? t('Đang ghi âm', 'Recording') : t('Nói theo', 'Repeat')}: <strong lang="en">{repeatText}</strong> · {t('âm', 'sound')} /{sound}/
           </div>
           {busy ? (
             <div className="ipaAnswers">
@@ -280,17 +312,19 @@ function IpaRound({ pair, index, t, lang, listen, playing, off, wordAudio, busy,
                   onClick={() => { setError(''); listen('ipa:mine', '', mine, 1, false, { voice: 'device', onFailure: () => setError('replay') }) }}>
                   {playing === 'ipa:mine' ? t('Dừng phát', 'Stop playback') : t('Nghe bản thu', 'My recording')}
                 </button>
-                <button type="button" className="bordered" onClick={() => playSample('ipa:compare', word, { after: mine })}>
-                  {playing === 'ipa:compare' ? t('Dừng so sánh', 'Stop comparison') : ui('Nghe mẫu rồi nghe lại')}
+                <button type="button" className="bordered"
+                  onClick={() => guided ? playLine('ipa:guided-compare', repeatText, guided.kind, mine)
+                    : playSample('ipa:compare', word, { after: mine })}>
+                  {playing === 'ipa:compare' || playing === 'ipa:guided-compare' ? t('Dừng so sánh', 'Stop comparison') : ui('Nghe mẫu rồi nghe lại')}
                 </button>
               </>}
             </>
           )}
-          <small>{t('Tối đa 6 giây. Tự so sánh, không chấm phát âm. Bản thu chỉ ở máy này, xóa khi đổi cặp từ hoặc đóng.',
-            'Up to 6 seconds. Self-comparison only, no pronunciation score. Audio stays on this device until you change pairs or close.')}</small>
+          <small>{t('Tối đa ' + limit + ' giây. Tự so sánh, không chấm phát âm. Bản thu chỉ ở máy này, xóa khi đổi cặp từ hoặc đóng.',
+            'Up to ' + limit + ' seconds. Self-comparison only, no pronunciation score. Audio stays on this device until you change pairs or close.')}</small>
         </div>
       )}
-      {error && <div ref={alert} className="ipaError" role="alert">
+      {error && error !== 'guideVoice' && <div ref={alert} className="ipaError" role="alert">
         <p>{messages[error] || error}</p>
         {fallback && contrasts.filter(c => c.rounds[0].words.every(wordAudio)).map(c => (
           <button key={c.id} type="button" className="bordered" disabled={busy} onClick={() => useBuiltIn(c)}>

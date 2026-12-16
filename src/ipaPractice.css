@@ -254,3 +254,140 @@ dialog:has(.ipaPractice) .icon {
     display: none;
   }
 }
+
+/* This lesson is part of the existing lazy IPA dialog, never the start page. */
+.ipaTeacher {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow-wrap: anywhere;
+}
+.ipaTeacher p, .ipaTeacher dl {
+  font-size: .9375rem;
+  line-height: 1.5;
+  color: var(--ink-mid);
+  margin: 0;
+}
+.ipaCoachHeader {
+  display: flex;
+  align-items: center;
+  padding: 6px 10px;
+  gap: 8px;
+}
+.ipaTeacher .ipaCoachToggle {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  text-align: left;
+  padding: 4px 0;
+  font-size: .9375rem;
+}
+.ipaCoachToggle[aria-expanded='true'] > svg { transform: rotate(180deg); }
+.ipaCoachToggle .ipaGlyph {
+  color: var(--accent-dark);
+  font-size: 1.6rem;
+  letter-spacing: -.035em;
+  font-weight: 550;
+  overflow-wrap: normal;
+}
+.ipaTeacher small { font-weight: 400; line-height: 1.45; }
+.ipaTeacher .ipaSwap {
+  color: var(--accent-dark);
+  border-radius: var(--r-sm);
+  gap: 5px;
+  background: var(--accent-soft);
+  padding-inline: 8px;
+}
+.ipaCoachSteps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+  background: var(--surface-muted);
+}
+.ipaCoachSteps button {
+  font-size: .875rem;
+  padding: 4px 2px;
+  color: var(--body);
+  gap: 5px;
+  border-bottom: 2px solid transparent;
+}
+.ipaCoachSteps button[aria-pressed='true'] {
+  font-weight: 650;
+  border-bottom-color: var(--accent);
+  color: var(--accent-dark);
+  background: var(--accent-soft);
+}
+.ipaCoachSteps button span {
+  font-family: var(--font-mono);
+  font-size: .75rem;
+}
+.ipaCoachBody {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px 10px;
+}
+.ipaBridge {
+  border-left: 3px solid var(--accent-line);
+  padding-left: 10px;
+}
+.ipaBridge strong {
+  color: var(--accent-dark);
+  font-size: .9375rem;
+}
+.ipaBridge p { margin-block: 4px; }
+.ipaTeacher dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 7px 14px;
+}
+.ipaTeacher dt { font-weight: 620; color: var(--ink); }
+.ipaTeacher dd { margin: 0; }
+.ipaTeacher .ipaNextStep {
+  justify-self: end;
+  color: var(--accent-dark);
+  padding: 6px 0 6px 8px;
+  font-size: .9rem;
+  font-weight: 620;
+}
+.ipaTeacher .ipaCue { padding: 0 12px 12px; }
+.ipaBuildLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, 44px);
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.ipaBuildLine strong { font-weight: 600; }
+.ipaBuildLine button {
+  border: 1px solid var(--accent-line);
+  color: var(--accent-dark);
+  border-radius: var(--r-md);
+}
+.ipaBuildLine button:first-of-type { background: var(--accent-soft); }
+.ipaTeacher .ipaVoiceNote {
+  background: var(--amber-soft);
+  padding: 8px;
+  border-radius: var(--r-md);
+}
+@media (max-width: 490px) {
+  .ipaTeacher dl { display: block; }
+  .ipaTeacher dt { display: inline; }
+  .ipaTeacher dt::after { content: ': '; }
+  .ipaTeacher dd { display: inline; }
+  .ipaTeacher dd::after { content: ''; display: block; height: 6px; }
+  .ipaTeacher dd:last-child::after { height: 0; }
+  .ipaCoachBody { padding: 10px; gap: 8px; }
+  .ipaCoachSteps button { gap: 3px; }
+}
+@media (max-width: 370px) {
+  dialog:has(.ipaPractice) .modalTitle h2 { font-size: 1.15rem; line-height: 1.2; }
+  .ipaCoachHeader { padding-inline: 8px; gap: 4px; }
+  .ipaCoachSteps button { flex-direction: column; gap: 1px; }
+  .ipaTeacher .ipaCoachToggle { gap: 5px; }
+  .ipaBuildLine { gap: 4px; }
+}

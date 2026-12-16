@@ -55,3 +55,29 @@ test('voice selection requires US English on the device, not a remote or wrong-l
   const us = { localService: true, lang: 'en_US' }
   assert.equal(localUsVoice([...voices, us]), us)
 })
+
+test('every practice sound has its own bilingual articulation guide and spoken progression', async () => {
+  const { default: guides } = await import('../src/ipaTeacherData.js')
+  const sounds = [...new Set(contrasts.flatMap(c => c.phones))]
+  assert.deepEqual(Object.keys(guides).sort(), sounds.sort())
+  for (const sound of sounds) {
+    const guide = guides[sound]
+    for (const lang of ['vi', 'en']) {
+      for (const field of ['name', 'tongue', 'mouth', 'air', 'bridge', 'cue', 'mistake', 'check']) {
+        const value = guide[lang][field]
+        assert.ok(typeof value === 'string' && value.trim() && !/\bDemo\b/.test(value), sound + '/' + lang + '/' + field)
+      }
+    }
+    for (const field of ['word', 'phrase', 'sentence', 'phraseVi', 'sentenceVi']) {
+      assert.ok(guide[field]?.trim(), sound + '/' + field)
+    }
+    // A guide can span several contrasts but must model the requested side.
+    const context = contrasts.filter(c => c.phones.includes(sound))
+    const examples = context.flatMap(c => c.rounds.map(round => round.words[c.phones.indexOf(sound)]))
+    assert.ok(examples.includes(guide.word), sound + ' → ' + guide.word)
+    for (const text of [guide.phrase, guide.sentence]) {
+      assert.doesNotMatch(text, /[/\\]/, 'do not send IPA symbols to speech synthesis')
+      assert.ok(text.toLowerCase().split(/[^a-z]+/).includes(guide.word.toLowerCase()), text)
+    }
+  }
+})
