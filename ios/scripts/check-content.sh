@@ -3,5 +3,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 node scripts/export-web-content.mjs
 node scripts/check-subset.mjs
+node scripts/export-review.mjs
+node scripts/review-wire.mjs
+node scripts/export-learning-library.mjs
+node scripts/prepare-pronunciation.mjs --device-voice
 bash scripts/arch-guard.sh
 python3 scripts/test-build-contract.py

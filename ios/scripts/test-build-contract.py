@@ -21,7 +21,8 @@ class BuildContract(unittest.TestCase):
                     "MinimumOSVersion": "17.0", "NSMicrophoneUsageDescription": "Record"}
         metadata.update(info or {})
         files = {path.relative_to(lesson.parent).as_posix(): path.read_bytes()
-                 for path in lesson.rglob("*") if path.is_file()}
+                 for folder in ("Lesson", "Review", "Learning", "Pronunciation")
+                 for path in (lesson.parent / folder).rglob("*") if path.is_file()}
         files.update({"Speakly": bytes(12000), "PrivacyInfo.xcprivacy": plistlib.dumps({}),
                       "Info.plist": plistlib.dumps(metadata)})
         files.update(extra or {})
@@ -53,6 +54,9 @@ class BuildContract(unittest.TestCase):
     def test_modified_content(self):
         self.check_archive(extra={"Lesson/audio/cafe/0-2.mp3": b"changed"})
         self.check_archive(extra={"Lesson/content-manifest.json": b"{}"})
+        self.check_archive(extra={"Review/index.json": b"{}"})
+        self.check_archive(extra={"Learning/library.json": b"{}"})
+        self.check_archive(extra={"Pronunciation/catalog.json": b"{}"})
 
     def test_simulator_selection(self):
         def simulate(version, requested='26-5'):

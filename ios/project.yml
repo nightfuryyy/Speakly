@@ -22,6 +22,15 @@ targets:
       - path: Generated/Lesson
         type: folder
         buildPhase: resources
+      - path: Generated/Review
+        type: folder
+        buildPhase: resources
+      - path: Generated/Pronunciation
+        type: folder
+        buildPhase: resources
+      - path: Generated/Learning
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: SpeaklyKit
         product: SpeaklyCore

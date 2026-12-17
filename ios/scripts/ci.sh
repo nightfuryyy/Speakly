@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 bash scripts/check-content.sh
 xcrun swift-format lint -r App Packages/SpeaklyKit/Sources Packages/SpeaklyKit/Tests UITests
 xcrun swift test --package-path Packages/SpeaklyKit
+bash scripts/check-review-contract.sh
 xcodegen generate --spec project.yml
 xcrun simctl list devices available
 device="$(xcrun simctl list devices available -j | python3 scripts/select-simulator.py "$SPEAKLY_SIM_RUNTIME")"

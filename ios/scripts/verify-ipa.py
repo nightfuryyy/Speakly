@@ -54,6 +54,14 @@ with ZipFile(file) as ipa:
     actual_files = {name for name in names if name.startswith(lesson) and not name.endswith("/")}
     allowed_app = {"Speakly", "Info.plist", "PkgInfo", "PrivacyInfo.xcprivacy",
                    "en.lproj/InfoPlist.strings", "vi.lproj/InfoPlist.strings", "Assets.car"}
+    # Byte-for-byte copies of the reviewed, generated text projections only.
+    for path in ("Review/index.json", "Learning/library.json", "Learning/manifest.json",
+                 "Pronunciation/catalog.json", "Pronunciation/content-manifest.json"):
+        original = source.parent / path
+        if (original.is_symlink() or not original.is_file() or root + path not in names
+                or ipa.read(root + path) != original.read_bytes()):
+            raise ValueError("Missing or altered offline projection")
+        allowed_app.add(path)
     for name in names:
         if (not name.endswith("/") and name not in expected_files
                 and name.removeprefix(root) not in allowed_app):

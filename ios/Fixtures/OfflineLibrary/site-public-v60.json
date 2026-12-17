@@ -1,0 +1,558 @@
+{
+  "siteSHA": "afe790a66aa61b02d1a8b12a451ece6d38711f66",
+  "files": {
+    "topicPicker.js": "5da31328406809e093534c1cec06234385f7454f86e7c9e51c6c46e3e8220719",
+    "workVocabulary.js": "197636cfb90653add350bcefbbf2edcfe0d9d062737f7d431970ba453300f113",
+    "workVocabularyData.json": "72eaf9bb2d6dc50edfc2b9db84cdb9349ec06d0bfb66cb426c87e92dbc6810c4",
+    "Roleplay.jsx": "1d12873510251115f18adc63e2601829f7eec6fcb44318949a21eaea4ee120be",
+    "lessons.js": "fb22d5cdfd92e297f5cee6a049f8c5629711a391502a116aff5dff5c0102a82a",
+    "lessons-en.json": "b3e6edce8c9372cda60128ccd1f841774fba43b7c5413cf7f8b500c8e513c675",
+    "studyLessons.js": "16b0b0f957945eb5af7465f854fc5dc8231d1b6ae816b36fd8382d720aabc0f2",
+    "passages.js": "0163c85f6478f335034b88ab480aa6b590d8f43d3aea8682f5b91be360befec0",
+    "situations.js": "3548368b3d2a38e612aee1e283606a5466bb9694dfd5cb510ffd07ff6359c14f",
+    "fiveMinuteStore.js": "40ce50f77d546e1c5f08c79973cdfef282636c741539097506f8c22177ad4a79"
+  },
+  "goals": [
+    {
+      "id": "everyday",
+      "label": "Giao tiếp hằng ngày",
+      "names": [
+        "Tại quán cà phê",
+        "Mua sắm",
+        "Tại nhà hàng",
+        "Làm quen",
+        "Đi xe buýt",
+        "Đổi lịch hẹn",
+        "Ở phòng khám",
+        "Hỏi lại bài trên lớp",
+        "Báo hỏng trong căn hộ",
+        "Xử lý đơn hàng thất lạc",
+        "Thương lượng kế hoạch đi chơi",
+        "Mua trái cây ở chợ",
+        "Hẹn nhau ở nhà ga",
+        "Khi cuộc gọi bị rè",
+        "Đổi hàng đã mua online",
+        "Góp ý với hàng xóm"
+      ]
+    },
+    {
+      "id": "travel",
+      "label": "Du lịch và đi lại",
+      "names": [
+        "Du lịch & sân bay",
+        "Đi xe buýt",
+        "Nhận phòng khách sạn",
+        "Hẹn nhau ở nhà ga",
+        "Tại nhà hàng",
+        "Thương lượng kế hoạch đi chơi"
+      ]
+    },
+    {
+      "id": "work",
+      "label": "Công việc và phỏng vấn",
+      "names": [
+        "Làm quen",
+        "Công việc",
+        "Đổi lịch hẹn",
+        "Khi cuộc gọi bị rè",
+        "Đổi ca với đồng nghiệp",
+        "Phỏng vấn vị trí kiểm thử",
+        "Đề xuất ra mắt từng bước"
+      ]
+    }
+  ],
+  "workTopics": {
+    "intro": [
+      "Giới thiệu bản thân",
+      "Introducing yourself"
+    ],
+    "interview": [
+      "Phỏng vấn",
+      "Interviews"
+    ],
+    "dev": [
+      "Dev",
+      "Dev"
+    ],
+    "data": [
+      "Data Scientist",
+      "Data Scientist"
+    ],
+    "leader": [
+      "Dẫn dắt đội nhóm",
+      "Leading a team"
+    ],
+    "pm": [
+      "PM: Sản phẩm và Dự án",
+      "PM: Product and Project"
+    ],
+    "tasks": [
+      "Quản lý công việc",
+      "Task management"
+    ]
+  },
+  "vocabulary": [
+    {
+      "id": "intro-01",
+      "topic": "intro",
+      "level": "B1",
+      "term": "nice to meet you all",
+      "meaningVi": "rất vui được gặp mọi người",
+      "example": "Hi, I'm Linh. Nice to meet you all!",
+      "exampleVi": "Chào mọi người, mình là Linh. Rất vui được gặp mọi người!",
+      "noteVi": "Dùng khi mới gặp một nhóm. Gặp lại thì nói “nice to see you all”.",
+      "noteEn": "Use this with a new group. Say “nice to see you all” when you meet again."
+    },
+    {
+      "id": "intro-02",
+      "topic": "intro",
+      "level": "B1",
+      "term": "I'm based in",
+      "meaningVi": "tôi làm việc chủ yếu tại",
+      "example": "I'm based in Hanoi, but I work with the team in Singapore.",
+      "exampleVi": "Mình làm việc ở Hà Nội, nhưng phối hợp với nhóm tại Singapore.",
+      "noteVi": "Nói về nơi bạn đang làm việc, không nhất thiết là quê quán.",
+      "noteEn": "This gives your work location, not necessarily your hometown."
+    },
+    {
+      "id": "intro-03",
+      "topic": "intro",
+      "level": "B1",
+      "term": "I work on",
+      "meaningVi": "tôi phụ trách hoặc tham gia làm",
+      "example": "I work on the checkout page for our mobile app.",
+      "exampleVi": "Mình phụ trách phần thanh toán trên ứng dụng di động.",
+      "noteVi": "Dùng “work on” với sản phẩm hoặc công việc, “work with” với người.",
+      "noteEn": "Use “work on” for a task or product and “work with” for people."
+    },
+    {
+      "id": "intro-04",
+      "topic": "intro",
+      "level": "B1",
+      "term": "I'll be your point of contact",
+      "meaningVi": "tôi sẽ là đầu mối liên hệ của bạn",
+      "example": "I'll be your point of contact for questions about the rollout.",
+      "exampleVi": "Nếu có câu hỏi về đợt triển khai, bạn cứ liên hệ với mình.",
+      "noteVi": "Nêu rõ phạm vi sau “for” để người nghe biết khi nào nên tìm bạn.",
+      "noteEn": "Add “for” and a topic to say when someone should contact you."
+    },
+    {
+      "id": "intro-05",
+      "topic": "intro",
+      "level": "B2",
+      "term": "before we get started",
+      "meaningVi": "trước khi bắt đầu",
+      "example": "Before we get started, let me quickly introduce myself.",
+      "exampleVi": "Trước khi bắt đầu, cho phép mình giới thiệu nhanh.",
+      "noteVi": "Dùng để xin một lượt nói ngắn trước khi vào nội dung chính của cuộc họp.",
+      "noteEn": "Use this to take a brief turn before the main discussion begins."
+    },
+    {
+      "id": "intro-06",
+      "topic": "intro",
+      "level": "B1",
+      "term": "feel free to reach out",
+      "meaningVi": "cứ liên hệ với tôi khi cần",
+      "example": "Feel free to reach out if you need help setting up your account.",
+      "exampleVi": "Nếu cần hỗ trợ thiết lập tài khoản, bạn cứ liên hệ với mình.",
+      "noteVi": "Thêm “if” và một tình huống cụ thể để lời mời hỗ trợ tự nhiên hơn.",
+      "noteEn": "Add “if” and a specific situation to make your offer more useful."
+    },
+    {
+      "id": "interview-01",
+      "topic": "interview",
+      "level": "B1",
+      "term": "walk me through",
+      "meaningVi": "trình bày từng bước cho tôi",
+      "example": "Could you walk me through how you found the bug?",
+      "exampleVi": "Bạn có thể kể từng bước bạn đã làm để tìm ra lỗi không?",
+      "noteVi": "Người phỏng vấn muốn nghe quá trình. Hãy kể theo thứ tự, không chỉ nêu kết quả.",
+      "noteEn": "The interviewer wants the process. Give the steps, not just the result."
+    },
+    {
+      "id": "interview-02",
+      "topic": "interview",
+      "level": "B1",
+      "term": "take ownership of",
+      "meaningVi": "chủ động nhận trách nhiệm về",
+      "example": "I offered to take ownership of the release checklist.",
+      "exampleVi": "Tôi đã chủ động nhận trách nhiệm quản lý danh sách kiểm tra trước khi phát hành.",
+      "noteVi": "Nêu rõ việc bạn trực tiếp chịu trách nhiệm, không nhận công của cả nhóm.",
+      "noteEn": "Name the work you were accountable for without taking credit for the whole team."
+    },
+    {
+      "id": "interview-03",
+      "topic": "interview",
+      "level": "B2",
+      "term": "weigh the trade-offs",
+      "meaningVi": "cân nhắc những gì được và mất",
+      "example": "We had to weigh the trade-offs between a quick fix and a full rewrite.",
+      "exampleVi": "Chúng tôi phải cân nhắc cái được và mất giữa việc sửa nhanh và viết lại toàn bộ.",
+      "noteVi": "“Trade-off” hàm ý đạt được một điều thì phải chấp nhận đánh đổi điều khác.",
+      "noteEn": "A trade-off means gaining one benefit at the cost of another."
+    },
+    {
+      "id": "interview-04",
+      "topic": "interview",
+      "level": "B2",
+      "term": "a measurable impact",
+      "meaningVi": "tác động đo được",
+      "example": "The change had a measurable impact: wait times fell from ten minutes to six.",
+      "exampleVi": "Thay đổi đó mang lại kết quả đo được: thời gian chờ giảm từ mười phút xuống sáu phút.",
+      "noteVi": "Cho biết số trước và sau thay vì chỉ nói kết quả tốt hơn. Chỉ dùng số liệu bạn có thể giải thích.",
+      "noteEn": "Show the before-and-after figures. Use only numbers you can explain."
+    },
+    {
+      "id": "interview-05",
+      "topic": "interview",
+      "level": "B1",
+      "term": "in hindsight",
+      "meaningVi": "khi nhìn lại",
+      "example": "In hindsight, I should have tested the change with a smaller group first.",
+      "exampleVi": "Nhìn lại, lẽ ra tôi nên thử thay đổi đó với một nhóm nhỏ hơn trước.",
+      "noteVi": "Dùng với “should have” và quá khứ phân từ để nói về điều bạn sẽ làm khác đi.",
+      "noteEn": "Use “should have” plus a past participle to explain what you would do differently."
+    },
+    {
+      "id": "interview-06",
+      "topic": "interview",
+      "level": "B2",
+      "term": "what success looks like",
+      "meaningVi": "thế nào là làm tốt công việc",
+      "example": "Could you tell me what success looks like in the first three months?",
+      "exampleVi": "Anh chị có thể cho tôi biết thế nào là làm tốt công việc trong ba tháng đầu không?",
+      "noteVi": "Đây là câu hỏi gián tiếp: sau “tell me” không đảo thành “what does success look like”.",
+      "noteEn": "In this indirect question, keep statement order after “tell me”."
+    },
+    {
+      "id": "dev-01",
+      "topic": "dev",
+      "level": "B1",
+      "term": "reproduce the bug",
+      "meaningVi": "tái hiện lỗi",
+      "example": "I can reproduce the bug only when the device is offline.",
+      "exampleVi": "Tôi chỉ tái hiện được lỗi khi thiết bị không kết nối mạng.",
+      "noteVi": "Nêu điều kiện xảy ra lỗi. “Reproduce” chưa có nghĩa là tìm ra nguyên nhân.",
+      "noteEn": "State the conditions. Reproducing a bug does not mean you know its cause."
+    },
+    {
+      "id": "dev-02",
+      "topic": "dev",
+      "level": "B2",
+      "term": "narrow down the cause",
+      "meaningVi": "khoanh vùng nguyên nhân",
+      "example": "The timestamps helped us narrow down the cause of the delay.",
+      "exampleVi": "Các mốc thời gian đã giúp chúng tôi khoanh vùng nguyên nhân gây chậm.",
+      "noteVi": "Dùng khi đã loại trừ một số khả năng, nhưng chưa chắc đã có kết luận cuối cùng.",
+      "noteEn": "Use this when you have ruled out possibilities but may not have a final answer."
+    },
+    {
+      "id": "dev-03",
+      "topic": "dev",
+      "level": "B1",
+      "term": "open a pull request",
+      "meaningVi": "tạo yêu cầu xem xét và gộp mã",
+      "example": "I'll open a pull request once the tests pass.",
+      "exampleVi": "Khi các bài kiểm thử đều đạt, tôi sẽ tạo yêu cầu gộp mã.",
+      "noteVi": "“Open” là tạo yêu cầu. “Merge” mới là gộp thay đổi vào nhánh đích.",
+      "noteEn": "Opening a request starts the process; merging brings the change into the target branch."
+    },
+    {
+      "id": "dev-04",
+      "topic": "dev",
+      "level": "B2",
+      "term": "handle an edge case",
+      "meaningVi": "xử lý một trường hợp đặc biệt",
+      "example": "We need to handle an edge case where the file has no rows.",
+      "exampleVi": "Chúng ta cần xử lý trường hợp đặc biệt khi tệp không có dòng dữ liệu nào.",
+      "noteVi": "Sau “where”, hãy nêu điều kiện cụ thể thay vì chỉ nói có trường hợp đặc biệt.",
+      "noteEn": "After “where”, describe the precise condition that makes the case unusual."
+    },
+    {
+      "id": "dev-05",
+      "topic": "dev",
+      "level": "B2",
+      "term": "roll back the release",
+      "meaningVi": "quay lại phiên bản trước",
+      "example": "If sign-ins keep failing, we'll roll back the release.",
+      "exampleVi": "Nếu người dùng vẫn không đăng nhập được, chúng ta sẽ quay lại phiên bản trước.",
+      "noteVi": "Động từ “roll back” viết hai từ, danh từ “rollback” viết liền.",
+      "noteEn": "Use two words for the verb “roll back” and one for the noun “rollback”."
+    },
+    {
+      "id": "dev-06",
+      "topic": "dev",
+      "level": "B1",
+      "term": "add a regression test",
+      "meaningVi": "thêm kiểm thử để tránh lỗi tái diễn",
+      "example": "Let's add a regression test so this bug doesn't come back.",
+      "exampleVi": "Hãy thêm một bài kiểm thử hồi quy để lỗi này không tái diễn.",
+      "noteVi": "Nói rõ hành vi cần giữ đúng sau khi sửa lỗi. Bài kiểm thử giúp phát hiện lỗi quay lại.",
+      "noteEn": "Name the behavior that must stay correct. The test catches the bug if it returns."
+    },
+    {
+      "id": "data-01",
+      "topic": "data",
+      "level": "B1",
+      "term": "define the target variable",
+      "meaningVi": "xác định biến cần dự đoán",
+      "example": "First, we need to define the target variable: will the customer return within 30 days?",
+      "exampleVi": "Trước tiên, cần xác định biến mục tiêu: khách hàng có quay lại trong vòng 30 ngày không?",
+      "noteVi": "Biến mục tiêu là thứ mô hình cần dự đoán, khác với các biến đầu vào.",
+      "noteEn": "The target is what the model predicts, not a feature used to make the prediction."
+    },
+    {
+      "id": "data-02",
+      "topic": "data",
+      "level": "B1",
+      "term": "check for missing values",
+      "meaningVi": "kiểm tra dữ liệu bị thiếu",
+      "example": "Let's check for missing values before we calculate the average.",
+      "exampleVi": "Hãy kiểm tra dữ liệu bị thiếu trước khi tính giá trị trung bình.",
+      "noteVi": "Giá trị thiếu không đồng nghĩa với số 0. “Check for” là kiểm tra xem có hay không.",
+      "noteEn": "A missing value is not the same as zero. “Check for” means to look for something."
+    },
+    {
+      "id": "data-03",
+      "topic": "data",
+      "level": "B2",
+      "term": "establish a baseline",
+      "meaningVi": "thiết lập mốc so sánh ban đầu",
+      "example": "We used last week's sales to establish a baseline for the forecast.",
+      "exampleVi": "Chúng tôi dùng doanh số tuần trước làm mốc so sánh cho dự báo.",
+      "noteVi": "Nói rõ kết quả nào được dùng làm mốc. Mô hình mới tốt hơn là tốt hơn so với mốc đó.",
+      "noteEn": "Say what you are comparing against. A better model must beat a specified reference."
+    },
+    {
+      "id": "data-04",
+      "topic": "data",
+      "level": "B2",
+      "term": "prevent data leakage",
+      "meaningVi": "ngăn thông tin không hợp lệ lọt vào mô hình",
+      "example": "To prevent data leakage, we excluded events that happened after the prediction date.",
+      "exampleVi": "Để tránh rò rỉ dữ liệu trong mô hình, chúng tôi loại các sự kiện xảy ra sau thời điểm dự đoán.",
+      "noteVi": "Ở đây, “leakage” là dùng thông tin lẽ ra chưa có khi dự đoán, không phải sự cố lộ dữ liệu cá nhân.",
+      "noteEn": "Here, leakage means using information unavailable at prediction time, not a privacy breach."
+    },
+    {
+      "id": "data-05",
+      "topic": "data",
+      "level": "B2",
+      "term": "hold out a test set",
+      "meaningVi": "để riêng một tập dữ liệu kiểm thử",
+      "example": "We should hold out a test set before tuning the model.",
+      "exampleVi": "Chúng ta nên để riêng một tập kiểm thử trước khi tinh chỉnh mô hình.",
+      "noteVi": "Không dùng tập kiểm thử cuối để chọn tham số. “Hold out” nhấn mạnh việc để riêng.",
+      "noteEn": "Keep the final test set out of parameter selection. “Hold out” means set aside."
+    },
+    {
+      "id": "data-06",
+      "topic": "data",
+      "level": "B2",
+      "term": "rule out other explanations",
+      "meaningVi": "loại trừ các cách giải thích khác",
+      "example": "Sign-ups rose after the redesign, but we can't rule out other explanations.",
+      "exampleVi": "Số lượt đăng ký tăng sau khi đổi giao diện, nhưng chúng ta chưa thể loại trừ những nguyên nhân khác.",
+      "noteVi": "Dùng “can't rule out” khi dữ liệu cho thấy mối liên hệ nhưng chưa đủ chứng minh quan hệ nhân quả.",
+      "noteEn": "Use “can't rule out” when the evidence shows an association but not necessarily a cause."
+    },
+    {
+      "id": "leader-01",
+      "topic": "leader",
+      "level": "B1",
+      "term": "set clear expectations",
+      "meaningVi": "nêu rõ kỳ vọng",
+      "example": "I want to set clear expectations for how quickly we respond to customers.",
+      "exampleVi": "Tôi muốn nêu rõ kỳ vọng về thời gian phản hồi khách hàng.",
+      "noteVi": "Hãy nói rõ kết quả hoặc tiêu chuẩn mong đợi, không chỉ yêu cầu mọi người cố gắng.",
+      "noteEn": "Name the expected outcome or standard instead of just asking people to try harder."
+    },
+    {
+      "id": "leader-02",
+      "topic": "leader",
+      "level": "B2",
+      "term": "delegate the decision",
+      "meaningVi": "giao quyền quyết định",
+      "example": "I'll delegate the decision to the team that works with these customers.",
+      "exampleVi": "Tôi sẽ giao quyền quyết định cho nhóm trực tiếp làm việc với các khách hàng này.",
+      "noteVi": "“Delegate” ở đây là trao quyền quyết định, không đơn thuần là giao việc thực hiện.",
+      "noteEn": "Here, “delegate” transfers decision-making authority, not just the task of carrying something out."
+    },
+    {
+      "id": "leader-03",
+      "topic": "leader",
+      "level": "B1",
+      "term": "give specific feedback",
+      "meaningVi": "đưa ra góp ý cụ thể",
+      "example": "Can you give specific feedback on the way I ran the meeting?",
+      "exampleVi": "Bạn có thể góp ý cụ thể về cách tôi điều hành cuộc họp không?",
+      "noteVi": "“Feedback” thường không đếm được. Muốn nói một góp ý, dùng “a piece of feedback”.",
+      "noteEn": "“Feedback” is normally uncountable. For one suggestion, use “a piece of feedback”."
+    },
+    {
+      "id": "leader-04",
+      "topic": "leader",
+      "level": "B2",
+      "term": "make room for dissent",
+      "meaningVi": "tạo cơ hội để nêu ý kiến trái chiều",
+      "example": "To make room for dissent, I asked what could go wrong with my proposal.",
+      "exampleVi": "Để khuyến khích ý kiến trái chiều, tôi hỏi đề xuất của mình có thể gặp vấn đề gì.",
+      "noteVi": "“Dissent” là sự bất đồng quan điểm, không nhất thiết là xung đột cá nhân.",
+      "noteEn": "Dissent is disagreement with an idea, not necessarily conflict between people."
+    },
+    {
+      "id": "leader-05",
+      "topic": "leader",
+      "level": "B1",
+      "term": "remove a blocker",
+      "meaningVi": "tháo gỡ một vướng mắc",
+      "example": "Can I remove a blocker by getting you access to the dashboard?",
+      "exampleVi": "Nếu tôi cấp cho bạn quyền xem bảng theo dõi thì có gỡ được vướng mắc không?",
+      "noteVi": "“Blocker” là điều đang ngăn công việc tiến triển, không phải mọi bất tiện nhỏ.",
+      "noteEn": "A blocker prevents progress; it is more than a minor inconvenience."
+    },
+    {
+      "id": "leader-06",
+      "topic": "leader",
+      "level": "B2",
+      "term": "recognize the team's contribution",
+      "meaningVi": "ghi nhận đóng góp của cả nhóm",
+      "example": "I'd like to recognize the team's contribution to the launch.",
+      "exampleVi": "Tôi muốn ghi nhận đóng góp của cả nhóm cho đợt ra mắt.",
+      "noteVi": "Dùng “contribution to” khi nêu dự án hoặc kết quả mà nhóm đã góp phần tạo ra.",
+      "noteEn": "Use “contribution to” before the project or outcome the team helped deliver."
+    },
+    {
+      "id": "pm-01",
+      "topic": "pm",
+      "level": "B1",
+      "term": "identify the user problem",
+      "meaningVi": "xác định vấn đề của người dùng",
+      "example": "Let's identify the user problem before we decide what to build.",
+      "exampleVi": "Hãy xác định vấn đề của người dùng trước khi quyết định xây tính năng gì.",
+      "noteVi": "Product Manager: phân biệt nhu cầu thật với tính năng mà người dùng đề xuất.",
+      "noteEn": "Product management: distinguish the underlying need from the requested feature."
+    },
+    {
+      "id": "pm-02",
+      "topic": "pm",
+      "level": "B2",
+      "term": "validate a hypothesis",
+      "meaningVi": "kiểm chứng một giả thuyết",
+      "example": "We ran a small experiment to validate a hypothesis about why users leave.",
+      "exampleVi": "Chúng tôi làm một thử nghiệm nhỏ để kiểm chứng giả thuyết về lý do người dùng rời đi.",
+      "noteVi": "Product Manager: nói rõ giả thuyết trước khi mô tả thử nghiệm; đừng mặc định kết quả ủng hộ nó.",
+      "noteEn": "Product management: state the hypothesis before the experiment. The result may not support it."
+    },
+    {
+      "id": "pm-03",
+      "topic": "pm",
+      "level": "B2",
+      "term": "prioritize the backlog",
+      "meaningVi": "sắp xếp thứ tự ưu tiên cho các hạng mục chờ làm",
+      "example": "We use customer impact and effort to prioritize the backlog.",
+      "exampleVi": "Chúng tôi dựa vào tác động tới khách hàng và công sức cần bỏ ra để xếp ưu tiên cho các hạng mục chờ làm.",
+      "noteVi": "Product Manager: “backlog” là danh sách công việc chờ xử lý, không nhất thiết đã quá hạn.",
+      "noteEn": "Product management: backlog items are pending, not necessarily overdue."
+    },
+    {
+      "id": "pm-04",
+      "topic": "pm",
+      "level": "B1",
+      "term": "agree on the scope",
+      "meaningVi": "thống nhất phạm vi công việc",
+      "example": "Can we agree on the scope before we commit to a date?",
+      "exampleVi": "Ta có thể thống nhất phạm vi công việc trước khi chốt ngày không?",
+      "noteVi": "Project Manager: nói rõ cả những hạng mục không nằm trong phạm vi đợt này.",
+      "noteEn": "Project management: specify what is excluded from this phase as well as what is included."
+    },
+    {
+      "id": "pm-05",
+      "topic": "pm",
+      "level": "B2",
+      "term": "map out dependencies",
+      "meaningVi": "xác định các mối phụ thuộc giữa công việc",
+      "example": "Let's map out dependencies so we know which tasks can run in parallel.",
+      "exampleVi": "Hãy xác định các mối phụ thuộc để biết những việc nào có thể làm song song.",
+      "noteVi": "Project Manager: cho biết việc nào phải đợi việc nào, thay vì chỉ liệt kê từng nhiệm vụ.",
+      "noteEn": "Project management: show which tasks must wait for others, not just a list of tasks."
+    },
+    {
+      "id": "pm-06",
+      "topic": "pm",
+      "level": "B2",
+      "term": "flag a delivery risk",
+      "meaningVi": "báo sớm rủi ro ảnh hưởng đến việc bàn giao",
+      "example": "I need to flag a delivery risk: the vendor hasn't confirmed a shipping date.",
+      "exampleVi": "Tôi cần báo trước một rủi ro khi bàn giao: nhà cung cấp chưa xác nhận ngày gửi hàng.",
+      "noteVi": "Project Manager: rủi ro là điều có thể xảy ra. Nếu đã trễ, hãy nói rõ đó là vấn đề hiện hữu.",
+      "noteEn": "Project management: a risk may happen. If delivery is already late, report it as a current issue."
+    },
+    {
+      "id": "tasks-01",
+      "topic": "tasks",
+      "level": "B1",
+      "term": "break the task down",
+      "meaningVi": "chia nhỏ nhiệm vụ",
+      "example": "Let's break the task down into three smaller steps.",
+      "exampleVi": "Hãy chia nhiệm vụ này thành ba bước nhỏ hơn.",
+      "noteVi": "Dùng “into” để giới thiệu các bước. Với đại từ, nói “break it down”.",
+      "noteEn": "Use “into” before the steps. With a pronoun, say “break it down”."
+    },
+    {
+      "id": "tasks-02",
+      "topic": "tasks",
+      "level": "B1",
+      "term": "set aside time",
+      "meaningVi": "dành riêng thời gian",
+      "example": "I set aside time every Friday to review open tasks.",
+      "exampleVi": "Thứ Sáu nào tôi cũng dành riêng thời gian để rà soát những việc chưa xong.",
+      "noteVi": "Sau “set aside time”, dùng “to” và động từ chỉ mục đích.",
+      "noteEn": "Use “to” plus a verb after “set aside time” to explain the purpose."
+    },
+    {
+      "id": "tasks-03",
+      "topic": "tasks",
+      "level": "B1",
+      "term": "follow up on",
+      "meaningVi": "hỏi lại để nắm tiến độ",
+      "example": "I'll follow up on the request tomorrow morning.",
+      "exampleVi": "Sáng mai tôi sẽ hỏi lại xem yêu cầu đó được xử lý đến đâu.",
+      "noteVi": "Dùng “follow up on” với công việc và “follow up with” với người cần liên hệ.",
+      "noteEn": "Follow up on a task and follow up with a person."
+    },
+    {
+      "id": "tasks-04",
+      "topic": "tasks",
+      "level": "B2",
+      "term": "push back the deadline",
+      "meaningVi": "lùi thời hạn",
+      "example": "Could we push back the deadline from Tuesday to Thursday?",
+      "exampleVi": "Ta có thể lùi thời hạn từ thứ Ba sang thứ Năm không?",
+      "noteVi": "Nêu cả ngày cũ và ngày mới để tránh nhầm. “Bring forward” là chuyển lên sớm hơn.",
+      "noteEn": "Give both dates for clarity. To move a deadline earlier, use “bring forward”."
+    },
+    {
+      "id": "tasks-05",
+      "topic": "tasks",
+      "level": "B1",
+      "term": "hand over the task",
+      "meaningVi": "bàn giao nhiệm vụ",
+      "example": "I'll hand over the task to Minh before I go on leave.",
+      "exampleVi": "Tôi sẽ bàn giao công việc cho Minh trước khi nghỉ phép.",
+      "noteVi": "“Hand over” là động từ; “handover” là danh từ chỉ việc bàn giao.",
+      "noteEn": "“Hand over” is a verb; “handover” is a noun."
+    },
+    {
+      "id": "tasks-06",
+      "topic": "tasks",
+      "level": "B2",
+      "term": "close the loop",
+      "meaningVi": "phản hồi kết quả để khép lại công việc",
+      "example": "I'll close the loop by sending everyone a summary of the decision.",
+      "exampleVi": "Tôi sẽ gửi bản tóm tắt quyết định cho mọi người để ai cũng nắm được kết quả cuối cùng.",
+      "noteVi": "Không chỉ hoàn thành việc, bạn còn báo kết quả cho những người đang chờ.",
+      "noteEn": "You do more than finish the task: you tell the people waiting how it turned out."
+    }
+  ]
+}

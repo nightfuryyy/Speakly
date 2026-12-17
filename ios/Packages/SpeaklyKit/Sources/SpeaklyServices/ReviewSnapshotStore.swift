@@ -1,0 +1,103 @@
+import Foundation
+import SpeaklyCore
+
+public struct ReviewSnapshot: Sendable {
+    public let revision: UUID?
+    public let study: WebStudyBackup
+    public let recoveredPrevious: Bool
+}
+
+/// One instance per local library, injected by the app. The private directory holds
+/// immutable generations; only the manifest is replaced. No live prefs, Keychain,
+/// media, speech session, or cloud state are part of these study snapshots.
+public actor ReviewSnapshotStore {
+    private struct Manifest: Codable {
+        let version: Int
+        let current: UUID
+        let previous: UUID?
+    }
+
+    private let directory: URL
+    private var manifestURL: URL { directory.appendingPathComponent("index.json") }
+    private let checkpoint: @Sendable (Checkpoint) throws -> Void
+
+    public init(directory: URL) {
+        self.directory = directory.appendingPathComponent("SpeaklyReview-v1", isDirectory: true)
+        self.checkpoint = { _ in }
+    }
+
+    enum Checkpoint: Sendable { case staged, beforePublication, afterPublication }
+    init(directory: URL, checkpoint: @escaping @Sendable (Checkpoint) throws -> Void) {
+        self.directory = directory.appendingPathComponent("SpeaklyReview-v1", isDirectory: true)
+        self.checkpoint = checkpoint
+    }
+
+    private func file(_ id: UUID) -> URL {
+        directory.appendingPathComponent(id.uuidString + ".json")
+    }
+
+    private func load(_ id: UUID, fallback: Bool) throws -> ReviewSnapshot {
+        let url = file(id)
+        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+        guard let size, size <= WebStudyBackup.maximumBytes else { throw ReviewDataError.fileTooLarge }
+        let study = try WebStudyBackup.read(Data(contentsOf: url), includeProfile: true)
+        guard study.skippedGroupCount == 0 else { throw ReviewDataError.unreadableSnapshot }
+        return ReviewSnapshot(revision: id, study: study, recoveredPrevious: fallback)
+    }
+
+    public func read() throws -> ReviewSnapshot {
+        let raw: Data
+        do {
+            raw = try Data(contentsOf: manifestURL)
+        } catch CocoaError.fileReadNoSuchFile {
+            return ReviewSnapshot(revision: nil, study: WebStudyBackup(), recoveredPrevious: false)
+        }
+        let manifest = try JSONDecoder().decode(Manifest.self, from: raw)
+        guard manifest.version == 1 else { throw ReviewDataError.unsupportedVersion }
+        do {
+            return try load(manifest.current, fallback: false)
+        } catch {
+            guard let previous = manifest.previous else { throw error }
+            return try load(previous, fallback: true)
+        }
+    }
+
+    /// Call after a preview and explicit user confirmation. A grade or another restore
+    /// that changed the revision makes a previously prepared preview stale.
+    @discardableResult
+    public func commit(_ next: WebStudyBackup, replacing expected: UUID?) throws -> ReviewSnapshot {
+        let prior = try read()
+        guard prior.revision == expected else { throw ReviewDataError.staleRevision }
+        let bytes = try next.export(includeProfile: true)
+        let id = UUID()
+        let destination = file(id)
+        let manager = FileManager.default
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        var published = false
+        defer {
+            if !published { try? manager.removeItem(at: destination) }
+        }
+        // Never await in the transaction. Incomplete generations are not addressable
+        // until the single same-directory atomic publication succeeds.
+        try bytes.write(to: destination, options: .atomic)
+        try checkpoint(.staged)
+        guard try Data(contentsOf: destination) == bytes else { throw ReviewDataError.unreadableSnapshot }
+        let verified = try load(id, fallback: false)
+        let manifest = Manifest(version: 1, current: id, previous: prior.revision)
+        let index = try JSONEncoder().encode(manifest)
+        try checkpoint(.beforePublication)
+        try index.write(to: manifestURL, options: .atomic)
+        published = true
+        try checkpoint(.afterPublication)
+        // Orphans from interrupted writes are never restored. Retain one previous
+        // generation and clean up only managed UUID files, not arbitrary app files.
+        if let children = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+            for url in children where url.pathExtension == "json" {
+                guard let candidate = UUID(uuidString: url.deletingPathExtension().lastPathComponent),
+                      candidate != id, candidate != prior.revision else { continue }
+                try? manager.removeItem(at: url)
+            }
+        }
+        return verified
+    }
+}
