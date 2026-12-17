@@ -5,10 +5,12 @@ import SwiftUI
 public struct PracticeScreen: View {
     private let model: PracticeModel
     private let english: Bool
+    private let session: (any AIClient)?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(model: PracticeModel, english: Bool) {
+    public init(model: PracticeModel, english: Bool, session: (any AIClient)? = nil) {
+        self.session = session
         self.model = model
         self.english = english
     }
@@ -33,7 +35,7 @@ public struct PracticeScreen: View {
         .task { await model.load() }
         .onChange(of: scenePhase) { _, state in
             // Permission UI can briefly make us inactive. Backgrounding always cancels it.
-            if state == .background || (state == .inactive && model.mode != .requesting) {
+            if state == .background || (state == .inactive && model.mode != .requesting && model.mode != .idle) {
                 model.interrupt()
             }
         }
@@ -67,7 +69,8 @@ public struct PracticeScreen: View {
                               systemImage: "ear")
                             .font(.callout)
                     }
-                    OfflineFeedback(reference: session.current.english, model: model, english: english)
+                    OfflineFeedback(reference: session.current.english, model: model, english: english,
+                                    session: self.session)
                         .id(session.current.id + ":" + String(model.recordedCount))
                     navigation(session)
                 }
@@ -141,8 +144,8 @@ public struct PracticeScreen: View {
                      "audio.replay") { model.play(own: true) }
                     .disabled(model.mode != .idle)
             }
-            Text(text("Tối đa 45 giây. Bản thu chỉ ở trên máy, không lưu khi chuyển câu hoặc thoát hẳn.",
-                      "Up to 45 seconds. Your recording stays on this device until you leave the sentence or quit."))
+            Text(text("Tối đa 45 giây. Chỉ gửi bản thu đến AI sau khi bạn xác nhận. Bản thu trên máy mất khi chuyển câu hoặc thoát hẳn.",
+                      "Up to 45 seconds. Only sent to AI after you confirm. The local take is discarded on sentence change or quit."))
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }

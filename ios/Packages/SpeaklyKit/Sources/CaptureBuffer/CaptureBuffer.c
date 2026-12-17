@@ -9,7 +9,7 @@ struct SpeaklyBuffer {
 };
 
 SpeaklyBuffer *sp_allocate(uint32_t frames) {
-    if (!frames || frames > 192000u * 45u) return NULL;
+    if (!frames || frames > 192000u * 90u) return NULL;
     SpeaklyBuffer *buffer = calloc(1, sizeof(*buffer) + sizeof(float) * frames);
     if (buffer) {
         buffer->capacity = frames;

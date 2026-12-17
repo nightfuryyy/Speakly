@@ -30,7 +30,7 @@ final class LearningLibraryTests: XCTestCase {
     private func open(_ vi: String? = nil, _ en: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting"]
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString]
         app.launch()
         let tab = app.tabBars.buttons.element(boundBy: 1)
         XCTAssertTrue(tab.waitForExistence(timeout: 10))

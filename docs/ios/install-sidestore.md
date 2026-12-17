@@ -28,4 +28,7 @@ Bản **A** (0.1.0) chỉ hiện số kiểm tra, thông tin bản cài và ngô
 - [ ] Đến câu 3, nghe mẫu, đóng rồi mở lại. Thử cài đè bản B cùng danh tính ký với build cao hơn, kiểm tra lại vị trí. Không lưu giọng nói dài hạn: nếu đang chờ nghe lại thì khi mở lạnh sẽ trở về bước ghi cùng câu.
 - [ ] Đi đến câu 8, kết thúc và luyện lại từ đầu. Nếu thao tác bị lỗi, chỉ gửi mã lỗi, SHA, build và thao tác tái hiện; không gửi âm thanh hay dữ liệu Apple Account.
 
-Đây là bản thử cá nhân từ kho mẫu công khai, chưa hỗ trợ xuất tiến độ. Không giao dữ liệu học quan trọng cho bản thử trước khi có backup. Xem [phạm vi và nguồn](parity.md).
+- [ ] Khi chưa có bản thu, thử **Đối chiếu từng từ** bằng cách gõ. Sau khi ghi, thử **Chép bản ghi trên máy** ở chế độ máy bay. Lần lượt kiểm tra từ chối, cấp quyền, máy thiếu hỗ trợ và đổi câu giữa lúc đang chép. Không gửi âm thanh qua mạng; nếu không chép được, bản ghi vẫn nghe được.
+- [ ] Dùng bài và thẻ giả để [chuyển dữ liệu](review-transfer-qa.md), thử [nhắc ôn cục bộ](review-reminders.md), kiểm tra tắt AI rồi cập nhật bằng cùng danh tính ký. Nếu đã chọn Keychain, thử trạng thái không mở được khóa sau đổi chữ ký mà không xuất bí mật.
+
+Đừng dựa vào bản thử như bản lưu duy nhất. Bản sao lưu chỉ gồm những nhóm được liệt kê, không phải toàn bộ dữ liệu app. Xem [phạm vi và nguồn](parity.md).

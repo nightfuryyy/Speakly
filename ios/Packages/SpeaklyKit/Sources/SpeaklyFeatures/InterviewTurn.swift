@@ -15,6 +15,7 @@ struct InterviewTurn: View {
     @State private var model: PracticeModel?
     @State private var draft = ""
     @State private var confirmation = false
+    @State private var confirmedText: String?
     @State private var review: InterviewReview?
     @State private var failed = false
     @State private var request: Task<Void, Never>?
@@ -43,6 +44,7 @@ struct InterviewTurn: View {
             }
             .frame(minHeight: 44)
             .accessibilityIdentifier("interview.reveal")
+            InterviewSTAR(english: english)
             TextField(t("Gõ câu trả lời hoặc ghi âm", "Type an answer or record"), text: $draft, axis: .vertical)
                 .autocorrectionDisabled().lineLimit(2...8).focused($editing)
                 .textFieldStyle(.roundedBorder)
@@ -50,6 +52,8 @@ struct InterviewTurn: View {
                 .accessibilityIdentifier("interview.answer")
                 .onChange(of: draft) { _, next in
                     if next.utf16.count > 4_096 { draft = InterviewProfile.clip(next, 4_096) }
+                    confirmedText = nil
+                    confirmation = false
                     review = nil
                     failed = false
                 }
@@ -74,7 +78,7 @@ struct InterviewTurn: View {
         .task {
             guard model == nil else { return }
             let card = prompt.card(id: run.questionID)
-            let player = PracticeModel(store: LearningPromptStore(card: card), audio: makeAudio(card))
+            let player = PracticeModel(store: LearningPromptStore(card: card), audio: makeAudio(card), window: .longAnswer)
             model = player
             await player.load()
             if !Task.isCancelled && autoRead && !run.entries.isEmpty && scenePhase == .active {
@@ -82,9 +86,9 @@ struct InterviewTurn: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase != .active { cancel() }
             if phase == .background || (phase == .inactive && model?.mode != .requesting) {
                 model?.interrupt()
-                cancel()
             }
         }
         .onChange(of: reviewer?.provider) { _, _ in cancel(); review = nil; confirmation = false }
@@ -113,7 +117,13 @@ struct InterviewTurn: View {
     private func reviewPanel(_ reviewer: any InterviewReviewer) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if request == nil {
-                Button(t("Nhận xét câu đã gõ", "Review typed answer")) { confirmation = true }
+                Text(t("AI chỉ góp ý câu bạn gõ, không chấm giọng nói.",
+                       "AI reviews only the typed answer, not your voice.")).font(.footnote)
+                Button(t("Nhận xét câu đã gõ", "Review typed answer")) {
+                    confirmedText = reply
+                    confirmation = true
+                }
+                    .accessibilityIdentifier("interview.review")
                     .disabled(reply.isEmpty || !canProceed)
                     .buttonStyle(.bordered).controlSize(.large)
             } else {
@@ -133,20 +143,25 @@ struct InterviewTurn: View {
         .confirmationDialog(t("Gửi phần văn bản tới ", "Send text to ") + reviewer.provider + "?",
                             isPresented: $confirmation, titleVisibility: .visible) {
             Button(t("Gửi để nhận xét", "Send for review")) { assess(reviewer) }
+            Button(t("Không gửi", "Do not send"), role: .cancel) { confirmedText = nil }
         } message: {
-            Text(t("Gửi bối cảnh hồ sơ, câu hỏi và câu trả lời đã gõ, gồm lượt liền trước nếu là câu hỏi thêm. Không gửi âm thanh.",
-                   "Sends profile context, question and typed answer, plus the preceding turn for a follow-up. No audio."))
+            Text(t("Chỉ gửi câu hỏi hiện tại và câu trả lời đã gõ. Không gửi hồ sơ, lượt trước hay âm thanh. Hãy bỏ thông tin riêng tư khỏi câu trả lời.",
+                   "Only the current question and typed answer are sent. No profile, previous turn or audio. Remove private details before sending."))
         }
     }
 
     private func cancel() {
+        confirmation = false
+        confirmedText = nil
         token = UUID()
         request?.cancel()
         request = nil
     }
 
     private func assess(_ reviewer: any InterviewReviewer) {
-        guard canProceed, let payload = try? run.request(reply) else { failed = true; return }
+        guard scenePhase == .active, canProceed, confirmedText == reply,
+              let payload = try? run.request(reply).typedOnly else { failed = true; return }
+        confirmedText = nil
         let ticket = UUID()
         token = ticket
         failed = false

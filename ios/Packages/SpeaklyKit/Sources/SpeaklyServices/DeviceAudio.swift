@@ -135,7 +135,9 @@ public final class DeviceAudio: PracticeAudio {
         { buffer, _ in take.append(buffer) }
     }
 
-    public func begin() async throws {
+    public func begin() async throws { try await begin(window: .sentence) }
+
+    public func begin(window: RecordingWindow) async throws {
         cancel()
         let ticket = generation
         let allowed = await AVAudioApplication.requestRecordPermission()
@@ -154,7 +156,7 @@ public final class DeviceAudio: PracticeAudio {
                   format.commonFormat == .pcmFormatFloat32 else {
                 throw PracticeError.unavailable
             }
-            let take = try Take(sampleRate: format.sampleRate)
+            let take = try Take(sampleRate: format.sampleRate, window: window)
             capture = take
             input.installTap(onBus: 0, bufferSize: 1024, format: format,
                              block: Self.makeTap(take))
@@ -177,6 +179,13 @@ public final class DeviceAudio: PracticeAudio {
         try Task.checkCancellation()
         guard ticket == generation else { throw CancellationError() }
         lastGood = bytes
+    }
+}
+
+extension DeviceAudio: ReviewTakeSource {
+    public func takeForApprovedReview() throws -> Data {
+        guard capture == nil, player == nil, let lastGood else { throw AIFailure(.audio) }
+        return lastGood
     }
 }
 #endif

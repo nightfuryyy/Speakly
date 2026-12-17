@@ -7,6 +7,7 @@ struct LearningControls: View {
     let english: Bool
     let canRecord: Bool
     let deviceVoice: Bool
+    var canReviewOnline = false
 
     private func text(_ vi: String, _ en: String) -> String { english ? en : vi }
 
@@ -24,15 +25,18 @@ struct LearningControls: View {
             }
             if canRecord {
                 recordingControls
-                Text(text("Tối đa 45 giây. Bản thu chỉ ở trên thiết bị và được bỏ khi rời câu này.",
-                          "Up to 45 seconds. Your recording stays on this device until you leave this step."))
+                Text(canReviewOnline
+                     ? text("Tối đa \(model.maxRecordingSeconds) giây. Chỉ gửi khi bạn xác nhận. Bản thu trên máy mất khi rời câu.",
+                            "Up to \(model.maxRecordingSeconds) seconds. Send only after confirming. Leaving this sentence clears the local take.")
+                     : text("Tối đa \(model.maxRecordingSeconds) giây. Bản thu chỉ ở trên thiết bị và được bỏ khi rời câu này.",
+                            "Up to \(model.maxRecordingSeconds) seconds. Your recording stays on this device until you leave this step."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if let issue = model.problem {
                 Label(message(issue), systemImage: "info.circle").font(.callout)
                     .accessibilityIdentifier("library.audio.error")
             } else if model.hasTake && model.stoppedAtLimit {
-                Text(text("Đã dừng ở 45 giây.", "Stopped at the 45-second limit.")).font(.callout)
+                Text(text("Đã dừng ở \(model.maxRecordingSeconds) giây.", "Stopped at the \(model.maxRecordingSeconds)-second limit.")).font(.callout)
             }
         }
     }
@@ -40,7 +44,7 @@ struct LearningControls: View {
     @ViewBuilder private var recordingControls: some View {
         switch model.mode {
         case .recording:
-            control(text("Dừng ghi", "Stop recording") + " · \(model.seconds)/45 s", "stop.circle", "stop") {
+            control(text("Dừng ghi", "Stop recording") + " · \(model.seconds)/\(model.maxRecordingSeconds) s", "stop.circle", "stop") {
                 model.stop()
             }
             .tint(.red)

@@ -1,2 +1,2 @@
-"NSMicrophoneUsageDescription" = "Ghi giọng nói để bạn nghe lại và tự so sánh ngay trên iPhone.";
+"NSMicrophoneUsageDescription" = "Ghi để bạn tự nghe trên iPhone. Chỉ gửi bản thu tới dịch vụ AI bạn chọn khi bạn xác nhận. Gửi dự phòng cần quyền riêng.";
 "NSSpeechRecognitionUsageDescription" = "Chép bản ghi bạn chọn bằng nhận dạng tiếng Anh trên thiết bị để đối chiếu từng từ. Không chuyển sang nhận dạng trực tuyến.";

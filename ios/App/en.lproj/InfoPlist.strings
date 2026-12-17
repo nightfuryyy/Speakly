@@ -1,2 +1,2 @@
-"NSMicrophoneUsageDescription" = "Record your voice so you can play it back and compare it on this iPhone.";
+"NSMicrophoneUsageDescription" = "Record for playback on this iPhone. Sending a take to your chosen AI service requires confirmation. Audio fallback requires separate consent.";
 "NSSpeechRecognitionUsageDescription" = "Transcribe only the take you select, using on-device English recognition to compare your words. No online fallback.";

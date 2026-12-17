@@ -91,6 +91,7 @@ public struct AIState: Sendable {
     public package(set) var requests: [AIVendor: Int] = [:]
     public package(set) var textFallback = false
     public package(set) var recordingFallback = false
+    public package(set) var voice: AIVoice?
     public package(set) var independent: Set<AIVendor> = []
 
     public init() {}
@@ -135,6 +136,7 @@ public enum AIChange: Sendable {
     case independent(AIVendor, Bool)
     case textFallback(Bool)
     case recordingFallback(Bool)
+    case voice(AIVoice?)
     case clearAll
 }
 
@@ -155,6 +157,7 @@ public protocol AIClient: Sendable {
     func generate(system: String, user: String, revision: UInt64) async throws -> AITextResult
     func listModels(revision: UInt64) async throws -> [String]
     func probe(revision: UInt64) async throws
+    func speak(text: String, revision: UInt64) async throws
     func cancel() async
 }
 
@@ -184,7 +187,7 @@ public struct AIFailure: Error, Sendable, Equatable {
         case .key: english ? "Check the key and its provider. Do not reuse a key." : "Kiểm tra khóa và nhà cung cấp. Không nhập khóa trùng."
         case .billing: english ? "Check the project’s billing settings." : "Kiểm tra gói và thanh toán của dự án."
         case .permission: english ? "Request not authorized." : "Chưa được phép gửi."
-        case .audio: english ? "Check the recording." : "Kiểm tra bản ghi."
+        case .audio: english ? "Audio unavailable or invalid." : "Không có âm thanh hợp lệ để phát."
         case .schema: english ? "Unexpected response format." : "Phản hồi không đúng định dạng."
         case .model: english ? "Model not available." : "Model chưa khả dụng."
         case .region: english ? "Region not supported." : "Khu vực chưa được hỗ trợ."

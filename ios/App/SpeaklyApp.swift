@@ -36,21 +36,26 @@ struct SpeaklyApp: App {
     init() {
         let root = Bundle.main.bundleURL.appendingPathComponent("Lesson")
         var directory = URL.applicationSupportDirectory
-        ai = PersonalAI()
         let audio: any PracticeAudio
         #if DEBUG && targetEnvironment(simulator)
-        if ProcessInfo.processInfo.arguments.contains("-uiTesting") {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-uiTesting") {
+            // Only -mockStudio enables synthetic replies. The unconfigured
+            // fixture neither reads Keychain nor constructs a transport.
+            ai = SimulatorStudioAI(arguments: arguments)
             directory = directory.appendingPathComponent("Smoke")
-            let args = ProcessInfo.processInfo.arguments
+            let args = arguments
             if let slot = args.firstIndex(of: "-fixtureRun"), slot + 1 < args.count,
                let run = UUID(uuidString: args[slot + 1]) {
                 directory = directory.appendingPathComponent(run.uuidString)
             }
             audio = TestAudio()
         } else {
+            ai = PersonalAI()
             audio = DeviceAudio(content: root)
         }
         #else
+        ai = PersonalAI()
         audio = DeviceAudio(content: root)
         #endif
         let repository = LocalStore(content: root, directory: directory)

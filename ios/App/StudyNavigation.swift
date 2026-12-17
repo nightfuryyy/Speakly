@@ -15,7 +15,7 @@ struct StudyNavigation: View {
     let english: Bool
 
     private enum Tab { case today, library, review, progress, advanced }
-    private enum LibraryRoute: Hashable { case lessons, sounds, media, track, youtube, studio, interview }
+    private enum LibraryRoute: Hashable { case lessons, sounds, media, track, youtube, studio, interview, documents, online }
     @State private var assistant = false
     @State private var selected: Tab = .today
     @State private var settings = false
@@ -127,7 +127,7 @@ struct StudyNavigation: View {
     }
 
     private var today: some View {
-        PracticeScreen(model: model, english: english)
+        PracticeScreen(model: model, english: english, session: ai)
             .navigationTitle("Speakly")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -194,12 +194,24 @@ struct StudyNavigation: View {
                       "Use device speech, practise line by line and explore video resources.")
             }
             .accessibilityIdentifier("library.media")
+            NavigationLink(value: LibraryRoute.documents) {
+                shelf("Tài liệu của tôi", "My documents", "doc.text",
+                      "Xem trước và nhập bài nói, bài đọc tương thích từ Tệp.",
+                      "Preview and import compatible speaking and reading lessons from Files.")
+            }
+            .accessibilityIdentifier("library.documents")
             NavigationLink(value: LibraryRoute.track) {
                 shelf("Tệp nghe và phụ đề", "Audio and subtitles", "document.badge.plus",
                       "Chọn tệp trên máy và phụ đề SRT hoặc VTT. Không tải lên mạng.",
                       "Choose a local file and SRT or VTT captions. No upload.")
             }
             .accessibilityIdentifier("library.localTrack")
+            NavigationLink(value: LibraryRoute.online) {
+                shelf("Bài học công khai", "Public lessons", "globe",
+                      "Tải theo nhóm khi có mạng. Không thay thế kho có sẵn.",
+                      "Load a category when online. Your offline library stays in place.")
+            }
+            .accessibilityIdentifier("library.public")
             NavigationLink(value: LibraryRoute.youtube) {
                 shelf("Xem YouTube", "Watch YouTube", "play.rectangle",
                       "Dán liên kết để mở video. Chỉ kết nối khi bạn chọn phát.",
@@ -219,12 +231,20 @@ struct StudyNavigation: View {
                 store: LearningFileStore(content: root("Learning"), directory: directory),
                 english: english, savedIDs: review.savedIDs,
                 onBookmark: { id in review.change(.toggle(id)) },
+                onPractice: { id in review.change(.practice(id, SpeakingStats.localDay(Date()))) },
+                session: ai,
                 makeAudio: { card in
                     LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")))
                 })
+        case .documents:
+            StudyDocumentsScreen(english: english, store: LocalStudyDocuments(directory: directory),
+                                 makeAudio: { card, sample in
+                                     StudyDocumentAudio(card: card, sample: sample,
+                                                        device: DeviceAudio(content: root("Lesson")))
+                                 })
         case .interview:
             InterviewScreen(english: english, profiles: InterviewProfiles(store: store),
-                            onProfileChange: { review.refresh() },
+                            onProfileChange: { review.refresh() }, client: ai,
                             makeAudio: { card in
                                 LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")))
                             })
@@ -235,6 +255,14 @@ struct StudyNavigation: View {
             MediaPracticeScreen(english: english, service: DeviceMediaService(content: root("Media")))
         case .track:
             LocalMediaScreen(english: english, service: DeviceLocalMediaService())
+        case .online:
+            PublicCurriculumScreen(
+                english: english,
+                source: DevicePublicCurriculum(),
+                store: LearningFileStore(content: root("Learning"),
+                                         directory: directory.appendingPathComponent("PublicLessons")),
+                makeAudio: { card in LearningAudio(card: card, device: DeviceAudio(content: root("Lesson"))) }
+            )
         case .youtube: YouTubeScreen(english: english)
         case .studio:
             StudioRoute(english: english, client: ai, shelf: studio, context: nil,

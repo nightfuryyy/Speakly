@@ -36,6 +36,13 @@ public struct LocalTrack: Identifiable, Sendable {
     /// Preserve subtitle boundaries; never invent per-word timestamps.
     public init(id: UUID, subtitles: Data, duration: Double, join: Bool) throws {
         guard duration.isFinite, duration > 0, duration <= 7200 else { throw LocalTrackError.duration }
+        self.id = id
+        self.duration = duration
+        cues = try Self.captionCues(subtitles, duration: duration, join: join)
+    }
+
+    /// The caller sets an independent ceiling for imported subtitles without a local movie.
+    static func captionCues(_ subtitles: Data, duration: Double, join: Bool) throws -> [Cue] {
         guard subtitles.count <= Self.subtitleBytes else { throw LocalTrackError.size }
         guard var text = String(data: subtitles, encoding: .utf8), !text.contains("\0") else {
             throw LocalTrackError.subtitles
@@ -65,13 +72,24 @@ public struct LocalTrack: Identifiable, Sendable {
             parsed.append(Cue(id: id, start: start, end: end, text: words))
         }
         var lineCount = 0
+        var metadataBlock = false
+        let firstLine = text.prefix { $0 != "\n" }.trimmingCharacters(in: .whitespaces)
+        let isVTT = firstLine == "WEBVTT" || firstLine.hasPrefix("WEBVTT ")
+            || firstLine.hasPrefix("WEBVTT\t")
         for raw in text.split(separator: "\n", omittingEmptySubsequences: false) {
             lineCount += 1
             if lineCount.isMultiple(of: 128) { try Task.checkCancellation() }
             if lineCount > 100_000 { throw LocalTrackError.size }
             let row = raw.trimmingCharacters(in: .whitespaces)
             if row.isEmpty {
+                metadataBlock = false
                 try flush()
+            } else if metadataBlock {
+                continue
+            } else if isVTT, window == nil,
+                      row == "STYLE" || row == "REGION" || row == "NOTE" || row.hasPrefix("NOTE ")
+                          || row.hasPrefix("NOTE\t") {
+                metadataBlock = true
             } else if let arrow = row.range(of: "-->") {
                 try flush()
                 let lhs = row[..<arrow.lowerBound].trimmingCharacters(in: .whitespaces)
@@ -101,9 +119,7 @@ public struct LocalTrack: Identifiable, Sendable {
                 results.append(cue)
             }
         }
-        self.id = id
-        self.duration = duration
-        cues = results
+        return results
     }
 
     public func range(index: Int, offsetTenths: Int) -> Range<Double>? {
@@ -126,7 +142,7 @@ public struct LocalTrack: Identifiable, Sendable {
         guard secondParts.count == 1 || secondParts.count == 2,
               (1...2).contains(minutesPart.count), let minutes = Int(minutesPart), minutes < 60,
               secondParts[0].count == 2, let seconds = Int(secondParts[0]), seconds < 60,
-              let hours = Int(parts.count == 3 ? String(parts[0]) : "0"), hours <= 2 else { return nil }
+              let hours = Int(parts.count == 3 ? String(parts[0]) : "0"), hours <= 24 else { return nil }
         let integer = Double(hours * 3600 + minutes * 60 + seconds)
         guard secondParts.count == 2 else { return integer }
         guard (1...3).contains(secondParts[1].count), let fraction = Double("0." + String(secondParts[1])) else {

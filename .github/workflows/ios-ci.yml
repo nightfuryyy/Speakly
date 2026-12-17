@@ -32,7 +32,7 @@ jobs:
   ios:
     # Two supported toolchains, never two macOS jobs for the same event.
     runs-on: ${{ github.ref == 'refs/heads/ios-main' && 'macos-26' || 'macos-15' }}
-    timeout-minutes: 35
+    timeout-minutes: 55
     env:
       DEVELOPER_DIR: ${{ github.ref == 'refs/heads/ios-main' && '/Applications/Xcode_26.5.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
       SPEAKLY_SIM_RUNTIME: ${{ github.ref == 'refs/heads/ios-main' && '26-5' || '26-2' }}
@@ -58,8 +58,14 @@ jobs:
           test -x "$RUNNER_TEMP/xcodegen/bin/xcodegen"
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" --version
           echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
-      - name: Build and validate unsigned iPhone packages
-        run: bash ios/scripts/ci.sh
+      - name: Validate fixtures and run Swift package tests on macOS
+        run: bash ios/scripts/ci.sh prepare
+      - name: Compile the app and tests for iOS Simulator
+        run: bash ios/scripts/ci.sh compile
+      - name: Exercise the simulator with synthetic data only
+        run: bash ios/scripts/ci.sh simulator
+      - name: Build and validate both unsigned iPhone packages
+        run: bash ios/scripts/ci.sh package
       # A public repo cannot serve as a private distribution channel.
       - name: Retain only in a private project on a trusted push
         if: github.event_name == 'push' && github.ref == 'refs/heads/ios-main' && github.event.repository.private == true

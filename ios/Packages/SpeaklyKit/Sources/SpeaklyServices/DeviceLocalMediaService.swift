@@ -313,4 +313,21 @@ public final class DeviceLocalMediaService: NSObject, LocalMediaService, LocalCu
         throw LocalTrackError.unavailable
     }
 }
+
+/// A read of the selected file only. No credentials, upload, cache or tracking of the file URL.
+public actor DeviceCaptionImport {
+    public init() {}
+
+    public func open(_ file: URL) async throws -> YouTubeCaptions {
+        guard ["srt", "vtt"].contains(file.pathExtension.lowercased()) else { throw LocalTrackError.invalidFile }
+        let reader = MediaRead()
+        return try await withTaskCancellationHandler {
+            let data = try reader.read(from: file, limit: YouTubeCaptions.subtitleBytes).bytes
+            try Task.checkCancellation()
+            return try YouTubeCaptions(data: data)
+        } onCancel: {
+            reader.cancel()
+        }
+    }
+}
 #endif

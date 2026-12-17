@@ -44,7 +44,8 @@ struct DirectAITransport: AIHTTPTransport {
         let (bytes, response) = try await client.bytes(for: request)
         guard let http = response as? HTTPURLResponse, http.url == url,
               !(300..<400).contains(http.statusCode) else { throw AIFailure(.redirect) }
-        let maxBytes = 512 * 1024
+        let speech = [AISpeechService.google, AISpeechService.groq].contains(url.absoluteString)
+        let maxBytes = speech && (200..<300).contains(http.statusCode) ? AISpeechService.maxWire : 512 * 1024
         guard http.expectedContentLength <= Int64(maxBytes) else { throw AIFailure(.schema) }
         var result = Data()
         for try await byte in bytes {
@@ -65,15 +66,20 @@ struct AITarget: Sendable {
     let origin: String
     let model: String
 
-    init(vendor: AIVendor, state: AIState, override model: String? = nil) throws {
+    init(vendor: AIVendor, state: AIState, override model: String? = nil, speech: AIVoice? = nil) throws {
         self.vendor = vendor
-        self.model = model ?? state.model(for: vendor)
+        if let speech {
+            guard speech.vendor == vendor && state.voice == speech && state.primary == vendor && model == nil else {
+                throw AIFailure(.permission)
+            }
+        }
+        self.model = speech?.model ?? model ?? state.model(for: vendor)
         switch vendor {
         case .gemini:
-            guard AIContract.gemini.contains(self.model) else { throw AIFailure(.model) }
+            guard speech != nil || AIContract.gemini.contains(self.model) else { throw AIFailure(.model) }
             base = AIContract.geminiOrigin + "/v1beta"
         case .groq:
-            guard self.model == AIContract.groq else { throw AIFailure(.model) }
+            guard speech != nil || self.model == AIContract.groq else { throw AIFailure(.model) }
             base = AIContract.presets[1].1
         case .router:
             guard self.model == AIContract.router else { throw AIFailure(.model) }
@@ -88,6 +94,7 @@ struct AITarget: Sendable {
     }
 
     static func isAllowedURL(_ url: URL) -> Bool {
+        if [AISpeechService.google, AISpeechService.groq, CloudWire.groqASR, LiveWire.tokenRoute].contains(url.absoluteString) { return true }
         let google = AIContract.geminiOrigin + "/v1beta/models"
         if url.absoluteString.hasPrefix(google + "?") {
             guard let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
@@ -106,6 +113,12 @@ enum AIWireAction: Sendable {
     case probe
     case list(token: String?)
     case generate(String)
+    case speech(AIVoice, String)
+
+    var voice: AIVoice? {
+        if case .speech(let voice, _) = self { return voice }
+        return nil
+    }
 
     var isGeneration: Bool {
         if case .generate = self { return true }
@@ -136,6 +149,11 @@ struct AICredential: Sendable {
             }
             components?.queryItems = query
             url = components?.url
+        case .speech(let voice, let input):
+            guard voice.vendor == target.vendor, voice.model == target.model,
+                  !input.contains(secret.raw) else { throw AIFailure(.permission) }
+            url = URL(string: voice.vendor == .gemini ? AISpeechService.google : AISpeechService.groq)
+            body = try AISpeechService.body(input, voice: voice)
         case .probe, .generate:
             let prompt: String
             if case .generate(let text) = action { prompt = text }
@@ -186,9 +204,14 @@ struct AICredential: Sendable {
 enum AIWireOutput: Sendable {
     case models([String], String?)
     case text(String)
+    case audio(Data)
 
     static func read(_ raw: Data, target: AITarget, action: AIWireAction,
                      secrets: [AISecret]) throws -> AIWireOutput {
+        if let voice = action.voice {
+            guard voice.vendor == target.vendor, voice.model == target.model else { throw AIFailure(.permission) }
+            return .audio(try AISpeechService.decode(raw, voice: voice))
+        }
         guard raw.count <= 512 * 1024, let json = try? JSONSerialization.jsonObject(with: raw) as? [String: Any]
         else { throw AIFailure(.schema) }
         func containsSecret(_ text: String) -> Bool {

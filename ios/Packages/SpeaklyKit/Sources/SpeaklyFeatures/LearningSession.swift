@@ -188,20 +188,29 @@ private struct LearningExercise: View {
                 if let player {
                     LearningControls(model: player, english: english,
                                      canRecord: !(deck.kind == .routine && index == 0),
-                                     deviceVoice: card.bundledClip == nil)
+                                     deviceVoice: card.bundledClip == nil,
+                                     canReviewOnline: card.webSentenceID != nil && shelf.session != nil)
+                        .onChange(of: player.recordedCount) { old, count in
+                            if count > old, let id = card.webSentenceID { shelf.onPractice?(id) }
+                        }
+                    if card.webSentenceID != nil {
+                        OfflineFeedback(reference: card.text, model: player, english: english, session: shelf.session)
+                            .id(card.id + ":" + String(player.recordedCount))
+                    }
                 }
             }
             actions
         }
         .task {
             if player == nil {
-                let created = PracticeModel(store: LearningPromptStore(card: card), audio: shelf.makeAudio(card))
+                let created = PracticeModel(store: LearningPromptStore(card: card), audio: shelf.makeAudio(card),
+                                            window: deck.kind == .reading ? .longAnswer : .sentence)
                 player = created
                 await created.load()
             }
         }
         .onChange(of: scenePhase) { _, state in
-            if state == .background || (state == .inactive && player?.mode != .requesting) {
+            if state == .background || (state == .inactive && player?.mode != .requesting && player?.mode != .idle) {
                 player?.interrupt()
             }
         }
@@ -243,7 +252,9 @@ private struct LearningExercise: View {
 
     private var passage: some View {
         Button {
-            let text = deck.cards.dropLast().map(\.text).joined(separator: " ")
+            // A public passage only gets the bundled check when every sentence still matches.
+            let lines = deck.cards.last?.answer == nil ? deck.cards[...] : deck.cards.dropLast()
+            let text = lines.map(\.text).joined(separator: " ")
             wholePassage = LearningDraft.reading(text, wholeOnly: true)
         } label: {
             Label(text("Nghe và đọc cả đoạn", "Listen and read the full passage"),

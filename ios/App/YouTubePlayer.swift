@@ -10,6 +10,15 @@ private struct EmbeddedLesson: Identifiable {
     let origin: URL
 }
 
+private struct EmbeddedJump: Sendable {
+    let id = UUID()
+    let time: YouTubeCaptions.Seek
+}
+
+private enum JumpStatus: String {
+    case sent, range, unavailable
+}
+
 private enum YouTubeStatus: Equatable {
     case idle, loading, ready, unavailable, noEmbed, identity, failed, timeout
 
@@ -30,6 +39,9 @@ struct YouTubeScreen: View {
     @State private var address = ""
     @State private var active: EmbeddedLesson?
     @State private var status = YouTubeStatus.idle
+    @State private var captionEntry = false
+    @State private var requestedJump: EmbeddedJump?
+    @State private var jumpStatus: JumpStatus?
     @FocusState private var editing: Bool
     @Environment(\.scenePhase) private var phase
 
@@ -37,13 +49,19 @@ struct YouTubeScreen: View {
 
     private func clearPlayer() {
         active = nil
+        requestedJump = nil
+        jumpStatus = nil
         status = .idle
     }
 
     private func receive(_ state: YouTubeStatus, for id: UUID) {
         guard active?.id == id else { return }
         status = state
-        if state != .ready && state != .loading { active = nil }
+        if state != .ready && state != .loading {
+            active = nil
+            requestedJump = nil
+            jumpStatus = nil
+        }
     }
 
     private func load(_ clip: YouTubeClip) {
@@ -59,56 +77,11 @@ struct YouTubeScreen: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(t("Dán liên kết hoặc mã video. Có thể kèm mốc bắt đầu, ví dụ t=102s.",
-                       "Paste a video link or ID. A start time such as t=102s is supported."))
-                TextField(t("Liên kết hoặc mã video", "YouTube link or ID"), text: $address)
-                    .textFieldStyle(.roundedBorder)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.URL)
-                    .focused($editing)
-                    .privacySensitive()
-                    .onChange(of: address) { _, _ in clearPlayer() }
-                    .accessibilityIdentifier("youtube.address")
-                Text(t("Chỉ khi bạn chọn tải trình phát, Speakly mới kết nối với YouTube và gửi mã video, mốc bắt đầu cùng mã ứng dụng. Không tải video về máy hay tự lấy phụ đề.",
-                       "Only loading the player connects Speakly to YouTube with the video ID, start time and app ID. Speakly does not download videos or fetch transcripts."))
-                    .font(.callout).foregroundStyle(.secondary)
-                if let clip = YouTubeClip(address) {
-                    if active == nil {
-                        Button(t("Tải trình phát YouTube", "Load YouTube player")) { load(clip) }
-                            .buttonStyle(.borderedProminent)
-                            .accessibilityIdentifier("youtube.load")
-                    }
-                    if let active {
-                        player(active)
-                        Button(t("Đóng trình phát", "Close player")) { clearPlayer() }
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("youtube.close")
-                    }
-                    if let notice {
-                        Text(notice).font(.callout)
-                            .accessibilityIdentifier("youtube.status")
-                    }
-                    Link(destination: clip.original) {
-                        Label(t("Mở trên YouTube", "Open on YouTube"), systemImage: "arrow.up.right.square")
-                            .frame(minHeight: 44)
-                    }
-                    .accessibilityIdentifier("youtube.external")
-                } else if !address.isEmpty {
-                    Text(t("Kiểm tra lại liên kết HTTPS hoặc mã video 11 ký tự.",
-                           "Check the HTTPS link or 11-character video ID."))
-                        .accessibilityIdentifier("youtube.invalid")
-                }
-                Text(t("Khi xem, nhấn CC nếu video có phụ đề. Nghe một câu, tạm dừng, tự nhắc lại rồi nghe lại để so sánh.",
-                       "Turn on CC if available. Listen to a sentence, pause, repeat it and replay to compare."))
-                    .font(.callout)
-            }
-            .padding()
+        ScrollViewReader { scroll in
+            ScrollView { contents(scroll: scroll) }
         }
         .navigationTitle("YouTube")
-        .onDisappear { clearPlayer() }
+        .onDisappear { clearPlayer(); captionEntry = false }
         .onChange(of: phase) { _, state in if state == .background { clearPlayer() } }
         .task(id: active?.id) {
             guard let id = active?.id else { return }
@@ -119,10 +92,101 @@ struct YouTubeScreen: View {
         }
     }
 
+    @ViewBuilder
+    private func contents(scroll: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(t("Dán liên kết hoặc mã video. Có thể kèm mốc bắt đầu, ví dụ t=102s.",
+                   "Paste a video link or ID. A start time such as t=102s is supported."))
+            TextField(t("Liên kết hoặc mã video", "YouTube link or ID"), text: $address)
+                .textFieldStyle(.roundedBorder)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .focused($editing)
+                .privacySensitive()
+                .onChange(of: address) { before, after in
+                    clearPlayer()
+                    if YouTubeClip(before)?.id != YouTubeClip(after)?.id { captionEntry = false }
+                }
+                .accessibilityIdentifier("youtube.address")
+            Text(t("Khi tải trình phát, Speakly gửi YouTube mã video, mã ứng dụng và mốc phát. Bấm chuyển mốc sẽ gửi thời gian mới. Speakly không tải video hoặc lấy phụ đề.",
+                   "Loading the player shares the video ID, app ID and start time with YouTube. Seeking sends the new timestamp. Speakly does not download videos or fetch captions."))
+                .font(.callout).foregroundStyle(.secondary)
+            if let clip = YouTubeClip(address) {
+                if active == nil {
+                    Button(t("Tải trình phát YouTube", "Load YouTube player")) { load(clip) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("youtube.load")
+                }
+                if let active {
+                    player(active).id("youtube.player")
+                    if jumpStatus == .range {
+                        Text(t("Mốc nằm sau cuối video. Hãy kiểm tra tệp và độ lệch.",
+                               "That timestamp is beyond the video. Check the file and timing offset."))
+                            .font(.callout)
+                            .accessibilityIdentifier("youtube.captions.seekError")
+                    } else if jumpStatus == .unavailable {
+                        Text(t("Chưa chuyển được mốc. Dùng thanh thời gian của YouTube hoặc thử lại.",
+                               "Could not seek. Use the YouTube scrubber or try again."))
+                            .font(.callout)
+                            .accessibilityIdentifier("youtube.captions.seekError")
+                    }
+                    Button(t("Đóng trình phát", "Close player")) { clearPlayer() }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("youtube.close")
+                }
+                if let notice {
+                    Text(notice).font(.callout)
+                        .accessibilityIdentifier("youtube.status")
+                }
+                Link(destination: clip.original) {
+                    Label(t("Mở trên YouTube", "Open on YouTube"), systemImage: "arrow.up.right.square")
+                        .frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("youtube.external")
+                if captionEntry {
+                    YouTubeCaptionsView(
+                        clip: clip, english: english, playerReady: status == .ready && active != nil,
+                        showSelection: { scroll.scrollTo("youtube.captions.selected", anchor: .top) },
+                        jump: { target in
+                            guard status == .ready, active != nil else { return }
+                            jumpStatus = nil
+                            requestedJump = EmbeddedJump(time: target)
+                            scroll.scrollTo("youtube.player", anchor: .top)
+                        }
+                    )
+                    .id(clip.id)
+                    Button(t("Đóng phụ đề", "Close captions")) { captionEntry = false }
+                        .frame(minHeight: 44)
+                } else {
+                    Button(t("Luyện với tệp phụ đề", "Practice with a caption file")) {
+                        editing = false
+                        captionEntry = true
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("youtube.captions.open")
+                }
+            } else if !address.isEmpty {
+                Text(t("Kiểm tra lại liên kết HTTPS hoặc mã video 11 ký tự.",
+                       "Check the HTTPS link or 11-character video ID."))
+                    .accessibilityIdentifier("youtube.invalid")
+            }
+            Text(t("Khi xem, nhấn CC nếu video có phụ đề. Nghe một câu, tạm dừng, tự nhắc lại rồi nghe lại để so sánh.",
+                   "Turn on CC if available. Listen to a sentence, pause, repeat it and replay to compare."))
+                .font(.callout)
+        }
+        .padding()
+    }
+
     private func player(_ item: EmbeddedLesson) -> some View {
         GeometryReader { proxy in
             if proxy.size.width >= 200 {
-                InlineYouTube(lesson: item) { update in receive(update, for: item.id) }
+                InlineYouTube(lesson: item, request: requestedJump) { update in
+                    receive(update, for: item.id)
+                } jumpResult: { command, result in
+                    guard active?.id == item.id, requestedJump?.id == command else { return }
+                    jumpStatus = result
+                }
                     .id(item.id)
                     .frame(width: proxy.size.width, height: 270)
             } else {
@@ -147,10 +211,13 @@ struct YouTubeScreen: View {
     }
 }
 
-/// Local main document with no user-provided HTML or URL. Never bridge actions, files or user data.
+/// Local main document with no user-provided HTML or URL. Only an explicitly selected
+/// timestamp is passed to the player; subtitle text, paths and file bytes never are.
 private struct InlineYouTube: UIViewRepresentable {
     let lesson: EmbeddedLesson
+    let request: EmbeddedJump?
     let update: @MainActor (YouTubeStatus) -> Void
+    let jumpResult: @MainActor (UUID, JumpStatus) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(lesson: lesson, update: update) }
 
@@ -172,10 +239,33 @@ private struct InlineYouTube: UIViewRepresentable {
         return web
     }
 
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    func updateUIView(_ uiView: WKWebView, context: Context) {
+        let coordinator = context.coordinator
+        guard let request, coordinator.ready, !coordinator.closed, coordinator.lastJump != request.id,
+              (0..<86_400_000).contains(request.time.milliseconds) else { return }
+        coordinator.lastJump = request.id
+        coordinator.jumpTask?.cancel()
+        coordinator.jumpTask = Task { @MainActor [weak uiView, weak coordinator] in
+            guard let uiView, let coordinator, !coordinator.closed, coordinator.ready, !Task.isCancelled else {
+                return
+            }
+            let result: JumpStatus
+            do {
+                let value = try await uiView.callAsyncJavaScript("return seekClip(seconds);",
+                    arguments: ["seconds": Double(request.time.milliseconds) / 1000], contentWorld: .page)
+                result = (value as? String).flatMap(JumpStatus.init(rawValue:)) ?? .unavailable
+            } catch {
+                result = .unavailable
+            }
+            guard !Task.isCancelled, !coordinator.closed, coordinator.lastJump == request.id else { return }
+            jumpResult(request.id, result)
+        }
+    }
 
     static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) {
         coordinator.closed = true
+        coordinator.jumpTask?.cancel()
+        coordinator.jumpTask = nil
         web.navigationDelegate = nil
         web.uiDelegate = nil
         web.configuration.userContentController.removeScriptMessageHandler(forName: "playerStatus")
@@ -201,6 +291,20 @@ private struct InlineYouTube: UIViewRepresentable {
           src="https://www.youtube-nocookie.com/embed/\(lesson.clip.id)?enablejsapi=1&amp;playsinline=1&amp;autoplay=0&amp;controls=1&amp;start=\(lesson.clip.start)&amp;origin=https%3A%2F%2F\(host)"></iframe>
         <script nonce="\(nonce)">
         function postStatus(code){window.webkit.messageHandlers.playerStatus.postMessage(String(code));}
+        function seekClip(seconds) {
+          const player = window.speaklyPlayer;
+          if (!player || !Number.isFinite(seconds) || seconds < 0 || seconds >= 86400) return 'unavailable';
+          let matching = false;
+          try { matching = new URL(player.getVideoUrl()).searchParams.get('v') === '\(lesson.clip.id)'; }
+          catch { /* use the configured clip, not a related video's timeline */ }
+          const duration = player.getDuration();
+          if (matching && Number.isFinite(duration) && duration > 0 && seconds >= duration) return 'range';
+          const state = player.getPlayerState();
+          // seekTo on an unstarted/cued player would start playback, so cue only in other states.
+          if (matching && (state === 1 || state === 2)) player.seekTo(seconds, true);
+          else player.cueVideoById({videoId: '\(lesson.clip.id)', startSeconds: seconds});
+          return 'sent';
+        }
         function onYouTubeIframeAPIReady(){
           window.speaklyPlayer = new YT.Player('clip',{events:{
             onReady:function(){postStatus('ready');},
@@ -218,6 +322,9 @@ private struct InlineYouTube: UIViewRepresentable {
         let lesson: EmbeddedLesson
         let update: @MainActor (YouTubeStatus) -> Void
         var closed = false
+        var ready = false
+        var lastJump: UUID?
+        var jumpTask: Task<Void, Never>?
 
         init(lesson: EmbeddedLesson, update: @escaping @MainActor (YouTubeStatus) -> Void) {
             self.lesson = lesson
@@ -230,6 +337,7 @@ private struct InlineYouTube: UIViewRepresentable {
                   frame.securityOrigin.protocol == "https", frame.securityOrigin.host == lesson.origin.host,
                   let code = message.body as? String, code.utf8.count < 10,
                   let status = YouTubeStatus.event(code) else { return }
+            ready = status == .ready
             update(status)
         }
 

@@ -11,9 +11,9 @@ final class Take: @unchecked Sendable {
     private let memory: OpaquePointer
     let rate: UInt32
 
-    init(sampleRate: Double) throws {
-        guard (8_000...192_000).contains(sampleRate), sampleRate.isFinite,
-              let memory = sp_allocate(UInt32(sampleRate.rounded()) * 45) else {
+    init(sampleRate: Double, window: RecordingWindow) throws {
+        let frames = try window.frameLimit(sampleRate: sampleRate)
+        guard let memory = sp_allocate(frames) else {
             throw PracticeError.unavailable
         }
         self.memory = memory

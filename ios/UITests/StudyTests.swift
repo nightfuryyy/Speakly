@@ -3,8 +3,9 @@ import XCTest
 @MainActor
 final class StudyTests: XCTestCase {
     private func launch(_ args: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting"] + args
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString] + args
         app.launch()
         XCTAssertTrue(app.staticTexts["lesson.prompt"].waitForExistence(timeout: 10))
         return app
@@ -45,6 +46,20 @@ final class StudyTests: XCTestCase {
         tap("audio.sample", in: app)
         XCTAssertTrue(app.buttons["audio.sample"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["lesson.next"].isEnabled)
+    }
+
+    // Device recognition is intentionally absent in TestAudio. Check the
+    // recoverable state without requesting TCC permission or sending audio.
+    func testLocalSpeechUnavailableKeepsTypingAndPlayback() {
+        let app = launch()
+        tap("audio.record", in: app)
+        tap("audio.finish", in: app)
+        tap("compare.section", in: app)
+        tap("compare.transcribe", in: app)
+        XCTAssertTrue(app.staticTexts["compare.notice"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["audio.replay"].exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "compare.draft").firstMatch.isEnabled)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 
     private func openTab(_ index: Int, app: XCUIApplication) {

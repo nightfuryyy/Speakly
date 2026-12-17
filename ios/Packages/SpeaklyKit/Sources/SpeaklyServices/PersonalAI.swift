@@ -10,6 +10,7 @@ public actor PersonalAI: AIClient {
     private let transport: any AIHTTPTransport
     private let clock: any AITime
     private let vault: (any AIKeyVault)?
+    private let player: (any AIVoicePlayer)?
     private var loaded = false
     private var state = AIState()
     private var keys = [AIVendor: [AICredential]]()
@@ -22,14 +23,16 @@ public actor PersonalAI: AIClient {
     public init() {
         transport = DirectAITransport()
         vault = DeviceAIKeyVault()
+        player = DeviceVoicePlayer()
         clock = SystemAITime()
     }
     #endif
 
     init(transport: any AIHTTPTransport, clock: any AITime = SystemAITime(),
-         vault: (any AIKeyVault)? = nil) {
+         vault: (any AIKeyVault)? = nil, player: (any AIVoicePlayer)? = nil) {
         self.transport = transport
         self.vault = vault
+        self.player = player
         self.clock = clock
     }
 
@@ -84,6 +87,7 @@ public actor PersonalAI: AIClient {
             state.remembered.remove(vendor)
             state.locked.insert(vendor)
             state.enabled = false
+            state.voice = nil
             state.textFallback = false
             state.recordingFallback = false
             if vendor == .compatible { state.compatibleBase = ""; state.compatibleModel = "" }
@@ -102,7 +106,7 @@ public actor PersonalAI: AIClient {
     public func apply(_ change: AIChange, revision: UInt64) throws -> AIState {
         loadOnce()
         switch change {
-        case .enabled(false), .recordingFallback(false), .textFallback(false), .clearAll: break
+        case .enabled(false), .recordingFallback(false), .textFallback(false), .voice(nil), .clearAll: break
         default: guard revision == state.revision else { throw AIFailure(.cancelled) }
         }
         cancel()
@@ -110,7 +114,7 @@ public actor PersonalAI: AIClient {
         switch change {
         case .enabled(let on):
             next.enabled = on
-            if !on { next.textFallback = false; next.recordingFallback = false }
+            if !on { next.textFallback = false; next.recordingFallback = false; next.voice = nil }
         case .remember(let vendor, let on):
             guard let pool = keys[vendor], !pool.isEmpty, !state.locked.contains(vendor) else {
                 throw AIFailure(.settings)
@@ -127,10 +131,12 @@ public actor PersonalAI: AIClient {
             guard !state.locked.contains(vendor) else { throw AIFailure(.storage) }
             next = state
             next.enabled = false
+            next.voice = nil
             next.textFallback = false
             next.recordingFallback = false
         case .primary(let selected):
             next.primary = selected
+            next.voice = nil
             next.textFallback = false
             next.recordingFallback = false
         case .geminiModel(let model):
@@ -183,6 +189,11 @@ public actor PersonalAI: AIClient {
         case .recordingFallback(let on):
             guard !on || (state.enabled && state.canOfferBackup) else { throw AIFailure(.permission) }
             next.recordingFallback = on
+        case .voice(let voice):
+            if let voice {
+                guard state.ready, voice.vendor == state.primary, player != nil else { throw AIFailure(.permission) }
+            }
+            next.voice = voice
         case .clearAll:
             for credential in keys.values.joined() {
                 cooldowns.invalidateOrder(origin: credential.origin, now: clock.now())
@@ -209,6 +220,7 @@ public actor PersonalAI: AIClient {
 
     private func reset(_ next: inout AIState, vendor: AIVendor, origin: String) {
         cursor[vendor] = 0
+        if next.voice?.vendor == vendor { next.voice = nil }
         cooldowns.invalidateOrder(origin: origin, now: clock.now())
         next.keyCounts[vendor] = keys[vendor]?.count ?? 0
         next.independent.remove(vendor)
@@ -236,6 +248,21 @@ public actor PersonalAI: AIClient {
         guard !keys.values.joined().contains(where: { prompt.contains($0.secret.raw) }) else { throw AIFailure(.key) }
         return try await run(revision) { id in
             try await self.generateText(id, prompt: prompt)
+        }
+    }
+
+    public func speak(text: String, revision: UInt64) async throws {
+        guard let voice = state.voice, voice.vendor == state.primary, let player,
+              voice.accepts(text), !keys.values.joined().contains(where: { text.contains($0.secret.raw) })
+        else { throw AIFailure(.permission) }
+        try await run(revision) { id in
+            let output = try await self.send(id, vendor: voice.vendor, action: .speech(voice, text), deadline: nil)
+            guard case .audio(let bytes) = output else { throw AIFailure(.audio) }
+            try await self.check(id)
+            try Task.checkCancellation()
+            do { try await player.play(bytes) }
+            catch is CancellationError { throw AIFailure(.cancelled) }
+            catch { throw AIFailure(.audio) }
         }
     }
 
@@ -359,7 +386,7 @@ public actor PersonalAI: AIClient {
                       deadline: Date?, override model: String? = nil, pinned: Int? = nil) async throws -> AIWireOutput {
         try check(id)
         let vendor = requested ?? state.primary
-        let target = try AITarget(vendor: vendor, state: state, override: model)
+        let target = try AITarget(vendor: vendor, state: state, override: model, speech: action.voice)
         guard let pool = keys[vendor], !pool.isEmpty else { throw AIFailure(.key) }
         var pending: AIFailure?
         var chosen: Int?
@@ -408,5 +435,186 @@ public actor PersonalAI: AIClient {
         if let deadline, clock.now() > deadline { throw AIFailure(.timeout) }
         return try AIWireOutput.read(reply.data, target: target, action: action,
                                      secrets: keys.values.joined().map(\.secret))
+    }
+}
+
+extension PersonalAI: CloudReviewClient {
+    public func reviewRecording(audio: Data, target: String, english: Bool, approval: CloudApproval,
+                                update: @escaping @Sendable (CloudStage) -> Void) async throws -> CloudFeedback {
+        guard approval.valid(in: state) else { throw AIFailure(.permission) }
+        guard !target.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, target.utf8.count <= 4_096,
+              !keys.values.joined().contains(where: { target.contains($0.secret.raw) })
+        else { throw AIFailure(.schema) }
+        // Pin one key per provider for all turns. Key removal, reordering,
+        // provider changes or permission changes revoke the entire review.
+        let slots = cursor
+        let timer = clock
+        return try await run(approval.revision) { id in
+            update(.preparing)
+            let prepared = try await ReviewWaveConversion.prepare(audio)
+            let dispatch: @Sendable (AIVendor, RecordingStep, Int) async throws -> String = { vendor, step, turn in
+                try await self.check(id)
+                switch step {
+                case .transcribe: update(.transcribing(vendor, turn))
+                case .feedback(_, let attach): update(.feedback(vendor, turn, textOnly: !attach))
+                }
+                do {
+                    return try await self.sendRecording(id: id, approval: approval, vendor: vendor,
+                                                        slot: slots[vendor] ?? 0, step: step, take: prepared,
+                                                        sentence: target, english: english)
+                } catch let error as AIFailure {
+                    if approval.allowGroq && turn < 4 && error.mayRecoverRecording(for: vendor) { update(.waiting) }
+                    throw error
+                }
+            }
+            let review: RecordingReview
+            if approval.primary == .groq {
+                let text = try await dispatch(.groq, .transcribe, 1)
+                let result = try await dispatch(.groq, .feedback(transcript: text, attachAudio: false), 1)
+                review = .groq(transcript: text, feedback: result)
+            } else {
+                review = try await AIRecordingRetry.run(recordingConsent: approval.allowGroq, clock: timer,
+                    validate: { try await self.check(id) },
+                    send: { try await dispatch($0.provider, $0.step, $0.number) })
+            }
+            try await self.check(id)
+            return try CloudFeedback(review: review)
+        }
+    }
+
+    private func sendRecording(id: UUID, approval: CloudApproval, vendor: AIVendor, slot: Int,
+                               step: RecordingStep, take: Data, sentence: String, english: Bool) async throws -> String {
+        try check(id)
+        guard approval.valid(in: state),
+              vendor == approval.primary || (vendor == .groq && approval.allowGroq),
+              let pool = keys[vendor], pool.indices.contains(slot) else { throw AIFailure(.permission) }
+        let target = try AITarget(vendor: vendor, state: state)
+        let name = CloudWire.model(step, target: target)
+        if let hold = cooldowns.blocked(origin: target.origin, model: name, slot: slot, now: clock.now()) {
+            throw hold
+        }
+        let request = try CloudWire.request(step: step, target: target, key: pool[slot], take: take,
+                                            sentence: sentence, english: english)
+        try check(id)
+        cursor[vendor] = (slot + 1) % pool.count
+        state.requests[vendor, default: 0] += 1
+        let reply: AIHTTPReply
+        do { reply = try await transport.send(request) }
+        catch {
+            try check(id)
+            if let failure = error as? AIFailure { throw failure }
+            if let error = error as? URLError, error.code == .timedOut { throw AIFailure(.timeout) }
+            if error is CancellationError { throw AIFailure(.cancelled) }
+            throw AIFailure(.network)
+        }
+        try check(id)
+        if !(200..<300).contains(reply.status) {
+            let error = reply.failure(model: name, now: clock.now())
+            let bucket: AICooldowns.Bucket
+            if error.scope == .global {
+                bucket = .all(target.origin)
+            } else if error.kind == .quota && state.independent.contains(vendor) {
+                bucket = .slot(target.origin, error.scope == .model ? name : "", slot)
+            } else if error.scope == .model {
+                bucket = .model(target.origin, name)
+            } else {
+                bucket = .group(target.origin)
+            }
+            cooldowns.block(bucket, failure: error, now: clock.now())
+            throw error
+        }
+        return try CloudWire.decode(reply.data, step: step, target: target, secrets: keys.values.joined().map(\.secret))
+    }
+}
+
+#if os(iOS)
+extension PersonalAI: LiveTranscriptionClient {
+    public func transcribeLive(_ input: LiveInput,
+                               permitted: @escaping @Sendable () async -> Bool,
+                               update: @escaping @Sendable (LiveProgress) async -> Void) async throws -> String {
+        guard await permitted() else { throw AIFailure(.permission) }
+        let route = try await DeviceLiveRoute()
+        return try await runLive(input, socket: DeviceLiveSocket(), permitted: {
+            guard await permitted() else { return false }
+            return await route.valid()
+        }, update: update)
+    }
+}
+#endif
+
+extension PersonalAI {
+    func runLive(_ input: LiveInput, socket: any LiveSocket,
+                 permitted: @escaping @Sendable () async -> Bool,
+                 update: @escaping @Sendable (LiveProgress) async -> Void) async throws -> String {
+        guard state.primary == .gemini, state.ready, input.revision == state.revision, await permitted()
+        else { throw AIFailure(.permission) }
+        let timer = clock
+        return try await run(input.revision) { id in
+            let stop = try await self.liveStop(id)
+            try await input.claim(cancel: stop)
+            let driver = LiveDriver(input: input, socket: socket, clock: timer,
+                issue: { try await self.issueLiveTicket(id: id) },
+                policy: {
+                    guard await permitted() else { throw AIFailure(.permission) }
+                    try await self.check(id)
+                },
+                rejectEcho: { try await self.validateTranscript($0, id: id) },
+                progress: update)
+            let transcript = try await driver.run()
+            try await self.check(id)
+            return transcript
+        }
+    }
+
+    private func liveStop(_ id: UUID) throws -> @Sendable () -> Void {
+        try check(id)
+        guard let cancelWork else { throw AIFailure(.cancelled) }
+        // Scoped to the current job. Aborting an old input cannot stop a new one.
+        return cancelWork
+    }
+
+    private func validateTranscript(_ text: String, id: UUID) throws {
+        try check(id)
+        guard !keys.values.joined().contains(where: { text.contains($0.secret.raw) }) else {
+            throw AIFailure(.schema)
+        }
+    }
+
+    private func issueLiveTicket(id: UUID) async throws -> AISecret {
+        try check(id)
+        guard state.primary == .gemini, let pool = keys[.gemini], !pool.isEmpty else {
+            throw AIFailure(.permission)
+        }
+        let index = (cursor[.gemini] ?? 0) % pool.count
+        let entry = pool[index]
+        if let blocked = cooldowns.blocked(origin: entry.origin, model: LiveWire.model, slot: index, now: clock.now()) {
+            throw blocked
+        }
+        let request = try LiveWire.provision(entry)
+        try check(id)
+        state.requests[.gemini, default: 0] += 1
+        cursor[.gemini] = (index + 1) % pool.count
+        let reply: AIHTTPReply
+        do { reply = try await transport.send(request) }
+        catch {
+            try check(id)
+            if let failure = error as? AIFailure { throw failure }
+            if let error = error as? URLError, error.code == .timedOut { throw AIFailure(.timeout) }
+            if error is CancellationError { throw AIFailure(.cancelled) }
+            throw AIFailure(.network)
+        }
+        try check(id)
+        guard (200..<300).contains(reply.status) else {
+            let failure = reply.failure(model: LiveWire.model, now: clock.now())
+            let bucket: AICooldowns.Bucket
+            if failure.scope == .global { bucket = .all(entry.origin) }
+            else if failure.kind == .quota && state.independent.contains(.gemini) {
+                bucket = .slot(entry.origin, failure.scope == .model ? LiveWire.model : "", index)
+            } else if failure.scope == .model { bucket = .model(entry.origin, LiveWire.model) }
+            else { bucket = .group(entry.origin) }
+            cooldowns.block(bucket, failure: failure, now: clock.now())
+            throw failure
+        }
+        return try LiveWire.ticket(reply.data, rejecting: keys.values.joined().map(\.secret))
     }
 }

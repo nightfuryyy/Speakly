@@ -14,5 +14,8 @@ node scripts/check-advanced.mjs
 node scripts/check-studio-fixtures.mjs
 node scripts/check-ai-contract.mjs
 node scripts/check-interview-bank.mjs
+node --test scripts/test-youtube-captions.mjs
+node scripts/check-study-documents.mjs
+node scripts/check-public-curriculum.mjs
 bash scripts/arch-guard.sh
 python3 scripts/test-build-contract.py

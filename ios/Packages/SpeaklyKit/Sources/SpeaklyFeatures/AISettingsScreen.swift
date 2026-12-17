@@ -17,6 +17,7 @@ public struct AISettingsScreen: View {
     @State private var confirmed = false
     @State private var endpoint = ""
     @State private var model = ""
+    @State private var example = "Could you repeat that, please?"
     @Environment(\.scenePhase) private var scene
 
     public init(english: Bool, session: any AIClient) {
@@ -40,6 +41,7 @@ public struct AISettingsScreen: View {
             if state.locked.contains(state.primary) { lockedStorage }
             else { credentials }
             if state.enabled && state.canOfferBackup { fallback }
+            if state.ready && (state.primary == .gemini || state.primary == .groq) { onlineVoice }
             diagnostics
             if !state.locked.isEmpty || state.keyCounts.values.contains(where: { $0 > 0 }) {
                 Button(english ? "Forget all keys and turn AI off" : "Xóa tất cả khóa và tắt AI", role: .destructive) {
@@ -193,13 +195,48 @@ public struct AISettingsScreen: View {
                            : "Khi Gemini không xử lý được, cho phép Groq nhận văn bản và ngữ cảnh của tác vụ này.",
                    isOn: Binding(get: { state.textFallback }, set: { apply(.textFallback($0)) }))
                 .accessibilityIdentifier("ai.textFallback")
-            Text(english ? "Text requests never include a recording. Recording review is not connected in this build."
-                         : "Yêu cầu văn bản không kèm âm thanh. Bản này chưa kết nối nhận xét bản thu.")
+            Text(english ? "Text fallback never authorizes sending your voice."
+                         : "Cho phép dự phòng văn bản không đồng nghĩa với cho phép gửi bản ghi.")
                 .font(.footnote)
-            Toggle(english ? "Allow recording fallback to Groq (not available)"
-                           : "Dự phòng bản thu qua Groq (chưa khả dụng)", isOn: .constant(false))
-                .disabled(true)
-                .accessibilityIdentifier("ai.recordingFallback")
+            if session is any CloudReviewClient {
+                Toggle(english ? "Allow recording fallback to Groq"
+                               : "Cho phép dự phòng bản ghi qua Groq",
+                       isOn: Binding(get: { state.recordingFallback }, set: { apply(.recordingFallback($0)) }))
+                    .accessibilityIdentifier("ai.recordingFallback")
+                Text(english
+                     ? "Only after you confirm a review. On a temporary or regional error, Groq may receive the recording, transcript and sentence. If a transcript exists, retries use text only. After a Groq error, wait at least 5 s, retry once, then try Gemini once more. Turning this off stops pending retries."
+                     : "Chỉ áp dụng khi bạn xác nhận gửi bản ghi. Nếu Gemini tạm lỗi hoặc từ chối khu vực, Groq có thể nhận bản ghi, bản chép và câu mẫu. Khi đã có bản chép, các lượt sau chỉ gửi chữ. Nếu Groq lỗi, chờ ít nhất 5 giây, thử lại một lần rồi thử Gemini lần cuối. Tắt để dừng các lượt chưa gửi.")
+                    .font(.footnote)
+            }
+        }
+    }
+
+    private var onlineVoice: some View {
+        Section(english ? "Optional AI voice" : "Giọng AI tùy chọn") {
+            let target = state.primary
+            let first: AIVoice = target == .gemini ? .kore : .hannah
+            Text(english ? "Only when you tap Read: send the visible text to \(state.destination) for speech. No audio upload, no provider fallback. Offline playback remains available."
+                         : "Chỉ khi bấm Đọc: gửi đoạn chữ đang hiển thị tới \(state.destination) để tạo giọng. Không tải bản thu lên, không tự đổi dịch vụ. Vẫn dùng được giọng trên máy.")
+            if target == .groq {
+                Text(english ? "Your Groq organization must already have accepted the Orpheus terms."
+                             : "Tổ chức Groq của bạn cần chấp nhận điều khoản Orpheus trước.")
+            }
+            Toggle(english ? "Allow this voice service for this session" : "Cho phép dịch vụ đọc này trong phiên",
+                   isOn: Binding(get: { state.voice != nil }, set: { apply(.voice($0 ? first : nil)) }))
+                .accessibilityIdentifier("ai.voice.consent")
+            if let voice = state.voice {
+                Text(voice.model)
+                Picker(english ? "Voice" : "Giọng", selection: Binding(
+                    get: { voice }, set: { apply(.voice($0)) }
+                )) {
+                    ForEach(AIVoice.allCases.filter { $0.vendor == target }, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                TextField(english ? "Short English text" : "Câu tiếng Anh ngắn", text: $example, axis: .vertical)
+                    .autocorrectionDisabled().privacySensitive()
+                    .accessibilityIdentifier("ai.voice.input")
+                AISpeechButton(english: english, session: session, text: example)
+                    .id(state.revision)
+            }
         }
     }
 

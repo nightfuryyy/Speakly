@@ -157,7 +157,16 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
 
     public func clear() { cancel(); device.clear() }
     public func begin() async throws { try await device.begin() }
+    public func begin(window: RecordingWindow) async throws { try await device.begin(window: window) }
     public func finish() async throws { try await device.finish() }
     public func replay() async throws { try await device.replay() }
+    public func localTranscript() async throws -> String { try await device.localTranscript() }
+}
+
+extension LearningAudio: ReviewTakeSource {
+    public func takeForApprovedReview() throws -> Data {
+        guard let source = device as? any ReviewTakeSource else { throw AIFailure(.audio) }
+        return try source.takeForApprovedReview()
+    }
 }
 #endif

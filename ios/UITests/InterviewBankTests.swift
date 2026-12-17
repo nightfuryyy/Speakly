@@ -5,7 +5,7 @@ final class InterviewBankTests: XCTestCase {
     func testBankOpensBilinguallyWithoutSendingAnAnswer() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting"]
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString]
         app.launch()
         let tab = app.tabBars.buttons.element(boundBy: 1)
         XCTAssertTrue(tab.waitForExistence(timeout: 8))

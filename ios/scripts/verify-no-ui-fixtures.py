@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Fail Release packaging if simulator fixture entry points survive linking."""
+from argparse import ArgumentParser
+from pathlib import Path, PurePosixPath
+from zipfile import ZipFile
+
+
+MARKERS = (
+    b"SimulatorStudioAI",
+    b"SimulatorReviewFiles",
+    b"speakly-ui-test-fixture-model",
+    b"speakly-ui-review-fixture-",
+    b"review.fixture.import.",
+    b"review.fixture.export.",
+    b"-mockStudio",
+    b"-reviewFilesFixture",
+    b"-reviewFixtureLargeText",
+    b"-fixtureRun",
+)
+
+
+def verify(ipa: Path) -> None:
+    with ZipFile(ipa) as archive:
+        candidates = [
+            row for row in archive.infolist()
+            if (parts := PurePosixPath(row.filename).parts) and len(parts) == 3
+            and parts[0] == "Payload" and parts[1].endswith(".app") and parts[2] == "Speakly"
+        ]
+        if len(candidates) != 1 or candidates[0].file_size <= 0:
+            raise SystemExit(f"{ipa.name}: expected one Release Speakly executable")
+        span = max(map(len, MARKERS)) - 1
+        with archive.open(candidates[0]) as binary:
+            previous = b""
+            while block := binary.read(1024 * 1024):
+                window = previous + block
+                if any(token in window for token in MARKERS):
+                    raise SystemExit(f"{ipa.name}: simulator fixture marker in Release executable")
+                previous = window[-span:]
+    print(f"{ipa.name}: no simulator fixture markers in the executable")
+
+
+if __name__ == "__main__":
+    cli = ArgumentParser()
+    cli.add_argument("ipa", nargs="+", type=Path)
+    for artifact in cli.parse_args().ipa:
+        verify(artifact)

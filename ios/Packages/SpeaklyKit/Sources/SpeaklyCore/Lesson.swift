@@ -114,6 +114,19 @@ public protocol LessonRepository: Sendable {
     func save(_ position: Position) async throws
 }
 
+/// Match the two v60 limits, keeping arbitrary durations out of the audio callback.
+public enum RecordingWindow: Int, Sendable, CaseIterable {
+    case sentence = 45
+    case longAnswer = 90
+
+    public func frameLimit(sampleRate: Double) throws -> UInt32 {
+        guard sampleRate.isFinite, (8_000...192_000).contains(sampleRate) else {
+            throw PracticeError.unavailable
+        }
+        return UInt32(sampleRate.rounded()) * UInt32(rawValue)
+    }
+}
+
 @MainActor
 public protocol PracticeAudio: AnyObject {
     var onInterruption: (@MainActor () -> Void)? { get set }
@@ -123,11 +136,13 @@ public protocol PracticeAudio: AnyObject {
     func playSample(_ path: String) async throws
     func replay() async throws
     func begin() async throws
+    func begin(window: RecordingWindow) async throws
     func finish() async throws
     func cancel()
     func clear()
 }
 public extension PracticeAudio {
     var reachedLimit: Bool { false }
+    func begin(window: RecordingWindow) async throws { try await begin() }
     func localTranscript() async throws -> String { throw LocalTranscriptError.unavailable }
 }

@@ -17,6 +17,7 @@ public final class PracticeModel {
     public private(set) var stoppedAtLimit = false
     public private(set) var loaded = false
     public private(set) var recordedCount = 0
+    var recordingSource: any PracticeAudio { audio }
 
     @ObservationIgnored private let store: any LessonRepository
     @ObservationIgnored private let audio: any PracticeAudio
@@ -24,7 +25,11 @@ public final class PracticeModel {
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var token: UInt64 = 0
 
-    public init(store: any LessonRepository, audio: any PracticeAudio) {
+    private let window: RecordingWindow
+    public var maxRecordingSeconds: Int { window.rawValue }
+
+    public init(store: any LessonRepository, audio: any PracticeAudio, window: RecordingWindow = .sentence) {
+        self.window = window
         self.store = store
         self.audio = audio
         audio.onInterruption = { [weak self] in self?.interrupt() }
@@ -116,16 +121,16 @@ public final class PracticeModel {
     public func record() {
         guard mode == .idle, practice != nil else { return }
         perform(.requesting) { model in
-            try await model.audio.begin()
+            try await model.audio.begin(window: model.window)
             try Task.checkCancellation()
             model.seconds = 0
             model.stoppedAtLimit = false
             model.mode = .recording
             let clock = ContinuousClock()
             let start = clock.now
-            while model.seconds < 45 && !model.audio.reachedLimit {
+            while model.seconds < model.maxRecordingSeconds && !model.audio.reachedLimit {
                 try await Task.sleep(for: .milliseconds(200))
-                model.seconds = min(45, Int((clock.now - start).components.seconds))
+                model.seconds = min(model.maxRecordingSeconds, Int((clock.now - start).components.seconds))
             }
             model.stoppedAtLimit = true
             try await model.completeTake()

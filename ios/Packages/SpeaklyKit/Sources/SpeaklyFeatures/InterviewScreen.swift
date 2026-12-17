@@ -8,6 +8,9 @@ public struct InterviewScreen: View {
     private let profiles: (any InterviewProfileStore)?
     private let onProfileChange: @MainActor () -> Void
     private let reviewer: (any InterviewReviewer)?
+    private let client: (any AIClient)?
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var configuredReviewer: (any InterviewReviewer)?
     private let makeAudio: @MainActor (LearningCard) -> any PracticeAudio
     @State private var profile = InterviewProfile()
     @State private var restored: InterviewSavedProfile?
@@ -17,16 +20,20 @@ public struct InterviewScreen: View {
     @State private var confirmClear = false
     @State private var autoRead = true
     @State private var active: InterviewRun?
-    @State private var tracks = InterviewTrack.bundled
+    private let tracks: [InterviewTrack]
 
     public init(english: Bool, profiles: (any InterviewProfileStore)? = nil,
                 onProfileChange: @escaping @MainActor () -> Void = {},
                 reviewer: (any InterviewReviewer)? = nil,
+                client: (any AIClient)? = nil,
+                tracks: [InterviewTrack] = InterviewTrack.bundled,
                 makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
         self.english = english
         self.profiles = profiles
         self.onProfileChange = onProfileChange
         self.reviewer = reviewer
+        self.client = client
+        self.tracks = tracks.contains(where: { $0.id == "general" }) ? tracks : InterviewTrack.bundled
         self.makeAudio = makeAudio
     }
 
@@ -35,7 +42,8 @@ public struct InterviewScreen: View {
     public var body: some View {
         Group {
             if let active {
-                InterviewRound(initial: active, english: english, autoRead: autoRead, reviewer: reviewer,
+                InterviewRound(initial: active, english: english, autoRead: autoRead,
+                               reviewer: reviewer ?? configuredReviewer,
                                makeAudio: makeAudio, reset: { self.active = nil }).id(active.id)
             } else if loaded {
                 setup
@@ -45,6 +53,12 @@ public struct InterviewScreen: View {
         }
         .navigationTitle(t("Phỏng vấn", "Interview"))
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: scenePhase) {
+            guard let client, reviewer == nil, scenePhase == .active else { return }
+            let state = await client.snapshot()
+            guard !Task.isCancelled else { return }
+            configuredReviewer = InterviewTextReviewer(client: client, settings: state, english: english)
+        }
         .task {
             guard !loaded else { return }
             defer { loaded = true }
@@ -220,11 +234,7 @@ private struct InterviewRound: View {
             Text(t("Đã trả lời: ", "Answered: ") + "\(run.answered)/\(run.entries.count)")
             Text(t("Lượt AI góp ý: ", "AI reviews: ") + "\(run.reviewed)")
             Text(t("Câu hỏi thêm: ", "Follow-ups: ") + "\(run.extraCount)")
-            ShareLink(item: run.report(english: english)) {
-                Label(t("Chia sẻ ghi chú", "Share notes"), systemImage: "square.and.arrow.up")
-            }.frame(minHeight: 44)
-            Text(t("Ghi chú gồm câu bạn đã gõ và nhận xét nếu có. Không có âm thanh.",
-                   "Notes contain your typed answers and any feedback. No audio is included.")).font(.footnote)
+            InterviewNotes(run: run, english: english)
             ForEach(run.entries) { entry in
                 Divider()
                 Text(entry.summary(english)).textSelection(.enabled)

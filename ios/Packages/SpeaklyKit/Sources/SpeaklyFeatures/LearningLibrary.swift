@@ -7,6 +7,8 @@ import SwiftUI
 @MainActor @Observable
 final class LearningShelf {
     @ObservationIgnored let store: any LearningStore
+    @ObservationIgnored let onPractice: (@MainActor (String) -> Void)?
+    @ObservationIgnored let session: (any AIClient)?
     @ObservationIgnored let makeAudio: @MainActor (LearningCard) -> any PracticeAudio
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var loading = false
@@ -16,8 +18,11 @@ final class LearningShelf {
     private(set) var readOnly = false
     private(set) var saveFailed = false
 
-    init(store: any LearningStore, makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
+    init(store: any LearningStore, onPractice: (@MainActor (String) -> Void)? = nil,
+         session: (any AIClient)? = nil, makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
         self.store = store
+        self.onPractice = onPractice
+        self.session = session
         self.makeAudio = makeAudio
     }
 
@@ -89,11 +94,13 @@ public struct LearningLibraryScreen: View {
 
     public init(store: any LearningStore, english: Bool,
                 savedIDs: Set<String> = [], onBookmark: (@MainActor (String) -> Void)? = nil,
+                onPractice: (@MainActor (String) -> Void)? = nil, session: (any AIClient)? = nil,
                 makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
         self.english = english
         self.savedIDs = savedIDs
         self.onBookmark = onBookmark
-        _shelf = State(initialValue: LearningShelf(store: store, makeAudio: makeAudio))
+        _shelf = State(initialValue: LearningShelf(store: store, onPractice: onPractice,
+                                                    session: session, makeAudio: makeAudio))
     }
 
     private func text(_ vi: String, _ en: String) -> String { english ? en : vi }

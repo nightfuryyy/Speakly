@@ -97,6 +97,7 @@ private final class FakeAudio: PracticeAudio {
     var reachedLimit = false
     var deny = false
     var failFinish = false
+    var startedWindow: RecordingWindow?
     var transcriptCalls = 0
     var delayed = false
     func localTranscript() async throws -> String {
@@ -108,6 +109,10 @@ private final class FakeAudio: PracticeAudio {
     func playSample(_ path: String) async throws {}
     func replay() async throws {}
     func begin() async throws { if deny { throw PracticeError.microphoneDenied } }
+    func begin(window: RecordingWindow) async throws {
+        try await begin()
+        startedWindow = window
+    }
     func finish() async throws {
         if failFinish { throw PracticeError.silent }
         hasTake = true
@@ -216,4 +221,35 @@ private func settle(_ model: PracticeModel, _ expected: PracticeModel.Mode) asyn
         Issue.record("Late transcript reached a different sentence")
     } catch is CancellationError {}
     #expect(model.hasTake == false)
+}
+
+@Test func windowsBoundEverySupportedHardwareRate() throws {
+    let short = try RecordingWindow.sentence.frameLimit(sampleRate: 48_000)
+    let long = try RecordingWindow.longAnswer.frameLimit(sampleRate: 48_000)
+    let largest = try RecordingWindow.longAnswer.frameLimit(sampleRate: 192_000)
+    #expect(short == 2_160_000)
+    #expect(long == 4_320_000)
+    #expect(largest == 17_280_000)
+    #expect(sp_allocate(largest + 1) == nil)
+    for invalid in [Double.nan, Double.infinity, 7_999.0, 192_001.0] {
+        #expect(throws: PracticeError.unavailable) {
+            _ = try RecordingWindow.longAnswer.frameLimit(sampleRate: invalid)
+        }
+    }
+}
+
+@MainActor
+@Test func selectedWindowReachesRecorderAndStopsAtCapacity() async throws {
+    for window in RecordingWindow.allCases {
+        let audio = FakeAudio()
+        audio.reachedLimit = true
+        let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio, window: window)
+        await model.load()
+        model.record()
+        try await settle(model, .idle)
+        #expect(model.hasTake)
+        #expect(model.stoppedAtLimit)
+        #expect(model.maxRecordingSeconds == window.rawValue)
+        #expect(audio.startedWindow == window)
+    }
 }

@@ -1,0 +1,77 @@
+#if DEBUG && targetEnvironment(simulator) && !INSTALL_A
+import Foundation
+import SpeaklyCore
+
+/// XCTest fixture only. It does not instantiate a URLSession, key store or real provider.
+public actor SimulatorStudioAI: AIClient {
+    private var state = AIState()
+    private let failFirst: Bool
+    private let waitForCancel: Bool
+    private var calls = 0
+
+    public init(arguments: [String]) {
+        let fixture = arguments.contains("-uiTesting") && arguments.contains("-mockStudio")
+        state.primary = .groq
+        state.enabled = fixture && !arguments.contains("-mockStudioNoKey")
+        state.keyCounts = state.enabled ? [.groq: 1] : [:]
+        failFirst = fixture && arguments.contains("-mockStudio503")
+        waitForCancel = fixture && arguments.contains("-mockStudioSlow")
+    }
+
+    public func snapshot() -> AIState { state }
+
+    public func apply(_ change: AIChange, revision: UInt64) throws -> AIState {
+        throw AIFailure(.permission)
+    }
+
+    public func listModels(revision: UInt64) throws -> [String] {
+        throw AIFailure(.permission)
+    }
+
+    public func probe(revision: UInt64) throws { throw AIFailure(.permission) }
+
+    public func cancel() {}
+
+    public func generate(system: String, user: String, revision: UInt64) async throws -> AITextResult {
+        try Task.checkCancellation()
+        guard state.ready, revision == state.revision else { throw AIFailure(.disabled) }
+        calls += 1
+        state.requests[.groq] = calls
+        if waitForCancel { try await Task.sleep(for: .seconds(18)) }
+        if failFirst && calls == 1 { throw AIFailure(.unavailable, status: 503) }
+        try Task.checkCancellation()
+
+        let reply: [String: Any]
+        if system.contains("English-learning assistant") && user.contains("resilient") {
+            // A contextual preamble would make this synthetic provider fail, rather than give a false pass.
+            guard !system.contains("Current page:") else { throw AIFailure(.schema) }
+            reply = ["answer": "Resilient means able to recover after setbacks.", "ipa": "/rɪˈzɪliənt/"]
+        } else if system.contains("exactly 8 distinct terms") {
+            reply = ["title": "Fixture work idioms", "titleVi": "Thành ngữ công việc mẫu",
+                     "payload": ["items": Self.idioms]]
+        } else if system.contains("Speaking scenario") {
+            reply = ["title": "Fixture speaking exercise", "titleVi": "Bài luyện nói mẫu",
+                     "payload": ["prompt": "Ask a colleague to swap shifts.", "promptVi": "Nhờ đồng nghiệp đổi ca.",
+                                 "example": "Could we swap shifts on Friday?", "exampleVi": "Thứ Sáu mình đổi ca được không?",
+                                 "tip": "Give one clear reason.", "tipVi": "Nêu một lý do rõ ràng."]]
+        } else { throw AIFailure(.schema) }
+
+        let data = try JSONSerialization.data(withJSONObject: reply, options: [.sortedKeys])
+        return AITextResult(text: String(decoding: data, as: UTF8.self),
+                            provider: .groq, model: "speakly-ui-test-fixture-model")
+    }
+
+    private static var idioms: [[String: String]] {
+        [
+            ("cut corners", "làm tắt cho nhanh", "We should not cut corners on testing.", "Đừng làm tắt khi kiểm thử."),
+            ("on the same page", "hiểu và thống nhất với nhau", "We are on the same page now.", "Bây giờ chúng ta đã hiểu và thống nhất với nhau."),
+            ("get the ball rolling", "bắt tay vào việc", "Let's get the ball rolling today.", "Hôm nay mình bắt tay vào việc nhé."),
+            ("out of the loop", "không được cập nhật", "I felt out of the loop yesterday.", "Hôm qua tôi có cảm giác không được cập nhật."),
+            ("call it a day", "kết thúc công việc hôm nay", "We can call it a day now.", "Giờ mình có thể kết thúc công việc hôm nay."),
+            ("back to square one", "quay lại từ đầu", "We are back to square one again.", "Chúng ta lại phải quay về điểm xuất phát."),
+            ("under the weather", "thấy không khỏe", "I feel under the weather today.", "Hôm nay tôi thấy không khỏe."),
+            ("a piece of cake", "rất dễ", "The last task was a piece of cake.", "Việc cuối cùng rất dễ."),
+        ].map { ["term": $0.0, "meaningVi": $0.1, "sentence": $0.2, "sentenceVi": $0.3] }
+    }
+}
+#endif

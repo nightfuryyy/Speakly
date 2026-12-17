@@ -8,6 +8,7 @@ struct OfflineFeedback: View {
     let reference: String
     let model: PracticeModel
     let english: Bool
+    let session: (any AIClient)?
     @State private var draft = ""
     @State private var edits: [MediaDictation.Edit]?
     @State private var notice: String?
@@ -20,65 +21,82 @@ struct OfflineFeedback: View {
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
 
     var body: some View {
-        DisclosureGroup(t("Đối chiếu từng từ", "Compare word by word"), isExpanded: $open) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(t("Nghe lại và gõ lời vừa nói. Chỉ so sánh chữ, không chấm phát âm.",
-                       "Listen back and type what you said. This checks words, not pronunciation."))
-                if model.hasTake {
-                    Text(t("Hoặc dùng nhận dạng tiếng Anh trên máy. Kết quả có thể sai; hãy kiểm tra và sửa trước khi đối chiếu.",
-                           "Or use on-device English recognition. Review and edit any errors before comparing."))
-                    if reading == nil {
-                        Button(t("Chép bản ghi trên máy", "Transcribe on device")) { read() }
-                            .disabled(model.mode != .idle || !draft.isEmpty)
-                            .accessibilityIdentifier("compare.transcribe")
-                    } else {
-                        HStack {
-                            ProgressView()
-                            Button(t("Hủy chép lời", "Cancel transcription")) { cancel() }
-                        }
-                    }
-                }
-                TextField(t("Lời bạn vừa nói", "What you said"), text: $draft, axis: .vertical)
-                    .textFieldStyle(.roundedBorder).lineLimit(2...6)
-                    .autocorrectionDisabled().textInputAutocapitalization(.never)
-                    .focused($focus)
-                    .disabled(reading != nil)
-                    .accessibilityIdentifier("compare.draft")
-                    .onChange(of: draft) { _, _ in
-                        edits = nil
-                        notice = nil
-                    }
-                HStack {
-                    Button(t("Đối chiếu", "Compare")) {
-                        focus = false
-                        do {
-                            edits = try LocalComparison.compare(reference: reference, draft: draft)
-                        } catch {
-                            notice = t("Nhập từ tiếng Anh, tối đa 800 ký tự.", "Type English words, up to 800 characters.")
-                        }
-                    }
-                    .disabled(draft.isEmpty || reading != nil)
-                    .accessibilityIdentifier("compare.check")
-                    if !draft.isEmpty {
-                        Button(t("Xóa", "Clear")) { draft = "" }
-                    }
-                }
-                .buttonStyle(.bordered)
-                if let notice {
-                    Text(notice).accessibilityIdentifier("compare.notice")
-                }
-                if let edits {
-                    comparison(edits)
-                }
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                open.toggle()
+            } label: {
+                Label(t("Đối chiếu từng từ", "Compare word by word"),
+                      systemImage: open ? "chevron.up" : "chevron.down")
+                    .frame(minHeight: 44)
             }
-            .padding(.top, 12)
-            .font(.callout)
+            .accessibilityValue(open ? t("Đã mở", "Expanded") : t("Đã thu", "Collapsed"))
+            .accessibilityIdentifier("compare.section")
+            if open {
+                panel
+            } else if model.hasTake, model.mode == .idle, reading == nil, let session {
+                AIRecordingReviewView(english: english, session: session, target: reference,
+                                      recorder: model.recordingSource)
+            }
         }
-        .accessibilityIdentifier("compare.section")
         .onDisappear { cancel() }
         .onChange(of: open) { _, showing in if !showing { cancel() } }
         .onChange(of: model.mode) { _, mode in if mode != .idle { cancel() } }
         .onChange(of: phase) { _, value in if value == .background { cancel() } }
+    }
+
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(t("Nghe lại và gõ lời vừa nói. Chỉ so sánh chữ, không chấm phát âm.",
+                   "Listen back and type what you said. This checks words, not pronunciation."))
+            if model.hasTake {
+                Text(t("Hoặc dùng nhận dạng tiếng Anh trên máy. Kết quả có thể sai; hãy kiểm tra và sửa trước khi đối chiếu.",
+                       "Or use on-device English recognition. Review and edit any errors before comparing."))
+                if reading == nil {
+                    Button(t("Chép bản ghi trên máy", "Transcribe on device")) { read() }
+                        .disabled(model.mode != .idle || !draft.isEmpty)
+                        .accessibilityIdentifier("compare.transcribe")
+                } else {
+                    HStack {
+                        ProgressView()
+                        Button(t("Hủy chép lời", "Cancel transcription")) { cancel() }
+                    }
+                }
+            }
+            TextField(t("Lời bạn vừa nói", "What you said"), text: $draft, axis: .vertical)
+                .textFieldStyle(.roundedBorder).lineLimit(2...6)
+                .autocorrectionDisabled().textInputAutocapitalization(.never)
+                .focused($focus)
+                .disabled(reading != nil)
+                .accessibilityIdentifier("compare.draft")
+                .onChange(of: draft) { _, _ in
+                    edits = nil
+                    notice = nil
+                }
+            HStack {
+                Button(t("Đối chiếu", "Compare")) {
+                    focus = false
+                    do {
+                        edits = try LocalComparison.compare(reference: reference, draft: draft)
+                    } catch {
+                        notice = t("Nhập từ tiếng Anh, tối đa 800 ký tự.", "Type English words, up to 800 characters.")
+                    }
+                }
+                .disabled(draft.isEmpty || reading != nil)
+                .accessibilityIdentifier("compare.check")
+                if !draft.isEmpty {
+                    Button(t("Xóa", "Clear")) { draft = "" }
+                }
+            }
+            .buttonStyle(.bordered)
+            if let notice {
+                Text(notice).accessibilityIdentifier("compare.notice")
+            }
+            if let edits {
+                comparison(edits)
+            }
+        }
+        .padding(.top, 12)
+        .font(.callout)
     }
 
     @ViewBuilder

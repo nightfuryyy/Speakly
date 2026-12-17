@@ -46,6 +46,12 @@ struct ReviewTransferScreen: View {
     @State private var workID: UUID?
     @State private var task: Task<Void, Never>?
     @State private var status: String?
+    #if DEBUG && targetEnvironment(simulator) && !INSTALL_A
+    @Environment(\.dynamicTypeSize) private var fixtureSystemType
+    @State private var fixturePicker = false
+    @State private var fixtureChoice = SimulatorReviewFiles.Choice.canceled
+    @State private var fixtureExporter = false
+    #endif
 
     init(store: ReviewSnapshotStore, english: Bool, starterIDs: Set<String>,
          onChanged: @escaping @MainActor () -> Void) {
@@ -94,6 +100,13 @@ struct ReviewTransferScreen: View {
         .fileExporter(isPresented: $exporterPresented, item: exportItem, contentTypes: [.json],
                       defaultFilename: exportItem?.filename, onCompletion: exported,
                       onCancellation: canceledExport)
+        #if DEBUG && targetEnvironment(simulator) && !INSTALL_A
+        .environment(\.dynamicTypeSize, SimulatorReviewFiles.largeText ? .accessibility3 : fixtureSystemType)
+        .sheet(isPresented: $fixturePicker, onDismiss: finishFixturePick) { fixturePickScreen }
+        .sheet(isPresented: $fixtureExporter, onDismiss: {
+            if exportItem != nil { canceledExport() }
+        }) { fixtureExportScreen }
+        #endif
         .alert(copy("Thay thế dữ liệu đã chọn?", "Replace the selected data?"), isPresented: $confirmReplace) {
             Button(copy("Hủy", "Cancel"), role: .cancel) {}
             Button(copy("Thay thế dữ liệu", "Replace data"), role: .destructive) { applyImport() }
@@ -289,6 +302,13 @@ struct ReviewTransferScreen: View {
         pendingImport = kind
         importIncludesProfile = kind == .study && includeProfileOnImport
         includeProfileOnImport = false
+        #if DEBUG && targetEnvironment(simulator) && !INSTALL_A
+        if SimulatorReviewFiles.run != nil {
+            fixtureChoice = .canceled
+            fixturePicker = true
+            return
+        }
+        #endif
         importerPresented = true
     }
 
@@ -342,6 +362,12 @@ struct ReviewTransferScreen: View {
             try await value.export(selecting: groups, includeProfile: include)
         } then: { bytes in
             exportItem = ReviewJSONExport(bytes: bytes, filename: filename)
+            #if DEBUG && targetEnvironment(simulator) && !INSTALL_A
+            if SimulatorReviewFiles.run != nil {
+                fixtureExporter = true
+                return
+            }
+            #endif
             exporterPresented = true
         }
     }
@@ -422,6 +448,59 @@ struct ReviewTransferScreen: View {
         status = message
         AccessibilityNotification.Announcement(message).post()
     }
+
+    #if DEBUG && targetEnvironment(simulator) && !INSTALL_A
+    private var fixturePickScreen: some View {
+        NavigationStack {
+            List {
+                Button("Valid synthetic fixture") {
+                    fixtureChoice = .valid
+                    fixturePicker = false
+                }.accessibilityIdentifier("review.fixture.import.valid")
+                Button("Invalid synthetic fixture") {
+                    fixtureChoice = .invalid
+                    fixturePicker = false
+                }.accessibilityIdentifier("review.fixture.import.invalid")
+                Button("Cancel synthetic picker", role: .cancel) {
+                    fixtureChoice = .canceled
+                    fixturePicker = false
+                }.accessibilityIdentifier("review.fixture.import.cancel")
+            }
+            .navigationTitle("Speakly test picker")
+        }
+    }
+
+    private func finishFixturePick() {
+        guard let pendingImport else { return }
+        if fixtureChoice == .canceled {
+            canceledImport()
+            return
+        }
+        do { imported(.success([try SimulatorReviewFiles.input(kind: pendingImport, choice: fixtureChoice)])) }
+        catch { imported(.failure(error)) }
+    }
+
+    private var fixtureExportScreen: some View {
+        NavigationStack {
+            List {
+                if let item = exportItem {
+                    Text((try? SimulatorReviewFiles.outputSummary(item.bytes)) ?? "Invalid synthetic export")
+                        .accessibilityIdentifier("review.fixture.export.summary")
+                    Button("Save synthetic fixture") {
+                        do { exported(.success(try SimulatorReviewFiles.write(item.bytes))) }
+                        catch { exported(.failure(error)) }
+                        fixtureExporter = false
+                    }.accessibilityIdentifier("review.fixture.export.save")
+                }
+                Button("Cancel synthetic export", role: .cancel) {
+                    canceledExport()
+                    fixtureExporter = false
+                }.accessibilityIdentifier("review.fixture.export.cancel")
+            }
+            .navigationTitle("Speakly test exporter")
+        }
+    }
+    #endif
 
     private func workMessage(_ work: Work) -> String {
         switch work {

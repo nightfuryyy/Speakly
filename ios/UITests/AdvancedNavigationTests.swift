@@ -7,7 +7,7 @@ final class AdvancedNavigationTests: XCTestCase {
     private func launch() -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting", "-denyMic"]
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-denyMic"]
         app.launch()
         let tab = app.tabBars.buttons.element(boundBy: 4)
         XCTAssertTrue(tab.waitForExistence(timeout: 10))
