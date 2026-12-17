@@ -150,8 +150,12 @@ struct ReviewTransferScreen: View {
             } header: {
                 Text(copy("Nhập từ Tệp", "Import from Files"))
             } footer: {
-                Text(copy("Luôn xem trước rồi mới áp dụng. Tối đa 20 MB cho bản sao lưu, 10 MB cho tệp thẻ.",
-                          "Preview before applying. Up to 20 MB for a backup or 10 MB for a deck."))
+                Text(copy("Xem trước rồi chọn dữ liệu cần nhập. Tối đa 20 MB cho bản sao lưu, 10 MB cho tệp thẻ. "
+                              + "Chỉ hỗ trợ câu, thẻ, lịch ôn, thống kê nói, tốc độ và hồ sơ. "
+                              + "Buổi 5 phút, nghe chép, bộ lọc và bài luyện riêng không nhập hay xuất ở đây.",
+                          "Preview before applying. Up to 20 MB per backup or 10 MB per deck. "
+                              + "Supports saved sentences, cards, reviews, speaking stats, speed and profile only. "
+                              + "Five-minute progress, dictation, filters and custom drills aren't transferred."))
             }
             Section {
                 Button {

@@ -92,8 +92,38 @@ public actor LocalStudyDocuments: StudyDocumentStore {
         return state
     }
 
+    /// Only recover a deletion already authorized for this exact revision.
+    /// Never sweep recently staged archives, unrelated files or a live index.
+    private func retire(_ revision: UUID) -> URL {
+        folder.appendingPathComponent("removed-" + revision.uuidString + ".json")
+    }
+
+    private func finishRemovals(keeping active: UUID?) {
+        let manager = FileManager.default
+        guard let files = try? manager.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]) else { return }
+        for marker in files where marker.lastPathComponent.hasPrefix("removed-") {
+            guard let id = UUID(uuidString: String(marker.deletingPathExtension().lastPathComponent.dropFirst(8))),
+                  id != active, marker.lastPathComponent == retire(id).lastPathComponent,
+                  let attributes = try? marker.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                  attributes.isRegularFile == true, attributes.isSymbolicLink != true,
+                  let bytes = try? Self.read(marker, limit: 48 * 1_024),
+                  let old = try? JSONDecoder().decode(Index.self, from: bytes),
+                  old.revision == id, old.schema == 1 else { continue }
+            let target = archive(id)
+            if manager.fileExists(atPath: target.path) {
+                guard let file = try? target.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                      file.isRegularFile == true, file.isSymbolicLink != true else { continue }
+                do { try manager.removeItem(at: target) } catch { continue }
+            }
+            try? manager.removeItem(at: marker)
+        }
+    }
+
     public func saved() throws -> StudyDocumentSnapshot? {
-        guard let state = try readIndex() else { return nil }
+        let current = try readIndex()
+        finishRemovals(keeping: current?.revision)
+        guard let state = current else { return nil }
         let pack = try StudyPack(data: Self.read(archive(state.revision), limit: StudyPack.limit))
         guard state.ids == pack.ids else { throw StudyDocumentIssue.storage }
         return StudyDocumentSnapshot(pack: pack, revision: state.revision, done: state.done)
@@ -132,8 +162,11 @@ public actor LocalStudyDocuments: StudyDocumentStore {
 
     public func remove(expected: UUID) throws {
         guard let prior = try readIndex(), prior.revision == expected else { throw StudyDocumentIssue.stale }
-        let manager = FileManager.default
-        try manager.removeItem(at: archive(prior.revision))
-        try manager.removeItem(at: index)
+        // Same-directory rename unpublishes the index first. A crash after
+        // this exact point leaves a recoverable marker, never a dangling index.
+        let marker = retire(prior.revision)
+        try FileManager.default.moveItem(at: index, to: marker)
+        finishRemovals(keeping: nil)
+        if FileManager.default.fileExists(atPath: marker.path) { throw StudyDocumentIssue.storage }
     }
 }

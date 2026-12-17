@@ -252,3 +252,56 @@ private final class ReminderFake: ReviewNotifications {
         #expect(next == parser.date(from: expected))
     }
 }
+
+
+@Test func dueOnlySchedulesNoEarlierThanTheRealDeadline() throws {
+    let zone = try #require(TimeZone(secondsFromGMT: 0))
+    let evening = try #require(ReviewTime(hour: 19, minute: 0))
+    let formatter = ISO8601DateFormatter()
+    let now = try #require(formatter.date(from: "2027-06-12T17:00:00Z"))
+    let today = try #require(formatter.date(from: "2027-06-12T19:00:00Z"))
+    let tomorrow = try #require(formatter.date(from: "2027-06-13T19:00:00Z"))
+    #expect(evening.firstSlot(due: today, now: now, timeZone: zone) == today)
+    #expect(evening.firstSlot(due: today.addingTimeInterval(0.1), now: now, timeZone: zone) == tomorrow)
+    #expect(evening.firstSlot(due: today.addingTimeInterval(300), now: now, timeZone: zone) == tomorrow)
+    #expect(evening.firstSlot(due: today, now: today, timeZone: zone) == tomorrow)
+    let local = try #require(TimeZone(identifier: "America/New_York"))
+    let missing = try #require(ReviewTime(hour: 2, minute: 30))
+    let beforeDST = try #require(formatter.date(from: "2026-03-08T05:00:00Z"))
+    let afterDST = try #require(formatter.date(from: "2026-03-09T06:30:00Z"))
+    #expect(missing.firstSlot(due: beforeDST, now: beforeDST, timeZone: local) == afterDST)
+}
+
+@MainActor
+@Test func onlyScheduledReviewsCreateAnOptInOneShot() async throws {
+    let store = ReminderMemory()
+    let device = ReminderFake()
+    let model = ReviewReminderModel(store: store, notifications: device)
+    model.setDueOnly(true, english: false)
+    #expect(!model.preference.enabled && device.prompts == 0)
+    model.setEnabled(true, english: false)
+    await model.waitForUpdates()
+    #expect(model.phase == .waiting && device.pending == nil && store.preference.dueOnly)
+    let due = Date().addingTimeInterval(3600)
+    model.updateDeadline(due, english: false)
+    await model.waitForUpdates()
+    let delivery = try #require(device.pending?.delivery)
+    #expect(model.phase == .scheduled && delivery >= due)
+    #expect(device.pending?.components.day != nil)
+    model.updateDeadline(due, english: false)
+    await model.waitForUpdates()
+    #expect(device.adds == 1)
+    model.updateDeadline(nil, english: false)
+    await model.waitForUpdates()
+    #expect(model.phase == .waiting && device.pending == nil)
+    model.setDueOnly(false, english: true)
+    await model.waitForUpdates()
+    #expect(device.pending == ReviewReminderRequest(time: .initial, english: true))
+    #expect(device.prompts == 0)
+}
+
+@Test func legacyReminderKeepsItsDailyPreference() throws {
+    let old = Data(#"{"enabled":true,"time":{"hour":18,"minute":20}}"#.utf8)
+    let preference = try JSONDecoder().decode(ReviewReminderPreference.self, from: old)
+    #expect(preference.enabled && !preference.dueOnly && preference.time.hour == 18)
+}

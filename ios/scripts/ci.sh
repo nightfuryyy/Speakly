@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 : "${GITHUB_SHA:?Missing commit}" "${GITHUB_RUN_NUMBER:?Missing run number}" "${RUNNER_TEMP:?Missing runner workspace}"
 part="${1:-all}"
 case "$part" in
-    all|prepare|compile|simulator|package) ;;
+    all|prepare|compile|smoke|simulator|package) ;;
     *) echo "Unknown CI phase"; exit 2 ;;
 esac
 if [[ "$part" == prepare || "$part" == all ]]; then
@@ -19,10 +19,9 @@ if [[ "$part" == prepare || "$part" == all ]]; then
     xcrun swift test --package-path Packages/SpeaklyKit
     bash scripts/check-review-contract.sh
     xcodegen generate --spec project.yml
-    xcrun simctl list devices available
 fi
 
-if [[ "$part" == compile || "$part" == simulator || "$part" == all ]]; then
+if [[ "$part" == compile || "$part" == smoke || "$part" == simulator || "$part" == all ]]; then
     device="$(xcrun simctl list devices available -j | python3 scripts/select-simulator.py "$SPEAKLY_SIM_RUNTIME")"
     common=(-project Speakly.xcodeproj -scheme Speakly -configuration Debug
             -destination "platform=iOS Simulator,arch=arm64,id=$device"
@@ -30,37 +29,49 @@ if [[ "$part" == compile || "$part" == simulator || "$part" == all ]]; then
 fi
 
 if [[ "$part" == compile || "$part" == all ]]; then
-    xcodebuild "${common[@]}" build-for-testing -quiet
+    # Overlap a cold simulator boot with the existing ~1 min compile.
+    # bootstatus -b is also safe for an already booted device.
+    began=$SECONDS
+    python3 - "$device" >"$RUNNER_TEMP/speakly-boot.log" 2>&1 <<'PYTHON' &
+import subprocess, sys
+subprocess.run(["xcrun", "simctl", "bootstatus", sys.argv[1], "-b"], check=True, timeout=360)
+PYTHON
+    boot=$!
+    build=0
+    xcodebuild "${common[@]}" build-for-testing -quiet || build=$?
+    if ! wait "$boot"; then
+        echo "::error::Simulator failed to boot on the pinned iOS runtime"
+        exit 1
+    fi
+    if (( build != 0 )); then exit "$build"; fi
+    echo "Compile and boot: $(( SECONDS - began ))s"
+fi
+
+if [[ "$part" == smoke || "$part" == all ]]; then
+    python3 scripts/smoke-simulator.py "$device" "$RUNNER_TEMP/ui/Build/Products/Debug-iphonesimulator/Speakly.app"
 fi
 
 if [[ "$part" == simulator || "$part" == all ]]; then
     status=0
+    began=$SECONDS
     xcodebuild "${common[@]}" \
         -resultBundlePath "$RUNNER_TEMP/Speakly.xcresult" \
         -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
         -maximum-test-execution-time-allowance 240 -parallel-testing-enabled NO \
-        test-without-building >"$RUNNER_TEMP/synthetic-simulator.log" 2>&1 || status=$?
-    # Do not publish the test log, which can include full accessibility trees.
-    python3 scripts/report-simulator.py "$RUNNER_TEMP/synthetic-simulator.log"
-# A failing test usually returns status 65. Still summarize test identifiers
-# from the local result bundle, without uploading logs, screenshots or audio.
-if ! test -d "$RUNNER_TEMP/Speakly.xcresult"; then
-    echo "::error::No simulator test result bundle"
-    exit 1
-fi
-xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/Speakly.xcresult" | python3 -c '
-import json, re, sys
-summary = json.load(sys.stdin)
-passed, failed = summary["passedTests"], summary["failedTests"]
-print(f"Simulator tests: {passed} passed, {failed} failed")
-for item in summary.get("testFailures", []):
-    name = item.get("testIdentifierString") or item.get("testName") or ""
-    if re.fullmatch(r"[A-Za-z0-9_./ ()+:-]{1,170}", name):
-        print(f"::error::Failed simulator test: {name}")
-if passed < 29 or failed or summary.get("skippedTests", 0):
-    sys.exit("The full simulator suite must run successfully")
-'
-if (( status != 0 )); then exit "$status"; fi
+        test-without-building 2>&1 | python3 -u scripts/report-simulator.py --stream || status=$?
+    echo "Simulator execution: $(( SECONDS - began ))s"
+    # pipefail preserves the xcodebuild result. No raw logs, screenshots,
+    # accessibility trees, xcresult or media leave the ephemeral runner.
+    result="$RUNNER_TEMP/Speakly.xcresult"
+    if [[ ! -d "$result" ]]; then
+        echo "::error::No simulator test result bundle"
+        exit 1
+    fi
+    verify=0
+    xcrun xcresulttool get test-results summary --path "$result" |
+        python3 scripts/report-simulator.py --summary || verify=$?
+    if (( status != 0 )); then exit "$status"; fi
+    if (( verify != 0 )); then exit "$verify"; fi
 fi
 
 if [[ "$part" == package || "$part" == all ]]; then

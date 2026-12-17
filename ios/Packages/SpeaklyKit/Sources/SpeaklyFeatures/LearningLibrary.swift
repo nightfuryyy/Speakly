@@ -8,6 +8,7 @@ import SwiftUI
 final class LearningShelf {
     @ObservationIgnored let store: any LearningStore
     @ObservationIgnored let onPractice: (@MainActor (String) -> Void)?
+    @ObservationIgnored let routineChanged: (@MainActor (String?) -> Void)?
     @ObservationIgnored let session: (any AIClient)?
     @ObservationIgnored let makeAudio: @MainActor (LearningCard) -> any PracticeAudio
     @ObservationIgnored private var saving: Task<Void, Never>?
@@ -19,7 +20,9 @@ final class LearningShelf {
     private(set) var saveFailed = false
 
     init(store: any LearningStore, onPractice: (@MainActor (String) -> Void)? = nil,
+         routineChanged: (@MainActor (String?) -> Void)? = nil,
          session: (any AIClient)? = nil, makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
+        self.routineChanged = routineChanged
         self.store = store
         self.onPractice = onPractice
         self.session = session
@@ -46,10 +49,15 @@ final class LearningShelf {
         body(&progress)
         guard !readOnly, old != progress || saveFailed else { return }
         let (before, snapshot, dataStore) = (saving, progress, store)
+        let update = routineChanged
+        let validCatalog = catalog
         saving = Task { [weak self] in
             await before?.value
             do {
                 try await dataStore.save(snapshot)
+                if let validCatalog, let update {
+                    update(snapshot.nextRoutineDay(in: validCatalog))
+                }
                 self?.saveFailed = false
             } catch {
                 self?.saveFailed = true
@@ -74,7 +82,7 @@ private extension LearningKind {
 
 public struct LearningLibraryScreen: View {
     @State private var shelf: LearningShelf
-    @State private var kind = LearningKind.topic
+    @State private var kind: LearningKind
     @State private var goal = ""
     @State private var level = ""
     @State private var query = ""
@@ -94,12 +102,15 @@ public struct LearningLibraryScreen: View {
 
     public init(store: any LearningStore, english: Bool,
                 savedIDs: Set<String> = [], onBookmark: (@MainActor (String) -> Void)? = nil,
+                initialKind: LearningKind = .topic, routineChanged: (@MainActor (String?) -> Void)? = nil,
                 onPractice: (@MainActor (String) -> Void)? = nil, session: (any AIClient)? = nil,
                 makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
         self.english = english
+        _kind = State(initialValue: initialKind)
         self.savedIDs = savedIDs
         self.onBookmark = onBookmark
         _shelf = State(initialValue: LearningShelf(store: store, onPractice: onPractice,
+                                                    routineChanged: routineChanged,
                                                     session: session, makeAudio: makeAudio))
     }
 

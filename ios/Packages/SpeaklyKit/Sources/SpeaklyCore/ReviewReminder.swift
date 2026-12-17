@@ -36,6 +36,22 @@ public struct ReviewTime: Codable, Equatable, Sendable {
         DateComponents(hour: hour, minute: minute)
     }
 
+    /// Only schedule the first *future* local slot at or after the real
+    /// deadline. Missing DST times are skipped; the first repeated slot wins.
+    public func firstSlot(due: Date, now: Date = Date(), timeZone: TimeZone = .current) -> Date? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        var clock = components
+        clock.second = 0
+        let anchor = max(now, due.addingTimeInterval(-1))
+        guard let candidate = calendar.nextDate(after: anchor, matching: clock,
+                                                matchingPolicy: .strict, repeatedTimePolicy: .first)
+        else { return nil }
+        if candidate >= due, candidate > now { return candidate }
+        return calendar.nextDate(after: max(now, due), matching: clock, matchingPolicy: .strict,
+                                 repeatedTimePolicy: .first)
+    }
+
     // A fixed reference day in UTC only for DatePicker. Even if today has no
     // local 02:30, the user can still pick 02:30 for their daily reminder.
     public static let pickerZone = TimeZone(secondsFromGMT: 0) ?? TimeZone.current
@@ -54,9 +70,20 @@ public struct ReviewTime: Codable, Equatable, Sendable {
 public struct ReviewReminderPreference: Codable, Equatable, Sendable {
     public var enabled: Bool
     public var time: ReviewTime
-    public init(enabled: Bool = false, time: ReviewTime = .initial) {
+    public var dueOnly: Bool
+
+    public init(enabled: Bool = false, time: ReviewTime = .initial, dueOnly: Bool = false) {
+        self.dueOnly = dueOnly
         self.enabled = enabled
         self.time = time
+    }
+
+    private enum CodingKeys: String, CodingKey { case enabled, time, dueOnly }
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try values.decode(Bool.self, forKey: .enabled)
+        time = try values.decode(ReviewTime.self, forKey: .time)
+        dueOnly = try values.decodeIfPresent(Bool.self, forKey: .dueOnly) ?? false
     }
 }
 
@@ -65,7 +92,18 @@ public struct ReviewReminderRequest: Equatable, Sendable {
     public var time: ReviewTime
     public var english: Bool
 
-    public init(time: ReviewTime, english: Bool) {
+    /// Nil for the daily invitation; a checked absolute instant for a single review.
+    public let delivery: Date?
+    public var components: DateComponents {
+        guard let delivery else { return time.components }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar.dateComponents([.calendar, .timeZone, .year, .month, .day,
+                                        .hour, .minute, .second], from: delivery)
+    }
+
+    public init(time: ReviewTime, english: Bool, delivery: Date? = nil) {
+        self.delivery = delivery
         self.time = time
         self.english = english
     }

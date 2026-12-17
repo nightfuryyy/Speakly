@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 
 @MainActor
@@ -11,12 +12,8 @@ final class StudyTests: XCTestCase {
         return app
     }
 
-    private func tap(_ id: String, in app: XCUIApplication) {
-        let button = app.buttons[id]
-        XCTAssertTrue(button.waitForExistence(timeout: 5), id)
-        for _ in 0..<3 where !button.isHittable { app.swipeUp() }
-        XCTAssertTrue(button.isHittable, id)
-        button.tap()
+    private func tap(_ id: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        FixtureUI.tap(app.buttons[id].firstMatch, in: app, file: file, line: line)
     }
 
     func testOfflineLoopAndResume() {
@@ -29,7 +26,9 @@ final class StudyTests: XCTestCase {
         tap("audio.replay", in: app)
         XCTAssertTrue(app.buttons["audio.sample"].waitForExistence(timeout: 5))
         tap("lesson.next", in: app)
-        let next = app.staticTexts["lesson.prompt"].label
+        let prompt = app.staticTexts["lesson.prompt"]
+        FixtureUI.wait(prompt, until: NSPredicate(format: "exists == true AND label != %@ AND value == 'committed'", first))
+        let next = prompt.label
         XCTAssertNotEqual(next, first)
         XCTAssertFalse(app.buttons["audio.replay"].exists)
         app.terminate()
@@ -45,7 +44,7 @@ final class StudyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["audio.issue"].label.contains("MIC_DENIED"))
         tap("audio.sample", in: app)
         XCTAssertTrue(app.buttons["audio.sample"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["lesson.next"].isEnabled)
+        FixtureUI.wait(app.buttons["lesson.next"], until: NSPredicate(format: "exists == true AND enabled == true"))
     }
 
     // Device recognition is intentionally absent in TestAudio. Check the
@@ -70,10 +69,20 @@ final class StudyTests: XCTestCase {
 
     func testBookmarkReviewAndTransferEntry() {
         let app = launch()
-        tap("sentence.save", in: app)
+        let original = app.staticTexts["lesson.prompt"].label
+        FixtureUI.bookmark(app)
         openTab(2, app: app)
+        // The default segment grades a starter flashcard, not our bookmark.
+        let segment = NSPredicate(format: "identifier == 'review.sentences' OR label == %@ OR label == %@",
+                                  "Câu đã lưu", "Saved sentences")
+        let saved = app.segmentedControls.buttons.matching(segment).firstMatch
+        FixtureUI.tap(saved, in: app)
+        FixtureUI.wait(app.staticTexts["review.front"], until: NSPredicate(format: "exists == true AND label == %@", original))
         tap("review.reveal", in: app)
         tap("review.grade.good", in: app)
+        let done = app.staticTexts["review.caughtUp"]
+        XCTAssertTrue(done.waitForExistence(timeout: 8))
+        XCTAssertTrue(["Bạn đã ôn hết lượt này.", "You’re all caught up."].contains(done.label))
         tap("review.transfer.open", in: app)
         XCTAssertTrue(app.buttons["review.transfer.import.study"].waitForExistence(timeout: 10))
     }
@@ -91,9 +100,8 @@ final class StudyTests: XCTestCase {
     func testSettingsProvideOptInReminderButNoInitialPrompt() {
         let app = launch()
         tap("settings.open", in: app)
-        let reminder = app.switches["review.reminder.enabled"]
-        for _ in 0..<3 where !reminder.exists { app.swipeUp() }
-        XCTAssertTrue(reminder.waitForExistence(timeout: 5))
+        let reminder = app.switches["review.reminder.enabled"].firstMatch
+        FixtureUI.reach(reminder, in: app)
         XCTAssertEqual(reminder.value as? String, "0")
     }
 }

@@ -30,6 +30,12 @@ public actor LearningFileStore: LearningStore {
         }
     }
 
+    public func nextRoutineDay() throws -> String? {
+        let snapshot = try progress()
+        guard !snapshot.reviewDates.isEmpty else { return nil }
+        return try snapshot.nextRoutineDay(in: catalog())
+    }
+
     public func save(_ state: LearningProgress) throws {
         let data = try JSONEncoder().encode(state)
         guard data.count <= 512 * 1024 else { throw PracticeError.storage }
@@ -97,8 +103,12 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
     }
 
     public func playSample(_ id: String) async throws {
+        try await playSample(id, pace: .normal)
+    }
+
+    public func playSample(_ id: String, pace: SamplePace) async throws {
         guard id == card.id, waiting == nil else { throw PracticeError.content }
-        if let path = card.bundledClip { return try await device.playSample(path) }
+        if let path = card.bundledClip { return try await device.playSample(path, pace: pace) }
         let voices = AVSpeechSynthesisVoice.speechVoices().filter {
             $0.language == "en-US" && $0.identifier.hasPrefix("com.apple.")
                 && !$0.voiceTraits.contains(.isPersonalVoice) && !$0.voiceTraits.contains(.isNoveltyVoice)
@@ -109,6 +119,9 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
         try Task.checkCancellation()
         let utterance = AVSpeechUtterance(string: card.text)
         utterance.voice = voice
+        utterance.rate = min(AVSpeechUtteranceMaximumSpeechRate,
+                             max(AVSpeechUtteranceMinimumSpeechRate,
+                                 AVSpeechUtteranceDefaultSpeechRate * Float(pace.rawValue)))
         try session.setCategory(.playback, mode: .default)
         try session.setActive(true)
         speaking = utterance
@@ -118,7 +131,7 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
                 waiting = continuation
                 synth.speak(utterance)
                 watchdog = Task { @MainActor [weak self] in
-                    do { try await Task.sleep(for: .seconds(180)) } catch { return }
+                    do { try await Task.sleep(for: .seconds(180.0 / pace.rawValue)) } catch { return }
                     self?.finishSpeech(key, error: PracticeError.unavailable)
                 }
             }

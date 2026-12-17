@@ -14,27 +14,8 @@ final class FeatureFixtureTests: XCTestCase {
         return app
     }
 
-    private func reach(_ item: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath,
-                       line: UInt = #line) {
-        if !item.isHittable { _ = item.waitForExistence(timeout: 2) }
-        for _ in 0..<6 where !item.isHittable {
-            app.swipeUp()
-        }
-        for _ in 0..<6 where !item.isHittable {
-            app.swipeDown()
-        }
-        XCTAssertTrue(item.isHittable, "Unreachable control: \(item.identifier)", file: file, line: line)
-    }
-
     private func tap(_ id: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let button = app.buttons[id]
-        reach(button, in: app, file: file, line: line)
-        guard button.isHittable else { return }
-        if !button.isEnabled {
-            let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: button)
-            XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed, id, file: file, line: line)
-        }
-        button.tap()
+        FixtureUI.tap(app.buttons[id].firstMatch, in: app, file: file, line: line)
     }
 
     private func selectTab(_ index: Int, in app: XCUIApplication) {
@@ -46,7 +27,7 @@ final class FeatureFixtureTests: XCTestCase {
     private func openReview(_ app: XCUIApplication) {
         selectTab(2, in: app)
         tap("review.transfer.open", in: app)
-        XCTAssertTrue(app.buttons["review.transfer.import.study"].waitForExistence(timeout: 5))
+        FixtureUI.reach(app.buttons["review.transfer.import.study"].firstMatch, in: app)
     }
 
     private func openStudio(_ app: XCUIApplication) {
@@ -76,26 +57,33 @@ final class FeatureFixtureTests: XCTestCase {
         tap("review.transfer.restore", in: app)
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        if !replace {
-            alert.buttons["Hủy"].tap()
-        } else if alert.buttons["review.transfer.replace"].exists {
-            alert.buttons["review.transfer.replace"].tap()
-        } else {
-            alert.buttons["Thay thế dữ liệu"].tap()
-        }
+        // A second confirmation may still be animating after dismissing the first.
+        let choice = replace
+            ? NSPredicate(format: "identifier == 'review.transfer.replace' OR label == %@", "Thay thế dữ liệu")
+            : NSPredicate(format: "label == %@", "Hủy")
+        let action = alert.buttons.matching(choice).firstMatch
+        FixtureUI.wait(action, until: NSPredicate(format: "exists == true AND enabled == true AND hittable == true"))
+        action.tap()
+        FixtureUI.wait(alert, until: NSPredicate(format: "exists == false"))
+    }
+
+    private func toggle(_ item: XCUIElement, to value: String,
+                        file: StaticString = #filePath, line: UInt = #line) {
+        let child = item.switches.firstMatch
+        if child.exists && child.isHittable { child.tap() } else { item.tap() }
+        FixtureUI.wait(item, until: NSPredicate(format: "value == %@", value), file: file, line: line)
     }
 
     private func enterSpeakingTopic(_ app: XCUIApplication) {
         let value = app.descendants(matching: .any).matching(identifier: "studio.topic").firstMatch
-        reach(value, in: app)
-        guard value.isHittable else { return }
+        FixtureUI.reach(value, in: app)
         value.tap()
         value.typeText("Ask a colleague to swap shifts")
     }
 
     func testW06W07BackupPreviewCancelThenSelectiveRestoreAndExport() {
         let app = launch()
-        tap("sentence.save", in: app) // On a fresh Smoke UUID directory, the first built-in ID is 0-0.
+        FixtureUI.bookmark(app) // On a fresh Smoke UUID directory, the first built-in ID is 0-0.
         openReview(app)
         chooseReviewFile("cancel", in: app)
         XCTAssertTrue(app.staticTexts["review.transfer.status"].waitForExistence(timeout: 5))
@@ -104,10 +92,10 @@ final class FeatureFixtureTests: XCTestCase {
         XCTAssertEqual(exportSummary(app), "stars=0-0 rate=- profile=excluded")
 
         chooseReviewFile("valid", in: app)
-        let rate = app.switches["review.transfer.group.speakly-rate"]
-        reach(rate, in: app)
+        let rate = app.switches["review.transfer.group.speakly-rate"].firstMatch
+        FixtureUI.reach(rate, in: app)
         XCTAssertEqual(rate.value as? String, "1")
-        rate.tap()
+        toggle(rate, to: "0")
         confirmRestore(app, replace: false)
         XCTAssertTrue(app.buttons["review.transfer.restore"].exists) // Confirmation cancel leaves the preview.
         confirmRestore(app, replace: true)
@@ -124,25 +112,27 @@ final class FeatureFixtureTests: XCTestCase {
         XCTAssertTrue(message.label.contains("Không đọc được"))
         XCTAssertFalse(app.buttons["review.transfer.restore"].exists)
 
-        let profile = app.switches["review.transfer.import.profile"]
-        reach(profile, in: app)
+        let profile = app.switches["review.transfer.import.profile"].firstMatch
+        FixtureUI.reach(profile, in: app)
         XCTAssertEqual(profile.value as? String, "0")
-        profile.tap()
+        toggle(profile, to: "1")
         chooseReviewFile("valid", in: app)
-        let importedProfile = app.switches["review.transfer.group.speakly-interview-profile"]
-        reach(importedProfile, in: app)
+        let importedProfile = app.switches["review.transfer.group.speakly-interview-profile"].firstMatch
+        FixtureUI.reach(importedProfile, in: app)
         XCTAssertEqual(importedProfile.value as? String, "1")
         confirmRestore(app, replace: true)
         XCTAssertTrue(message.waitForExistence(timeout: 8))
 
         XCTAssertEqual(exportSummary(app), "stars=0-1 rate=1.25 profile=excluded")
         tap("review.transfer.export.study", in: app)
-        let selectedProfile = app.switches["review.transfer.group.speakly-interview-profile"]
-        reach(selectedProfile, in: app)
+        let selectedProfile = app.switches["review.transfer.group.speakly-interview-profile"].firstMatch
+        FixtureUI.reach(selectedProfile, in: app)
         XCTAssertEqual(selectedProfile.value as? String, "0")
-        selectedProfile.tap()
+        toggle(selectedProfile, to: "1")
         tap("review.transfer.save", in: app)
-        XCTAssertEqual(app.staticTexts["review.fixture.export.summary"].label, "stars=0-1 rate=1.25 profile=included")
+        let summary = app.staticTexts["review.fixture.export.summary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 8))
+        XCTAssertEqual(summary.label, "stars=0-1 rate=1.25 profile=included")
         tap("review.fixture.export.cancel", in: app)
     }
 
@@ -155,7 +145,7 @@ final class FeatureFixtureTests: XCTestCase {
         XCTAssertEqual(exportSummary(app, type: "flashcards"), "cards=1")
         chooseReviewFile("valid", type: "flashcards", in: app)
         let merge = app.buttons["review.transfer.merge"]
-        reach(merge, in: app)
+        FixtureUI.reach(merge, in: app)
         XCTAssertFalse(merge.isEnabled)
         tap("review.transfer.cancel", in: app)
     }
@@ -165,7 +155,7 @@ final class FeatureFixtureTests: XCTestCase {
         tap("assistant.open", in: app)
         tap("Làm sao để lưu câu trong Luyện nói?", in: app)
         tap("assistant.ask", in: app)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'nút lưu'")).firstMatch
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'nút lưu'")).firstMatch
             .waitForExistence(timeout: 6))
         XCTAssertFalse(app.buttons["assistant.openDraft"].exists)
 
@@ -174,8 +164,8 @@ final class FeatureFixtureTests: XCTestCase {
         tap("assistant.openDraft", in: app)
         XCTAssertTrue(app.navigationBars["Tạo bài luyện với AI"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["studio.generate"].exists)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Chưa cấu hình AI'")).firstMatch
-            .waitForExistence(timeout: 6))
+        let offline = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Chưa cấu hình AI'")).firstMatch
+        FixtureUI.reach(offline, in: app)
     }
 
     func testW02C18AssistantEnglishIPADoesNotInventPageContext() {
@@ -184,10 +174,10 @@ final class FeatureFixtureTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout: 6))
         tap("Define resilient", in: app)
         tap("assistant.ask", in: app)
-        let ipa = app.staticTexts["assistant.ipa"]
-        XCTAssertTrue(ipa.waitForExistence(timeout: 8))
+        let ipa = app.staticTexts["assistant.ipa"].firstMatch
+        FixtureUI.reach(ipa, in: app)
         XCTAssertTrue(ipa.label.contains("/rɪˈzɪliənt/"))
-        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'You are currently'")).firstMatch.exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'You are currently'")).firstMatch.exists)
     }
 
     func testC18C19AssistantDraftExplicitlyGenerateThenSaveAndReopen() {
@@ -196,24 +186,24 @@ final class FeatureFixtureTests: XCTestCase {
         tap("Tạo 8 thành ngữ B1 về công việc", in: app)
         tap("assistant.ask", in: app)
         tap("assistant.openDraft", in: app)
-        XCTAssertTrue(app.buttons["studio.generate"].waitForExistence(timeout: 8))
+        FixtureUI.reach(app.buttons["studio.generate"].firstMatch, in: app)
         XCTAssertFalse(app.buttons["studio.preview"].exists)
         tap("studio.generate", in: app)
         tap("studio.preview", in: app)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "cut corners")).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "cut corners")).firstMatch.waitForExistence(timeout: 8))
         app.navigationBars.buttons.element(boundBy: 0).tap()
         tap("studio.save", in: app)
-        XCTAssertTrue(app.staticTexts["studio.status"].waitForExistence(timeout: 8))
-        XCTAssertTrue(app.staticTexts["studio.status"].label.contains("Đã lưu"))
+        FixtureUI.wait(app.staticTexts["studio.status"],
+                       until: NSPredicate(format: "exists == true AND label CONTAINS 'Đã lưu'"))
 
         app.terminate()
         app.launch() // same fixture-run UUID; AI itself is still session-only
         openStudio(app)
-        let saved = app.staticTexts["Thành ngữ công việc mẫu"].firstMatch
-        reach(saved, in: app)
-        XCTAssertTrue(saved.exists)
+        let saved = app.buttons["studio.savedEntry"].firstMatch
+        FixtureUI.reach(saved, in: app)
+        XCTAssertTrue(saved.label.contains("Thành ngữ công việc mẫu"))
         saved.tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "cut corners")).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "cut corners")).firstMatch.waitForExistence(timeout: 8))
     }
 
     func testC15C20ErrorShowsNoPreviewAndManualRetryCanSucceed() {
@@ -234,8 +224,8 @@ final class FeatureFixtureTests: XCTestCase {
         openReview(app)
         XCTAssertTrue(app.navigationBars["Backup and restore"].waitForExistence(timeout: 6))
         chooseReviewFile("valid", in: app)
-        let stars = app.switches["review.transfer.group.speakly-stars"]
-        reach(stars, in: app)
+        let stars = app.switches["review.transfer.group.speakly-stars"].firstMatch
+        FixtureUI.reach(stars, in: app)
         XCTAssertTrue(stars.label.contains("Saved sentences"))
         tap("review.transfer.cancel", in: app)
         let status = app.staticTexts["review.transfer.status"]
@@ -253,6 +243,6 @@ final class FeatureFixtureTests: XCTestCase {
         XCTAssertTrue(status.waitForExistence(timeout: 8))
         XCTAssertTrue(status.label.contains("Đã dừng"))
         XCTAssertFalse(app.buttons["studio.preview"].exists)
-        XCTAssertTrue(app.buttons["studio.generate"].isEnabled)
+        FixtureUI.wait(app.buttons["studio.generate"], until: NSPredicate(format: "exists == true AND enabled == true"))
     }
 }

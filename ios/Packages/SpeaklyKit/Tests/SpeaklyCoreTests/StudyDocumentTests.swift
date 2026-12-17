@@ -109,3 +109,30 @@ private func wire(_ rows: [[String: String]]) throws -> Data {
     let retained = try Data(contentsOf: original)
     #expect(retained == data)
 }
+
+
+@Test func interruptedDeleteFinishesOnRelaunchAndKeepsUnrelatedFiles() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = LocalStudyDocuments(directory: folder)
+    let pack = try StudyPack(data: wire([studyRow]))
+    let first = try await store.retain(pack, expected: nil)
+    let root = folder.appendingPathComponent("PrivateStudy-v1")
+    let index = root.appendingPathComponent("index.json")
+    let archive = root.appendingPathComponent(first.revision.uuidString + ".json")
+    let marker = root.appendingPathComponent("removed-" + first.revision.uuidString + ".json")
+    let unrelated = root.appendingPathComponent(UUID().uuidString + ".json")
+    let bytes = Data("unrelated".utf8)
+    try bytes.write(to: unrelated)
+    // Power cut after the index has moved but before data removal.
+    try FileManager.default.moveItem(at: index, to: marker)
+    let reopened = LocalStudyDocuments(directory: folder)
+    let snapshot = try await reopened.saved()
+    #expect(snapshot == nil)
+    #expect(!FileManager.default.fileExists(atPath: archive.path))
+    #expect(!FileManager.default.fileExists(atPath: marker.path))
+    #expect(try Data(contentsOf: unrelated) == bytes)
+    let replacement = try await reopened.retain(pack, expected: nil)
+    #expect(replacement.revision != first.revision)
+    #expect(try await reopened.saved()?.revision == replacement.revision)
+}

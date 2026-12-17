@@ -16,6 +16,12 @@ public struct AISettingsScreen: View {
     @State private var draft = ""
     @State private var confirmed = false
     @State private var endpoint = ""
+    private struct Removal {
+        let title: String
+        let action: AIChange
+        let revision: UInt64
+    }
+    @State private var removal: Removal?
     @State private var model = ""
     @State private var example = "Could you repeat that, please?"
     @Environment(\.scenePhase) private var scene
@@ -45,8 +51,7 @@ public struct AISettingsScreen: View {
             diagnostics
             if !state.locked.isEmpty || state.keyCounts.values.contains(where: { $0 > 0 }) {
                 Button(english ? "Forget all keys and turn AI off" : "Xóa tất cả khóa và tắt AI", role: .destructive) {
-                    resetDraft()
-                    apply(.clearAll)
+                    askToRemove(english ? "Forget all keys and turn AI off?" : "Xóa tất cả khóa và tắt AI?", .clearAll)
                 }
                 .accessibilityIdentifier("ai.clear")
             }
@@ -54,9 +59,24 @@ public struct AISettingsScreen: View {
         .disabled(!ready || saving)
         .navigationTitle(english ? "AI settings" : "Cài đặt AI")
         .task { state = await session.snapshot(); ready = true }
-        .onDisappear { stopChecking(); resetDraft() }
+        .alert(removal?.title ?? "", isPresented: Binding(
+            get: { removal != nil }, set: { if !$0 { removal = nil } }
+        ), presenting: removal) { request in
+            Button(english ? "Remove" : "Xóa", role: .destructive) {
+                guard request.revision == state.revision, !saving else { return }
+                resetDraft()
+                apply(request.action)
+            }
+            .accessibilityIdentifier("ai.confirmDelete")
+            Button(english ? "Cancel" : "Hủy", role: .cancel) {}
+        } message: { _ in
+            Text(english
+                 ? "Removes the selected keys from this session and the saved copies on this device. To use them again, enter them again. This will not revoke them at the provider."
+                 : "Khóa đã chọn sẽ bị xóa khỏi phiên và khỏi bản lưu trên máy. Để dùng lại, bạn cần nhập lại khóa. Thao tác này không thu hồi khóa tại nhà cung cấp.")
+        }
+        .onDisappear { stopChecking(); resetDraft(); removal = nil }
         .onChange(of: scene) { _, phase in
-            if phase == .background { stopChecking(); resetDraft() }
+            if phase == .background { stopChecking(); resetDraft(); removal = nil }
         }
     }
 
@@ -77,6 +97,9 @@ public struct AISettingsScreen: View {
                 }
             }
             .accessibilityIdentifier("ai.vendor")
+            if state.destination == "openrouter.ai" || (state.primary == .compatible && endpoint == AIContract.presets[0].1) {
+                OpenRouterDisclosure(english: english)
+            }
             if state.primary == .compatible && count == 0 {
                 custom
             } else {
@@ -133,8 +156,8 @@ public struct AISettingsScreen: View {
                          : "Chưa xác nhận được việc đọc hoặc xóa khóa. Mở khóa thiết bị và thử lại. Không gửi yêu cầu đến dịch vụ này.")
             Button(english ? "Retry loading saved keys" : "Thử đọc lại khóa") { apply(.reloadLocked(state.primary)) }
             Button(english ? "Delete saved keys" : "Xóa khóa đã lưu", role: .destructive) {
-                resetDraft()
-                apply(.discardLocked(state.primary))
+                let title = english ? "Delete all saved keys for " : "Xóa tất cả khóa đã lưu cho "
+                askToRemove(title + state.primary.title + "?", .discardLocked(state.primary))
             }
         }
     }
@@ -143,8 +166,9 @@ public struct AISettingsScreen: View {
         Section(state.primary.title + " · \(count) " + (english ? "personal keys" : "khóa riêng")) {
             ForEach(0..<count, id: \.self) { index in
                 Button((english ? "Remove key #" : "Xóa khóa số ") + String(index + 1), role: .destructive) {
-                    resetDraft()
-                    apply(.remove(vendor: state.primary, index: index))
+                    let title = english ? "Remove key #" : "Xóa khóa số "
+                    askToRemove(title + String(index + 1) + " · " + state.primary.title + "?",
+                                .remove(vendor: state.primary, index: index))
                 }
                 .accessibilityIdentifier("ai.remove.\(index)")
             }
@@ -266,6 +290,11 @@ public struct AISettingsScreen: View {
         }
     }
 
+    private func askToRemove(_ title: String, _ action: AIChange) {
+        stopChecking()
+        removal = Removal(title: title, action: action, revision: state.revision)
+    }
+
     private func resetDraft() {
         endpoint = ""
         model = ""
@@ -318,6 +347,17 @@ public struct AISettingsScreen: View {
             notice = message
             check = nil
         }
+    }
+}
+
+struct OpenRouterDisclosure: View {
+    let english: Bool
+    var body: some View {
+        Text(english
+             ? "OpenRouter forwards your text to a model provider. The provider may vary and have its own privacy policy."
+             : "OpenRouter chuyển văn bản tới bên chạy model. Bên nhận có thể thay đổi và áp dụng chính sách bảo mật riêng.")
+            .font(.footnote)
+            .accessibilityIdentifier("ai.routerDisclosure")
     }
 }
 #endif

@@ -8,6 +8,9 @@ public struct ReviewScreen<Transfer: View>: View {
     private let model: ReviewModel
     private let english: Bool
     private let transfer: () -> Transfer
+    private let makeAudio: @MainActor () -> any PronunciationAudio
+    @State private var reverse = false
+    @State private var recall = false
     @State private var sentences = false
     @State private var revealedID: String?
     @State private var editor: ReviewCard?
@@ -15,7 +18,10 @@ public struct ReviewScreen<Transfer: View>: View {
     @State private var query = ""
     @Environment(\.scenePhase) private var phase
 
-    public init(model: ReviewModel, english: Bool, @ViewBuilder transfer: @escaping () -> Transfer) {
+    public init(model: ReviewModel, english: Bool,
+                makeAudio: @escaping @MainActor () -> any PronunciationAudio,
+                @ViewBuilder transfer: @escaping () -> Transfer) {
+        self.makeAudio = makeAudio
         self.model = model
         self.english = english
         self.transfer = transfer
@@ -39,7 +45,9 @@ public struct ReviewScreen<Transfer: View>: View {
                 }
                 Picker(t("Loại nội dung", "Type"), selection: $sentences) {
                     Text(t("Thẻ từ", "Flashcards")).tag(false)
-                    Text(t("Câu đã lưu", "Saved sentences")).tag(true)
+                    Text(t("Câu đã lưu", "Saved sentences"))
+                        .accessibilityIdentifier("review.sentences")
+                        .tag(true)
                 }
                 .pickerStyle(.segmented)
                 .onChange(of: sentences) { revealedID = nil; query = "" }
@@ -51,11 +59,30 @@ public struct ReviewScreen<Transfer: View>: View {
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                         if let card = due.first {
-                            study(card)
+                            if sentences {
+                                study(card)
+                            } else {
+                                let newCount = due.filter { page.deck.schedule[$0.id] == nil }.count
+                                Text(t("\(newCount) thẻ mới · \(due.count - newCount) thẻ đến hạn",
+                                       "\(newCount) new · \(due.count - newCount) due"))
+                                    .font(.caption)
+                                RecallCardView(card: card, english: english, reverse: $reverse, recall: $recall,
+                                               makeAudio: makeAudio) {
+                                    ViewThatFits(in: .horizontal) {
+                                        HStack { grades(card.id) }
+                                        VStack(alignment: .leading) { grades(card.id) }
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.large)
+                                }
+                                .disabled(model.saving)
+                                .id(card.id)
+                            }
                         } else {
                             Text(sentences && page.stars.isEmpty
                                  ? t("Bấm dấu trang trong Luyện nói để lưu câu.", "Bookmark a sentence in Practice.")
                                  : t("Bạn đã ôn hết lượt này.", "You’re all caught up."))
+                                .accessibilityIdentifier("review.caughtUp")
                         }
                     }
                     .padding(.vertical, 8)
@@ -81,6 +108,13 @@ public struct ReviewScreen<Transfer: View>: View {
         }
         .searchable(text: $query, prompt: t("Tìm thẻ hoặc câu", "Find a card or sentence"))
         .navigationTitle(t("Ôn tập", "Review"))
+        .onChange(of: model.requestedSentenceList, initial: true) { _, request in
+            guard let request else { return }
+            sentences = request
+            revealedID = nil
+            query = ""
+            model.requestedSentenceList = nil
+        }
         .task { if model.page == nil { model.refresh() } }
         .sheet(item: $editor) { card in
             ReviewEditor(model: model, card: card, english: english)

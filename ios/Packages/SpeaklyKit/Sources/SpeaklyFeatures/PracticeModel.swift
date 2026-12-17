@@ -11,6 +11,9 @@ public final class PracticeModel {
     public private(set) var practice: Practice?
     public private(set) var mode = Mode.idle
     public private(set) var hasTake = false
+    /// A failed retry may leave the earlier local take playable. Only the
+    /// most recent *attempt*, if successfully completed, can be sent.
+    public private(set) var shareableTakeID: UUID?
     public private(set) var problem: PracticeError?
     public private(set) var storageWarning = false
     public private(set) var seconds = 0
@@ -18,6 +21,9 @@ public final class PracticeModel {
     public private(set) var loaded = false
     public private(set) var recordedCount = 0
     var recordingSource: any PracticeAudio { audio }
+    #if DEBUG && targetEnvironment(simulator)
+    private(set) var lastPersistedPosition: Position?
+    #endif
 
     @ObservationIgnored private let store: any LessonRepository
     @ObservationIgnored private let audio: any PracticeAudio
@@ -48,6 +54,9 @@ public final class PracticeModel {
                 restored = nil
             }
             practice = Practice(lesson: lesson, saved: restored)
+            #if DEBUG && targetEnvironment(simulator)
+            lastPersistedPosition = restored
+            #endif
         } catch {
             problem = .content
         }
@@ -61,6 +70,9 @@ public final class PracticeModel {
             await before?.value
             do {
                 try await service.save(position)
+                #if DEBUG && targetEnvironment(simulator)
+                self?.lastPersistedPosition = position
+                #endif
                 self?.storageWarning = false
             } catch {
                 self?.storageWarning = true
@@ -82,13 +94,14 @@ public final class PracticeModel {
         guard mode == .idle else { return }
         audio.clear()
         hasTake = false
+        shareableTakeID = nil
         stoppedAtLimit = false
         problem = nil
         if back { practice?.previous() } else { practice?.next() }
         save()
     }
 
-    public func play(own: Bool) {
+    public func play(own: Bool, pace: SamplePace = .normal) {
         guard mode == .idle, let prompt = practice?.current,
               !own || hasTake else { return }
         perform(own ? .replay : .sample) { model in
@@ -97,7 +110,7 @@ public final class PracticeModel {
                 try Task.checkCancellation()
                 model.practice?.replayed()
             } else {
-                try await model.audio.playSample(prompt.audio)
+                try await model.audio.playSample(prompt.audio, pace: pace)
                 try Task.checkCancellation()
                 model.practice?.heardSample()
             }
@@ -120,6 +133,7 @@ public final class PracticeModel {
 
     public func record() {
         guard mode == .idle, practice != nil else { return }
+        shareableTakeID = nil
         perform(.requesting) { model in
             try await model.audio.begin(window: model.window)
             try Task.checkCancellation()
@@ -149,6 +163,7 @@ public final class PracticeModel {
         try await audio.finish()
         try Task.checkCancellation()
         hasTake = audio.hasTake
+        shareableTakeID = hasTake ? UUID() : nil
         practice?.recorded()
         recordedCount &+= 1
         save()

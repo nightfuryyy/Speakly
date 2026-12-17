@@ -4,6 +4,7 @@ import SpeaklyCore
 import SwiftUI
 
 struct InterviewTurn: View {
+    @Environment(ReviewModel.self) private var reviewStore: ReviewModel?
     let run: InterviewRun
     let prompt: InterviewPrompt
     let english: Bool
@@ -14,6 +15,7 @@ struct InterviewTurn: View {
 
     @State private var model: PracticeModel?
     @State private var draft = ""
+    @State private var showHint = false
     @State private var confirmation = false
     @State private var confirmedText: String?
     @State private var review: InterviewReview?
@@ -32,7 +34,19 @@ struct InterviewTurn: View {
             Text(prompt.en).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("interview.question")
             Text(prompt.vi).accessibilityIdentifier("interview.translation")
-            DisclosureGroup(t("Gợi ý trả lời", "Answer strategy")) {
+            Button { showHint.toggle() } label: {
+                HStack {
+                    Text(t("Gợi ý trả lời", "Answer strategy"))
+                    Spacer()
+                    Image(systemName: showHint ? "chevron.up" : "chevron.down")
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("interview.reveal")
+            .accessibilityValue(showHint ? t("Đã mở", "Expanded") : t("Đã thu", "Collapsed"))
+            if showHint {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(english ? (prompt.tipEN ?? prompt.tip) : prompt.tip)
                         .accessibilityIdentifier("interview.hint")
@@ -42,8 +56,6 @@ struct InterviewTurn: View {
                     }
                 }.padding(.vertical, 10)
             }
-            .frame(minHeight: 44)
-            .accessibilityIdentifier("interview.reveal")
             InterviewSTAR(english: english)
             TextField(t("Gõ câu trả lời hoặc ghi âm", "Type an answer or record"), text: $draft, axis: .vertical)
                 .autocorrectionDisabled().lineLimit(2...8).focused($editing)
@@ -82,7 +94,7 @@ struct InterviewTurn: View {
             model = player
             await player.load()
             if !Task.isCancelled && autoRead && !run.entries.isEmpty && scenePhase == .active {
-                player.play(own: false)
+                player.play(own: false, pace: reviewStore?.page?.pace ?? .normal)
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -92,7 +104,10 @@ struct InterviewTurn: View {
             }
         }
         .onChange(of: reviewer?.provider) { _, _ in cancel(); review = nil; confirmation = false }
-        .onDisappear { cancel(); model?.interrupt(); model = nil; draft = "" }
+        // A tab switch pauses tools and clears any sending permission but
+        // does not discard text or a completed take. Changing questionID or
+        // confirming Leave destroys this view's private, session-only state.
+        .onDisappear { cancel(); model?.interrupt(); editing = false }
     }
 
     private var navigation: some View {

@@ -93,7 +93,14 @@ public final class DeviceAudio: PracticeAudio {
     }
 
     public func playSample(_ path: String) async throws {
-        try await play(AVAudioPlayer(contentsOf: root.appendingPathComponent(path)))
+        try await playSample(path, pace: .normal)
+    }
+
+    public func playSample(_ path: String, pace: SamplePace) async throws {
+        let sample = try AVAudioPlayer(contentsOf: root.appendingPathComponent(path))
+        sample.enableRate = true
+        sample.rate = Float(pace.rawValue)
+        try await play(sample)
     }
 
     public func localTranscript() async throws -> String {

@@ -17,6 +17,7 @@ public struct NativeStudioScreen: View {
     @State private var draft: StudioDraft
     @State private var ai = AIState()
     @State private var preview: StudioExercise?
+    @State private var previous = false
     @State private var belongsToShelf = false
     @State private var entries: [StudioSavedExercise] = []
     @State private var operation: Task<Void, Never>?
@@ -57,16 +58,23 @@ public struct NativeStudioScreen: View {
                                 .foregroundStyle(.secondary)
                         }
                     }.accessibilityIdentifier("studio.preview")
-                    if !belongsToShelf {
+                    if !belongsToShelf && !previous {
                         Button(copy("Lưu bài trên iPhone", "Save on this iPhone")) { save(preview) }
                             .disabled(working != nil)
                             .accessibilityIdentifier("studio.save")
                     }
                 } header: {
-                    Text(copy("Bài sẵn sàng để luyện", "Ready to practise"))
+                    Text(previous ? copy("Bài của lượt trước", "Previous exercise")
+                                  : copy("Bài sẵn sàng để luyện", "Ready to practise"))
+                        .accessibilityIdentifier(previous ? "studio.previous" : "studio.ready")
                 } footer: {
-                    Text(copy("Kiểm tra nội dung do AI tạo trước khi luyện. Chỉ lưu khi bạn bấm nút lưu.",
-                              "Check AI-generated content before practice. It is saved only when you choose Save."))
+                    if previous {
+                        Text(copy("Đây không phải kết quả của yêu cầu mới. Bạn vẫn có thể mở lại bài cũ.",
+                                  "This is not the result of your latest request. You can still open the earlier one."))
+                    } else {
+                        Text(copy("Kiểm tra nội dung do AI tạo trước khi luyện. Chỉ lưu khi bạn bấm nút lưu.",
+                                  "Check AI-generated content before practice. It is saved only when you choose Save."))
+                    }
                 }
             }
             savedSection
@@ -78,6 +86,7 @@ public struct NativeStudioScreen: View {
             do { entries = try await shelf.saved() }
             catch { notice(copy("Không đọc được kho bài đã lưu.", "Could not open saved exercises.")) }
         }
+        .onChange(of: draft) { _, _ in if preview != nil { previous = true } }
         .onDisappear {
             if working == .generating || working == .importing { cancel(announce: false) }
         }
@@ -143,6 +152,7 @@ public struct NativeStudioScreen: View {
                     "Khi bấm Tạo bài, chỉ yêu cầu văn bản được gửi đến \(ai.destination). Hãy bỏ thông tin riêng tư.",
                     "Generate sends only the text request to \(ai.destination). Leave out private details."
                 )).foregroundStyle(.secondary)
+                if ai.destination == "openrouter.ai" { OpenRouterDisclosure(english: english) }
                 if ai.textFallback {
                     Text(copy("Nếu cần, cùng yêu cầu văn bản có thể được gửi tới Groq theo cài đặt của bạn.",
                               "The same text may also go to Groq if needed, as allowed in your settings."))
@@ -194,7 +204,9 @@ public struct NativeStudioScreen: View {
                         Text(verbatim: english ? entry.exercise.title.english : entry.exercise.title.vietnamese)
                         Text(entry.exercise.level.rawValue).foregroundStyle(.secondary)
                     }
-                }.swipeActions {
+                }
+                .accessibilityIdentifier("studio.savedEntry")
+                .swipeActions {
                     Button(copy("Xóa", "Delete"), role: .destructive) { pendingRemoval = entry }
                         .disabled(working != nil)
                 }
@@ -211,6 +223,7 @@ public struct NativeStudioScreen: View {
 
     private func generate() {
         guard working == nil, let client, ai.ready else { return }
+        previous = preview != nil
         let request: StudioDraft
         do { request = try draft.validated() }
         catch { showError(error); return }
@@ -230,6 +243,7 @@ public struct NativeStudioScreen: View {
                 }
                 guard !Task.isCancelled else { return }
                 preview = next
+                previous = false
                 belongsToShelf = false
                 notice(copy("Bài đã sẵn sàng để xem.", "Exercise is ready to preview."))
             } catch {
@@ -246,6 +260,7 @@ public struct NativeStudioScreen: View {
 
     private func prepareFile(_ url: URL) {
         guard working == nil else { return }
+        previous = preview != nil
         working = .importing
         status = nil
         operation = Task { @MainActor in
@@ -253,6 +268,7 @@ public struct NativeStudioScreen: View {
                 let next = try await shelf.prepareFile(at: url)
                 guard !Task.isCancelled else { return }
                 preview = next
+                previous = false
                 belongsToShelf = false
                 notice(copy("Tệp hợp lệ. Hãy xem trước rồi chọn lưu nếu cần.",
                             "Valid exercise file. Preview it, then choose whether to save."))
@@ -262,7 +278,7 @@ public struct NativeStudioScreen: View {
     }
 
     private func save(_ exercise: StudioExercise) {
-        guard working == nil else { return }
+        guard working == nil, !previous, exercise == preview else { return }
         working = .saving
         status = nil
         operation = Task { @MainActor in

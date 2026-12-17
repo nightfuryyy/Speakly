@@ -91,12 +91,15 @@ private actor MemoryLesson: LessonRepository {
 }
 
 @MainActor
-private final class FakeAudio: PracticeAudio {
+private final class FakeAudio: ReviewTakeSource {
+    var approvedTake = Data()
+    func takeForApprovedReview() throws -> Data { approvedTake }
     var onInterruption: (@MainActor () -> Void)?
     var hasTake = false
     var reachedLimit = false
     var deny = false
     var failFinish = false
+    var samplePace: SamplePace?
     var startedWindow: RecordingWindow?
     var transcriptCalls = 0
     var delayed = false
@@ -107,6 +110,7 @@ private final class FakeAudio: PracticeAudio {
     }
 
     func playSample(_ path: String) async throws {}
+    func playSample(_ path: String, pace: SamplePace) async throws { samplePace = pace }
     func replay() async throws {}
     func begin() async throws { if deny { throw PracticeError.microphoneDenied } }
     func begin(window: RecordingWindow) async throws {
@@ -140,9 +144,12 @@ private func settle(_ model: PracticeModel, _ expected: PracticeModel.Mode) asyn
     model.stop()
     try await settle(model, .idle)
     #expect(model.hasTake)
+    #expect(model.shareableTakeID != nil)
     model.record()
+    #expect(model.shareableTakeID == nil)
     try await settle(model, .recording)
     audio.onInterruption?()
+    #expect(model.shareableTakeID == nil)
     #expect(model.problem == .interrupted)
     #expect(model.hasTake)
     audio.failFinish = true
@@ -152,7 +159,18 @@ private func settle(_ model: PracticeModel, _ expected: PracticeModel.Mode) asyn
     try await settle(model, .idle)
     #expect(model.problem == .silent)
     #expect(model.hasTake)
+    #expect(model.shareableTakeID == nil)
+    audio.failFinish = false
+    model.record()
+    try await settle(model, .recording)
+    model.stop()
+    try await settle(model, .idle)
+    let approvedID = try #require(model.shareableTakeID)
+    model.play(own: true)
+    try await settle(model, .idle)
+    #expect(model.shareableTakeID == approvedID)
     model.navigate(back: false)
+    #expect(model.shareableTakeID == nil)
     #expect(!model.hasTake)
     audio.deny = true
     model.record()
@@ -252,4 +270,35 @@ private func settle(_ model: PracticeModel, _ expected: PracticeModel.Mode) asyn
         #expect(model.maxRecordingSeconds == window.rawValue)
         #expect(audio.startedWindow == window)
     }
+}
+
+@MainActor @Test func paceChangesOnlyTheReferenceNotTheTake() async throws {
+    let audio = FakeAudio()
+    let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio)
+    await model.load()
+    model.play(own: false, pace: .relaxed)
+    try await settle(model, .idle)
+    #expect(audio.samplePace == .relaxed)
+    model.record()
+    try await settle(model, .recording)
+    model.stop()
+    try await settle(model, .idle)
+    model.play(own: true, pace: .brisk)
+    try await settle(model, .idle)
+    #expect(audio.samplePace == .relaxed)
+    #expect(model.practice?.step == .compare)
+}
+
+
+@MainActor
+func practiceFixtureForReview(_ audioBytes: Data) async throws -> PracticeModel {
+    let audio = FakeAudio()
+    audio.approvedTake = audioBytes
+    let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio)
+    await model.load()
+    model.record()
+    try await settle(model, .recording)
+    model.stop()
+    try await settle(model, .idle)
+    return model
 }

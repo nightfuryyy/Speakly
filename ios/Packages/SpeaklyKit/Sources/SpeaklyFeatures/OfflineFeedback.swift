@@ -10,6 +10,7 @@ struct OfflineFeedback: View {
     let english: Bool
     let session: (any AIClient)?
     @State private var draft = ""
+    @State private var cloud = RecordingRequestState()
     @State private var edits: [MediaDictation.Edit]?
     @State private var notice: String?
     @State private var open = false
@@ -34,11 +35,21 @@ struct OfflineFeedback: View {
             if open {
                 panel
             } else if model.hasTake, model.mode == .idle, reading == nil, let session {
-                AIRecordingReviewView(english: english, session: session, target: reference,
-                                      recorder: model.recordingSource)
+                if let takeID = model.shareableTakeID {
+                    AIRecordingReviewView(english: english, session: session, target: reference,
+                                          model: model, takeID: takeID, state: cloud)
+                        .id(takeID)
+                } else {
+                    Text(t("Bản phát lại là lượt trước, chỉ nghe trên máy. Hãy ghi lại trước khi gửi.",
+                           "Playback uses your previous take, locally only. Record again before sending."))
+                        .font(.footnote)
+                        .accessibilityIdentifier("recording.prior")
+                }
             }
         }
-        .onDisappear { cancel() }
+        .onDisappear { cancel(); cloud.stop() }
+        .onChange(of: model.shareableTakeID) { _, _ in cloud.stop(clearResult: true) }
+        .onChange(of: reference) { _, _ in cloud.stop(clearResult: true) }
         .onChange(of: open) { _, showing in if !showing { cancel() } }
         .onChange(of: model.mode) { _, mode in if mode != .idle { cancel() } }
         .onChange(of: phase) { _, value in if value == .background { cancel() } }

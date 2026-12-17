@@ -4,6 +4,7 @@ import FoundationNetworking
 #endif
 import SpeaklyCore
 @testable import SpeaklyServices
+@testable import SpeaklyFeatures
 import Testing
 
 private func sampleTake(rate: Int = 16_000, frames: Int = 4_000, silent: Bool = false) -> Data {
@@ -43,6 +44,7 @@ private struct CapturedCloud: Sendable {
     let seconds: Int
     let google: Bool
     let bearer: Bool
+    let usedSecondFixture: Bool
     let audio: Bool
     let target: Bool
     let transcript: Bool
@@ -51,6 +53,7 @@ private struct CapturedCloud: Sendable {
         endpoint = request.url?.absoluteString ?? ""
         seconds = Int(request.timeoutInterval)
         google = request.value(forHTTPHeaderField: "x-goog-api-key") != nil
+        usedSecondFixture = request.value(forHTTPHeaderField: "x-goog-api-key") == ("AQ." + "secondfixture")
         bearer = request.value(forHTTPHeaderField: "Authorization")?.hasPrefix("Bearer ") == true
         let raw = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
         audio = raw.contains("recording.wav") || raw.contains("mime_type") || raw.contains("inlineData")
@@ -198,3 +201,68 @@ private func submitTake(_ ai: PersonalAI, _ state: AIState, take: Data = sampleT
     }
 }
 #endif
+
+
+@Test func newRecordingBypassesCooledIndependentSlotBeforePinningWithoutGroqLeak() async throws {
+    let hold = AIHTTPReply(status: 429, data: Data(), retryAfter: "90")
+    let mock = CloudStub([hold, whisperStub, try reviewReply(.groq), asrStub, try reviewReply(.gemini),
+                          asrStub, try reviewReply(.gemini)])
+    let (ai, initial) = try await reviewClient(mock)
+    var state = try await ai.apply(.add(vendor: .gemini, secret: AISecret("AQ." + "secondfixture"),
+                                         confirmed: true, base: "", model: ""), revision: initial.revision)
+    state = try await ai.apply(.independent(.gemini, true), revision: state.revision)
+    state = try await ai.apply(.recordingFallback(true), revision: state.revision)
+    let first = try await submitTake(ai, state)
+    let second = try await submitTake(ai, state)
+    // Cursor is back at A. Its independent 429 must not cause an
+    // unnecessary handoff to another provider while B remains available.
+    let third = try await submitTake(ai, state)
+    let requests = await mock.all()
+    #expect(first.provider == .groq && second.provider == .gemini && third.provider == .gemini)
+    #expect(requests.map(\.bearer) == [false, true, true, false, false, false, false])
+    #expect(requests.map(\.usedSecondFixture) == [false, false, false, true, true, true, true])
+}
+
+@Test func sharedQuotaNeverAttemptsAnotherRecordingKeyDuringCooldown() async throws {
+    let mock = CloudStub([AIHTTPReply(status: 429, data: Data(), retryAfter: "90")])
+    let (ai, initial) = try await reviewClient(mock)
+    let state = try await ai.apply(.add(vendor: .gemini, secret: AISecret("AQ." + "secondfixture"),
+                                        confirmed: true, base: "", model: ""), revision: initial.revision)
+    for _ in 0..<2 {
+        await #expect(throws: AIFailure.self) { _ = try await submitTake(ai, state) }
+    }
+    let requests = await mock.all()
+    #expect(requests.count == 1)
+}
+
+
+@MainActor
+@Test func completedCloudResultSurvivesPlaybackButNotConsentRevocation() async throws {
+    let mock = CloudStub([asrStub, try reviewReply(.gemini)])
+    let (client, state) = try await reviewClient(mock)
+    let model = try await practiceFixtureForReview(sampleTake())
+    let request = RecordingRequestState()
+    request.refresh(state)
+    let grant = try #require(CloudApproval(state: state, confirmed: true))
+    let id = try #require(model.shareableTakeID)
+    request.start(client: client, target: intendedLine, english: true,
+                  grant: grant, model: model, takeID: UUID())
+    await request.waitForUpdates()
+    let none = await mock.all()
+    #expect(none.isEmpty)
+    request.start(client: client, target: intendedLine, english: true,
+                  grant: grant, model: model, takeID: id)
+    await request.waitForUpdates()
+    #expect(request.result?.transcript == recognizedLine)
+    // The comparison panel and local playback unmount only the request UI.
+    request.stop()
+    request.refresh(state)
+    #expect(request.result?.transcript == recognizedLine)
+    let prior = await mock.all()
+    #expect(prior.count == 2)
+    let disabled = try await client.apply(.enabled(false), revision: state.revision)
+    request.refresh(disabled)
+    #expect(request.result == nil)
+    let calls = await mock.all()
+    #expect(calls.count == 2)
+}

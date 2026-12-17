@@ -16,12 +16,10 @@ final class AdvancedNavigationTests: XCTestCase {
         return app
     }
 
-    private func show(_ id: String, in app: XCUIApplication) -> XCUIElement {
+    private func show(_ id: String, in app: XCUIApplication,
+                      file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let item = app.buttons[id].firstMatch
-        if !item.waitForExistence(timeout: 2) { app.swipeUp() }
-        XCTAssertTrue(item.waitForExistence(timeout: 5), id)
-        for _ in 0..<3 where !item.isHittable { app.swipeUp() }
-        XCTAssertTrue(item.isHittable, id)
+        FixtureUI.reach(item, in: app, file: file, line: line)
         return item
     }
 

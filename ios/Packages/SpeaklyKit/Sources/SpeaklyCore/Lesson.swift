@@ -127,6 +127,16 @@ public enum RecordingWindow: Int, Sendable, CaseIterable {
     }
 }
 
+/// The web backup contract accepts exactly these four listening speeds.
+public enum SamplePace: Double, Sendable, CaseIterable {
+    case half = 0.5
+    case relaxed = 0.75
+    case normal = 1
+    case brisk = 1.25
+
+    public var label: String { self == .normal ? "1×" : "\(rawValue)×" }
+}
+
 @MainActor
 public protocol PracticeAudio: AnyObject {
     var onInterruption: (@MainActor () -> Void)? { get set }
@@ -134,6 +144,7 @@ public protocol PracticeAudio: AnyObject {
     var reachedLimit: Bool { get }
     func localTranscript() async throws -> String
     func playSample(_ path: String) async throws
+    func playSample(_ path: String, pace: SamplePace) async throws
     func replay() async throws
     func begin() async throws
     func begin(window: RecordingWindow) async throws
@@ -143,6 +154,7 @@ public protocol PracticeAudio: AnyObject {
 }
 public extension PracticeAudio {
     var reachedLimit: Bool { false }
+    func playSample(_ path: String, pace: SamplePace) async throws { try await playSample(path) }
     func begin(window: RecordingWindow) async throws { try await begin() }
     func localTranscript() async throws -> String { throw LocalTranscriptError.unavailable }
 }

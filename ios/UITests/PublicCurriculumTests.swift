@@ -11,13 +11,7 @@ final class PublicCurriculumTests: XCTestCase {
         XCTAssertTrue(library.waitForExistence(timeout: 8))
         library.tap()
         let link = app.descendants(matching: .any).matching(identifier: "library.public").firstMatch
-        _ = link.waitForExistence(timeout: 2)
-        for _ in 0..<4 {
-            if link.exists && link.isHittable { break }
-            app.swipeUp()
-        }
-        XCTAssertTrue(link.isHittable)
-        link.tap()
+        FixtureUI.tap(link, in: app)
         XCTAssertTrue(app.buttons["public.fetch"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "public.bundled").firstMatch.exists)
         XCTAssertFalse(app.buttons["public.cancel"].exists)

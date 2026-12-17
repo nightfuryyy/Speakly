@@ -79,14 +79,19 @@ public actor ReviewSnapshotStore {
         }
         // Never await in the transaction. Incomplete generations are not addressable
         // until the single same-directory atomic publication succeeds.
-        try bytes.write(to: destination, options: .atomic)
+        #if os(iOS)
+        let options: Data.WritingOptions = [.atomic, .completeFileProtection]
+        #else
+        let options: Data.WritingOptions = .atomic
+        #endif
+        try bytes.write(to: destination, options: options)
         try checkpoint(.staged)
         guard try Data(contentsOf: destination) == bytes else { throw ReviewDataError.unreadableSnapshot }
         let verified = try load(id, fallback: false)
         let manifest = Manifest(version: 1, current: id, previous: prior.revision)
         let index = try JSONEncoder().encode(manifest)
         try checkpoint(.beforePublication)
-        try index.write(to: manifestURL, options: .atomic)
+        try index.write(to: manifestURL, options: options)
         published = true
         try checkpoint(.afterPublication)
         // Orphans from interrupted writes are never restored. Retain one previous

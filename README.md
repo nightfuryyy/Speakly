@@ -1,5 +1,8 @@
 # Speakly
 
+> **Bạn đang xem nhánh thử nghiệm iOS.** Xem [hướng dẫn iPhone và kiểm thử](ios/README.md) · [Các chức năng còn thiếu so với web](docs/ios/parity.md). Chưa có bản cài iPhone công khai.
+> Phần dưới giới thiệu [bản web trên nhánh `master`](https://github.com/nightfuryyy/Speakly/tree/master).
+
 Speakly là ứng dụng web luyện giao tiếp tiếng Anh cho người Việt. Nghe câu mẫu, ghi âm và nghe lại để biết mình muốn sửa gì.
 
 **[Dùng thử Speakly](https://speakly-redesign.vigilanthibiscus32.chatgpt.site/)** · **Tác giả:** [QuanNDbk98](https://www.linkedin.com/in/nguyenquan3007/)

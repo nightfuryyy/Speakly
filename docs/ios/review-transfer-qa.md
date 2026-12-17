@@ -6,6 +6,8 @@ Từ **Ôn tập → Sao lưu và khôi phục**, chuyển dữ liệu qua ứng
 - **Tệp thẻ ôn** (`speakly-cards-1`): gộp thẻ mới và lịch ôn chưa có. Không ghi đè thẻ trùng hay lịch hiện tại. Chọn đúng chức năng thay vì đổi đuôi tệp.
 - Đây là bản chuyển nhóm dữ liệu học, không phải bản sao toàn bộ iPhone, TiDB hoặc dữ liệu trên web. Không xuất khóa API của app, bản ghi/chép lời tự động, cấu hình AI hoặc phiên đăng nhập. Nội dung người học tự nhập vào thẻ hoặc hồ sơ có thể nhạy cảm; chọn nơi lưu phù hợp. iCloud Drive sẽ do hệ thống quản lý.
 
+**Phạm vi thực tế:** chỉ sáu nhóm đang được kho Ôn tập sử dụng: câu đã lưu, lịch ôn câu, thẻ và lịch thẻ, số liệu luyện nói, tốc độ nghe mẫu và hồ sơ phỏng vấn (tùy chọn). Bộ đọc JSON biết cấu trúc web rộng hơn nhưng không để chọn các nhóm mà màn hình iOS chưa dùng chung: Buổi 5 phút, nghe chép, từ chép sai, bài luyện riêng, bộ lọc. Các nhóm đó không được xuất hoặc áp dụng lên thiết bị. Mã thẻ người dùng trùng nhau hoặc trùng tiền tố dành riêng `starter-` làm tệp bị từ chối trước khi thay dữ liệu.
+
 ## Minh chứng (không dùng dữ liệu cá nhân)
 
 Chạy `swift test --package-path ios/Packages/SpeaklyKit --filter 'files'` cho chuẩn bị/áp dụng bản xem trước, chọn nhóm, hồ sơ, gộp thẻ, đổi tiến độ giữa hai bước, hủy và giới hạn tệp. Chạy `bash ios/scripts/check-review-contract.sh` trên macOS cho phép đối chiếu các trường web ↔ iOS bằng fixture có sẵn. Các ca dưới đây chỉ đánh dấu sau khi đã thật sự chạy:

@@ -53,6 +53,7 @@ public struct InterviewScreen: View {
         }
         .navigationTitle(t("Phỏng vấn", "Interview"))
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(active != nil)
         .task(id: scenePhase) {
             guard let client, reviewer == nil, scenePhase == .active else { return }
             let state = await client.snapshot()
@@ -212,9 +213,19 @@ private struct InterviewRound: View {
         }
         .id(run.questionID)
         .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { confirmReset = true } label: {
+                    Label(t("Trở lại", "Back"), systemImage: "chevron.backward")
+                }.accessibilityIdentifier("interview.back")
+            }
+        }
         .confirmationDialog(t("Rời buổi phỏng vấn và bỏ các câu trả lời?",
                               "Leave this interview and discard your answers?"), isPresented: $confirmReset) {
             Button(t("Rời buổi phỏng vấn", "Leave interview"), role: .destructive, action: reset)
+                .accessibilityIdentifier("interview.discard")
+            Button(t("Tiếp tục phỏng vấn", "Keep practising"), role: .cancel) {}
+                .accessibilityIdentifier("interview.keep")
         }
     }
 

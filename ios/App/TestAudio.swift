@@ -2,6 +2,20 @@
 import Foundation
 import SpeaklyCore
 
+/// Only the simulator preflight may write a data-free marker. The CI process
+/// chooses a fresh UUID and checks that this exact run loaded its first lesson.
+enum SimulatorSmoke {
+    static func ready() {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("-uiTesting"), args.contains("-preflightSmoke"),
+              let slot = args.firstIndex(of: "-fixtureRun"), slot + 1 < args.count,
+              let run = UUID(uuidString: args[slot + 1]) else { return }
+        let marker = FileManager.default.temporaryDirectory
+            .appendingPathComponent("speakly-ready-\(run.uuidString)")
+        try? Data("ready".utf8).write(to: marker, options: .atomic)
+    }
+}
+
 @MainActor
 final class TestAudio: PracticeAudio {
     var onInterruption: (@MainActor () -> Void)?

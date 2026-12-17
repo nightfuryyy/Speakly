@@ -16,6 +16,9 @@ MARKERS = (
     b"-reviewFilesFixture",
     b"-reviewFixtureLargeText",
     b"-fixtureRun",
+    b"-preflightSmoke",
+    b"speakly-ready-",
+    b"SimulatorSmoke",
 )
 
 

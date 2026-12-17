@@ -180,6 +180,27 @@ public struct LearningProgress: Codable, Sendable, Equatable {
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
+    public func nextRoutineDay(in catalog: LearningCatalog) -> String? {
+        catalog.decks.compactMap { deck -> String? in
+            guard deck.kind == .routine, let day = reviewDates[deck.id],
+                  Self.startOfDay(day) != nil else { return nil }
+            return day
+        }.min()
+    }
+
+    public static func startOfDay(_ day: String, timeZone: TimeZone = .current) -> Date? {
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        guard day.utf8.count == 10, parts.count == 3, (1...9999).contains(parts[0]),
+              (1...12).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let requested = DateComponents(year: parts[0], month: parts[1], day: parts[2])
+        guard let date = calendar.date(from: requested), Self.day(date, timeZone: timeZone) == day else {
+            return nil
+        }
+        return calendar.startOfDay(for: date)
+    }
+
     public func recommendedDays(_ deck: LearningDeck) -> Int {
         guard (hints[deck.id] ?? 0) == 0 else { return 1 }
         return min(30, 2 * min(30, max(0, intervals[deck.id] ?? 0)) + 1)

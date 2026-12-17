@@ -8,16 +8,8 @@ final class LearningLibraryTests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
-    private func tap(_ id: String, _ app: XCUIApplication) {
-        let item = element(id, app)
-        _ = item.waitForExistence(timeout: 2)
-        for _ in 0..<3 {
-            if item.exists && item.isHittable { break }
-            app.swipeUp()
-        }
-        XCTAssertTrue(item.waitForExistence(timeout: 6), id)
-        XCTAssertTrue(item.isHittable, id)
-        item.tap()
+    private func tap(_ id: String, _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        FixtureUI.tap(element(id, app), in: app, file: file, line: line)
     }
 
     private func choose(_ vi: String, _ en: String, in app: XCUIApplication) {
@@ -70,7 +62,7 @@ final class LearningLibraryTests: XCTestCase {
         XCTAssertTrue(element("library.next", app).waitForExistence(timeout: 5))
         XCTAssertFalse(element("library.next", app).isEnabled)
         tap("library.hint", app)
-        XCTAssertTrue(element("library.next", app).isEnabled)
+        FixtureUI.wait(element("library.next", app), until: NSPredicate(format: "exists == true AND enabled == true"))
         XCTAssertFalse(element("library.audio.stop", app).exists)
     }
 
@@ -95,7 +87,7 @@ final class LearningLibraryTests: XCTestCase {
         XCTAssertTrue(element("library.next", app).waitForExistence(timeout: 5))
         XCTAssertFalse(element("library.next", app).isEnabled)
         tap("library.hint", app)
-        XCTAssertTrue(element("library.next", app).isEnabled)
+        FixtureUI.wait(element("library.next", app), until: NSPredicate(format: "exists == true AND enabled == true"))
     }
 
     func testVocabularyDoesNotLeakAnswerUntilReveal() {

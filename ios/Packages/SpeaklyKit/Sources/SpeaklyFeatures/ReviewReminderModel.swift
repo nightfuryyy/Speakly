@@ -7,7 +7,7 @@ import SpeaklyCore
 /// recreate a reminder after the learner switches it off.
 @Observable @MainActor
 public final class ReviewReminderModel {
-    public enum Phase: Equatable { case off, checking, scheduled, blocked, failed }
+    public enum Phase: Equatable { case off, checking, scheduled, waiting, blocked, failed }
 
     public private(set) var preference: ReviewReminderPreference
     public private(set) var phase: Phase
@@ -16,6 +16,7 @@ public final class ReviewReminderModel {
     @ObservationIgnored private let store: any ReviewReminderStore
     @ObservationIgnored private let notifications: any ReviewNotifications
     @ObservationIgnored private var english = false
+    @ObservationIgnored private var nextDeadline: Date?
     @ObservationIgnored private var allowPrompt = false
     @ObservationIgnored private var generation: UInt64 = 0
     @ObservationIgnored private var worker: Task<Void, Never>?
@@ -48,6 +49,21 @@ public final class ReviewReminderModel {
         saved.time = time
         store.preference = saved
         if preference.enabled { reconcile(english: english) }
+    }
+
+    public func setDueOnly(_ dueOnly: Bool, english: Bool) {
+        guard preference.dueOnly != dueOnly else { return }
+        preference.dueOnly = dueOnly
+        var saved = store.preference
+        saved.dueOnly = dueOnly
+        store.preference = saved
+        if preference.enabled { reconcile(english: english) }
+    }
+
+    public func updateDeadline(_ date: Date?, english: Bool) {
+        guard nextDeadline != date else { return }
+        nextDeadline = date
+        if preference.enabled && preference.dueOnly { reconcile(english: english) }
     }
 
     public func receiveReviewTap() {
@@ -100,7 +116,21 @@ public final class ReviewReminderModel {
                     turnOff(.blocked)
                     return
                 }
-                let request = ReviewReminderRequest(time: preference.time, english: english)
+                var delivery: Date?
+                if preference.dueOnly {
+                    guard let nextDeadline else {
+                        notifications.cancelReview()
+                        if store.preference != preference { store.preference = preference }
+                        phase = .waiting
+                        return
+                    }
+                    guard let slot = preference.time.firstSlot(due: nextDeadline) else {
+                        turnOff(.failed)
+                        return
+                    }
+                    delivery = slot
+                }
+                let request = ReviewReminderRequest(time: preference.time, english: english, delivery: delivery)
                 let present = await notifications.contains(request)
                 guard ticket == generation else { continue }
                 if !present {

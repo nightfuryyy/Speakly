@@ -8,6 +8,7 @@ struct InstallProbe: View {
     #if !INSTALL_A
     let reminders: ReviewReminderModel
     let ai: any AIClient
+    let diagnostics: SessionDiagnostics
     #endif
     @AppStorage("speakly.install.probe.v1") private var marker = 0
     @AppStorage("speakly.locale") private var language = "vi"
@@ -35,6 +36,12 @@ struct InstallProbe: View {
             ReviewReminderSection(model: reminders, english: english)
             Section(english ? "Progress" : "Tiến độ") {
                 Text(NativeAccountGate.message(english: english)).font(.callout)
+                NavigationLink {
+                    SupportPanel(log: diagnostics, english: english)
+                } label: {
+                    Label(english ? "Diagnostics" : "Chẩn đoán", systemImage: "stethoscope")
+                }
+                .accessibilityIdentifier("settings.diagnostics")
             }
             #endif
             Section("Speakly") {

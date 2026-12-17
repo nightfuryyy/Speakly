@@ -16,6 +16,8 @@ public actor PersonalAI: AIClient {
     private var keys = [AIVendor: [AICredential]]()
     private var cursor = [AIVendor: Int]()
     private var cooldowns = AICooldowns()
+    // Only the run identified by activeID may acquire or use a recording pin.
+    private var recordingPins = [AIVendor: Int]()
     private var activeID: UUID?
     private var cancelWork: (@Sendable () -> Void)?
 
@@ -275,6 +277,7 @@ public actor PersonalAI: AIClient {
         cancel()
         let id = UUID()
         activeID = id
+        recordingPins.removeAll()
         let task = Task { try await operation(id) }
         cancelWork = { task.cancel() }
         defer {
@@ -447,7 +450,6 @@ extension PersonalAI: CloudReviewClient {
         else { throw AIFailure(.schema) }
         // Pin one key per provider for all turns. Key removal, reordering,
         // provider changes or permission changes revoke the entire review.
-        let slots = cursor
         let timer = clock
         return try await run(approval.revision) { id in
             update(.preparing)
@@ -460,7 +462,7 @@ extension PersonalAI: CloudReviewClient {
                 }
                 do {
                     return try await self.sendRecording(id: id, approval: approval, vendor: vendor,
-                                                        slot: slots[vendor] ?? 0, step: step, take: prepared,
+                                                        step: step, take: prepared,
                                                         sentence: target, english: english)
                 } catch let error as AIFailure {
                     if approval.allowGroq && turn < 4 && error.mayRecoverRecording(for: vendor) { update(.waiting) }
@@ -482,17 +484,33 @@ extension PersonalAI: CloudReviewClient {
         }
     }
 
-    private func sendRecording(id: UUID, approval: CloudApproval, vendor: AIVendor, slot: Int,
+    private func sendRecording(id: UUID, approval: CloudApproval, vendor: AIVendor,
                                step: RecordingStep, take: Data, sentence: String, english: Bool) async throws -> String {
         try check(id)
         guard approval.valid(in: state),
               vendor == approval.primary || (vendor == .groq && approval.allowGroq),
-              let pool = keys[vendor], pool.indices.contains(slot) else { throw AIFailure(.permission) }
+              let pool = keys[vendor], !pool.isEmpty else { throw AIFailure(.permission) }
         let target = try AITarget(vendor: vendor, state: state)
         let name = CloudWire.model(step, target: target)
-        if let hold = cooldowns.blocked(origin: target.origin, model: name, slot: slot, now: clock.now()) {
-            throw hold
+        // The next index may be on cooldown. Choose before pinning, never
+        // rotate inside one approved review. A shared/global hold covers all
+        // keys. Check the coaching model before uploading any new audio.
+        let start = cursor[vendor] ?? 0
+        let candidates = recordingPins[vendor].map { [$0] } ?? pool.indices.map { (start + $0) % pool.count }
+        var pending: AIFailure?
+        var chosen: Int?
+        let now = clock.now()
+        for index in candidates where pool.indices.contains(index) {
+            if let hold = cooldowns.blocked(origin: target.origin, model: name, slot: index, now: now)
+                ?? cooldowns.blocked(origin: target.origin, model: target.model, slot: index, now: now) {
+                if (hold.retrySeconds ?? 0) < (pending?.retrySeconds ?? Int.max) { pending = hold }
+            } else {
+                chosen = index
+                break
+            }
         }
+        guard let slot = chosen else { throw pending ?? AIFailure(.unavailable) }
+        recordingPins[vendor] = slot
         let request = try CloudWire.request(step: step, target: target, key: pool[slot], take: take,
                                             sentence: sentence, english: english)
         try check(id)

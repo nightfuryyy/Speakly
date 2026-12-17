@@ -15,17 +15,23 @@ struct StudyNavigation: View {
     let english: Bool
 
     private enum Tab { case today, library, review, progress, advanced }
-    private enum LibraryRoute: Hashable { case lessons, sounds, media, track, youtube, studio, interview, documents, online }
+    private enum LibraryRoute: Hashable { case lessons, routine, sounds, media, track, youtube, studio, interview, documents, online }
     @State private var assistant = false
     @State private var selected: Tab = .today
     @State private var settings = false
     @State private var libraryPath = NavigationPath()
     @State private var advancedBusy = false
+    @State private var diagnostics = SessionDiagnostics()
+    @State private var aiEpoch: UInt64 = 0
+    @State private var routineDay: String?
+    @State private var routineLoaded = false
+    @State private var transferActive = false
+    @Environment(\.timeZone) private var timeZone
 
     private func root(_ name: String) -> URL { Bundle.main.bundleURL.appendingPathComponent(name) }
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
 
-    var body: some View {
+    private var tabs: some View {
         TabView(selection: $selected) {
             NavigationStack {
                 today
@@ -37,9 +43,13 @@ struct StudyNavigation: View {
             }
             .tabItem { Label(t("Kho bài", "Library"), systemImage: "books.vertical") }.tag(Tab.library)
             NavigationStack {
-                ReviewScreen(model: review, english: english) {
+                ReviewScreen(model: review, english: english, makeAudio: {
+                    DevicePronunciationAudio(root: root("Pronunciation"))
+                }) {
                     ReviewTransferScreen(store: store, english: english, starterIDs: review.starterIDs,
                                          onChanged: { review.refresh() })
+                        .onAppear { transferActive = true }
+                        .onDisappear { transferActive = false }
                 }
                 .toolbar { assistantButton; settingsButton }
             }
@@ -60,9 +70,13 @@ struct StudyNavigation: View {
             }
             .tabItem { Label(t("Nâng cao", "Advanced"), systemImage: "trophy") }.tag(Tab.advanced)
         }
+    }
+
+    var body: some View {
+        tabs
         .sheet(isPresented: $settings) {
             NavigationStack {
-                InstallProbe(reminders: reminders, ai: ai)
+                InstallProbe(reminders: reminders, ai: ai, diagnostics: diagnostics)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button(t("Xong", "Done")) { settings = false }
@@ -81,14 +95,62 @@ struct StudyNavigation: View {
                     }
             }
         }
-        .task { if review.page == nil { review.refresh() } }
+        .environment(review)
+        .environment(\.speaklyAISettingsEpoch, aiEpoch)
+        .onChange(of: settings || assistant) { _, visible in
+            if !visible { aiEpoch &+= 1 }
+        }
+        .onChange(of: model.problem) { _, issue in
+            if let issue { diagnostics.add(.init(issue)) }
+        }
+        .onChange(of: model.storageWarning) { _, failed in
+            if failed { diagnostics.add(.position) }
+        }
+        .onChange(of: review.issue) { _, error in
+            if let error { diagnostics.add(.init(error)) }
+        }
+        .onChange(of: reminders.phase) { _, state in
+            if state == .failed { diagnostics.add(.reminder) }
+        }
+        .task {
+            if review.page == nil { review.refresh() }
+            guard !routineLoaded else { return }
+            let source = LearningFileStore(content: root("Learning"), directory: directory)
+            let day = try? await source.nextRoutineDay()
+            if !routineLoaded { routineDay = day; routineLoaded = true }
+        }
+        .onChange(of: nextReviewDate, initial: true) { _, next in
+            reminders.updateDeadline(next, english: english)
+        }
         .reviewReminderLifecycle(model: reminders, english: english, canOpenReview: safeToOpenReview) {
-            selected = .review
+            openScheduledReview()
         }
     }
 
+    private var routineDue: Date? {
+        routineDay.flatMap { LearningProgress.startOfDay($0, timeZone: timeZone) }
+    }
+
+    private var nextReviewDate: Date? {
+        [review.page?.firstDeadline(.sentence), review.page?.firstDeadline(.flashcard),
+         routineDue].compactMap { $0 }.min()
+    }
+
+    private func openScheduledReview() {
+        if let due = nextReviewDate, due <= Date() {
+            if due == routineDue && libraryPath.isEmpty {
+                selected = .library
+                libraryPath.append(LibraryRoute.routine)
+                return
+            }
+            review.openScheduled(sentences: review.page?.firstDeadline(.sentence) == due)
+        }
+        selected = .review
+    }
+
     private var safeToOpenReview: Bool {
-        guard !settings, !assistant, !review.saving, model.mode == .idle, !advancedBusy else { return false }
+        guard routineLoaded, review.page != nil || review.issue != nil,
+              !settings, !assistant, !transferActive, !review.saving, model.mode == .idle, !advancedBusy else { return false }
         // Child lessons may be recording. Defer navigation until they leave
         // their nested screen; never switch away from a document picker.
         return selected != .library || libraryPath.isEmpty
@@ -147,6 +209,11 @@ struct StudyNavigation: View {
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) { assistantButton; settingsButton }
             }
+            #if DEBUG && targetEnvironment(simulator)
+            .onChange(of: model.practice?.index, initial: true) { _, index in
+                if index != nil { SimulatorSmoke.ready() }
+            }
+            #endif
             .onChange(of: model.recordedCount) { _, _ in
                 if let position = model.practice?.index {
                     review.change(.practice("0-\(position)", SpeakingStats.localDay(Date())))
@@ -226,11 +293,13 @@ struct StudyNavigation: View {
     @ViewBuilder
     private func destination(_ route: LibraryRoute) -> some View {
         switch route {
-        case .lessons:
+        case .lessons, .routine:
             LearningLibraryScreen(
                 store: LearningFileStore(content: root("Learning"), directory: directory),
                 english: english, savedIDs: review.savedIDs,
                 onBookmark: { id in review.change(.toggle(id)) },
+                initialKind: route == .routine ? .routine : .topic,
+                routineChanged: { day in routineDay = day; routineLoaded = true },
                 onPractice: { id in review.change(.practice(id, SpeakingStats.localDay(Date()))) },
                 session: ai,
                 makeAudio: { card in

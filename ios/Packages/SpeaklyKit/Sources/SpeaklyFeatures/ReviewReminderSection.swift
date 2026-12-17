@@ -3,7 +3,7 @@ import SpeaklyCore
 import SwiftUI
 import UIKit
 
-/// Embed in a Form. This is a daily invitation, not a claim that cards are due.
+/// Embed in a Form. Daily or due-only, always using the same notification identifier.
 public struct ReviewReminderSection: View {
     private let model: ReviewReminderModel
     private let english: Bool
@@ -18,11 +18,16 @@ public struct ReviewReminderSection: View {
 
     public var body: some View {
         Section {
-            Toggle(text("Nhắc ôn hằng ngày", "Daily review reminder"), isOn: Binding(
+            Toggle(text("Nhắc ôn", "Review reminders"), isOn: Binding(
                 get: { model.preference.enabled },
                 set: { model.setEnabled($0, english: english) }
             ))
             .accessibilityIdentifier("review.reminder.enabled")
+            Toggle(text("Chỉ khi có bài đến hạn", "Only for scheduled reviews"), isOn: Binding(
+                get: { model.preference.dueOnly },
+                set: { model.setDueOnly($0, english: english) }
+            ))
+            .accessibilityIdentifier("review.reminder.dueOnly")
             DatePicker(
                 text("Giờ nhắc", "Reminder time"),
                 selection: Binding(
@@ -41,12 +46,21 @@ public struct ReviewReminderSection: View {
         } header: {
             Text(text("Ôn tập", "Review"))
         } footer: {
-            Text(text(
-                "Mỗi ngày một lời nhắc theo giờ địa phương, kể cả khi chưa có thẻ đến hạn. "
-                    + "Bấm thông báo để mở Ôn tập. Lịch chỉ lưu trên máy.",
-                "One daily reminder at local time, even when no cards are due. "
-                    + "Tap it to open Review. The schedule stays on this device."
-            ))
+            if model.preference.dueOnly {
+                Text(text(
+                    "Chỉ hẹn một lần cho câu, thẻ hoặc Buổi 5 phút đã có lịch ôn. "
+                        + "Speakly tính lại khi mở app hoặc đổi lịch. Thẻ mới chưa học không tạo lời nhắc.",
+                    "One reminder for the next saved sentence, flashcard or five-minute session with a due date. "
+                        + "Recalculated when you open the app or change your schedule. New cards do not count."
+                ))
+            } else {
+                Text(text(
+                    "Mỗi ngày một lời nhắc theo giờ địa phương, kể cả khi chưa có thẻ đến hạn. "
+                        + "Bấm thông báo để mở Ôn tập. Lịch chỉ lưu trên máy.",
+                    "One daily reminder at local time, even when no cards are due. "
+                        + "Tap it to open Review. The schedule stays on this device."
+                ))
+            }
         }
     }
 
@@ -59,6 +73,10 @@ public struct ReviewReminderSection: View {
         case .scheduled:
             Label(text("Đã đặt lịch", "Scheduled"), systemImage: "bell.badge")
                 .accessibilityIdentifier("review.reminder.scheduled")
+        case .waiting:
+            Text(text("Chưa có bài hẹn ôn. Bạn sẽ không nhận thông báo lúc này.",
+                      "No reviews scheduled. You won't receive a reminder yet."))
+                .accessibilityIdentifier("review.reminder.waiting")
         case .blocked:
             Text(text(
                 "Chưa được phép hiện thông báo. Nếu đã cấp quyền trong Cài đặt, hãy bật lại lời nhắc.",

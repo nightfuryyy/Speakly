@@ -2,7 +2,9 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
+import os
 import plistlib
+import runpy
 import subprocess
 import sys
 import unittest
@@ -72,6 +74,95 @@ class BuildContract(unittest.TestCase):
         self.assertEqual(simulate("26-2", "26-2").stdout.strip(), "available")
         self.assertNotEqual(simulate("26-2", "26-5").returncode, 0)
         self.assertNotEqual(simulate("26-4", "26-4").returncode, 0)
+
+    def test_simulator_priority_is_order_independent(self):
+        phones = [{"name": "iPhone " + name, "isAvailable": True, "udid": name}
+                  for name in ["16", "17 Pro", "Air"]]
+        for order in [phones, phones[::-1]]:
+            available = {"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-26-2": order}}
+            result = subprocess.run([sys.executable, scripts / "select-simulator.py", "26-2"],
+                                    input=json.dumps(available), text=True, capture_output=True, check=True)
+            self.assertEqual(result.stdout.strip(), "17 Pro")
+
+    def test_sanitized_simulator_progress(self):
+        log = "\n".join([
+            "Test Case '-[SpeaklyUITests.StudyTests testOfflineLoopAndResume]' started.",
+            "Test Case '-[SpeaklyUITests.StudyTests testOfflineLoopAndResume]' passed (3.098 seconds).",
+            "/ios/UITests/StudyTests.swift:25: error: XCTAssertTrue failed - secret-context",
+            "Test Case '-[SpeaklyUITests.StudyTests testLocalSecret]' failed (2.566 seconds).",
+            "Test Case '-[SpeaklyUITests.SecretTests testOfflineLoopAndResume]' failed (2.566 seconds).",
+            "◇ Test voiceFailuresAndCancellationNeverUnlockAnswers() started.",
+            "✔ Test voiceFailuresAndCancellationNeverUnlockAnswers() passed after 0.013 seconds.",
+            "✔ Test mySecret() passed after 0.013 seconds.",
+            "debug ::warning::secret",
+        ])
+        result = subprocess.run([sys.executable, scripts / "report-simulator.py", "--stream"],
+                                input=log, text=True, capture_output=True, env={}, check=True)
+        self.assertIn("testOfflineLoopAndResume: started", result.stdout)
+        self.assertIn("testOfflineLoopAndResume: passed (3.098 seconds)", result.stdout)
+        self.assertIn("voiceFailuresAndCancellationNeverUnlockAnswers: passed after 0.013 seconds", result.stdout)
+        self.assertIn("StudyTests.swift:25: XCTAssertTrue", result.stdout)
+        self.assertNotIn("secret", result.stdout.lower())
+
+    def test_simulator_gate_with_synthetic_runner(self):
+        # Exercise the same shell entry point as Actions without invoking Apple tools.
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            for command, code in {
+                "xcrun": '''#!/bin/bash
+case "$1:$2" in
+    simctl:list) echo '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-2":[{"name":"iPhone 17 Pro","udid":"stub","isAvailable":true}]}}';;
+    simctl:bootstatus) exit "$BOOT_CODE";;
+    simctl:install) [[ "$4" == */Debug-iphonesimulator/Speakly.app ]];;
+    simctl:get_app_container) echo "$RUNNER_TEMP";;
+    simctl:launch)
+        [[ "$4" == com.nightfuryyy.speakly && "$5 $6 $7" == "-uiTesting -preflightSmoke -fixtureRun" ]] || exit 98
+        [[ "$8" =~ ^[A-F0-9-]{36}$ ]] || exit 97
+        mkdir -p "$RUNNER_TEMP/tmp"
+        printf ready > "$RUNNER_TEMP/tmp/speakly-ready-$8"
+        exit "$BUILD_CODE";;
+    simctl:terminate) echo stopped > "$RUNNER_TEMP/stopped";;
+    xcresulttool:get) echo "$SUMMARY";;
+    *) exit 99;;
+esac''',
+                "xcodebuild": '''#!/bin/bash
+echo "do-not-publish-secret"
+if [[ "$*" == *test-without-building* && "$BUNDLE" == yes ]]; then
+    mkdir -p "$RUNNER_TEMP/Speakly.xcresult"
+fi
+exit "$BUILD_CODE"'''
+            }.items():
+                mock = root / command
+                mock.write_text(code)
+                mock.chmod(0o700)
+
+            methods, _ = runpy.run_path(str(scripts / "report-simulator.py"))["catalog"]()
+            self.assertGreaterEqual(len(methods), 29)
+
+            def run(*, phase="simulator", boot=0, build=0, bundle="yes", **summary):
+                encoded = json.dumps({"passedTests": len(methods), "failedTests": 0, **summary})
+                env = {"PATH": folder + os.pathsep + os.environ["PATH"], "RUNNER_TEMP": folder,
+                       "GITHUB_SHA": "fixture", "GITHUB_RUN_NUMBER": "1", "SPEAKLY_SIM_RUNTIME": "26-2",
+                       "SUMMARY": encoded, "BUILD_CODE": str(build), "BOOT_CODE": str(boot), "BUNDLE": bundle}
+                result = subprocess.run(["bash", scripts / "ci.sh", phase], capture_output=True, text=True, env=env)
+                if phase == "simulator":
+                    self.assertNotIn("secret", (result.stdout + result.stderr).lower())
+                return result.returncode
+
+            self.assertEqual(run(phase="smoke"), 0)
+            self.assertTrue((root / "stopped").exists())
+            self.assertNotEqual(run(phase="smoke", build=1), 0)
+            self.assertEqual(run(phase="compile"), 0)
+            self.assertNotEqual(run(phase="compile", boot=1), 0)
+            self.assertEqual(run(phase="compile", build=65), 65)
+            self.assertNotEqual(run(bundle="no"), 0)
+            self.assertEqual(run(), 0)
+            self.assertEqual(run(build=65, failedTests=1, testFailures=[{"testName": "secret"}]), 65)
+            self.assertNotEqual(run(passedTests=len(methods) - 1), 0)
+            self.assertNotEqual(run(failedTests=1), 0)
+            self.assertNotEqual(run(skippedTests=1), 0)
+            self.assertNotEqual(run(expectedFailures=1), 0)
+            self.assertNotEqual(run(passedTests="secret"), 0)
 
 
 if __name__ == "__main__":

@@ -11,13 +11,7 @@ final class StudyDocumentsTests: XCTestCase {
         XCTAssertTrue(library.waitForExistence(timeout: 8))
         library.tap()
         let link = app.descendants(matching: .any).matching(identifier: "library.documents").firstMatch
-        _ = link.waitForExistence(timeout: 2)
-        for _ in 0..<3 {
-            if link.exists && link.isHittable { break }
-            app.swipeUp()
-        }
-        XCTAssertTrue(link.isHittable)
-        link.tap()
+        FixtureUI.tap(link, in: app)
         XCTAssertTrue(app.buttons["documents.import"].waitForExistence(timeout: 6))
         XCTAssertFalse(app.sheets.firstMatch.exists)
     }

@@ -40,14 +40,17 @@ public final class DeviceReviewNotifications: ReviewNotifications {
                 let matches = requests.contains { request in
                     guard request.identifier == ReviewReminderRequest.identifier,
                           let trigger = request.trigger as? UNCalendarNotificationTrigger,
-                          trigger.repeats,
-                          trigger.nextTriggerDate() != nil else { return false }
+                          request.content.title == reminder.title,
+                          request.content.body == reminder.body,
+                          let next = trigger.nextTriggerDate() else { return false }
+                    if let delivery = reminder.delivery {
+                        return !trigger.repeats && abs(next.timeIntervalSince(delivery)) < 1
+                    }
+                    guard trigger.repeats else { return false }
                     let date = trigger.dateComponents
                     return date.hour == reminder.time.hour && date.minute == reminder.time.minute
                         && date.timeZone == nil && date.weekday == nil && date.day == nil
                         && date.month == nil && date.year == nil
-                        && request.content.title == reminder.title
-                        && request.content.body == reminder.body
                 }
                 continuation.resume(returning: matches)
             }
@@ -58,7 +61,8 @@ public final class DeviceReviewNotifications: ReviewNotifications {
         let content = UNMutableNotificationContent()
         content.title = reminder.title
         content.body = reminder.body
-        let trigger = UNCalendarNotificationTrigger(dateMatching: reminder.time.components, repeats: true)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: reminder.components,
+                                                    repeats: reminder.delivery == nil)
         let request = UNNotificationRequest(
             identifier: ReviewReminderRequest.identifier, content: content, trigger: trigger)
         // Reusing the identifier replaces an earlier schedule, without duplicates.

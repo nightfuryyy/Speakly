@@ -3,6 +3,7 @@ import SpeaklyCore
 import SwiftUI
 
 public struct PracticeScreen: View {
+    @Environment(ReviewModel.self) private var reviewStore: ReviewModel?
     private let model: PracticeModel
     private let english: Bool
     private let session: (any AIClient)?
@@ -107,6 +108,10 @@ public struct PracticeScreen: View {
             Text(line.english)
                 .font(.system(.title2, design: .rounded, weight: .bold))
                 .accessibilityIdentifier("lesson.prompt")
+                #if DEBUG && targetEnvironment(simulator)
+                .accessibilityValue(ProcessInfo.processInfo.arguments.contains("-uiTesting")
+                    ? (model.lastPersistedPosition == model.practice?.position ? "committed" : "pending") : "")
+                #endif
             Text("/\(line.ipa)/").foregroundStyle(.secondary)
             Text(line.vietnamese).font(.body)
             Divider()
@@ -124,7 +129,7 @@ public struct PracticeScreen: View {
                 wide(text("Dừng phát", "Stop playback"), "stop.fill", "audio.cancel") { model.interrupt() }
             } else {
                 wide(text("Nghe mẫu", "Listen to example"), "speaker.wave.2.fill",
-                     "audio.sample") { model.play(own: false) }
+                     "audio.sample") { model.play(own: false, pace: reviewStore?.page?.pace ?? .normal) }
                     .disabled(model.mode != .idle)
             }
             if model.mode == .recording {
@@ -144,6 +149,7 @@ public struct PracticeScreen: View {
                      "audio.replay") { model.play(own: true) }
                     .disabled(model.mode != .idle)
             }
+            SamplePacePicker(model: model, english: english)
             Text(text("Tối đa 45 giây. Chỉ gửi bản thu đến AI sau khi bạn xác nhận. Bản thu trên máy mất khi chuyển câu hoặc thoát hẳn.",
                       "Up to 45 seconds. Only sent to AI after you confirm. The local take is discarded on sentence change or quit."))
                 .font(.footnote).foregroundStyle(.secondary)

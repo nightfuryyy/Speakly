@@ -45,8 +45,12 @@ public final class StudyDocumentAudio: NSObject, PracticeAudio {
     }
 
     public func playSample(_ id: String) async throws {
+        try await playSample(id, pace: .normal)
+    }
+
+    public func playSample(_ id: String, pace: SamplePace) async throws {
         guard id == card.id else { throw PracticeError.content }
-        guard let sample else { return try await local.playSample(id) }
+        guard let sample else { return try await local.playSample(id, pace: pace) }
         guard sample.count <= StudyPack.limit else { throw PracticeError.content }
         try Task.checkCancellation()
         cancel()
@@ -56,6 +60,8 @@ public final class StudyDocumentAudio: NSObject, PracticeAudio {
         guard audio.duration.isFinite, audio.duration > 0 else { throw PracticeError.unavailable }
         try session.setCategory(.playback, mode: .default)
         try session.setActive(true)
+        audio.enableRate = true
+        audio.rate = Float(pace.rawValue)
         player = audio
         defer { if ticket == generation { stopSample() } }
         guard audio.prepareToPlay(), audio.play() else { throw PracticeError.unavailable }
@@ -63,7 +69,7 @@ public final class StudyDocumentAudio: NSObject, PracticeAudio {
         let started = clock.now
         while audio.isPlaying {
             try await Task.sleep(for: .milliseconds(80))
-            guard ticket == generation, started.duration(to: clock.now) < .seconds(audio.duration + 3) else {
+            guard ticket == generation, started.duration(to: clock.now) < .seconds(audio.duration / pace.rawValue + 3) else {
                 throw PracticeError.interrupted
             }
         }

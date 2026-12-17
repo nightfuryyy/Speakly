@@ -83,6 +83,7 @@ public struct NativeAssistantScreen: View {
                 "Hướng dẫn và bản nháp có sẵn chạy trên máy. Nếu phải hỏi AI, nút Hỏi trợ lý chỉ gửi câu hỏi văn bản mới tới \(ai.destination), không gửi lịch sử hay bản ghi. Bỏ thông tin riêng tư trước khi gửi.",
                 "Built-in help and drafts stay on this iPhone. When AI is needed, Ask assistant sends only the new question to \(ai.destination), not history or recordings. Leave out private details."
             ))
+            if ai.destination == "openrouter.ai" { OpenRouterDisclosure(english: english) }
             if ai.textFallback {
                 Text(copy("Cùng câu hỏi có thể được gửi tới Groq nếu dịch vụ chính gặp lỗi và cài đặt của bạn cho phép.",
                           "The same question may go to Groq if the primary provider is unavailable and your settings allow it."))
@@ -128,7 +129,6 @@ public struct NativeAssistantScreen: View {
                 }
             }
         }
-        .accessibilityIdentifier("assistant.reply")
     }
 
     private func questionLabel(_ value: String) -> some View {

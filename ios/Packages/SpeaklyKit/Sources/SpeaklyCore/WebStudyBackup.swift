@@ -265,7 +265,16 @@ private enum WebBackupRules {
         case "speakly-flashcards":
             let card = fields(["id": id, "front": nonempty, "back": nonempty],
                               optional: ["example": text, "source": text])
-            return fields(["cards": list(card), "schedule": map(id, schedule(120))])(value)
+            guard fields(["cards": list(card), "schedule": map(id, schedule(120))])(value),
+                  let deck = value as? [String: Any],
+                  let cards = deck["cards"] as? [[String: Any]] else { return false }
+            // An incoming user card can never shadow a starter. Repeated
+            // IDs would make the schedule ambiguous and invalidate Review.
+            var seen = Set<String>()
+            return cards.allSatisfy { entry in
+                guard let key = entry["id"] as? String else { return false }
+                return !key.hasPrefix("starter-") && seen.insert(key).inserted
+            }
         case "speakly-interview-profile":
             return fields([:], optional: [
                 "trackId": { id($0) && regex(#"^[a-z0-9][a-z0-9_-]{0,119}$"#)($0) },

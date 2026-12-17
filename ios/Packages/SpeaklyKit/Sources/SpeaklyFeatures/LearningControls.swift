@@ -3,6 +3,7 @@ import SpeaklyCore
 import SwiftUI
 
 struct LearningControls: View {
+    @Environment(ReviewModel.self) private var reviewStore: ReviewModel?
     let model: PracticeModel
     let english: Bool
     let canRecord: Bool
@@ -20,7 +21,7 @@ struct LearningControls: View {
             } else {
                 control(deviceVoice ? text("Nghe giọng máy", "Listen to device voice")
                                     : text("Nghe mẫu", "Listen to sample"),
-                        "speaker.wave.2.fill", "play") { model.play(own: false) }
+                        "speaker.wave.2.fill", "play") { model.play(own: false, pace: reviewStore?.page?.pace ?? .normal) }
                     .disabled(model.mode != .idle)
             }
             if canRecord {
@@ -32,6 +33,7 @@ struct LearningControls: View {
                             "Up to \(model.maxRecordingSeconds) seconds. Your recording stays on this device until you leave this step."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            SamplePacePicker(model: model, english: english)
             if let issue = model.problem {
                 Label(message(issue), systemImage: "info.circle").font(.callout)
                     .accessibilityIdentifier("library.audio.error")

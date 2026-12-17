@@ -3,33 +3,51 @@ import Observation
 import SpeaklyCore
 import SwiftUI
 
+private nonisolated struct AISettingsEpoch: EnvironmentKey {
+    static let defaultValue: UInt64 = 0
+}
+
+public extension EnvironmentValues {
+    nonisolated var speaklyAISettingsEpoch: UInt64 {
+        get { self[AISettingsEpoch.self] }
+        set { self[AISettingsEpoch.self] = newValue }
+    }
+}
+
 /// Mount only under an idle recorder and key the view by sentence *and* take.
 /// Reading a take is deferred until the final positive user action.
-public struct AIRecordingReviewView: View {
+struct AIRecordingReviewView: View {
     private let english: Bool
     private let session: any AIClient
     private let target: String
-    private let recorder: any PracticeAudio
+    private let model: PracticeModel
+    private let takeID: UUID
+    @Environment(\.speaklyAISettingsEpoch) private var settingsEpoch
     @Environment(\.scenePhase) private var phase
-    @State private var state = RecordingRequestState()
+    private let state: RecordingRequestState
     @State private var confirming = false
 
-    public init(english: Bool, session: any AIClient, target: String, recorder: any PracticeAudio) {
+    init(english: Bool, session: any AIClient, target: String, model: PracticeModel,
+         takeID: UUID, state: RecordingRequestState) {
+        self.takeID = takeID
+        self.state = state
         self.english = english
         self.session = session
         self.target = target
-        self.recorder = recorder
+        self.model = model
     }
 
     private func label(_ vi: String, _ en: String) -> String { english ? en : vi }
 
-    public var body: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let config = state.config, config.ready,
                config.primary == .gemini || config.primary == .groq,
-               let client = session as? any CloudReviewClient, let source = recorder as? any ReviewTakeSource {
+               let client = session as? any CloudReviewClient, model.recordingSource is any ReviewTakeSource {
                 Label(label("Nhận xét AI trực tuyến", "Online AI review"), systemImage: "waveform.badge.magnifyingglass")
                     .font(.headline)
+                Text(takeLabel).font(.subheadline)
+                    .accessibilityIdentifier("recording.take")
                 Text(disclosure(config)).font(.footnote).foregroundStyle(.secondary)
                 if state.busy {
                     ProgressView(status(state.stage))
@@ -42,14 +60,16 @@ public struct AIRecordingReviewView: View {
                         .accessibilityIdentifier("recording.review")
                         .alert(label("Gửi bản ghi này?", "Send this recording?"), isPresented: $confirming) {
                             Button(label("Gửi bản ghi", "Send recording")) {
-                                guard phase == .active, let grant = CloudApproval(state: config, confirmed: true)
+                                guard phase == .active, model.mode == .idle, model.shareableTakeID == takeID,
+                                      let grant = CloudApproval(state: config, confirmed: true)
                                 else { return }
-                                state.start(client: client, source: source, target: target, english: english, grant: grant)
+                                state.start(client: client, target: target, english: english,
+                                            grant: grant, model: model, takeID: takeID)
                             }
                             .accessibilityIdentifier("recording.confirm")
                             Button(label("Giữ trên máy", "Keep on device"), role: .cancel) {}
                         } message: {
-                            Text(disclosure(config) + "\n\n" + target)
+                            Text(takeLabel + "\n" + disclosure(config) + "\n\n" + target)
                         }
                 }
                 if let result = state.result { feedback(result) }
@@ -62,16 +82,23 @@ public struct AIRecordingReviewView: View {
                     .font(.footnote)
             }
         }
-        .task(id: target) {
+        .task(id: settingsEpoch) {
             let snapshot = await session.snapshot()
-            guard !Task.isCancelled else { return }
-            state.config = snapshot
+            guard !Task.isCancelled, model.shareableTakeID == takeID else { return }
+            if state.config?.revision != snapshot.revision { confirming = false }
+            state.refresh(snapshot)
         }
         .onChange(of: phase) { _, next in
             if next != .active { confirming = false; state.stop() }
         }
-        .onChange(of: target) { _, _ in confirming = false; state.stop() }
+        .onChange(of: target) { _, _ in confirming = false; state.stop(clearResult: true) }
         .onDisappear { confirming = false; state.stop() }
+    }
+
+    private var takeLabel: String {
+        let count = String(model.recordedCount)
+        let time = model.seconds == 0 ? "<1" : "≈" + String(model.seconds)
+        return label("Bản thu số " + count + " · " + time + " giây", "Take " + count + " · " + time + " s")
     }
 
     private func disclosure(_ config: AIState) -> String {
@@ -130,56 +157,4 @@ public struct AIRecordingReviewView: View {
     }
 }
 
-@MainActor @Observable
-private final class RecordingRequestState {
-    var config: AIState?
-    var result: CloudFeedback?
-    var failure: AIFailure?
-    var stage: CloudStage = .preparing
-    var busy = false
-    private var token = UUID()
-    private var operation: Task<Void, Never>?
-
-    func stop() {
-        token = UUID()
-        operation?.cancel()
-        operation = nil
-        busy = false
-        result = nil
-        failure = nil
-        stage = .preparing
-    }
-
-    func start(client: any CloudReviewClient, source: any ReviewTakeSource, target: String,
-               english: Bool, grant: CloudApproval) {
-        guard !busy else { return }
-        stop()
-        let id = token
-        busy = true
-        operation = Task { @MainActor in
-            defer { if id == token { busy = false; operation = nil } }
-            do {
-                let current = await client.snapshot()
-                guard token == id, !Task.isCancelled else { return }
-                config = current
-                guard grant.valid(in: current) else { throw AIFailure(.cancelled) }
-                let data = try source.takeForApprovedReview()
-                let response = try await client.reviewRecording(audio: data, target: target, english: english,
-                                                                 approval: grant) { [weak self] stage in
-                    Task { @MainActor [weak self] in
-                        guard let self, self.token == id, self.busy else { return }
-                        self.stage = stage
-                    }
-                }
-                guard id == token, !Task.isCancelled else { return }
-                result = response
-            } catch {
-                let snapshot = await client.snapshot()
-                guard id == token, !Task.isCancelled else { return }
-                config = snapshot
-                failure = (error as? AIFailure) ?? AIFailure(.cancelled)
-            }
-        }
-    }
-}
 #endif

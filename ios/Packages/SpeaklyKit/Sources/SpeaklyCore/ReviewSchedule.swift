@@ -91,6 +91,13 @@ public struct ReviewCard: Codable, Equatable, Sendable, Identifiable {
         return kept.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
 
+    /// Recall uses the same accent-sensitive normalization as the web.
+    /// A different wording is a prompt to self-assess, not a wrong grade.
+    public func matches(_ answer: String, reversed: Bool) -> Bool {
+        let expected = Self.comparable(reversed ? front : back)
+        return !expected.isEmpty && Self.comparable(answer) == expected
+    }
+
     fileprivate var fingerprint: [String] { [Self.comparable(front), Self.comparable(back)] }
 
     fileprivate func cleaned(id: String) throws -> Self {

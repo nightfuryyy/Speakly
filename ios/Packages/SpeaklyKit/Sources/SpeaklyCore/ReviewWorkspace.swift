@@ -36,6 +36,7 @@ public struct SpeakingStats: Codable, Sendable {
 }
 
 public enum ReviewChange: Sendable {
+    case pace(SamplePace)
     case toggle(String)
     case practice(String, String)
     case upsert(ReviewCard)
@@ -49,6 +50,7 @@ public struct ReviewPage: Sendable {
     public let deck: ReviewDeck
     public let stars: [String]
     public let schedule: [String: ReviewInterval]
+    public let pace: SamplePace
     public let stats: SpeakingStats
     public let catalog: ReviewCatalog
 
@@ -64,6 +66,9 @@ public struct ReviewPage: Sendable {
         }
         stars = try study.group("speakly-stars", as: [String].self) ?? []
         schedule = try study.group("speakly-review", as: [String: ReviewInterval].self) ?? [:]
+        let speed = try study.group("speakly-rate", as: Double.self) ?? 1
+        guard let value = SamplePace(rawValue: speed) else { throw ReviewDataError.invalidEntry }
+        pace = value
         stats = try study.group("speakly-stats", as: SpeakingStats.self) ?? SpeakingStats()
     }
 
@@ -80,16 +85,28 @@ public struct ReviewPage: Sendable {
         kind == .sentence ? schedule : deck.schedule
     }
 
+    /// Never count unscheduled starter cards or unresolved remote IDs.
+    public func firstDeadline(_ kind: ReviewKind) -> Date? {
+        let times = intervals(kind)
+        guard let milliseconds = cards(kind).compactMap({ times[$0.id]?.dueAt }).min() else { return nil }
+        return Date(timeIntervalSince1970: milliseconds / 1_000)
+    }
+
     public func due(_ kind: ReviewKind, now: Date) -> [ReviewCard] {
         let time = now.timeIntervalSince1970 * 1_000
         let times = intervals(kind)
-        return cards(kind).filter { (times[$0.id]?.dueAt ?? 0) <= time }
+        let available = cards(kind).filter { (times[$0.id]?.dueAt ?? 0) <= time }
+        return available.sorted {
+            (times[$0.id]?.dueAt ?? .infinity) < (times[$1.id]?.dueAt ?? .infinity)
+        }
     }
 
     public func applying(_ change: ReviewChange, to source: WebStudyBackup) throws -> WebStudyBackup {
         var result = source
         var updated = deck
         switch change {
+        case .pace(let value):
+            try result.setGroup("speakly-rate", value: value.rawValue)
         case .toggle(let id):
             guard catalog.rows.contains(where: { $0.id == id }) else { throw ReviewDataError.invalidEntry }
             var ids = stars

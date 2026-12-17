@@ -146,3 +146,53 @@ private func sampleImport(_ directory: URL) throws -> URL {
     }
     #expect(try await store.read().revision == nil)
 }
+
+
+@Test func ambiguousCardsNeverReplaceAReadableSnapshot() async throws {
+    let directory = try transferScratch()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = ReviewSnapshotStore(directory: directory)
+    var prior = WebStudyBackup()
+    try prior.setGroup("speakly-stars", value: ["0-3"])
+    let first = try await store.commit(prior, replacing: nil)
+    for ids in [["clash", "clash"], ["starter-0-0"], ["starter-unknown"]] {
+        let cards = ids.map { ["id": $0, "front": "Example", "back": "Ví dụ"] }
+        let invalid: [String: Any] = ["cards": cards, "schedule": [String: Any]()]
+        let data = try JSONSerialization.data(withJSONObject: [
+            "format": "speakly-backup-1", "data": ["speakly-flashcards": invalid]
+        ] as [String: Any])
+        let file = directory.appendingPathComponent("invalid.json")
+        try data.write(to: file)
+        await #expect(throws: ReviewDataError.invalidGroup("speakly-flashcards")) {
+            _ = try await ReviewFileTransfer.prepareImport(url: file, kind: .study, store: store)
+        }
+        let after = try await store.read()
+        #expect(after.revision == first.revision)
+        #expect(try after.study.group("speakly-stars", as: [String].self) == ["0-3"])
+    }
+}
+
+@Test func aFiveMinuteShadowCopyIsNotOfferedAsLiveTrainingProgress() async throws {
+    let directory = try transferScratch()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = ReviewSnapshotStore(directory: directory)
+    var backup = WebStudyBackup()
+    let group = "speakly-five-minute"
+    try backup.setGroup(group, value: ["reviews": ["a": "2026-12-17"]])
+    try backup.setGroup("speakly-rate", value: 0.75)
+    let original = try await store.commit(backup, replacing: nil)
+    let file = directory.appendingPathComponent("mixed.json")
+    try backup.export().write(to: file)
+    let incoming = try await ReviewFileTransfer.prepareImport(url: file, kind: .study, store: store)
+    #expect(incoming.availableGroups == ["speakly-rate"])
+    #expect(incoming.skippedGroupCount == 1)
+    let outgoing = try await ReviewFileTransfer.prepareExport(kind: .study, store: store)
+    #expect(outgoing.availableGroups == ["speakly-rate"])
+    await #expect(throws: ReviewDataError.emptyBackup) {
+        _ = try await store.commitTransfer(incoming, selecting: [group])
+    }
+    await #expect(throws: ReviewDataError.invalidEntry) {
+        _ = try await outgoing.export(selecting: [group])
+    }
+    #expect(try await store.read().revision == original.revision)
+}

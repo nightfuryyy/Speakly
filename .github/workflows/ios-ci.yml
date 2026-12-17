@@ -7,7 +7,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+  # Head checks must never cancel the PR merge-ref build, or vice versa.
+  group: speakly-ios-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -30,7 +31,10 @@ jobs:
           swift --version
           swift test --package-path ios/Packages/SpeaklyKit
   ios:
-    # Two supported toolchains, never two macOS jobs for the same event.
+    # Feature pushes get fast Ubuntu checks. Drafts and open PRs exercise the
+    # full simulator on the merge ref; ios-main validates the second toolchain.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/ios-main'
+    name: ${{ github.event_name == 'push' && github.ref != 'refs/heads/ios-main' && 'Open an iOS PR for Simulator checks' || 'ios' }}
     runs-on: ${{ github.ref == 'refs/heads/ios-main' && 'macos-26' || 'macos-15' }}
     timeout-minutes: 55
     env:
@@ -62,6 +66,8 @@ jobs:
         run: bash ios/scripts/ci.sh prepare
       - name: Compile the app and tests for iOS Simulator
         run: bash ios/scripts/ci.sh compile
+      - name: Smoke test the first offline launch before XCTest
+        run: bash ios/scripts/ci.sh smoke
       - name: Exercise the simulator with synthetic data only
         run: bash ios/scripts/ci.sh simulator
       - name: Build and validate both unsigned iPhone packages
