@@ -27,6 +27,12 @@ private final class LocalMediaSession {
     var marking = false
     var marksFailed = false
     var supportsMarks: Bool { service is any LocalCueMarker }
+    #if DEBUG && targetEnvironment(simulator)
+    var fixtureFiles: (any SimulatorLocalMediaFiles)? {
+        guard let source = service as? any SimulatorLocalMediaFiles, source.fixtureAvailable else { return nil }
+        return source
+    }
+    #endif
     @ObservationIgnored private var markingTask: Task<Void, Never>?
     @ObservationIgnored private var markToken: UInt64 = 0
 
@@ -160,6 +166,10 @@ public struct LocalMediaScreen: View {
     @State private var session: LocalMediaSession
     @State private var choosingSubtitles = false
     @State private var showingPicker = false
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var fixturePicker = false
+    @State private var fixturePickID: UUID?
+    #endif
     @State private var confirmErase = false
     @FocusState private var writing: Bool
 
@@ -205,18 +215,23 @@ public struct LocalMediaScreen: View {
         .navigationTitle(t("Tệp của tôi", "My media"))
         .fileImporter(isPresented: $showingPicker,
                       allowedContentTypes: choosingSubtitles ? [.data] : [.movie, .audio]) { result in
-            switch result {
-            case .success(let selected):
-                if choosingSubtitles { session.captions = selected }
-                else { session.media = selected }
-            case .failure:
-                session.problem = .invalidFile
-            }
+            receiveSelection(result)
         }
+        #if DEBUG && targetEnvironment(simulator)
+        .sheet(isPresented: $fixturePicker) {
+            SimulatorMediaPicker(choices: choosingSubtitles ? [.localVTT, .oversized] : [.wave],
+                                 prefix: "media.local.fixture.choose.", pick: fixtureSelection)
+        }
+        #endif
         .onChange(of: phase) { _, newValue in
             if newValue != .active { session.stop() }
         }
-        .onDisappear { session.clear() }
+        .onDisappear {
+            #if DEBUG && targetEnvironment(simulator)
+            fixturePickID = nil
+            #endif
+            session.clear()
+        }
     }
 
     private var importer: some View {
@@ -270,8 +285,42 @@ public struct LocalMediaScreen: View {
     private func choose(captions: Bool) {
         session.stop()
         choosingSubtitles = captions
+        #if DEBUG && targetEnvironment(simulator)
+        if session.fixtureFiles != nil {
+            fixturePickID = nil
+            fixturePicker = true
+            return
+        }
+        #endif
         showingPicker = true
     }
+
+    private func receiveSelection(_ result: Result<URL, any Error>) {
+        switch result {
+        case .success(let selected):
+            if choosingSubtitles { session.captions = selected }
+            else { session.media = selected }
+        case .failure:
+            session.problem = .invalidFile
+        }
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    private func fixtureSelection(_ option: SimulatorMediaChoice?) {
+        fixturePicker = false
+        guard let option, let fixtureFiles = session.fixtureFiles else { return }
+        let ticket = UUID()
+        fixturePickID = ticket
+        Task {
+            let result: Result<URL, any Error>
+            do { result = .success(try await fixtureFiles.fixtureURL(option)) }
+            catch { result = .failure(error) }
+            guard fixturePickID == ticket else { return }
+            receiveSelection(result)
+            fixturePickID = nil
+        }
+    }
+    #endif
 
     private func message(_ issue: LocalTrackError) -> String {
         switch issue {
@@ -321,11 +370,13 @@ public struct LocalMediaScreen: View {
             Stepper(t("Câu ", "Line ") + "\(session.index + 1)/\(track.cues.count)",
                     value: Binding(get: { session.index }, set: { session.select($0) }),
                     in: 0...(track.cues.count - 1))
+                .accessibilityIdentifier("media.local.cue")
             if track.cues.count > 1 {
                 Slider(value: Binding(get: { Double(session.index) }, set: { session.select(Int($0.rounded())) }),
                        in: 0...Double(track.cues.count - 1), step: 1)
                     .accessibilityLabel(t("Chọn câu", "Jump to line"))
                     .accessibilityValue("\(session.index + 1)")
+                    .accessibilityIdentifier("media.local.cueSlider")
             }
             Picker(t("Tốc độ", "Speed"), selection: $session.rate) {
                 ForEach([0.5, 0.75, 1.0, 1.25], id: \.self) { rate in Text(rate.formatted() + "×").tag(rate) }
@@ -366,15 +417,18 @@ public struct LocalMediaScreen: View {
             }
             if session.score != nil || session.show {
                 Text(verbatim: cue.text).textSelection(.enabled).privacySensitive()
+                    .accessibilityIdentifier("media.local.transcript")
             }
             Button(session.show ? t("Ẩn lời", "Hide line") : t("Xem lời", "Show line")) {
                 session.show.toggle()
                 if !session.show { session.score = nil }
             }
+            .accessibilityIdentifier("media.local.reveal")
             if session.supportsMarks { bookmarks }
             Button(t("Đóng bài và xóa bản sao tạm", "Close lesson and remove temporary copy"), role: .destructive) {
                 session.clear()
             }
+            .accessibilityIdentifier("media.local.close")
         } header: {
             Text(cue.start.formatted() + " – " + cue.end.formatted() + " s")
         }

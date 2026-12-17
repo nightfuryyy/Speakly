@@ -46,6 +46,7 @@ struct SupportPanel: View {
                        "Up to 24 recent issues with the first lesson, progress and reminders this session. No lesson text, recordings or personal keys."))
                 if log.report.isEmpty {
                     Text(t("Chưa ghi nhận lỗi trong các mục này.", "No issues recorded in these areas."))
+                        .accessibilityIdentifier("support.empty")
                 }
                 Text(preview)
                     .font(.footnote.monospaced())
@@ -58,8 +59,10 @@ struct SupportPanel: View {
             ShareLink(item: preview) {
                 Label(t("Chia sẻ bản chẩn đoán", "Share report"), systemImage: "square.and.arrow.up")
             }
+            .accessibilityIdentifier("support.share")
             Button(t("Xóa danh sách trong app", "Clear in-app list"), role: .destructive) { log.clear() }
                 .disabled(log.report.isEmpty)
+                .accessibilityIdentifier("support.clear")
         }
         .navigationTitle(t("Chẩn đoán", "Diagnostics"))
         .navigationBarTitleDisplayMode(.inline)

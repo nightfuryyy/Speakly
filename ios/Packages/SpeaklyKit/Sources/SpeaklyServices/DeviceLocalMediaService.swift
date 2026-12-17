@@ -64,12 +64,20 @@ private final class MediaRead: @unchecked Sendable {
 
 private actor LocalCopies {
     static let shared = LocalCopies()
-    private let root = URL.applicationSupportDirectory.appendingPathComponent("SpeaklyLocalSession-v1", isDirectory: true)
+    private let root: URL
+    private let markFolder: URL
     private var swept = false
-
-    private let markFolder = URL.applicationSupportDirectory
-        .appendingPathComponent("SpeaklyLocalMarks-v1", isDirectory: true)
     private var indexFile: URL { markFolder.appendingPathComponent("positions.json") }
+
+    init() {
+        #if DEBUG && targetEnvironment(simulator)
+        let base = SimulatorMediaFiles.root ?? URL.applicationSupportDirectory
+        #else
+        let base = URL.applicationSupportDirectory
+        #endif
+        root = base.appendingPathComponent("SpeaklyLocalSession-v1", isDirectory: true)
+        markFolder = base.appendingPathComponent("SpeaklyLocalMarks-v1", isDirectory: true)
+    }
 
     func clearMarks() throws {
         try Task.checkCancellation()

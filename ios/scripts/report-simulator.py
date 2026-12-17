@@ -37,7 +37,7 @@ def report(lines):
 
 def focus_plan():
     # This signal never turns the default workflow green. Only a diagnostic
-    # job can call it. Any new method not present in the reference run is
+    # job can call it. Any new method not present in this pass/failure history is
     # included automatically, not silently marked as a previous pass.
     marker = IOS / "ci-focused.json"
     if marker.is_symlink() or not marker.is_file() or marker.stat().st_size > 65536:
@@ -80,7 +80,7 @@ def focus_plan():
 def focus_report():
     data, selected, added = focus_plan()
     report("### Focused diagnostics only, not the full Simulator gate\n"
-           f"Reference run {data['run']} at {data['commit'][:12]}. "
+           f"Cumulative history through run {data['run']} at {data['commit'][:12]}. "
            f"Selected {len(selected)}; previous failures {len(data['failed'])}; "
            f"new {len(added)}. No packages.\n"
            + "\n".join(f"- `{name}`" for name in sorted(selected)))

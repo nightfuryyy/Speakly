@@ -16,7 +16,9 @@ if [[ "$part" == prepare || "$part" == all ]]; then
     fi
     printf "Swift formatting diagnostics: %s\n" "$(wc -l < "$lint")"
     head -n 8 "$lint"
-    xcrun swift test --package-path Packages/SpeaklyKit
+    # Raw test output is ephemeral on this runner, never an uploaded artifact.
+    # Keep only this run, not the separate round-trip checks below.
+    xcrun swift test --package-path Packages/SpeaklyKit 2>&1 | tee "$RUNNER_TEMP/speakly-core.log"
     bash scripts/check-review-contract.sh
     xcodegen generate --spec project.yml
 fi
@@ -73,11 +75,19 @@ if [[ "$part" == simulator || "$part" == focused || "$part" == all ]]; then
     fi
     status=0
     began=$SECONDS
-    xcodebuild "${common[@]}" \
+    if xcodebuild "${common[@]}" \
         -resultBundlePath "$RUNNER_TEMP/Speakly.xcresult" \
         -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
         -maximum-test-execution-time-allowance 240 -parallel-testing-enabled NO \
-        test-without-building 2>&1 | python3 -u scripts/report-simulator.py "$stream" || status=$?
+        test-without-building 2>&1 | python3 -u scripts/report-simulator.py "$stream" |
+        tee "$RUNNER_TEMP/speakly-simulator.log"; then
+        status=0
+    else
+        failures=("${PIPESTATUS[@]}")
+        # A diagnostic identity mismatch must not mask Xcode's own exit code.
+        status="${failures[0]}"
+        if (( status == 0 )); then status=1; fi
+    fi
     echo "Simulator execution: $(( SECONDS - began ))s"
     # pipefail preserves the xcodebuild result. No raw logs, screenshots,
     # accessibility trees, xcresult or media leave the ephemeral runner.

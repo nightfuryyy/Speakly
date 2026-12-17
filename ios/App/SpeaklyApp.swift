@@ -51,9 +51,12 @@ struct SpeaklyApp: App {
         #if DEBUG && targetEnvironment(simulator)
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-uiTesting") {
-            // Only -mockStudio enables synthetic replies. The unconfigured
-            // fixture neither reads Keychain nor constructs a transport.
-            ai = SimulatorStudioAI(arguments: arguments)
+            // Both test clients are isolated from Keychain and URLSession.
+            if let fallback = SimulatorRecordingFallback.make(arguments) {
+                ai = fallback
+            } else {
+                ai = SimulatorStudioAI(arguments: arguments)
+            }
             directory = directory.appendingPathComponent("Smoke")
             let args = arguments
             if let slot = args.firstIndex(of: "-fixtureRun"), slot + 1 < args.count,

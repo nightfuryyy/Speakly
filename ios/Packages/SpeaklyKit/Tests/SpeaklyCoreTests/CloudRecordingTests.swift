@@ -198,7 +198,7 @@ private func submitTake(_ ai: PersonalAI, _ state: AIState, take: Data = sampleT
     }
 }
 
-#if os(iOS)
+#if canImport(AVFoundation)
 @Test func deviceRatesConvertBeforeSubmission() async throws {
     for rate in [8_000, 16_000, 24_000, 44_100, 48_000, 96_000] {
         let input = sampleTake(rate: rate, frames: rate)

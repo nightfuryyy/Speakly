@@ -12,8 +12,11 @@ public actor SimulatorStudioAI: CloudReviewClient {
     private let allowKeyRemovalFixture: Bool
     private let voiceControlsFixture: Bool
     private var recordings = 0
+    private let studioAudioFixture: Bool
+    private var dictationAttempts = 0
 
     public init(arguments: [String]) {
+        studioAudioFixture = StudioAudioFixtureData.optedIn(arguments)
         let slot = arguments.firstIndex(of: "-fixtureRun").map { $0 + 1 }
         let isolated = slot.flatMap { arguments.indices.contains($0) ? UUID(uuidString: arguments[$0]) : nil } != nil
         allowKeyRemovalFixture = isolated && arguments.contains("-uiTesting")
@@ -108,6 +111,20 @@ public actor SimulatorStudioAI: CloudReviewClient {
         } else if system.contains("exactly 8 distinct terms") {
             reply = ["title": "Fixture work idioms", "titleVi": "Thành ngữ công việc mẫu",
                      "payload": ["items": Self.idioms]]
+        } else if studioAudioFixture, system.contains("English study exercise (Dictation)"),
+                  user.contains("late train") {
+            dictationAttempts += 1
+            // First response intentionally lacks the second translation so the
+            // real Studio validator, not the fixture, must reject that exercise.
+            let translations = dictationAttempts == 1 ? Array(StudioAudioFixtureData.dictationVI.prefix(1))
+                : StudioAudioFixtureData.dictationVI
+            reply = ["title": "Fixture station dictation", "titleVi": "Nghe chép mẫu ở ga",
+                     "payload": ["segments": StudioAudioFixtureData.dictation, "translations": translations]]
+        } else if studioAudioFixture, system.contains("English study exercise (Practice song)"),
+                  user.contains("commuting home") {
+            reply = ["title": "Fixture commute song", "titleVi": "Bài hát mẫu về đường về",
+                     "payload": ["lyrics": StudioAudioFixtureData.lyrics, "translations": StudioAudioFixtureData.lyricsVI,
+                                 "notes": StudioAudioFixtureData.notes, "blanks": StudioAudioFixtureData.blanks]]
         } else if system.contains("Speaking scenario") {
             reply = ["title": "Fixture speaking exercise", "titleVi": "Bài luyện nói mẫu",
                      "payload": ["prompt": "Ask a colleague to swap shifts.", "promptVi": "Nhờ đồng nghiệp đổi ca.",

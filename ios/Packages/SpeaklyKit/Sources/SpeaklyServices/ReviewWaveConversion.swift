@@ -1,6 +1,6 @@
 import Foundation
 import SpeaklyCore
-#if os(iOS)
+#if canImport(AVFoundation)
 import AVFoundation
 #endif
 
@@ -12,7 +12,7 @@ enum ReviewWaveConversion {
             _ = try ReviewWave.validate(data, ready: true)
             return data
         }
-        #if os(iOS)
+        #if canImport(AVFoundation)
         guard let input = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Double(rate),
                                         channels: 1, interleaved: false),
               let output = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000,
@@ -62,7 +62,7 @@ enum ReviewWaveConversion {
     }
 }
 
-#if os(iOS)
+#if canImport(AVFoundation)
 // Exclusively used by one synchronous converter. The lock guards cursor
 // advancement; neither the immutable PCM nor its format escape to UI.
 private final class ReviewSource: @unchecked Sendable {

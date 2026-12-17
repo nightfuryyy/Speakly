@@ -1,5 +1,7 @@
 # Speakly iOS · Ma trận nghiệm thu so với web v60
 
+[Bản đồ mã và ca tự động theo 78 ID](test-coverage.md) · Kiểm chính xác tên ca ở lượt đầy đủ; không thay biên bản iPhone hay dịch vụ thật.
+
 Đây là **đặc tả kiểm thử**, không phải báo cáo đã chạy trên iOS. Đọc cùng [phạm vi từng bản](parity.md). Bản chỉ có một chủ đề là `subset`. Chỉ được nói “đủ tính năng web” khi mọi dòng **W** và **C** đạt, không có dữ liệu hay đường đi bị bỏ qua. Nếu khả năng của máy chủ hoặc giấy phép còn thiếu, ghi rõ phần **chưa có**. Không cộng điểm tính năng thêm để bù cho tính năng thiếu.
 
 - **W:** hành vi web cần mang sang iOS. **C:** hành vi web phụ thuộc cấu hình, tài khoản hoặc phần cứng; cần thử cả khi có và khi thiếu điều kiện. **N:** phần riêng của iOS. **G:** điều kiện phát hành.

@@ -23,7 +23,8 @@ import Testing
     let filled = clock.now
     let wave = try await take.wav()
     let encoded = clock.now
-    try #require(wave.count == 44 + 90 * 48_000 * 2)
+    let expectedBytes: Int = 44 + 90 * 48_000 * MemoryLayout<Int16>.size
+    try #require(wave.count == expectedBytes)
     #expect(wave.starts(with: "RIFF".utf8))
     #expect(Array(wave[24..<28]) == [0x80, 0xbb, 0, 0])
     for index in [44, 44 + 4_800 * 2, wave.count / 2, wave.count - 2] {

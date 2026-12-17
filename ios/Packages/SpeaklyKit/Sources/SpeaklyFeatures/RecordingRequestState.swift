@@ -36,6 +36,12 @@ final class RecordingRequestState {
         stop(clearResult: true)
         let id = token
         busy = true
+        let update: @Sendable (CloudStage) -> Void = { [weak self] progress in
+            Task { @MainActor [weak self] in
+                guard let self, self.token == id, self.busy else { return }
+                self.stage = progress
+            }
+        }
         operation = Task { @MainActor in
             defer { if id == token { busy = false; operation = nil } }
             do {
@@ -46,12 +52,7 @@ final class RecordingRequestState {
                       model.shareableTakeID == takeID else { throw AIFailure(.cancelled) }
                 let data = try source.takeForApprovedReview()
                 let response = try await client.reviewRecording(audio: data, target: target, english: english,
-                                                                 approval: grant) { [weak self] stage in
-                    Task { @MainActor [weak self] in
-                        guard let self, self.token == id, self.busy else { return }
-                        self.stage = stage
-                    }
-                }
+                                                                 approval: grant, update: update)
                 let latest = await client.snapshot()
                 guard id == token, !Task.isCancelled, grant.valid(in: latest),
                       model.shareableTakeID == takeID else { return }

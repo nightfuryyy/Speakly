@@ -64,7 +64,7 @@ jobs:
       (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios-main')
     name: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 'Focused Simulator diagnostics (no IPA)' || github.event_name == 'push' && github.ref != 'refs/heads/ios-main' && 'Open an iOS PR for Simulator checks' || 'ios' }}
     runs-on: ${{ github.ref == 'refs/heads/ios-main' && 'macos-26' || 'macos-15' }}
-    timeout-minutes: 55
+    timeout-minutes: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 55 || 70 }}
     env:
       DEVELOPER_DIR: ${{ github.ref == 'refs/heads/ios-main' && '/Applications/Xcode_26.5.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
       SPEAKLY_SIM_RUNTIME: ${{ github.ref == 'refs/heads/ios-main' && '26-5' || '26-2' }}
@@ -76,6 +76,11 @@ jobs:
         with:
           node-version: '22.22.0'
           package-manager-cache: false
+      - name: Check acceptance links against the complete source and test inventory
+        if: needs.diagnostic-scope.outputs.focused != 'true'
+        run: |
+          python3 ios/scripts/check-functional-coverage.py
+          python3 ios/scripts/test-functional-coverage.py
       - name: Verify Xcode and install the pinned XcodeGen release
         run: |
           set -euo pipefail
@@ -103,6 +108,9 @@ jobs:
       - name: Exercise the simulator with synthetic data only
         if: needs.diagnostic-scope.outputs.focused != 'true'
         run: bash ios/scripts/ci.sh simulator
+      - name: Require every mapped Swift and Simulator identity on this checkout
+        if: needs.diagnostic-scope.outputs.focused != 'true'
+        run: python3 ios/scripts/check-functional-coverage.py --full
       - name: Build and validate both unsigned iPhone packages
         if: needs.diagnostic-scope.outputs.focused != 'true'
         run: bash ios/scripts/ci.sh package

@@ -3,11 +3,12 @@ import XCTest
 
 @MainActor
 final class RecordingRegressionTests: XCTestCase {
-    private func launch(rejectSecond: Bool = false) -> XCUIApplication {
+    private func launch(rejectSecond: Bool = false, recovery: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-mockRecording", "-fixtureRun", UUID().uuidString,
                                "-speakly.locale", "en"] + (rejectSecond ? ["-mockRecordingRejectSecond"] : [])
+        if recovery { app.launchArguments += ["-exerciseAudioRecovery"] }
         app.launch()
         XCTAssertTrue(app.staticTexts["lesson.prompt"].waitForExistence(timeout: 12))
         return app
@@ -43,6 +44,34 @@ final class RecordingRegressionTests: XCTestCase {
         FixtureUI.wait(button, until: NSPredicate(format: "exists == true AND enabled == true AND hittable == true"))
         button.tap()
         FixtureUI.wait(alert, until: NSPredicate(format: "exists == false"))
+    }
+
+    func testC14FullRecordingFallbackKeepsTheTranscriptAndStopsAfterAuthorizedTurns() {
+        let app = launch(recovery: true)
+        record(in: app)
+        let disclosure = element("recording.disclosure", in: app)
+        FixtureUI.reach(disclosure, in: app)
+        XCTAssertTrue(disclosure.label.contains("api.groq.com"))
+        XCTAssertTrue(disclosure.label.contains("text only"))
+        let transcript = element("recording.feedback.transcript", in: app)
+        requestReview(in: app, send: false)
+        XCTAssertFalse(transcript.exists)
+        let start = ContinuousClock.now
+        requestReview(in: app, send: true)
+        // The recording adapter returns a transcript, then 503, 429, 503,
+        // and provides this receipt only on the correct final text-only turn.
+        FixtureUI.wait(transcript, until: NSPredicate(format: "exists == true AND label CONTAINS 'Test fallback sample.'"), timeout: 22)
+        XCTAssertGreaterThanOrEqual(start.duration(to: .now), .seconds(5))
+        let mode = element("recording.feedback.mode", in: app)
+        FixtureUI.reach(mode, in: app)
+        XCTAssertEqual(mode.label, "Gemini · Text only")
+        let receipt = element("recording.feedback.meaning", in: app)
+        FixtureUI.reach(receipt, in: app)
+        XCTAssertTrue(receipt.label.contains("Verified fallback receipt"))
+        XCTAssertFalse(app.buttons["recording.cancel"].exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS 'Do not reveal this diagnosis'"
+        )).firstMatch.exists)
     }
 
     func testC13C15FailedRetryKeepsOldTakeLocalAndFreshTakeNeedsConsent() {

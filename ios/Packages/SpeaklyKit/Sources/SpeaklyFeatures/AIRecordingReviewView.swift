@@ -49,6 +49,7 @@ struct AIRecordingReviewView: View {
                 Text(takeLabel).font(.subheadline)
                     .accessibilityIdentifier("recording.take")
                 Text(disclosure(config)).font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("recording.disclosure")
                 Text(label("Tối đa 120 giây cho cả lượt, gồm chép lời, chờ và thử lại.",
                            "One 120-second limit for transcription, feedback, waits and retries."))
                     .font(.footnote).foregroundStyle(.secondary)
@@ -140,6 +141,7 @@ struct AIRecordingReviewView: View {
         Text(value.provider.title + " · " + (value.textOnly ? label("Chỉ dựa trên văn bản", "Text only")
                                                              : label("Có nghe bản thu", "Audio included")))
             .font(.subheadline.bold())
+            .accessibilityIdentifier("recording.feedback.mode")
         Text(label("Bản chép có thể sai. Đây là gợi ý, không phải điểm phát âm.",
                    "Transcripts can be wrong. This is coaching, not a pronunciation score."))
             .font(.footnote)

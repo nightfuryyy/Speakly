@@ -17,6 +17,11 @@ struct StudioRoute: View {
     @State private var pending: StudioDraft?
     @State private var showDraft = false
 
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var simulatedMedia: (any MediaPracticeService)? =
+        SimulatorStudioMedia.make(arguments: ProcessInfo.processInfo.arguments)
+    #endif
+
     var body: some View {
         Group {
             if let context {
@@ -38,10 +43,17 @@ struct StudioRoute: View {
         }
     }
 
+    private func practiceMedia() -> any MediaPracticeService {
+        #if DEBUG && targetEnvironment(simulator)
+        if let simulatedMedia { return simulatedMedia }
+        #endif
+        return DeviceMediaService(content: mediaRoot)
+    }
+
     private func editor(_ draft: StudioDraft?) -> some View {
         NativeStudioScreen(
             english: english, client: client, shelf: shelf, draft: draft,
-            media: DeviceMediaService(content: mediaRoot), openSettings: { settings = true }
+            media: practiceMedia(), openSettings: { settings = true }
         )
     }
 }

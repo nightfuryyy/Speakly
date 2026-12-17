@@ -4,6 +4,9 @@ import SpeaklyCore
 import SpeaklyServices
 import SwiftUI
 import UniformTypeIdentifiers
+#if DEBUG && targetEnvironment(simulator)
+import SpeaklyFeatures
+#endif
 
 /// One selected file, one video, one view lifetime. Reading the captions does not load the player.
 struct YouTubeCaptionsView: View {
@@ -19,6 +22,10 @@ struct YouTubeCaptionsView: View {
     }
     private enum Mode: String, Hashable { case scenes, lines }
     @State private var picker = false
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var fixturePicker = false
+    @State private var fixturePickID: UUID?
+    #endif
     @State private var job: Import?
     @State private var captions: YouTubeCaptions?
     @State private var issue: LocalTrackError?
@@ -43,8 +50,7 @@ struct YouTubeCaptionsView: View {
                 .font(.callout).foregroundStyle(.secondary)
             if job == nil {
                 Button {
-                    issue = nil
-                    picker = true
+                    chooseFile()
                 } label: {
                     Label(captions == nil ? t("Chọn tệp phụ đề", "Choose caption file")
                                         : t("Đổi tệp phụ đề", "Replace caption file"),
@@ -64,11 +70,14 @@ struct YouTubeCaptionsView: View {
             if let captions { exercise(captions).disabled(job != nil) }
         }
         .fileImporter(isPresented: $picker, allowedContentTypes: Self.captionTypes) {
-            switch $0 {
-            case .success(let url): job = Import(url: url)
-            case .failure: issue = .invalidFile
-            }
+            receiveSelection($0)
         }
+        #if DEBUG && targetEnvironment(simulator)
+        .sheet(isPresented: $fixturePicker) {
+            SimulatorMediaPicker(choices: [.lateVTT, .shortVTT, .oversized],
+                                 prefix: "youtube.captions.fixture.choose.", pick: fixtureSelection)
+        }
+        #endif
         .task(id: job?.id) {
             guard let request = job else { return }
             do {
@@ -86,9 +95,50 @@ struct YouTubeCaptionsView: View {
             }
             if job?.id == request.id { job = nil }
         }
-        .onDisappear { job = nil }
+        .onDisappear {
+            #if DEBUG && targetEnvironment(simulator)
+            fixturePickID = nil
+            #endif
+            job = nil
+        }
         .onChange(of: phase) { _, value in if value == .background { job = nil } }
     }
+
+    private func chooseFile() {
+        issue = nil
+        #if DEBUG && targetEnvironment(simulator)
+        if SimulatorMediaFiles.root != nil {
+            fixturePickID = nil
+            fixturePicker = true
+            return
+        }
+        #endif
+        picker = true
+    }
+
+    private func receiveSelection(_ result: Result<URL, any Error>) {
+        switch result {
+        case .success(let url): job = Import(url: url)
+        case .failure: issue = .invalidFile
+        }
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    private func fixtureSelection(_ option: SimulatorMediaChoice?) {
+        fixturePicker = false
+        guard let option else { return }
+        let ticket = UUID()
+        fixturePickID = ticket
+        Task {
+            let result: Result<URL, any Error>
+            do { result = .success(try await SimulatorMediaFiles.pickerResult(option)) }
+            catch { result = .failure(error) }
+            guard fixturePickID == ticket else { return }
+            receiveSelection(result)
+            fixturePickID = nil
+        }
+    }
+    #endif
 
     @ViewBuilder
     private func exercise(_ track: YouTubeCaptions) -> some View {
@@ -98,7 +148,7 @@ struct YouTubeCaptionsView: View {
         if track.scenes.isEmpty {
             Text(t("Chưa có cảnh phù hợp 10–30 giây. Bạn vẫn có thể chọn từng câu.",
                    "No suitable 10–30 second scenes. You can still pick individual lines."))
-                .font(.callout)
+                .font(.callout).accessibilityIdentifier("youtube.captions.noScenes")
         } else {
             Picker(t("Cách xem phụ đề", "Caption view"), selection: Binding(
                 get: { mode }, set: { choose($0, track) }
@@ -175,6 +225,7 @@ struct YouTubeCaptionsView: View {
         Text(t("Đoạn đang chọn · ", "Selected passage · ") + time(interval.start) + "–" + time(interval.end))
             .id("youtube.captions.selected")
             .font(.headline).accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("youtube.captions.selected")
         DisclosureGroup(t("Lời thoại", "Show transcript")) {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(interval.cueIndices, id: \.self) { line in
@@ -182,6 +233,7 @@ struct YouTubeCaptionsView: View {
                 }
             }.padding(.vertical, 8)
         }
+        .accessibilityIdentifier("youtube.captions.transcript")
         let shift = (Double(offset) / 10).formatted(.number.precision(.fractionLength(1)))
         Stepper(t("Độ lệch: ", "Offset: ") + shift + " s", value: $offset, in: -100...100)
             .accessibilityIdentifier("youtube.captions.offset")

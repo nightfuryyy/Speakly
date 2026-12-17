@@ -261,6 +261,24 @@ private struct MediaWatchScreen: View {
     @State private var filter = "all"
     @State private var search = ""
 
+    @Environment(\.openURL) private var openURL
+    @State private var openFailed = false
+    @State private var searching = false
+
+    // Only the explicitly scoped Simulator test may intercept the system handoff.
+    // The real action reports whether iOS accepted the URL, not HTTP availability.
+    private var opener: (action: OpenURLAction, id: String) {
+        #if DEBUG && targetEnvironment(simulator)
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-uiTesting"), args.contains("-watchOpenBlocked"),
+           let slot = args.firstIndex(of: "-fixtureRun"), args.indices.contains(slot + 1),
+           UUID(uuidString: args[slot + 1]) != nil {
+            return (OpenURLAction { _ in .discarded }, "watch.blocked.")
+        }
+        #endif
+        return (openURL, "watch.open.")
+    }
+
     private func label(_ item: MediaLibrary.Watch) -> String {
         guard english else { return item.title }
         switch item.title {
@@ -282,6 +300,7 @@ private struct MediaWatchScreen: View {
     }
 
     var body: some View {
+        let destination = opener
         List {
             Section {
                 Picker(english ? "Filter" : "Lọc nguồn", selection: $filter) {
@@ -290,6 +309,8 @@ private struct MediaWatchScreen: View {
                     Text(english ? "Films and trailers" : "Phim và trailer").tag("film")
                     ForEach(["A1–A2", "A2–B1", "B1–B2"], id: \.self) { Text($0).tag($0) }
                 }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("watch.filter")
             } footer: {
                 Text(english ? "Links open external websites. Availability varies by region."
                              : "Liên kết mở trang ngoài. Khả năng xem tùy nguồn và khu vực.")
@@ -298,7 +319,9 @@ private struct MediaWatchScreen: View {
                 Button(english ? "No results. Clear filters" : "Không có kết quả. Bỏ bộ lọc") {
                     search = ""
                     filter = "all"
+                    searching = false
                 }
+                .accessibilityIdentifier("watch.clear")
             }
             ForEach(results) { item in
                 VStack(alignment: .leading, spacing: 8) {
@@ -308,14 +331,29 @@ private struct MediaWatchScreen: View {
                     if !english { Text(item.situation) }
                     Text(item.task).font(.body.weight(.medium))
                     if !english { Text(item.access).font(.callout).foregroundStyle(.secondary) }
-                    Link(english ? "Open original" : "Mở trang gốc", destination: item.url)
-                        .frame(minHeight: 44)
-                        .accessibilityLabel((english ? "Open original: " : "Mở trang gốc: ") + label(item))
+                    Button {
+                        destination.action(item.url) { accepted in
+                            if !accepted { openFailed = true }
+                        }
+                    } label: {
+                        Text(english ? "Open original" : "Mở trang gốc").frame(minHeight: 44)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityAddTraits(.isLink)
+                    .accessibilityLabel((english ? "Open original: " : "Mở trang gốc: ") + label(item))
+                    .accessibilityIdentifier(destination.id + item.id)
                 }.padding(.vertical, 6)
             }
         }
         .navigationTitle(english ? "Watch" : "Nguồn xem thêm")
-        .searchable(text: $search, prompt: english ? "Topic or title" : "Chủ đề hoặc tên bài")
+        .searchable(text: $search, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: english ? "Topic or title" : "Chủ đề hoặc tên bài")
+        .alert(english ? "Couldn’t open this source" : "Không mở được nguồn này", isPresented: $openFailed) {
+            Button(english ? "Close" : "Đóng", role: .cancel) {}
+        } message: {
+            Text(english ? "Try another source or return to the lesson."
+                         : "Bạn có thể thử nguồn khác hoặc quay lại bài học.")
+        }
     }
 }
 #endif

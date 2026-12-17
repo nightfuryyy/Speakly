@@ -7,6 +7,10 @@ from zipfile import ZipFile
 
 MARKERS = (
     b"SimulatorStudioAI",
+    b"SimulatorStudioMedia",
+    b"StudioAudioFixtureData",
+    b"-mockStudioAudio",
+    b"Fixture station dictation",
     b"SimulatorReviewFiles",
     b"SimulatorReviewReminder",
     b"-reminderFixture",
@@ -29,11 +33,22 @@ MARKERS = (
     b"SimulatorPronunciationAudio",
     b"-exerciseSpeech",
     b"-exerciseVoiceControls",
+    b"SimulatorRecordingFallback",
+    b"-exerciseAudioRecovery",
+    b"Verified fallback receipt",
     b"SimulatorLessonFixtures",
     b"-curriculumLessonFixture",
     b"-studyDocumentFixture",
     b"studySimulatedPickerURL",
+    b"-watchOpenBlocked",
     b"SimulatorSmoke",
+    b"SimulatorMediaFiles",
+    b"SimulatorMediaPicker",
+    b"SimulatorMediaChoice",
+    b"-mediaFilesFixture",
+    b"speakly-ui-media-fixture-",
+    b"media.local.fixture.choose.",
+    b"youtube.captions.fixture.choose.",
 )
 
 
