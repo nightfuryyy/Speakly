@@ -112,6 +112,7 @@ public struct ReviewScreen: View {
             }
         }
         .searchable(text: $query, prompt: t("Tìm thẻ hoặc câu", "Find a card or sentence"))
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle(t("Ôn tập", "Review"))
         .onChange(of: query) { _, text in
             if text.count > 240 { query = String(text.prefix(240)) }

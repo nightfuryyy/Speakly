@@ -23,13 +23,19 @@ public struct AISpeechButton: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if state.ready, let voice = state.voice, voice.vendor == state.primary {
-                if operation != nil {
-                    Button(english ? "Stop AI voice" : "Dừng giọng AI", systemImage: "stop.fill") { cancel() }
-                        .accessibilityIdentifier("ai.voice.stop")
-                } else if voice.accepts(text) {
-                    Button((english ? "Read with " : "Đọc bằng ") + voice.vendor.title + " · " + voice.rawValue,
-                           systemImage: "speaker.wave.2") { play() }
-                        .accessibilityIdentifier("ai.voice.play")
+                if operation != nil || voice.accepts(text) {
+                    let playing = operation != nil
+                    let read = (english ? "Read with " : "Đọc bằng ") + voice.vendor.title + " · " + voice.rawValue
+                    let stop = english ? "Stop AI voice" : "Dừng giọng AI"
+                    Button {
+                        if operation == nil { play() } else { cancel() }
+                    } label: {
+                        Label(playing ? stop : read, systemImage: playing ? "stop.fill" : "speaker.wave.2")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(playing ? stop : read)
+                    .accessibilityIdentifier(playing ? "ai.voice.stop" : "ai.voice.play")
                     Text(english ? "Tap to send this text to \(state.destination). Uses quota."
                                  : "Bấm để gửi đoạn chữ này đến \(state.destination). Có dùng hạn mức.")
                         .font(.footnote)

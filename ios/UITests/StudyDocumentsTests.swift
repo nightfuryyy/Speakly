@@ -65,6 +65,9 @@ final class StudyDocumentsTests: XCTestCase {
             .matching(NSPredicate(format: "label == %@", "B2")).firstMatch
         FixtureUI.tap(b2, in: app)
         tap("documents.random")
+        let position = app.staticTexts["documents.practice.position"]
+        XCTAssertTrue(position.waitForExistence(timeout: 6))
+        XCTAssertTrue(position.label.hasPrefix("1/1"), "The B2 filter should launch exactly one lesson")
         let prompt = element("documents.prompt")
         XCTAssertTrue(prompt.waitForExistence(timeout: 6))
         XCTAssertEqual(prompt.label, "Please test the offline parser.")
@@ -75,8 +78,14 @@ final class StudyDocumentsTests: XCTestCase {
         let answer = element("documents.practice.input")
         FixtureUI.tap(answer, in: app)
         answer.typeText("I tested the parser.")
-        tap("documents.practice.complete")
-        XCTAssertTrue(element("documents.practice.completed").waitForExistence(timeout: 6))
+        let doneTyping = app.buttons["documents.practice.keyboardDone"].firstMatch
+        if doneTyping.exists && doneTyping.isHittable { doneTyping.tap() }
+        let complete = app.buttons["documents.practice.complete"].firstMatch
+        FixtureUI.tap(complete, in: app)
+        let summary = app.staticTexts["documents.practice.completed"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 8),
+                      "Expected the completion heading; save error visible: \(element("documents.practice.saveError").exists)")
+        XCTAssertTrue(["Đã xong lượt học", "Practice complete"].contains(summary.label))
         tap("documents.practice.close")
         tap("documents.unfinished")
         XCTAssertTrue(element("documents.clearFilters").waitForExistence(timeout: 6))

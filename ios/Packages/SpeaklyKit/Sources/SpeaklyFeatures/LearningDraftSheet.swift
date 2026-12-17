@@ -51,13 +51,17 @@ struct LearningDraftSheet: View {
         Form {
             Section {
                 if kind == .reading {
-                    field(text("Dán đoạn văn tiếng Anh", "Paste a passage in English"), $passage, 1_300)
+                    field(text("Dán đoạn văn tiếng Anh", "Paste a passage in English"), $passage, 1_300,
+                          id: "library.draft.passage")
                     Text(text("Đọc cả đoạn trước, sau đó luyện từng câu.",
                               "Read the passage first, then practise each sentence."))
                 } else {
-                    field(text("Mục tiêu của bạn", "Your goal"), $goal, 240)
-                    field(text("Vai của người đối thoại", "Other speaker’s role"), $role, 160)
-                    field(text("Câu mở đầu của họ (tiếng Anh)", "Their opening line in English"), $opening, 240)
+                    field(text("Mục tiêu của bạn", "Your goal"), $goal, 240,
+                          id: "library.draft.goal")
+                    field(text("Vai của người đối thoại", "Other speaker’s role"), $role, 160,
+                          id: "library.draft.role")
+                    field(text("Câu mở đầu của họ (tiếng Anh)", "Their opening line in English"), $opening, 240,
+                          id: "library.draft.opening")
                     Text(text("Những câu hỏi sau là gợi ý có sẵn, không phải phản hồi AI.",
                               "Follow-up questions are scripted, not AI responses."))
                 }
@@ -78,11 +82,13 @@ struct LearningDraftSheet: View {
         .scrollDismissesKeyboard(.immediately)
     }
 
-    @ViewBuilder private func field(_ label: String, _ value: Binding<String>, _ limit: Int) -> some View {
+    @ViewBuilder private func field(_ label: String, _ value: Binding<String>, _ limit: Int,
+                                    id: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             TextField(label, text: value, axis: .vertical)
                 .lineLimit(2...7).autocorrectionDisabled()
                 .accessibilityLabel(label)
+                .accessibilityIdentifier(id)
                 .onChange(of: value.wrappedValue) { _, new in
                     if new.utf16.count > limit { value.wrappedValue = LearningDraft.limit(new, to: limit) }
                 }

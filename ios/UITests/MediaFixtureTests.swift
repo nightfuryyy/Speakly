@@ -57,8 +57,9 @@ final class MediaFixtureTests: XCTestCase {
         tap(source + ".subtitles", in: app)
         tap(picker + "oversized", in: app)
         tap(source + ".open", in: app)
-        let error = element(source + ".problem", in: app)
-        FixtureUI.reach(error, in: app)
+        // An error is announced to the user, not a tappable control.
+        let error = app.staticTexts[source + ".problem"]
+        FixtureUI.wait(error, until: NSPredicate(format: "exists == true AND label CONTAINS %@", "too large"))
         XCTAssertTrue(error.label.contains("too large"), error.label)
         FixtureUI.reach(transcript, in: app)
         XCTAssertEqual(transcript.label, "Please leave it beside the green notebook.")

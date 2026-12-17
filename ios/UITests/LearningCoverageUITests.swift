@@ -28,6 +28,31 @@ final class LearningCoverageUITests: XCTestCase {
         FixtureUI.tap(app.tabBars.buttons.element(boundBy: number), in: app)
     }
 
+    // Locate text by identity, not by a hit point. Read-only labels don't
+    // need to be tappable. After grading/reset the target may be on a
+    // unmaterialized row; pick the direction from the known starting row.
+    private func read(_ text: XCUIElement, in app: XCUIApplication, towardTop: Bool,
+                      file: StaticString = #filePath, line: UInt = #line) {
+        if text.waitForExistence(timeout: 2) { return }
+        let collection = app.collectionViews.firstMatch
+        let surface = collection.exists ? collection : app
+        for _ in 0..<8 {
+            if towardTop { surface.swipeDown() } else { surface.swipeUp() }
+            if text.exists { return }
+        }
+        XCTFail("Expected text did not appear in the list", file: file, line: line)
+    }
+
+    // SwiftUI picker choices and navigation buttons already know their own
+    // scroll/overlay contexts. Polling isHittable on a live UIKit menu can
+    // fail to resolve a snapshot before the transition has settled.
+    private func activate(_ control: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(control.waitForExistence(timeout: 8), file: file, line: line)
+        FixtureUI.wait(control, until: NSPredicate(format: "exists == true AND enabled == true"),
+                       file: file, line: line)
+        control.tap()
+    }
+
     private func toggle(_ id: String, to value: String, in app: XCUIApplication) {
         let control = app.switches[id].firstMatch
         FixtureUI.reach(control, in: app)
@@ -61,13 +86,17 @@ final class LearningCoverageUITests: XCTestCase {
         FixtureUI.wait(front, until: NSPredicate(format: "exists == true AND label != %@", first))
 
         tap("settings.open", in: app)
-        FixtureUI.reach(element("review.reminder.scheduled", in: app), in: app)
+        FixtureUI.reach(reminder, in: app)
+        let scheduled = app.staticTexts["review.reminder.scheduled"].firstMatch
+        read(scheduled, in: app, towardTop: false)
+        XCTAssertEqual(scheduled.label, "Scheduled")
         XCTAssertFalse(element("review.reminder.waiting", in: app).exists)
         XCTAssertFalse(app.alerts.firstMatch.exists)
         toggle("review.reminder.enabled", to: "0", in: app)
-        FixtureUI.wait(element("review.reminder.scheduled", in: app),
-                       until: NSPredicate(format: "exists == false"))
-        XCTAssertEqual(app.switches["review.reminder.dueOnly"].firstMatch.value as? String, "1")
+        FixtureUI.wait(scheduled, until: NSPredicate(format: "exists == false"))
+        let dueOnly = app.switches["review.reminder.dueOnly"].firstMatch
+        XCTAssertTrue(dueOnly.waitForExistence(timeout: 5))
+        XCTAssertEqual(dueOnly.value as? String, "1")
     }
 
     func testFilmChangesCueWithoutMixingItsTranscriptOrTranslation() {
@@ -127,7 +156,8 @@ final class LearningCoverageUITests: XCTestCase {
         XCTAssertEqual(score.label, "Correct: 1/3")
         FixtureUI.tap(app.buttons["Try again"].firstMatch, in: app)
         FixtureUI.wait(score, until: NSPredicate(format: "exists == true AND label == 'Correct: 0/3'"))
-        FixtureUI.reach(blank, in: app)
+        read(blank, in: app, towardTop: true)
+        XCTAssertFalse(full.exists, "Reset shows the masked lyric again instead of leaving the previous answer")
         XCTAssertFalse(app.staticTexts["Correct."].exists)
     }
 
@@ -160,37 +190,44 @@ final class LearningCoverageUITests: XCTestCase {
 
     func testReadingDraftCannotReplaceTheBundledLineOrPersistAfterClosing() {
         let app = launch()
-        tab(1, in: app)
-        tap("library.lessons", in: app)
-        tap("library.kind", in: app)
-        FixtureUI.tap(app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@", "Read & understand")).firstMatch, in: app)
-        tap("library.deck.passage:passage-0", in: app)
-        let line = element("library.prompt", in: app)
-        FixtureUI.reach(line, in: app)
+        activate(app.tabBars.buttons["Library"].firstMatch)
+        activate(app.buttons["library.lessons"].firstMatch)
+        activate(element("library.kind", in: app))
+        let reading = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR label == %@", "Read & understand", "Đọc và hiểu")).firstMatch
+        // Use the same menu query and direct tap as LearningLibraryTests.open.
+        XCTAssertTrue(reading.waitForExistence(timeout: 8))
+        reading.tap()
+        let bundled = app.buttons["library.deck.passage:passage-0"].firstMatch
+        activate(bundled)
+        let line = app.staticTexts["library.prompt"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 8))
         let first = line.label
-        tap("library.next", in: app)
+        activate(app.buttons["library.next"].firstMatch)
         FixtureUI.wait(line, until: NSPredicate(format: "exists == true AND label != %@", first))
         let resumed = line.label
-        FixtureUI.tap(app.navigationBars.buttons.element(boundBy: 0), in: app)
+        activate(app.navigationBars.firstMatch.buttons.firstMatch)
 
-        tap("library.draft.new", in: app)
-        let draft = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@", "Paste a passage in English")).firstMatch
+        let open = app.buttons["library.draft.new"].firstMatch
+        let close = app.buttons["library.draft.close"].firstMatch
+        activate(open)
+        let draft = element("library.draft.passage", in: app)
         let start = app.buttons["library.draft.start"].firstMatch
-        FixtureUI.reach(start, in: app)
+        XCTAssertTrue(start.waitForExistence(timeout: 8))
         XCTAssertFalse(start.isEnabled)
-        FixtureUI.tap(draft, in: app)
+        activate(draft)
         draft.typeText("Private fixture. Next sentence.")
-        FixtureUI.tap(start, in: app)
+        activate(start)
         let privatePrompt = app.staticTexts["Private fixture. Next sentence."].firstMatch
-        FixtureUI.reach(privatePrompt, in: app)
-        tap("library.draft.close", in: app)
-        tap("library.draft.new", in: app)
-        FixtureUI.reach(start, in: app)
+        XCTAssertTrue(privatePrompt.waitForExistence(timeout: 8))
+        activate(close)
+        FixtureUI.wait(close, until: NSPredicate(format: "exists == false"))
+        activate(open)
+        XCTAssertTrue(start.waitForExistence(timeout: 8))
         XCTAssertFalse(start.isEnabled)
-        tap("library.draft.close", in: app)
-        tap("library.deck.passage:passage-0", in: app)
+        activate(close)
+        FixtureUI.wait(close, until: NSPredicate(format: "exists == false"))
+        activate(bundled)
         FixtureUI.wait(line, until: NSPredicate(format: "exists == true AND label == %@", resumed))
     }
 }

@@ -148,7 +148,7 @@ struct SoundPracticeView: View {
             let right = chosen == row.answer
             let result = right ? (english ? "Correct" : "Đúng rồi") : (english ? "Compare the two" : "So sánh hai lựa chọn")
             let target = row.options.first(where: { $0.value == row.answer })
-            Label(result, systemImage: right ? "checkmark.circle" : "ear")
+            Text(verbatim: result)
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityLabel(target.map {

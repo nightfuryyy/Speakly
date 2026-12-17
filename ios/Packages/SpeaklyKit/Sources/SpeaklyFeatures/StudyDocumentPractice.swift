@@ -25,9 +25,16 @@ struct StudyDocumentPractice: View {
                 if items.indices.contains(position ?? initial), finished.count < items.count {
                     practice(items[position ?? initial])
                 } else {
-                    ContentUnavailableView(t("Đã xong lượt học", "Practice complete"),
-                                           systemImage: "checkmark.circle")
-                        .accessibilityIdentifier("documents.practice.completed")
+                    VStack(spacing: 12) {
+                        Image(systemName: "checkmark.circle")
+                            .font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
+                        Text(t("Đã xong lượt học", "Practice complete"))
+                            .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("documents.practice.completed")
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(20)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .navigationTitle(t("Tài liệu của tôi", "My documents"))
@@ -48,6 +55,7 @@ struct StudyDocumentPractice: View {
                 Text(item.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Text("\((position ?? initial) + 1)/\(items.count) · \(item.level) · \(item.category)")
                     .font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("documents.practice.position")
                 Picker(t("Cách luyện", "Mode"), selection: $mode) {
                     Text("Shadowing").tag(StudyMode.shadow)
                     Text(t("Tự trả lời", "Your answer")).tag(StudyMode.answer)
@@ -61,6 +69,7 @@ struct StudyDocumentPractice: View {
                 if failed {
                     Label(t("Chưa thể lưu tiến độ. Hãy thử lại.", "Could not save progress. Try again."),
                           systemImage: "exclamationmark.triangle")
+                        .accessibilityIdentifier("documents.practice.saveError")
                 }
                 if busy { ProgressView() }
                 if items.count > 1 {
@@ -155,10 +164,13 @@ private struct StudyDocumentTurn: View {
                     .buttonStyle(.borderedProminent).controlSize(.large).disabled(!idle)
                     .accessibilityIdentifier("documents.practice.tryAnswer")
             case .answer:
-                Button(t("Hoàn tất bài", "Complete lesson"), action: mark)
-                    .buttonStyle(.borderedProminent).controlSize(.large)
-                    .disabled(!idle || !(supplied || player?.hasTake == true))
-                    .accessibilityIdentifier("documents.practice.complete")
+                Button(t("Hoàn tất bài", "Complete lesson")) {
+                    focused = false
+                    mark()
+                }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+                .disabled(!idle || !(supplied || player?.hasTake == true))
+                .accessibilityIdentifier("documents.practice.complete")
             case .dictation:
                 dictation
             }
@@ -182,6 +194,7 @@ private struct StudyDocumentTurn: View {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button(t("Xong", "Done")) { focused = false }
+                    .accessibilityIdentifier("documents.practice.keyboardDone")
             }
         }
     }

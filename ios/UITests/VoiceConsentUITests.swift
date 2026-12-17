@@ -51,7 +51,12 @@ final class VoiceConsentUITests: XCTestCase {
         XCTAssertFalse(stop.exists)
         FixtureUI.tap(play, in: app)
         FixtureUI.tap(stop, in: app)
-        FixtureUI.reach(play, in: app)
+        FixtureUI.wait(stop, until: NSPredicate(format: "exists == false"))
+        let restored = app.buttons.matching(NSPredicate(
+            format: "identifier == 'ai.voice.play' AND label CONTAINS 'Gemini'"
+        )).firstMatch
+        FixtureUI.reach(restored, in: app)
+        XCTAssertTrue(restored.isEnabled)
         set("ai.voice.consent", to: "0", in: app)
         FixtureUI.wait(play, until: NSPredicate(format: "exists == false"))
         FixtureUI.reach(text, in: app)
@@ -59,7 +64,7 @@ final class VoiceConsentUITests: XCTestCase {
         set("ai.recordingFallback", to: "0", in: app)
         tap("ai.list", in: app)
         let notice = app.staticTexts["ai.notice"].firstMatch
-        FixtureUI.reach(notice, in: app)
+        FixtureUI.read(notice, in: app)
         XCTAssertEqual(notice.label, "2 compatible models.")
         tap("ai.probe", in: app)
         FixtureUI.wait(notice, until: NSPredicate(format: "exists == true AND label CONTAINS 'Rate limit'"))

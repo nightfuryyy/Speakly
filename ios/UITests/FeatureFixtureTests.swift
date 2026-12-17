@@ -301,8 +301,13 @@ final class FeatureFixtureTests: XCTestCase {
             XCTAssertTrue(window.wait(for: \.frame.size.width, toEqual: portrait.height, timeout: 8))
             FixtureUI.reach(stars, in: app)
             XCTAssertEqual(stars.value as? String, "0")
+            // Cancel is below every group in this Form. Its offscreen frame
+            // can still be zero immediately after the landscape transition.
+            let cancel = app.buttons["review.transfer.cancel"].firstMatch
+            FixtureUI.tap(cancel, in: app, towardEnd: true, within: app.collectionViews.firstMatch)
+        } else {
+            tap("review.transfer.cancel", in: app)
         }
-        tap("review.transfer.cancel", in: app)
         let status = app.staticTexts["review.transfer.status"]
         XCTAssertTrue(status.waitForExistence(timeout: 8))
         XCTAssertTrue(status.label.contains(english ? "Nothing was changed" : "Dữ liệu không thay đổi"))

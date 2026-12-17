@@ -62,8 +62,15 @@ struct RecallCardView<Grades: View>: View {
         .onDisappear { player?.cancel() }
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var entry: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        // Keep the check action beside the text field when the keyboard
+        // shrinks the list. At accessibility sizes use two unconstrained rows.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+        return layout {
             TextField(reverse ? t("Gõ tiếng Anh", "Enter English") : t("Gõ tiếng Việt", "Enter Vietnamese"),
                       text: $answer, axis: .vertical)
                 .lineLimit(1...6)
@@ -81,15 +88,29 @@ struct RecallCardView<Grades: View>: View {
                 revealed = true
             }
             .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .fixedSize()
             .disabled(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityIdentifier("review.check")
+        }
+        .toolbar {
+            if focused {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button(t("Xong", "Done")) { focused = false }
+                        .accessibilityIdentifier("review.dismissKeyboard")
+                }
+            }
         }
     }
 
     @ViewBuilder private var comparison: some View {
         if card.matches(answer, reversed: reverse) {
-            Label(t("Khớp với đáp án mẫu.", "Matches the suggested answer."), systemImage: "checkmark.circle")
-                .accessibilityIdentifier("review.match")
+            HStack {
+                Image(systemName: "checkmark.circle").accessibilityHidden(true)
+                Text(t("Khớp với đáp án mẫu.", "Matches the suggested answer."))
+                    .accessibilityIdentifier("review.match")
+            }
         } else {
             Text(t("Bạn đã nhập: ", "You entered: ") + answer)
             Text(t("Hãy so sánh với đáp án mẫu rồi tự chấm. Cách diễn đạt khác vẫn có thể đúng.",

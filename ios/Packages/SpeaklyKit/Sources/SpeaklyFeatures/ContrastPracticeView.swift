@@ -85,9 +85,13 @@ struct ContrastPracticeView: View {
             }
             if let chosen = session.chosen {
                 let right = chosen == session.target
-                Label((right ? (english ? "Correct: " : "Đúng: ") : (english ? "You heard: " : "Từ mẫu: "))
-                      + round.words[session.target], systemImage: right ? "checkmark.circle" : "ear")
-                    .accessibilityIdentifier("ipa.result")
+                let prefix = right ? (english ? "Correct: " : "Đúng: ") : (english ? "You heard: " : "Từ mẫu: ")
+                HStack {
+                    Image(systemName: right ? "checkmark.circle" : "ear").accessibilityHidden(true)
+                    Text(verbatim: prefix + round.words[session.target])
+                        .font(.headline)
+                        .accessibilityIdentifier("ipa.result")
+                }
                 Text(english ? "\(correct)/\(attempts) correct this session" : "Nghe đúng \(correct)/\(attempts) lượt")
             }
             if player.error != nil { VoiceNotice(english: english, player: player) }

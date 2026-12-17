@@ -71,8 +71,11 @@ public struct ReviewReminderSection: View {
         case .checking:
             ProgressView(text("Đang kiểm tra lịch…", "Checking schedule…"))
         case .scheduled:
-            Label(text("Đã đặt lịch", "Scheduled"), systemImage: "bell.badge")
-                .accessibilityIdentifier("review.reminder.scheduled")
+            HStack {
+                Image(systemName: "bell.badge").accessibilityHidden(true)
+                Text(text("Đã đặt lịch", "Scheduled"))
+                    .accessibilityIdentifier("review.reminder.scheduled")
+            }
         case .waiting:
             Text(text("Chưa có bài hẹn ôn. Bạn sẽ không nhận thông báo lúc này.",
                       "No reviews scheduled. You won't receive a reminder yet."))

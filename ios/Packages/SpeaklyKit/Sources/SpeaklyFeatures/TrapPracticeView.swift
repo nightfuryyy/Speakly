@@ -76,8 +76,12 @@ struct TrapPracticeView: View {
                 coaching(word, info)
                 references(word)
             } else {
-                ContentUnavailableView(english ? "No matching words" : "Không có từ phù hợp", systemImage: "magnifyingglass")
-                    .accessibilityIdentifier("words.empty")
+                HStack {
+                    Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                    Text(english ? "No matching words" : "Không có từ phù hợp")
+                        .font(.headline)
+                        .accessibilityIdentifier("words.empty")
+                }
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -136,7 +140,10 @@ struct TrapPracticeView: View {
                                  : "Chữ Việt chỉ gợi âm, không phải nhận xét bản thu của bạn.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(english
+                    ? "Possible misreading: \(cue.wrong). Closer Vietnamese cue: \(cue.closer). These are approximations."
+                    : "Dễ đọc thành: \(cue.wrong). Gợi âm sát hơn: \(cue.closer). Đây chỉ là gợi âm.")
                 .accessibilityIdentifier("words.reading")
                 DisclosureGroup(english ? "How to read the cues" : "Đọc ký hiệu thế nào?") {
                     ForEach(english ? data.reading.en : data.reading.vi, id: \.self) { Text($0) }

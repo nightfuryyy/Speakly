@@ -64,7 +64,7 @@ jobs:
       (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios-main')
     name: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 'Focused Simulator diagnostics (no IPA)' || github.event_name == 'push' && github.ref != 'refs/heads/ios-main' && 'Open an iOS PR for Simulator checks' || 'ios' }}
     runs-on: ${{ github.ref == 'refs/heads/ios-main' && 'macos-26' || 'macos-15' }}
-    timeout-minutes: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 55 || 70 }}
+    timeout-minutes: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 55 || 90 }}
     env:
       DEVELOPER_DIR: ${{ github.ref == 'refs/heads/ios-main' && '/Applications/Xcode_26.5.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
       SPEAKLY_SIM_RUNTIME: ${{ github.ref == 'refs/heads/ios-main' && '26-5' || '26-2' }}

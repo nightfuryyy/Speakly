@@ -185,10 +185,6 @@ public struct LocalMediaScreen: View {
             if let track = session.track, track.cues.indices.contains(session.index) {
                 exercise(track, cue: track.cues[session.index])
             }
-            if let issue = session.problem {
-                Label(message(issue), systemImage: "exclamationmark.triangle")
-                    .accessibilityIdentifier("media.local.problem")
-            }
             importer
             if session.supportsMarks {
                 Section {
@@ -210,6 +206,23 @@ public struct LocalMediaScreen: View {
                     Text(t("Chỉ khi bấm lưu, ứng dụng mới giữ mã băm tệp và mốc thời gian trên máy. Mở lại cùng tệp và phụ đề để tìm câu đã lưu.",
                            "Only saved bookmarks keep a local file hash and timestamp. Reopen the same file and subtitles to find them."))
                 }
+            }
+        }
+        // Replacement errors must still be visible when the open lesson
+        // has populated a long scrolling list above the import controls.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let issue = session.problem {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .accessibilityHidden(true)
+                    Text(message(issue))
+                        .accessibilityIdentifier("media.local.problem")
+                }
+                .font(.callout)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.regularMaterial)
             }
         }
         .navigationTitle(t("Tệp của tôi", "My media"))

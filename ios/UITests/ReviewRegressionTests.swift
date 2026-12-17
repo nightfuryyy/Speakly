@@ -28,7 +28,7 @@ final class ReviewRegressionTests: XCTestCase {
         let app = launch()
         tab(2, in: app)
         let front = app.staticTexts["review.front"].firstMatch
-        FixtureUI.reach(front, in: app)
+        FixtureUI.read(front, in: app)
         let first = front.label
         XCTAssertEqual(first, "Could I get an iced latte, please?")
         FixtureUI.tap(app.segmentedControls.buttons["Type"].firstMatch, in: app)
@@ -40,12 +40,19 @@ final class ReviewRegressionTests: XCTestCase {
         let entry = app.descendants(matching: .any).matching(identifier: "review.typed").firstMatch
         FixtureUI.tap(entry, in: app)
         entry.typeText("could i get an iced latte please")
-        tap("review.check", in: app)
+        let dismiss = app.buttons["review.dismissKeyboard"].firstMatch
+        if dismiss.waitForExistence(timeout: 2), dismiss.isHittable { dismiss.tap() }
+        let check = app.buttons.matching(NSPredicate(
+            format: "identifier == 'review.check' OR label == 'Check'"
+        )).firstMatch
+        FixtureUI.tap(check, in: app)
         let solution = app.staticTexts["review.solution"].firstMatch
-        FixtureUI.reach(solution, in: app)
+        FixtureUI.read(solution, in: app)
         XCTAssertEqual(solution.label, first)
-        FixtureUI.reach(app.descendants(matching: .any).matching(identifier: "review.match").firstMatch, in: app)
-        FixtureUI.reach(front, in: app)
+        let matched = app.staticTexts["review.match"].firstMatch
+        FixtureUI.read(matched, in: app)
+        XCTAssertEqual(matched.label, "Matches the suggested answer.")
+        FixtureUI.read(front, in: app)
         XCTAssertEqual(front.label, prompt, "Text comparison alone must not advance the schedule")
         tap("review.grade.good", in: app)
         FixtureUI.wait(front, until: NSPredicate(format: "exists == true AND label != %@", prompt))
@@ -102,10 +109,11 @@ final class ReviewRegressionTests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists)
         tap("settings.open", in: app)
         toggle("review.reminder.dueOnly", to: "1", in: app)
-        FixtureUI.reach(app.staticTexts["review.reminder.waiting"].firstMatch, in: app)
+        FixtureUI.read(app.staticTexts["review.reminder.waiting"].firstMatch, in: app)
         toggle("review.reminder.dueOnly", to: "0", in: app)
-        let scheduled = app.descendants(matching: .any).matching(identifier: "review.reminder.scheduled").firstMatch
-        FixtureUI.reach(scheduled, in: app)
+        let scheduled = app.staticTexts["review.reminder.scheduled"].firstMatch
+        FixtureUI.read(scheduled, in: app)
+        XCTAssertEqual(scheduled.label, "Scheduled")
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 

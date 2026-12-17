@@ -12,7 +12,8 @@ CASE = re.compile(r"Test Case '?-?\[(?:\w+[.])?(\w+) (test\w+)\]'? "
 PLAYBACK = re.compile(r"Test (\w+)\(\) (started|(?:passed|failed) after [0-9]+(?:[.][0-9]+)? seconds)", re.ASCII)
 ERROR = re.compile(r"/(?:UITests|NativeTests)/([A-Za-z0-9_]+\.swift):(\d+)(?::\d+)?: error:")
 CATEGORIES = ("XCTAssertTrue", "XCTAssertFalse", "XCTAssertNotEqual", "XCTAssertEqual", "XCTAssert",
-              "Failed to tap", "No matches found", "Multiple matching", "Timed out", "not hittable",
+              "Failed to tap", "No matches found", "Multiple matching", "Timed out", "Target missing", "Target not hittable", "Target not visible",
+              "not hittable",
               "Failed to synthesize", "Lost connection", "Failed to launch")
 
 
