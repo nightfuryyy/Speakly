@@ -81,13 +81,15 @@ private func mediaForHistory() throws -> MediaLibrary {
     #expect(restWereDialogues)
     #expect(restored.retries.count == 12)
     #expect(restored.retries.first?.id == cue.id)
-    #expect(restored.retries.dropFirst().map(\.id) == Array(library.dialogues.suffix(11).reversed().map(\.id)))
+    let retainedIDs = restored.retries.dropFirst().map(\.id)
+    let expectedIDs = library.dialogues.suffix(11).reversed().map(\.id)
+    #expect(retainedIDs == expectedIDs)
     let bytes = try snapshot.study.export()
     let document = String(decoding: bytes, as: UTF8.self)
     #expect(!document.contains(marker))
     #expect(!document.contains(cue.text))
-    #expect(try snapshot.study.group(MediaDictationHistory.mistakesGroup, as: [DictationWireRetry].self)?.first?.key
-        == #"[null,false,"/audio/films/0-0.mp3"]"#)
+    let retryGroup = try snapshot.study.group(MediaDictationHistory.mistakesGroup, as: [DictationWireRetry].self)
+    #expect(retryGroup?.first?.key == #"[null,false,"/audio/films/0-0.mp3"]"#)
 }
 
 @Test func dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups() async throws {
@@ -130,7 +132,9 @@ private func mediaForHistory() throws -> MediaLibrary {
     let file = try await export.export(selecting: Set(preview.availableGroups))
     #expect(!String(decoding: file, as: UTF8.self).contains("PrivateMarker"))
     #expect(!String(decoding: file, as: UTF8.self).contains("synthetic-private-key"))
-    #expect(try WebStudyBackup.read(file).group(MediaDictationHistory.mistakesGroup, as: [DictationWireRetry].self) == records)
+    let exported = try WebStudyBackup.read(file)
+    let wireRetries = try exported.group(MediaDictationHistory.mistakesGroup, as: [DictationWireRetry].self)
+    #expect(wireRetries == records)
 }
 
 @Test func dictationOnlyUnsupportedMistakesCannotClearQueueAndAllPublicExercisesMatch() throws {
@@ -149,5 +153,6 @@ private func mediaForHistory() throws -> MediaLibrary {
                              value: [DictationWireRetry(key: "not-a-public-key", wordIndexes: [0])])
     #expect(try MediaDictationHistory.transferProjection(privateOnly).includedGroups.isEmpty)
     try privateOnly.setGroup(MediaDictationHistory.mistakesGroup, value: [DictationWireRetry]())
-    #expect(try MediaDictationHistory.transferProjection(privateOnly).includedGroups == [MediaDictationHistory.mistakesGroup])
+    let emptyProjection = try MediaDictationHistory.transferProjection(privateOnly)
+    #expect(emptyProjection.includedGroups == [MediaDictationHistory.mistakesGroup])
 }

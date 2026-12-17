@@ -40,12 +40,17 @@ import SpeaklyCore
     #expect(song.lineStarts == [0, 18_462.0 / 16_000.0])
     let data = try song.wave()
     let second = try song.wave(line: 1)
-    #expect(data.count == 44 + 9231 * 6)
+    let expectedLength: Int = 44 + 9231 * 6
+    #expect(data.count == expectedLength)
     #expect(Array(data.prefix(4)) == Array("RIFF".utf8))
     #expect(Array(data[20..<24]) == [1, 0, 1, 0])
     #expect(Array(data[24..<28]) == [128, 62, 0, 0])
-    #expect(data[44..<(44 + 18462)].contains { $0 != 0 })
-    #expect(data[(44 + 18462)..<(44 + 36924)].allSatisfy { $0 == 0 })
+    let noteEnd: Int = 44 + 18462
+    let restEnd: Int = 44 + 36924
+    let noteAudible = data[44..<noteEnd].contains { $0 != 0 }
+    let restSilent = data[noteEnd..<restEnd].allSatisfy { $0 == 0 }
+    #expect(noteAudible)
+    #expect(restSilent)
     #expect(Data(data.suffix(18462)) == Data(second.dropFirst(44)))
 }
 

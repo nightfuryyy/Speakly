@@ -239,7 +239,9 @@ private func journal(_ directory: URL, revision: UUID, replaces: UUID) throws ->
     filters.unfinished = true
     let finished = Set([pack.lessons[0].id])
     let filtered = try await pack.search(filters, done: finished, debounce: .zero)
-    #expect(filtered.map(\.id) == stride(from: 2, to: 100, by: 2).map { pack.lessons[$0].id })
+    let expectedLessonIDs = stride(from: 2, to: 100, by: 2).map { pack.lessons[$0].id }
+    let filteredIDs = filtered.map(\.id)
+    #expect(filteredIDs == expectedLessonIDs)
     #expect(StudyFilters.limitedQuery(String(repeating: "🙂", count: 241)).utf16.count == 240)
     let oldFilters = filters
     let oldQuery = Task { try await pack.search(oldFilters, done: finished, debounce: .seconds(10)) }

@@ -108,8 +108,12 @@ private func compareGroups(_ lhs: WebStudyBackup, _ rhs: WebStudyBackup) throws 
     #expect(reset.days == 0 && reset.dueAt == now + 600_000)
     let sentence = try ReviewInterval.next(.sentence, grade: .easy, previous: past, nowMS: now)
     let card = try ReviewInterval.next(.flashcard, grade: .easy, previous: past, nowMS: now)
-    #expect(sentence.days == 8 && sentence.dueAt == now + 8 * 86_400_000)
-    #expect(card.days == 9 && card.dueAt == now + 9 * 86_400_000)
+    let sentenceDate: Double = now + 8 * 86_400_000
+    let cardDate: Double = now + 9 * 86_400_000
+    #expect(sentence.days == 8)
+    #expect(sentence.dueAt == sentenceDate)
+    #expect(card.days == 9)
+    #expect(card.dueAt == cardDate)
     let long = try ReviewInterval(days: 120, dueAt: 1)
     #expect(try ReviewInterval.next(.flashcard, grade: .good, previous: long, nowMS: now).days == 120)
     #expect(try ReviewInterval.next(.sentence, grade: .good, previous: long, nowMS: now).days == 180)

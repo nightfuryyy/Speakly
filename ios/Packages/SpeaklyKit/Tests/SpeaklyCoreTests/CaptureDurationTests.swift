@@ -26,9 +26,13 @@ import Testing
     let expectedBytes: Int = 44 + 90 * 48_000 * MemoryLayout<Int16>.size
     try #require(wave.count == expectedBytes)
     #expect(wave.starts(with: "RIFF".utf8))
-    #expect(Array(wave[24..<28]) == [0x80, 0xbb, 0, 0])
-    for index in [44, 44 + 4_800 * 2, wave.count / 2, wave.count - 2] {
-        #expect(wave[index] == 0xff && wave[index + 1] == 0x3f)
+    let sampleRateBytes = Array(wave[24..<28])
+    let expectedRate: [UInt8] = [0x80, 0xbb, 0, 0]
+    #expect(sampleRateBytes == expectedRate)
+    let sampleOffsets: [Int] = [44, 44 + 4_800 * 2, wave.count / 2, wave.count - 2]
+    for index in sampleOffsets {
+        #expect(wave[index] == 0xff)
+        #expect(wave[index + 1] == 0x3f)
     }
     print("Synthetic 90s at 48kHz: samples=\(90 * 48_000), wavBytes=\(wave.count), fill=\(start.duration(to: filled)), wav=\(filled.duration(to: encoded))")
 }

@@ -193,7 +193,9 @@ private func publicLesson(_ name: String) -> [String: Any] {
                  "noteEn": "Say it slowly.", "noteVi": "Đọc chậm."]
     let wordData = try publicPage(.vocabulary, rows: [["id": "vocabulary:dev-code-review", "exercise": vocab]])
     let words = try await PublicCurriculum.read(.vocabulary, offline: offline, using: PublicFixtures([wordData]))
-    let card = try #require(words.decks.flatMap(\.cards).first { $0.id == "vocabulary:dev-code-review" })
+    let vocabularyCards = words.decks.flatMap(\.cards)
+    let codeReview = vocabularyCards.first { $0.id == "vocabulary:dev-code-review" }
+    let card = try #require(codeReview)
     #expect(card.gap == "I requested a _____.")
     #expect(card.accepts("Code review!"))
 }

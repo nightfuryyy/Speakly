@@ -73,10 +73,13 @@ private func coverageFixture(_ section: String) throws -> Data {
             let length = notes.count * tune.samplesPerBeat * 2
             let end = offset + length
             try #require(all.count >= end)
-            #expect(tune.lineStarts[i] == Double((offset - 44) / 2) / 16_000)
+            let startSeconds: Double = Double((offset - 44) / 2) / 16_000
+            #expect(tune.lineStarts[i] == startSeconds)
             let one = try tune.wave(line: i)
             #expect(one.count == 44 + length)
-            #expect(Data(all[offset..<end]) == Data(one.dropFirst(44)))
+            let wholeLine = Data(all[offset..<end])
+            let standaloneLine = Data(one.dropFirst(44))
+            #expect(wholeLine == standaloneLine)
             offset = end
         }
         #expect(offset == all.count)
@@ -102,8 +105,11 @@ private func coverageFixture(_ section: String) throws -> Data {
         """
     let result = try YouTubeCaptions(data: Data(text.utf8))
     #expect(result.cues.count == 4)
-    #expect(result.scenes.map(\.cueIndices) == [1..<2, 2..<3])
-    #expect(result.scenes.map { $0.end - $0.start } == [10, 30])
+    let groups: [Range<Int>] = result.scenes.map(\.cueIndices)
+    let boundaries: [Range<Int>] = [1..<2, 2..<3]
+    let lengths: [Double] = result.scenes.map { $0.end - $0.start }
+    #expect(groups == boundaries)
+    #expect(lengths == [10, 30])
     #expect(result.cues[0].start == 10)
     #expect(result.cues[3].start == 180)
 }

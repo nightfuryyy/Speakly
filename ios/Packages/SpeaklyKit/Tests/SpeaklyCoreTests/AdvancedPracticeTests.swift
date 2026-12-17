@@ -6,9 +6,13 @@ struct AdvancedPracticeTests {
     @Test func v60PackAndShapeGuard() throws {
         let pack = try #require(AdvancedPack.bundled)
         #expect(pack.clips.count == 8)
-        #expect(pack.clips.compactMap(\.attribution).count == 5)
-        #expect(pack.contrasts.flatMap(\.rounds).count == 80)
-        #expect(pack.echo.flatMap(\.steps).filter { $0.mode == .shadow }.count == 5)
+        let creditedClips = pack.clips.compactMap(\.attribution)
+        let rounds = pack.contrasts.flatMap(\.rounds)
+        let echoSteps = pack.echo.flatMap(\.steps)
+        let shadows = echoSteps.filter { $0.mode == .shadow }
+        #expect(creditedClips.count == 5)
+        #expect(rounds.count == 80)
+        #expect(shadows.count == 5)
         #expect(pack.storyPairs.count == 4)
         let bad = AdvancedSnapshot.json.replacingOccurrences(of: #""answer": 1"#, with: #""answer": 9"#)
         #expect(throws: PracticeError.content) { try AdvancedPack.decode(Data(bad.utf8)) }

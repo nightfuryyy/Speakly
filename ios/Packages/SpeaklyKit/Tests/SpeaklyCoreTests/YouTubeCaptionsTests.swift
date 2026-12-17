@@ -27,7 +27,9 @@ import Testing
     let captions = try YouTubeCaptions(data: Data(text.utf8))
     #expect(captions.cues.count == 5)
     #expect(captions.scenes.count == 2)
-    #expect(captions.scenes.map(\.cueIndices) == [0..<3, 3..<5])
+    let cueGroups: [Range<Int>] = captions.scenes.map(\.cueIndices)
+    let expectedGroups: [Range<Int>] = [0..<3, 3..<5]
+    #expect(cueGroups == expectedGroups)
     #expect(captions.scenes.map(\.start) == [2, 139.1])
     #expect(captions.scenes.map(\.end) == [20, 153.2])
 }
@@ -79,9 +81,14 @@ import Testing
     }.joined(separator: "\n\n")
     let captions = try YouTubeCaptions(data: Data(text.utf8))
     #expect(captions.scenes.count >= 2)
-    #expect(captions.scenes.allSatisfy { (10...30).contains($0.end - $0.start) })
-    #expect(zip(captions.scenes, captions.scenes.dropFirst()).allSatisfy { a, b in a.end <= b.start })
-    #expect(captions.scenes.flatMap { Array($0.cueIndices) } == Array(captions.cues.indices))
+    let inRange = captions.scenes.allSatisfy { (10...30).contains($0.end - $0.start) }
+    let adjacentScenes = zip(captions.scenes, captions.scenes.dropFirst())
+    let noOverlap = adjacentScenes.allSatisfy { a, b in a.end <= b.start }
+    let includedCues = captions.scenes.flatMap { Array($0.cueIndices) }
+    let expectedCues = Array(captions.cues.indices)
+    #expect(inRange)
+    #expect(noOverlap)
+    #expect(includedCues == expectedCues)
 }
 
 @Test func youTubeCaptionAlignmentDoesNotSeekBeforeZeroOrBeyondCeiling() {

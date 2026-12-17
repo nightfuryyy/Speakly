@@ -191,11 +191,15 @@ private func doRecording(_ model: PracticeModel) async throws {
     let anotherApproval = try #require(CloudApproval(state: freshConfig, confirmed: true))
     request.start(client: client, target: line.english, english: true, grant: anotherApproval, model: model, takeID: new)
     await request.waitForUpdates()
-    #expect(audio.reads == [Data([1]), Data([3])])
+    let expectedTakes: [Data] = [Data([1]), Data([3])]
+    #expect(audio.reads == expectedTakes)
     let submissions = await client.all()
-    #expect(submissions.map(\.target) == [line.english, line.english])
-    #expect(submissions.map(\.audio) == [Data([1]), Data([3])])
-    #expect(submissions.map(\.revision) == [current.revision, current.revision])
+    let submittedTargets = submissions.map(\.target)
+    let submittedTakes = submissions.map(\.audio)
+    let submittedRevisions = submissions.map(\.revision)
+    #expect(submittedTargets == [line.english, line.english])
+    #expect(submittedTakes == expectedTakes)
+    #expect(submittedRevisions == [current.revision, current.revision])
 }
 
 @MainActor
