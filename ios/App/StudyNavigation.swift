@@ -10,9 +10,13 @@ struct StudyNavigation: View {
     let reminders: ReviewReminderModel
     let store: ReviewSnapshotStore
     let directory: URL
+    let ai: any AIClient
+    let studio: any StudioShelf
     let english: Bool
 
     private enum Tab { case today, library, review, progress, advanced }
+    private enum LibraryRoute: Hashable { case lessons, sounds, media, track, youtube, studio }
+    @State private var assistant = false
     @State private var selected: Tab = .today
     @State private var settings = false
     @State private var libraryPath = NavigationPath()
@@ -29,6 +33,7 @@ struct StudyNavigation: View {
             .tabItem { Label(t("Hôm nay", "Today"), systemImage: "mic") }.tag(Tab.today)
             NavigationStack(path: $libraryPath) {
                 library
+                    .navigationDestination(for: LibraryRoute.self) { route in destination(route) }
             }
             .tabItem { Label(t("Kho bài", "Library"), systemImage: "books.vertical") }.tag(Tab.library)
             NavigationStack {
@@ -36,12 +41,12 @@ struct StudyNavigation: View {
                     ReviewTransferScreen(store: store, english: english, starterIDs: review.starterIDs,
                                          onChanged: { review.refresh() })
                 }
-                .toolbar { settingsButton }
+                .toolbar { assistantButton; settingsButton }
             }
             .tabItem { Label(t("Ôn tập", "Review"), systemImage: "square.stack") }.tag(Tab.review)
             NavigationStack {
                 ReviewProgressScreen(model: review, english: english)
-                    .toolbar { settingsButton }
+                    .toolbar { assistantButton; settingsButton }
             }
             .tabItem { Label(t("Tiến độ", "Progress"), systemImage: "chart.bar") }.tag(Tab.progress)
             NavigationStack {
@@ -51,15 +56,27 @@ struct StudyNavigation: View {
                     shadow: DeviceAdvancedShadow(),
                     onBusy: { advancedBusy = $0 }
                 )
+                .toolbar { assistantButton; settingsButton }
             }
             .tabItem { Label(t("Nâng cao", "Advanced"), systemImage: "trophy") }.tag(Tab.advanced)
         }
         .sheet(isPresented: $settings) {
             NavigationStack {
-                InstallProbe(reminders: reminders)
+                InstallProbe(reminders: reminders, ai: ai)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button(t("Xong", "Done")) { settings = false }
+                        }
+                    }
+            }
+        }
+        .sheet(isPresented: $assistant) {
+            NavigationStack {
+                StudioRoute(english: english, client: ai, shelf: studio, context: assistantContext,
+                            mediaRoot: root("Media"))
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(t("Xong", "Done")) { assistant = false }
                         }
                     }
             }
@@ -71,10 +88,34 @@ struct StudyNavigation: View {
     }
 
     private var safeToOpenReview: Bool {
-        guard !settings, !review.saving, model.mode == .idle, !advancedBusy else { return false }
+        guard !settings, !assistant, !review.saving, model.mode == .idle, !advancedBusy else { return false }
         // Child lessons may be recording. Defer navigation until they leave
         // their nested screen; never switch away from a document picker.
         return selected != .library || libraryPath.isEmpty
+    }
+
+    private var assistantContext: StudioGuide.Context {
+        switch selected {
+        case .today:
+            let step: StudioGuide.Context.Step
+            switch model.practice?.step {
+            case .listen: step = .listening
+            case .speak: step = .recording
+            case .replay, .compare: step = .reviewing
+            case .complete, nil: step = .ready
+            }
+            return StudioGuide.Context(page: .today, step: step)
+        case .library: return StudioGuide.Context(page: .library)
+        case .review: return StudioGuide.Context(page: .review)
+        case .progress: return StudioGuide.Context(page: .progress)
+        case .advanced: return StudioGuide.Context(page: .advanced)
+        }
+    }
+
+    private var assistantButton: some View {
+        Button(t("Trợ lý ảo", "Assistant")) { assistant = true }
+            .accessibilityIdentifier("assistant.open")
+            .disabled(model.mode != .idle || advancedBusy)
     }
 
     private var settingsButton: some View {
@@ -82,7 +123,7 @@ struct StudyNavigation: View {
             Label(t("Cài đặt", "Settings"), systemImage: "gearshape")
         }
         .accessibilityIdentifier("settings.open")
-        .disabled(model.mode != .idle)
+        .disabled(model.mode != .idle || advancedBusy)
     }
 
     private var today: some View {
@@ -104,7 +145,7 @@ struct StudyNavigation: View {
                         .accessibilityIdentifier("sentence.save")
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) { settingsButton }
+                ToolbarItemGroup(placement: .topBarTrailing) { assistantButton; settingsButton }
             }
             .onChange(of: model.recordedCount) { _, _ in
                 if let position = model.practice?.index {
@@ -123,48 +164,70 @@ struct StudyNavigation: View {
 
     private var library: some View {
         List {
-            NavigationLink {
-                LearningLibraryScreen(
-                    store: LearningFileStore(content: root("Learning"), directory: directory),
-                    english: english, savedIDs: review.savedIDs,
-                    onBookmark: { id in review.change(.toggle(id)) },
-                    makeAudio: { card in
-                        LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")))
-                    })
-            } label: {
+            NavigationLink(value: LibraryRoute.studio) {
+                shelf("Tạo bài luyện với AI", "Create an AI exercise", "sparkles",
+                      "Chọn dạng bài, chủ đề và số lượng. Xem lại trước khi lưu.",
+                      "Choose a format, topic and size, then review before saving.")
+            }
+            .accessibilityIdentifier("library.studio")
+            NavigationLink(value: LibraryRoute.lessons) {
                 shelf("Luyện nói và nghe", "Speaking and listening", "bubble.left.and.bubble.right",
                       "Chủ đề, hội thoại, luyện đọc, từ vựng và Buổi 5 phút.",
                       "Topics, roleplay, reading, vocabulary and five-minute practice.")
             }
             .accessibilityIdentifier("library.lessons")
-            NavigationLink {
-                PronunciationScreen(english: english, library: BundlePronunciationLibrary(root: root("Pronunciation")),
-                                    audio: DevicePronunciationAudio(root: root("Pronunciation")))
-            } label: {
+            NavigationLink(value: LibraryRoute.sounds) {
                 shelf("Phát âm", "Pronunciation", "waveform",
                       "IPA, từ dễ nhầm, nhịp câu, trọng âm, âm cuối và nối âm.",
                       "IPA, tricky words, sentence rhythm, stress, endings and linking.")
             }
             .accessibilityIdentifier("library.pronunciation")
-            NavigationLink {
-                MediaPracticeScreen(english: english, service: DeviceMediaService(content: root("Media")))
-            } label: {
+            NavigationLink(value: LibraryRoute.media) {
                 shelf("Nghe chép, phim và bài hát", "Dictation, films and songs", "headphones",
                       "Nghe bằng giọng máy, luyện theo từng câu và khám phá nguồn xem.",
                       "Use device speech, practise line by line and explore video resources.")
             }
             .accessibilityIdentifier("library.media")
-            NavigationLink {
-                LocalMediaScreen(english: english, service: DeviceLocalMediaService())
-            } label: {
+            NavigationLink(value: LibraryRoute.track) {
                 shelf("Tệp nghe và phụ đề", "Audio and subtitles", "document.badge.plus",
                       "Chọn tệp trên máy và phụ đề SRT hoặc VTT. Không tải lên mạng.",
                       "Choose a local file and SRT or VTT captions. No upload.")
             }
             .accessibilityIdentifier("library.localTrack")
+            NavigationLink(value: LibraryRoute.youtube) {
+                shelf("Xem YouTube", "Watch YouTube", "play.rectangle",
+                      "Dán liên kết để mở video. Chỉ kết nối khi bạn chọn phát.",
+                      "Paste a link. Only connect when you choose to open it.")
+            }
+            .accessibilityIdentifier("library.youtube")
         }
         .navigationTitle(t("Kho bài", "Library"))
-        .toolbar { settingsButton }
+        .toolbar { assistantButton; settingsButton }
+    }
+
+    @ViewBuilder
+    private func destination(_ route: LibraryRoute) -> some View {
+        switch route {
+        case .lessons:
+            LearningLibraryScreen(
+                store: LearningFileStore(content: root("Learning"), directory: directory),
+                english: english, savedIDs: review.savedIDs,
+                onBookmark: { id in review.change(.toggle(id)) },
+                makeAudio: { card in
+                    LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")))
+                })
+        case .sounds:
+            PronunciationScreen(english: english, library: BundlePronunciationLibrary(root: root("Pronunciation")),
+                                audio: DevicePronunciationAudio(root: root("Pronunciation")))
+        case .media:
+            MediaPracticeScreen(english: english, service: DeviceMediaService(content: root("Media")))
+        case .track:
+            LocalMediaScreen(english: english, service: DeviceLocalMediaService())
+        case .youtube: YouTubeScreen(english: english)
+        case .studio:
+            StudioRoute(english: english, client: ai, shelf: studio, context: nil,
+                        mediaRoot: root("Media"))
+        }
     }
 
     private func shelf(_ vi: String, _ en: String, _ image: String,

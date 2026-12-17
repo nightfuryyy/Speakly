@@ -1,0 +1,264 @@
+#if os(iOS)
+import SpeaklyCore
+import SwiftUI
+
+/// The service owns configured keys. The view keeps only an unsubmitted,
+/// masked draft and never reads a saved credential back from the service.
+public struct AISettingsScreen: View {
+    private let english: Bool
+    private let session: any AIClient
+    @State private var state = AIState()
+    @State private var ready = false
+    @State private var saving = false
+    @State private var check: Task<Void, Never>?
+    @State private var token = UUID()
+    @State private var notice = ""
+    @State private var draft = ""
+    @State private var confirmed = false
+    @State private var endpoint = ""
+    @State private var model = ""
+    @Environment(\.scenePhase) private var scene
+
+    public init(english: Bool, session: any AIClient) {
+        self.english = english
+        self.session = session
+    }
+
+    public var body: some View {
+        Form {
+            Section {
+                Toggle(english ? "Enable AI for this session" : "Bật AI trong phiên này",
+                       isOn: Binding(get: { state.enabled }, set: { apply(.enabled($0)) }))
+                    .accessibilityIdentifier("ai.enabled")
+                Text(english ? "Personal keys only. Requests go directly to the selected provider, not Speakly. Server keys are unavailable."
+                             : "Chỉ dùng khóa riêng. Gửi thẳng tới dịch vụ đã chọn, không qua Speakly. Chưa có quyền dùng khóa máy chủ.")
+                Text(english ? "No key file or backup. Keys are forgotten when this app process ends. Turning AI off cancels requests but keeps these keys for the session."
+                             : "Không lưu khóa vào tệp hay bản sao lưu. Khóa mất khi tiến trình ứng dụng kết thúc. Tắt AI sẽ dừng yêu cầu nhưng giữ khóa trong phiên.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            provider
+            credentials
+            if state.enabled && state.canOfferBackup { fallback }
+            diagnostics
+            if state.keyCounts.values.contains(where: { $0 > 0 }) {
+                Button(english ? "Forget all keys and turn AI off" : "Xóa tất cả khóa và tắt AI", role: .destructive) {
+                    resetDraft()
+                    apply(.clearAll)
+                }
+                .accessibilityIdentifier("ai.clear")
+            }
+        }
+        .disabled(!ready || saving)
+        .navigationTitle(english ? "AI settings" : "Cài đặt AI")
+        .task { state = await session.snapshot(); ready = true }
+        .onDisappear { stopChecking(); resetDraft() }
+        .onChange(of: scene) { _, phase in
+            if phase == .background { stopChecking(); resetDraft() }
+        }
+    }
+
+    private var count: Int { state.keyCounts[state.primary] ?? 0 }
+    private var canAdd: Bool { state.primary == .gemini || state.primary == .groq ? count < 100 : count == 0 }
+    private var valid: Bool {
+        AIContract.accepts(draft, vendor: state.primary, base: endpoint)
+            && (state.primary != .compatible || AIContract.validModel(model))
+    }
+
+    private var provider: some View {
+        Section(english ? "Provider and model" : "Nhà cung cấp và model") {
+            Picker(english ? "Provider" : "Dịch vụ", selection: Binding(
+                get: { state.primary }, set: { resetDraft(); apply(.primary($0)) }
+            )) {
+                ForEach(AIVendor.allCases, id: \.self) { vendor in
+                    Text(vendor.title + " · \(state.keyCounts[vendor] ?? 0)").tag(vendor)
+                }
+            }
+            .accessibilityIdentifier("ai.vendor")
+            if state.primary == .compatible && count == 0 {
+                custom
+            } else {
+                Text(state.destination)
+                if state.primary == .gemini {
+                    if state.available?.isEmpty == true {
+                        Text(english ? "No matching model. Check again or change keys." : "Chưa có model phù hợp. Kiểm tra lại hoặc đổi khóa.")
+                    } else {
+                        Picker("Model", selection: Binding(
+                            get: { state.geminiModel }, set: { apply(.geminiModel($0)) }
+                        )) {
+                            ForEach(state.available ?? AIContract.gemini, id: \.self) { Text($0).tag($0) }
+                        }
+                    }
+                    Text(english ? "On overload or a model-specific limit, text tasks can try one other listed Gemini model."
+                                 : "Với tác vụ văn bản, khi quá tải hoặc hết hạn mức riêng của model, có thể thử thêm một model Gemini trong danh sách.")
+                        .font(.footnote)
+                } else {
+                    Text(state.model(for: state.primary))
+                    if state.primary == .compatible {
+                        Text(english ? "Remove this key before changing the endpoint or model. Text only. No automatic provider switch."
+                                     : "Xóa khóa này trước khi đổi địa chỉ hoặc model. Chỉ gửi văn bản, không tự đổi dịch vụ.")
+                            .font(.footnote)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var custom: some View {
+        Picker("Base URL", selection: Binding(
+            get: { endpoint }, set: { resetDraft(); endpoint = $0 }
+        )) {
+            Text(english ? "Choose a service" : "Chọn dịch vụ").tag("")
+            ForEach(AIContract.presets.indices, id: \.self) { i in
+                Text(AIContract.presets[i].0).tag(AIContract.presets[i].1)
+            }
+        }
+        if !endpoint.isEmpty {
+            Text(endpoint + "/chat/completions")
+            TextField("vendor/model", text: $model)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .onChange(of: model) { _, _ in draft = ""; confirmed = false }
+        }
+        Text(english ? "Only the five reviewed HTTPS endpoints. Do not paste OpenAI or Azure keys. Text only; no fallback."
+                     : "Chỉ hỗ trợ 5 địa chỉ HTTPS đã duyệt. Không dán khóa OpenAI hay Azure. Chỉ gửi chữ, không chuyển dịch vụ.")
+            .font(.footnote)
+    }
+
+    private var credentials: some View {
+        Section(state.primary.title + " · \(count) " + (english ? "personal keys" : "khóa riêng")) {
+            ForEach(0..<count, id: \.self) { index in
+                Button((english ? "Remove key #" : "Xóa khóa số ") + String(index + 1), role: .destructive) {
+                    resetDraft()
+                    apply(.remove(vendor: state.primary, index: index))
+                }
+                .accessibilityIdentifier("ai.remove.\(index)")
+            }
+            if canAdd && (state.primary != .compatible || (!endpoint.isEmpty && AIContract.validModel(model))) {
+                SecureField(english ? "Personal API key" : "Khóa API cá nhân", text: $draft)
+                    .privacySensitive()
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .accessibilityIdentifier("ai.key")
+                    .onChange(of: draft) { _, _ in confirmed = false }
+                if !draft.isEmpty && !valid {
+                    Text(english ? "Check the key type and selected provider." : "Kiểm tra định dạng khóa và nơi cấp.")
+                }
+                Toggle(english ? "I trust this endpoint and have checked the free plan, costs and permissions."
+                               : "Tôi tin cậy địa chỉ này và đã kiểm tra gói miễn phí, chi phí và quyền của khóa.",
+                       isOn: $confirmed)
+                .accessibilityIdentifier("ai.consent")
+                Button(english ? "Use this key" : "Dùng khóa này") {
+                    let change = AIChange.add(vendor: state.primary, secret: AISecret(draft), confirmed: confirmed,
+                                              base: endpoint, model: model)
+                    draft = ""
+                    confirmed = false
+                    apply(change)
+                }
+                .accessibilityIdentifier("ai.add")
+                .disabled(!confirmed || !valid)
+            }
+            if count > 1 {
+                Toggle(english ? "These projects or organizations have independent limits. Try one spare key on 429."
+                               : "Các dự án hoặc tổ chức này có hạn mức độc lập. Thử thêm một khóa khi gặp 429.",
+                       isOn: Binding(get: { state.independent.contains(state.primary) },
+                                     set: { apply(.independent(state.primary, $0)) }))
+            }
+        }
+    }
+
+    private var fallback: some View {
+        Section(english ? "Gemini → Groq" : "Dự phòng Gemini → Groq") {
+            Toggle(english ? "If Gemini is unavailable, allow Groq to receive the text and context of this task."
+                           : "Khi Gemini không xử lý được, cho phép Groq nhận văn bản và ngữ cảnh của tác vụ này.",
+                   isOn: Binding(get: { state.textFallback }, set: { apply(.textFallback($0)) }))
+                .accessibilityIdentifier("ai.textFallback")
+            Text(english ? "Text requests never include a recording. Recording review is not connected in this build."
+                         : "Yêu cầu văn bản không kèm âm thanh. Bản này chưa kết nối nhận xét bản thu.")
+                .font(.footnote)
+            Toggle(english ? "Allow recording fallback to Groq (not available)"
+                           : "Dự phòng bản thu qua Groq (chưa khả dụng)", isOn: .constant(false))
+                .disabled(true)
+                .accessibilityIdentifier("ai.recordingFallback")
+        }
+    }
+
+    private var diagnostics: some View {
+        Section(english ? "Checks and limits" : "Kiểm tra và hạn mức") {
+            Text(english ? "\(state.requests[state.primary] ?? 0) requests to this provider this session. This is not your remaining quota."
+                         : "\(state.requests[state.primary] ?? 0) yêu cầu tới dịch vụ này trong phiên. Không phải hạn mức còn lại.")
+            if state.primary == .gemini, let url = URL(string: "https://aistudio.google.com/docs/rate-limits") {
+                Link(english ? "View rate limits" : "Xem hạn mức", destination: url)
+            }
+            if check != nil {
+                ProgressView(english ? "Checking…" : "Đang kiểm tra…")
+                Button(english ? "Cancel" : "Hủy") { stopChecking() }
+            } else {
+                if state.primary == .gemini {
+                    Button(english ? "Check models with key #1" : "Kiểm tra model bằng khóa số 1") { inspect(list: true) }
+                        .disabled(!state.enabled || count == 0)
+                        .accessibilityIdentifier("ai.list")
+                }
+                Button(english ? "Try selected model" : "Thử model đã chọn") { inspect(list: false) }
+                    .disabled(!state.ready).accessibilityIdentifier("ai.probe")
+            }
+            Text(english ? "A model test sends a fixed greeting, uses quota and never switches providers. Listed models may not have free quota."
+                         : "Thử model gửi một lời chào cố định, dùng hạn mức và không đổi dịch vụ. Model trong danh sách chưa chắc còn lượt miễn phí.")
+                .font(.footnote)
+            if !notice.isEmpty { Text(notice).accessibilityIdentifier("ai.notice") }
+        }
+    }
+
+    private func resetDraft() {
+        endpoint = ""
+        model = ""
+        draft = ""
+        confirmed = false
+    }
+
+    private func stopChecking() {
+        token = UUID()
+        check?.cancel()
+        check = nil
+    }
+
+    private func apply(_ action: AIChange) {
+        stopChecking()
+        saving = true
+        notice = ""
+        let revision = state.revision
+        Task { @MainActor in
+            defer { saving = false }
+            do { state = try await session.apply(action, revision: revision) }
+            catch {
+                state = await session.snapshot()
+                notice = ((error as? AIFailure) ?? AIFailure(.settings)).message(english: english)
+            }
+        }
+    }
+
+    private func inspect(list: Bool) {
+        stopChecking()
+        let id = token
+        let revision = state.revision
+        notice = ""
+        check = Task { @MainActor in
+            let message: String
+            do {
+                if list {
+                    let result = try await session.listModels(revision: revision)
+                    message = english ? "\(result.count) compatible models." : "\(result.count) model phù hợp."
+                } else {
+                    try await session.probe(revision: revision)
+                    message = english ? "The selected model replied." : "Model đã chọn đã phản hồi."
+                }
+            } catch {
+                message = ((error as? AIFailure) ?? AIFailure(.unavailable)).message(english: english)
+            }
+            let current = await session.snapshot()
+            guard !Task.isCancelled, id == token else { return }
+            state = current
+            notice = message
+            check = nil
+        }
+    }
+}
+#endif

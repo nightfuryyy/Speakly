@@ -1,0 +1,307 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import SpeaklyCore
+
+/// A single session shared by Settings and explicitly requested text tasks.
+/// Credentials are never part of AIState, backups, log fields or model output.
+public actor PersonalAI: AIClient {
+    private let transport: any AIHTTPTransport
+    private let clock: any AITime
+    private var state = AIState()
+    private var keys = [AIVendor: [AICredential]]()
+    private var cursor = [AIVendor: Int]()
+    private var cooldowns = AICooldowns()
+    private var activeID: UUID?
+    private var cancelWork: (@Sendable () -> Void)?
+
+    #if os(iOS)
+    public init() {
+        transport = DirectAITransport()
+        clock = SystemAITime()
+    }
+    #endif
+
+    init(transport: any AIHTTPTransport, clock: any AITime = SystemAITime()) {
+        self.transport = transport
+        self.clock = clock
+    }
+
+    public func snapshot() -> AIState { state }
+
+    public func cancel() {
+        activeID = nil
+        cancelWork?()
+        cancelWork = nil
+    }
+
+    public func apply(_ change: AIChange, revision: UInt64) throws -> AIState {
+        switch change {
+        case .enabled(false), .recordingFallback(false), .textFallback(false), .clearAll: break
+        default: guard revision == state.revision else { throw AIFailure(.cancelled) }
+        }
+        cancel()
+        var next = state
+        switch change {
+        case .enabled(let on):
+            next.enabled = on
+            if !on { next.textFallback = false; next.recordingFallback = false }
+        case .primary(let selected):
+            next.primary = selected
+            next.textFallback = false
+            next.recordingFallback = false
+        case .geminiModel(let model):
+            guard (state.available ?? AIContract.gemini).contains(model) else { throw AIFailure(.model) }
+            next.geminiModel = model
+        case .add(let vendor, let secret, let confirmed, let base, let model):
+            guard confirmed else { throw AIFailure(.permission) }
+            let count = keys[vendor]?.count ?? 0
+            guard count < ((vendor == .gemini || vendor == .groq) ? 100 : 1),
+                  AIContract.accepts(secret.raw, vendor: vendor, base: base),
+                  !keys.values.joined().contains(where: { $0.secret.raw == secret.raw }),
+                  !state.compatibleModel.contains(secret.raw)
+            else { throw AIFailure(.key) }
+            if vendor == .compatible {
+                guard let endpoint = AIContract.compatibleBase(base), AIContract.validModel(model),
+                      !model.contains(secret.raw), !endpoint.contains(secret.raw),
+                      !keys.values.joined().contains(where: { model.contains($0.secret.raw) })
+                else { throw AIFailure(.settings) }
+                next.compatibleBase = endpoint
+                next.compatibleModel = model
+            }
+            let origin = try AITarget(vendor: vendor, state: next).origin
+            keys[vendor, default: []].append(AICredential(origin: origin, secret: secret))
+            reset(&next, vendor: vendor, origin: origin)
+        case .remove(let vendor, let index):
+            guard let entries = keys[vendor], entries.indices.contains(index) else { throw AIFailure(.settings) }
+            keys[vendor]?.remove(at: index)
+            reset(&next, vendor: vendor, origin: entries[index].origin)
+            if vendor == .compatible { next.compatibleBase = ""; next.compatibleModel = "" }
+        case .independent(let vendor, let on):
+            guard (vendor == .gemini || vendor == .groq), (state.keyCounts[vendor] ?? 0) > 1,
+                  let origin = keys[vendor]?.first?.origin else { throw AIFailure(.settings) }
+            cooldowns.invalidateOrder(origin: origin, now: clock.now())
+            if on { next.independent.insert(vendor) } else { next.independent.remove(vendor) }
+        case .textFallback(let on):
+            guard !on || (state.enabled && state.canOfferBackup) else { throw AIFailure(.permission) }
+            next.textFallback = on
+        case .recordingFallback(let on):
+            guard !on || (state.enabled && state.canOfferBackup) else { throw AIFailure(.permission) }
+            next.recordingFallback = on
+        case .clearAll:
+            for credential in keys.values.joined() {
+                cooldowns.invalidateOrder(origin: credential.origin, now: clock.now())
+            }
+            keys.removeAll()
+            cursor.removeAll()
+            next = AIState()
+        }
+        next.revision = state.revision &+ 1
+        state = next
+        return next
+    }
+
+    private func reset(_ next: inout AIState, vendor: AIVendor, origin: String) {
+        cursor[vendor] = 0
+        cooldowns.invalidateOrder(origin: origin, now: clock.now())
+        next.keyCounts[vendor] = keys[vendor]?.count ?? 0
+        next.independent.remove(vendor)
+        if vendor == .gemini { next.available = nil }
+        if vendor == .gemini || vendor == .groq {
+            next.textFallback = false
+            next.recordingFallback = false
+        }
+    }
+
+    public func probe(revision: UInt64) async throws {
+        try await run(revision) { id in
+            _ = try await self.send(id, vendor: nil, action: .probe, deadline: nil)
+        }
+    }
+
+    public func listModels(revision: UInt64) async throws -> [String] {
+        try await run(revision, listing: true) { id in try await self.fetchModels(id) }
+    }
+
+    public func generate(system: String, user: String, revision: UInt64) async throws -> AITextResult {
+        guard !user.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              system.utf8.count <= 48_000, user.utf8.count <= 48_000 else { throw AIFailure(.schema) }
+        let prompt = system + "\n\n" + user
+        guard !keys.values.joined().contains(where: { prompt.contains($0.secret.raw) }) else { throw AIFailure(.key) }
+        return try await run(revision) { id in
+            try await self.generateText(id, prompt: prompt)
+        }
+    }
+
+    private func run<T: Sendable>(_ revision: UInt64, listing: Bool = false,
+                                   _ operation: @escaping @Sendable (UUID) async throws -> T) async throws -> T {
+        try Task.checkCancellation()
+        guard revision == state.revision else { throw AIFailure(.cancelled) }
+        guard state.enabled && (state.keyCounts[state.primary] ?? 0) > 0 else { throw AIFailure(.disabled) }
+        guard (listing ? state.primary == .gemini : state.ready) else { throw AIFailure(.model) }
+        cancel()
+        let id = UUID()
+        activeID = id
+        let task = Task { try await operation(id) }
+        cancelWork = { task.cancel() }
+        defer {
+            if activeID == id { activeID = nil; cancelWork = nil }
+        }
+        do {
+            let result = try await withTaskCancellationHandler {
+                try await task.value
+            } onCancel: { task.cancel() }
+            try check(id)
+            return result
+        } catch is CancellationError {
+            throw AIFailure(.cancelled)
+        } catch let failure as AIFailure {
+            guard activeID == id, !Task.isCancelled else { throw AIFailure(.cancelled) }
+            throw failure
+        } catch {
+            throw AIFailure(.network)
+        }
+    }
+
+    private func check(_ id: UUID) throws {
+        guard activeID == id, !Task.isCancelled, state.enabled else { throw AIFailure(.cancelled) }
+    }
+
+    private func fetchModels(_ id: UUID) async throws -> [String] {
+        let deadline = clock.now().addingTimeInterval(15)
+        var seen = Set<String>()
+        var found = Set<String>()
+        var token: String?
+        repeat {
+            try check(id)
+            let response = try await send(id, vendor: .gemini, action: .list(token: token),
+                                          deadline: deadline, pinned: 0)
+            guard case .models(let models, let next) = response else { throw AIFailure(.schema) }
+            found.formUnion(models)
+            if let next {
+                guard seen.insert(next).inserted && seen.count < 10 else { throw AIFailure(.schema) }
+            }
+            token = next
+        } while token != nil
+        try check(id)
+        let allowed = AIContract.gemini.filter { found.contains($0) }
+        state.available = allowed
+        if let first = allowed.first, !allowed.contains(state.geminiModel) { state.geminiModel = first }
+        state.revision &+= 1
+        return allowed
+    }
+
+    private func generateText(_ id: UUID, prompt: String) async throws -> AITextResult {
+        try check(id)
+        let primary = state.primary
+        var vendor = primary
+        var model = state.model(for: primary)
+        let deadline = clock.now().addingTimeInterval(45)
+        var attempt = 0
+        var sameSlot: Int?
+        var backup = false
+        while attempt < 3 {
+            try check(id)
+            if attempt > 0 && !backup {
+                try await clock.sleep(milliseconds: 1_000)
+                try check(id)
+            }
+            if vendor != primary {
+                guard primary == .gemini, vendor == .groq, state.textFallback, state.canOfferBackup else {
+                    throw AIFailure(.permission)
+                }
+            }
+            let before = state.requests[vendor] ?? 0
+            attempt += 1
+            do {
+                let reply = try await send(id, vendor: vendor, action: .generate(prompt), deadline: deadline,
+                                           override: model, pinned: sameSlot)
+                guard case .text(let text) = reply else { throw AIFailure(.schema) }
+                return AITextResult(text: text, provider: vendor, model: model)
+            } catch let failure as AIFailure {
+                try check(id)
+                guard attempt < 3, !backup else { throw failure }
+                let throttle = failure.kind == .quota && failure.status == 429
+                let outage = failure.kind == .unavailable && failure.status == 503
+                let region = failure.kind == .region && [400, 403].contains(failure.status ?? 0)
+                guard throttle || outage || region else { throw failure }
+                let sent = (state.requests[vendor] ?? 0) > before
+                if sent && attempt == 1 && throttle && failure.scope != .global &&
+                    state.independent.contains(vendor) && (vendor == .gemini || vendor == .groq) {
+                    continue
+                }
+                guard vendor == .gemini else { throw failure }
+                if attempt == 1, failure.scope == .model, throttle || outage,
+                   let alternate = (state.available ?? AIContract.gemini).first(where: { $0 != model }) {
+                    model = alternate
+                    if sent, let count = state.keyCounts[vendor], count > 0 {
+                        sameSlot = ((cursor[vendor] ?? 0) + count - 1) % count
+                    }
+                    continue
+                }
+                guard state.textFallback && state.canOfferBackup else { throw failure }
+                vendor = .groq
+                model = AIContract.groq
+                sameSlot = nil
+                backup = true
+            }
+        }
+        throw AIFailure(.unavailable)
+    }
+
+    private func send(_ id: UUID, vendor requested: AIVendor?, action: AIWireAction,
+                      deadline: Date?, override model: String? = nil, pinned: Int? = nil) async throws -> AIWireOutput {
+        try check(id)
+        let vendor = requested ?? state.primary
+        let target = try AITarget(vendor: vendor, state: state, override: model)
+        guard let pool = keys[vendor], !pool.isEmpty else { throw AIFailure(.key) }
+        var pending: AIFailure?
+        var chosen: Int?
+        let start = cursor[vendor] ?? 0
+        let indices = pinned.map { [$0] } ?? pool.indices.map { ($0 + start) % pool.count }
+        for i in indices where pool.indices.contains(i) {
+            if let wait = cooldowns.blocked(origin: target.origin, model: target.model, slot: i, now: clock.now()) {
+                if (wait.retrySeconds ?? 0) < (pending?.retrySeconds ?? Int.max) { pending = wait }
+            } else {
+                chosen = i
+                break
+            }
+        }
+        guard let slot = chosen else { throw pending ?? AIFailure(.unavailable) }
+        let seconds = deadline?.timeIntervalSince(clock.now()) ?? 45
+        guard seconds > 0 else { throw AIFailure(.timeout) }
+        let request = try pool[slot].request(target: target, action: action, seconds: min(seconds, 45))
+        try check(id)
+        cursor[vendor] = (slot + 1) % pool.count
+        state.requests[vendor, default: 0] += 1
+        let reply: AIHTTPReply
+        do { reply = try await transport.send(request) }
+        catch {
+            try check(id)
+            if let failure = error as? AIFailure { throw failure }
+            if let url = error as? URLError, url.code == .timedOut { throw AIFailure(.timeout) }
+            if error is CancellationError { throw AIFailure(.cancelled) }
+            throw AIFailure(.network)
+        }
+        try check(id)
+        if !(200..<300).contains(reply.status) {
+            let error = reply.failure(model: target.model, now: clock.now())
+            let bucket: AICooldowns.Bucket
+            if error.scope == .global {
+                bucket = .all(target.origin)
+            } else if error.kind == .quota && state.independent.contains(vendor) && vendor != .compatible {
+                bucket = .slot(target.origin, error.scope == .model ? target.model : "", slot)
+            } else if error.scope == .model {
+                bucket = .model(target.origin, target.model)
+            } else {
+                bucket = .group(target.origin)
+            }
+            cooldowns.block(bucket, failure: error, now: clock.now())
+            throw error
+        }
+        if let deadline, clock.now() > deadline { throw AIFailure(.timeout) }
+        return try AIWireOutput.read(reply.data, target: target, action: action,
+                                     secrets: keys.values.joined().map(\.secret))
+    }
+}

@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "siteReference": "afe790a66aa61b02d1a8b12a451ece6d38711f66",
+  "github": "7e14a487702e16faa30a490b0cdbb3ea3c8505f1",
+  "scope": "personal-session-text",
+  "providers": ["gemini", "groq", "router", "compatible"],
+  "gemini": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-4-hydrogen"
+  ],
+  "groq": "qwen/qwen3.8-27b",
+  "router": "openrouter/free",
+  "presets": {
+    "OpenRouter": "https://openrouter.ai/api/v1",
+    "Groq": "https://api.groq.com/openai/v1",
+    "DeepSeek": "https://api.deepseek.com",
+    "Mistral": "https://api.mistral.ai/v1",
+    "Together AI": "https://api.together.xyz/v1"
+  },
+  "operationCodes": ["gemini_models", "gemini_generate", "groq_chat", "openrouter_chat"],
+  "recording": {
+    "connected": false,
+    "turns": ["gemini", "groq", "groq", "gemini"],
+    "maxAutoWaitSeconds": 120,
+    "minGroqGapSeconds": 5
+  },
+  "unconnectedModels": [
+    "gemini-transcribe-1",
+    "gemini-transcribe-live-1",
+    "gemini-3.8-flash-lite-tts",
+    "whisper-large-v3-turbo",
+    "canopylabs/orpheus-v1-english"
+  ]
+}

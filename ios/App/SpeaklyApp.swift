@@ -29,10 +29,14 @@ struct SpeaklyApp: App {
     @State private var review: ReviewModel
     private let store: ReviewSnapshotStore
     private let folder: URL
+    private let ai: any AIClient
+    private let studio: LocalStudioShelf
+    @Environment(\.scenePhase) private var phase
 
     init() {
         let root = Bundle.main.bundleURL.appendingPathComponent("Lesson")
         var directory = URL.applicationSupportDirectory
+        ai = PersonalAI()
         let audio: any PracticeAudio
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-uiTesting") {
@@ -49,6 +53,7 @@ struct SpeaklyApp: App {
         let database = ReviewSnapshotStore(directory: directory)
         store = database
         folder = directory
+        studio = LocalStudioShelf(directory: directory)
         let index = Bundle.main.bundleURL.appendingPathComponent("Review/index.json")
         let workspace = LocalReviewWorkspace(catalogURL: index, store: database)
         _review = State(initialValue: ReviewModel(storage: workspace))
@@ -61,7 +66,11 @@ struct SpeaklyApp: App {
             NavigationStack { InstallProbe() }
             #else
             StudyNavigation(model: model, review: review, reminders: delegate.reminders,
-                            store: store, directory: folder, english: language == "en")
+                            store: store, directory: folder, ai: ai, studio: studio,
+                            english: language == "en")
+                .onChange(of: phase) { _, state in
+                    if state == .background { Task { await ai.cancel() } }
+                }
             #endif
         }
     }

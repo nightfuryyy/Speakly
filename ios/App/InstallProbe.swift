@@ -1,11 +1,13 @@
 import SwiftUI
 #if !INSTALL_A
+import SpeaklyCore
 import SpeaklyFeatures
 #endif
 
 struct InstallProbe: View {
     #if !INSTALL_A
     let reminders: ReviewReminderModel
+    let ai: any AIClient
     #endif
     @AppStorage("speakly.install.probe.v1") private var marker = 0
     @AppStorage("speakly.locale") private var language = "vi"
@@ -17,7 +19,25 @@ struct InstallProbe: View {
 
     var body: some View {
         Form {
-            Section("Hello Speakly") {
+            Picker(english ? "Language" : "Ngôn ngữ", selection: $language) {
+                Text("Tiếng Việt").tag("vi")
+                Text("English").tag("en")
+            }.accessibilityIdentifier("settings.language")
+            #if !INSTALL_A
+            Section {
+                NavigationLink {
+                    AISettingsScreen(english: english, session: ai)
+                } label: {
+                    Label(english ? "AI settings" : "Cài đặt AI", systemImage: "sparkles")
+                }
+                .accessibilityIdentifier("settings.ai")
+            }
+            ReviewReminderSection(model: reminders, english: english)
+            Section(english ? "Progress" : "Tiến độ") {
+                Text(NativeAccountGate.message(english: english)).font(.callout)
+            }
+            #endif
+            Section("Speakly") {
                 LabeledContent(english ? "Version" : "Phiên bản",
                                value: value("CFBundleShortVersionString"))
                 LabeledContent("Build", value: value("CFBundleVersion"))
@@ -34,11 +54,11 @@ struct InstallProbe: View {
                      : "Chọn một số rồi cài bản cập nhật. Mở lại để kiểm tra số này còn nguyên.")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            #if !INSTALL_A
-            ReviewReminderSection(model: reminders, english: english)
-            #endif
             Section(english ? "Credits and sources" : "Giấy phép và nguồn") {
                 Text("Required Notice: Copyright (c) 2026 QuanNDbk98")
+                if let profile = URL(string: "https://www.linkedin.com/in/nguyenquan3007/") {
+                    Link("QuanNDbk98 · LinkedIn", destination: profile)
+                }
                 Text("PolyForm Noncommercial 1.0.0")
                 Text("https://polyformproject.org/licenses/noncommercial/1.0.0/")
                     .textSelection(.enabled)
@@ -46,12 +66,8 @@ struct InstallProbe: View {
                 Text("https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/lessac/medium/MODEL_CARD")
                     .textSelection(.enabled)
             }.font(.footnote)
-            Picker(english ? "Language" : "Ngôn ngữ", selection: $language) {
-                Text("Tiếng Việt").tag("vi")
-                Text("English").tag("en")
-            }
         }
-        .navigationTitle(english ? "About this build" : "Thông tin bản cài")
+        .navigationTitle(english ? "Settings" : "Cài đặt")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

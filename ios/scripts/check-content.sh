@@ -12,5 +12,6 @@ node scripts/test-learning-library.mjs
 node scripts/export-media.mjs
 node scripts/check-advanced.mjs
 node scripts/check-studio-fixtures.mjs
+node scripts/check-ai-contract.mjs
 bash scripts/arch-guard.sh
 python3 scripts/test-build-contract.py

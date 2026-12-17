@@ -1,0 +1,48 @@
+#if !INSTALL_A
+import SpeaklyCore
+import SpeaklyFeatures
+import SpeaklyServices
+import SwiftUI
+
+/// Always present generated practice as a draft. Opening the assistant or
+/// following a local help link never calls an external service automatically.
+struct StudioRoute: View {
+    let english: Bool
+    let client: any AIClient
+    let shelf: any StudioShelf
+    let context: StudioGuide.Context?
+    let mediaRoot: URL
+
+    @State private var settings = false
+    @State private var pending: StudioDraft?
+    @State private var showDraft = false
+
+    var body: some View {
+        Group {
+            if let context {
+                NativeAssistantScreen(english: english, client: client, context: context,
+                                      openDraft: { draft in
+                                          pending = draft
+                                          showDraft = true
+                                      },
+                                      openSettings: { settings = true })
+            } else {
+                editor(nil)
+            }
+        }
+        .navigationDestination(isPresented: $showDraft) {
+            editor(pending)
+        }
+        .navigationDestination(isPresented: $settings) {
+            AISettingsScreen(english: english, session: client)
+        }
+    }
+
+    private func editor(_ draft: StudioDraft?) -> some View {
+        NativeStudioScreen(
+            english: english, client: client, shelf: shelf, draft: draft,
+            media: DeviceMediaService(content: mediaRoot), openSettings: { settings = true }
+        )
+    }
+}
+#endif
