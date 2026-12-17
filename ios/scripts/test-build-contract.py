@@ -55,15 +55,17 @@ class BuildContract(unittest.TestCase):
         self.check_archive(extra={"Lesson/content-manifest.json": b"{}"})
 
     def test_simulator_selection(self):
-        def simulate(version):
+        def simulate(version, requested='26-5'):
             source = {"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-" + version: [
                 {"name": "iPad", "isAvailable": True, "udid": "wrong-type"},
                 {"name": "iPhone", "isAvailable": False, "udid": "offline"},
                 {"name": "iPhone", "isAvailable": True, "udid": "available"}]}}
-            return subprocess.run([sys.executable, scripts / "select-simulator.py"],
+            return subprocess.run([sys.executable, scripts / "select-simulator.py", requested],
                                   input=json.dumps(source), text=True, capture_output=True, check=False)
         self.assertEqual(simulate("26-5").stdout.strip(), "available")
-        self.assertNotEqual(simulate("26-4").returncode, 0)
+        self.assertEqual(simulate("26-2", "26-2").stdout.strip(), "available")
+        self.assertNotEqual(simulate("26-2", "26-5").returncode, 0)
+        self.assertNotEqual(simulate("26-4", "26-4").returncode, 0)
 
 
 if __name__ == "__main__":

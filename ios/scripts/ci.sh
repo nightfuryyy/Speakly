@@ -7,7 +7,7 @@ xcrun swift-format lint -r App Packages/SpeaklyKit/Sources Packages/SpeaklyKit/T
 xcrun swift test --package-path Packages/SpeaklyKit
 xcodegen generate --spec project.yml
 xcrun simctl list devices available
-device="$(xcrun simctl list devices available -j | python3 scripts/select-simulator.py)"
+device="$(xcrun simctl list devices available -j | python3 scripts/select-simulator.py "$SPEAKLY_SIM_RUNTIME")"
 xcodebuild -project Speakly.xcodeproj -scheme Speakly -configuration Debug \
     -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/ui" \
     -resultBundlePath "$RUNNER_TEMP/Speakly.xcresult" \
