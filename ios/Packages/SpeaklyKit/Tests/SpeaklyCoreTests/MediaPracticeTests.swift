@@ -1,0 +1,67 @@
+import Foundation
+import Testing
+import SpeaklyCore
+
+@Test func mediaWordComparisonUsesWebNormalization() throws {
+    let exact = try MediaDictation.check(["I’m travelling by train."], answer: "im traveling by train!")
+    #expect(exact.score == 100)
+    #expect(exact.corrections.isEmpty)
+    let missing = try MediaDictation.check(["Can we meet tomorrow?"], answer: "can meet tomorrow")
+    #expect(missing.score == 75)
+    #expect(missing.corrections.first?.expected == "we")
+    #expect(missing.corrections.first?.kind == .missing)
+    let empty = try MediaDictation.check(["Hi!"], answer: "")
+    #expect(empty.score == 0)
+}
+
+@Test func mediaWordComparisonPreservesExactWords() throws {
+    let result = try MediaDictation.check(["We go now"], answer: "We we went now")
+    #expect(result.score == 50)
+    #expect(result.edits.map(\.kind) == [.extra, .correct, .wrong, .correct])
+    #expect(result.edits[2].actual == "went")
+    #expect(result.edits[2].expected == "go")
+    let trailing = try MediaDictation.check(["I need a break."], answer: "I need a break now.")
+    #expect(trailing.score == 80)
+    #expect(trailing.corrections.first?.kind == .extra)
+}
+
+@Test func mediaOversizedInputFailsBeforeAlignment() {
+    #expect(throws: PracticeError.content) {
+        try MediaDictation.check(["Hi"], answer: String(repeating: "A", count: 4097))
+    }
+    #expect(throws: PracticeError.content) {
+        try MediaDictation.check(["Hi"], answer: String(repeating: "a ", count: 513))
+    }
+}
+
+@Test func mediaMelodyMatchesWebBeatAndRests() throws {
+    let song = MediaMelody(bpm: 104, rows: [[64, 0], [69]])
+    #expect(song.samplesPerBeat == 9231)
+    #expect(song.lineStarts == [0, 18_462.0 / 16_000.0])
+    let data = try song.wave()
+    let second = try song.wave(line: 1)
+    #expect(data.count == 44 + 9231 * 6)
+    #expect(Array(data.prefix(4)) == Array("RIFF".utf8))
+    #expect(Array(data[20..<24]) == [1, 0, 1, 0])
+    #expect(Array(data[24..<28]) == [128, 62, 0, 0])
+    #expect(data[44..<(44 + 18462)].contains { $0 != 0 })
+    #expect(data[(44 + 18462)..<(44 + 36924)].allSatisfy { $0 == 0 })
+    #expect(Data(data.suffix(18462)) == Data(second.dropFirst(44)))
+}
+
+@Test func mediaMelodyRejectsInvalidScores() {
+    #expect(throws: PracticeError.content) { try MediaMelody(bpm: 0, rows: [[42]]).wave() }
+    #expect(throws: PracticeError.content) { try MediaMelody(bpm: 90, rows: [[101]]).wave() }
+    #expect(throws: PracticeError.content) { try MediaMelody(bpm: 90, rows: [[60]]).wave(line: -1) }
+}
+
+@Test func mediaLinksAllowOnlyReviewedDestinations() throws {
+    let good = try #require(URL(string: "https://learnenglish.britishcouncil.org/free-resources/"))
+    #expect(MediaLibrary.permitsExternalLink(good))
+    for raw in ["https://www.newyorker.com.invalid/watch", "http://archive.org/details",
+                "https://archive.org:8888/details", "https://archive.org/details?query=1",
+                "file:///tmp/book", "https://someone@archive.org/details"] {
+        let url = try #require(URL(string: raw))
+        #expect(!MediaLibrary.permitsExternalLink(url))
+    }
+}

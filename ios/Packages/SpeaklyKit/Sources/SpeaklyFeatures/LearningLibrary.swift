@@ -1,0 +1,263 @@
+#if os(iOS)
+import Foundation
+import Observation
+import SpeaklyCore
+import SwiftUI
+
+@MainActor @Observable
+final class LearningShelf {
+    @ObservationIgnored let store: any LearningStore
+    @ObservationIgnored let makeAudio: @MainActor (LearningCard) -> any PracticeAudio
+    @ObservationIgnored private var saving: Task<Void, Never>?
+    @ObservationIgnored private var loading = false
+    private(set) var catalog: LearningCatalog?
+    private(set) var progress = LearningProgress()
+    private(set) var invalidCatalog = false
+    private(set) var readOnly = false
+    private(set) var saveFailed = false
+
+    init(store: any LearningStore, makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
+        self.store = store
+        self.makeAudio = makeAudio
+    }
+
+    func load() async {
+        guard catalog == nil, !loading else { return }
+        loading = true
+        defer { loading = false }
+        invalidCatalog = false
+        do {
+            let library = try await store.catalog()
+            do { progress = try await store.progress() }
+            catch { readOnly = true } // Never silently overwrite unreadable progress.
+            catalog = library
+        } catch {
+            invalidCatalog = true
+        }
+    }
+
+    func change(_ body: (inout LearningProgress) -> Void) {
+        let old = progress
+        body(&progress)
+        guard !readOnly, old != progress || saveFailed else { return }
+        let (before, snapshot, dataStore) = (saving, progress, store)
+        saving = Task { [weak self] in
+            await before?.value
+            do {
+                try await dataStore.save(snapshot)
+                self?.saveFailed = false
+            } catch {
+                self?.saveFailed = true
+            }
+        }
+    }
+}
+
+private extension LearningKind {
+    func label(_ english: Bool) -> String {
+        switch self {
+        case .topic: return english ? "Speak by topic" : "Luyện nói theo chủ đề"
+        case .reply: return english ? "Quick replies" : "Hỏi đáp theo chủ đề"
+        case .reading: return english ? "Read & understand" : "Đọc và hiểu"
+        case .speaking: return english ? "Speaking prompts" : "Luyện trả lời"
+        case .vocabulary: return english ? "Work vocabulary" : "Từ vựng công việc"
+        case .roleplay: return english ? "Guided roleplay" : "Hội thoại theo vai"
+        case .routine: return english ? "Five-minute practice" : "Buổi 5 phút"
+        }
+    }
+}
+
+public struct LearningLibraryScreen: View {
+    @State private var shelf: LearningShelf
+    @State private var kind = LearningKind.topic
+    @State private var goal = ""
+    @State private var level = ""
+    @State private var query = ""
+    @State private var savedOnly = false
+    @State private var selected: String?
+    @State private var today = LearningProgress.day(Date())
+    @Environment(\.scenePhase) private var scenePhase
+    private let english: Bool
+    private let savedIDs: Set<String>
+    private let onBookmark: (@MainActor (String) -> Void)?
+
+    private func isSaved(_ card: LearningCard) -> Bool {
+        if onBookmark != nil, let id = card.webSentenceID { return savedIDs.contains(id) }
+        return shelf.progress.bookmarks.contains(card.id)
+    }
+
+    public init(store: any LearningStore, english: Bool,
+                savedIDs: Set<String> = [], onBookmark: (@MainActor (String) -> Void)? = nil,
+                makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
+        self.english = english
+        self.savedIDs = savedIDs
+        self.onBookmark = onBookmark
+        _shelf = State(initialValue: LearningShelf(store: store, makeAudio: makeAudio))
+    }
+
+    private func text(_ vi: String, _ en: String) -> String { english ? en : vi }
+
+    public var body: some View {
+        Group {
+            if let library = shelf.catalog {
+                browser(library)
+            } else if shelf.invalidCatalog {
+                ContentUnavailableView {
+                    Label(text("Không mở được kho bài", "Lesson library unavailable"), systemImage: "book.closed")
+                } description: {
+                    Text(text("Kiểm tra lại bản cài Speakly.", "Check your Speakly installation."))
+                } actions: {
+                    Button(text("Thử lại", "Try again")) { Task { await shelf.load() } }
+                }
+            } else {
+                ProgressView(text("Đang mở kho bài…", "Opening your library…"))
+            }
+        }
+        .navigationTitle(text("Kho bài ngoại tuyến", "Offline library"))
+        .navigationDestination(item: $selected) { id in
+            if let deck = shelf.catalog?.decks.first(where: { $0.id == id }) {
+                LearningSession(shelf: shelf, deck: deck, english: english, isSaved: isSaved) { card in
+                    if let onBookmark, let webID = card.webSentenceID { onBookmark(webID) }
+                    else { shelf.change { $0.toggleBookmark(card) } }
+                }.id(deck.id)
+            }
+        }
+        .task { await shelf.load() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { today = LearningProgress.day(Date()) }
+        }
+        .onAppear { today = LearningProgress.day(Date()) }
+    }
+
+    private var filters: some View {
+        Section {
+            Picker(text("Dạng bài", "Practice"), selection: $kind) {
+                ForEach(LearningKind.allCases, id: \.self) { item in
+                    Text(item.label(english)).tag(item)
+                }
+            }
+            .accessibilityIdentifier("library.kind")
+            .onChange(of: kind) { _, _ in
+                goal = ""
+                level = ""
+                savedOnly = false
+                query = ""
+            }
+            if kind == .topic || kind == .reply {
+                Picker(text("Mục tiêu", "Goal"), selection: $goal) {
+                    Text(text("Tất cả", "All")).tag("")
+                    Text(text("Hằng ngày", "Everyday")).tag("everyday")
+                    Text(text("Du lịch", "Travel")).tag("travel")
+                    Text(text("Công việc", "Work")).tag("work")
+                }
+                .accessibilityIdentifier("library.goal")
+            }
+            if kind != .roleplay && kind != .vocabulary {
+                Picker(text("Trình độ", "Level"), selection: $level) {
+                    Text(text("Tất cả", "All")).tag("")
+                    ForEach(["A1", "A2", "B1", "B2"], id: \.self) { Text($0).tag($0) }
+                }
+                .accessibilityIdentifier("library.level")
+            }
+            if kind != .routine {
+                Toggle(text("Bài có câu đã lưu", "Contains bookmarks"), isOn: $savedOnly)
+            }
+        }
+    }
+
+    private func browser(_ library: LearningCatalog) -> some View {
+        let matches = library.matching(kind, goal: goal, level: level, query: query)
+            .filter { deck in !savedOnly || deck.cards.contains { isSaved($0) } }
+        let due = matches.filter { shelf.progress.due($0, today: today) }
+        let remaining = due.isEmpty ? matches : matches.filter { !shelf.progress.due($0, today: today) }
+        return List {
+            LearningStorageNotice(shelf: shelf, english: english)
+            if let last = library.decks.first(where: { $0.id == shelf.progress.lastDeck }) {
+                Section(text("Tiếp tục", "Continue")) {
+                    Button {
+                        selected = last.id
+                    } label: {
+                        Label(last.kind.label(english) + " · " + last.title.title(english: english),
+                              systemImage: "play.circle.fill").frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("library.resume")
+                }
+            }
+            filters
+            if matches.isEmpty {
+                Section {
+                    Text(text("Không có bài phù hợp.", "No matching lessons."))
+                    Button(text("Bỏ bộ lọc", "Clear filters")) { query = ""; level = ""; goal = ""; savedOnly = false }
+                }
+            }
+            if !due.isEmpty {
+                Section(text("Đến lượt ôn", "Due for review") + " · \(due.count)") {
+                    ForEach(due) { row($0) }
+                }
+            }
+            if !remaining.isEmpty {
+                Section(kind.label(english) + " · \(remaining.count)") {
+                    ForEach(remaining) { row($0) }
+                }
+            }
+        }
+        .searchable(text: $query, prompt: text("Tìm bài, cụm từ…", "Search lessons or phrases…"))
+    }
+
+    private func row(_ deck: LearningDeck) -> some View {
+        let progress = shelf.progress
+        let due = progress.due(deck, today: today)
+        return Button {
+            if savedOnly,
+               let slot = deck.cards.firstIndex(where: { isSaved($0) }) {
+                shelf.change {
+                    if slot >= $0.count(deck) { $0.setTurns(slot + 1, in: deck) }
+                    $0.select(slot, in: deck)
+                }
+            }
+            selected = deck.id
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(deck.title.title(english: english)).font(.headline)
+                if let label = deck.levelLabel { Text(label).font(.subheadline).foregroundStyle(.secondary) }
+                if deck.kind == .routine {
+                    Text(due ? (deck.cards[0].recall ?? "") : deck.cards[1].text)
+                        .font(.callout).lineLimit(3)
+                    if let date = progress.reviewDates[deck.id], !due {
+                        Text(text("Ôn ngày ", "Review on ") + date).font(.footnote)
+                    }
+                }
+                if progress.completed.contains(deck.id), !due {
+                    Label(text("Đã hoàn thành", "Completed"), systemImage: "checkmark.circle")
+                        .font(.footnote)
+                } else if progress.cursor[deck.id] != nil {
+                    Text(text("Đang học", "In progress") +
+                         " · \(progress.index(deck) + 1)/\(progress.count(deck))").font(.footnote)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(text("Mở bài", "Open lesson"))
+        .accessibilityIdentifier("library.deck." + deck.id)
+    }
+}
+
+struct LearningStorageNotice: View {
+    let shelf: LearningShelf
+    let english: Bool
+
+    var body: some View {
+        if shelf.readOnly || shelf.saveFailed {
+            Label(english ? "Progress is not being saved. Keep the app open."
+                          : "Chưa lưu được tiến độ. Đừng đóng ứng dụng lúc này.",
+                  systemImage: "exclamationmark.triangle")
+                .font(.callout)
+            if !shelf.readOnly {
+                Button(english ? "Retry saving" : "Thử lưu lại") { shelf.change { _ in } }
+            }
+        }
+    }
+}
+#endif

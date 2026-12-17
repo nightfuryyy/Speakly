@@ -3,13 +3,32 @@ import SwiftUI
 import SpeaklyCore
 import SpeaklyFeatures
 import SpeaklyServices
+import UIKit
+
+@MainActor
+final class ReminderAppDelegate: NSObject, UIApplicationDelegate {
+    let reminders = ReviewReminderModel(store: DeviceReminderStore(), notifications: DeviceReviewNotifications())
+    private lazy var taps = ReviewReminderDelegate { [weak self] in
+        self?.reminders.receiveReviewTap()
+    }
+
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        taps.install()
+        return true
+    }
+}
 #endif
 
 @main
 struct SpeaklyApp: App {
     #if !INSTALL_A
+    @UIApplicationDelegateAdaptor(ReminderAppDelegate.self) private var delegate
     @AppStorage("speakly.locale") private var language = "vi"
     @State private var model: PracticeModel
+    @State private var review: ReviewModel
+    private let store: ReviewSnapshotStore
+    private let folder: URL
 
     init() {
         let root = Bundle.main.bundleURL.appendingPathComponent("Lesson")
@@ -27,29 +46,23 @@ struct SpeaklyApp: App {
         #endif
         let repository = LocalStore(content: root, directory: directory)
         _model = State(initialValue: PracticeModel(store: repository, audio: audio))
+        let database = ReviewSnapshotStore(directory: directory)
+        store = database
+        folder = directory
+        let index = Bundle.main.bundleURL.appendingPathComponent("Review/index.json")
+        let workspace = LocalReviewWorkspace(catalogURL: index, store: database)
+        _review = State(initialValue: ReviewModel(storage: workspace))
     }
     #endif
 
     var body: some Scene {
         WindowGroup {
-            NavigationStack {
-                #if INSTALL_A
-                InstallProbe()
-                #else
-                PracticeScreen(model: model, english: language == "en")
-                    .navigationTitle("Speakly")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        NavigationLink {
-                            InstallProbe()
-                        } label: {
-                            Label(language == "en" ? "Settings" : "Cài đặt", systemImage: "gearshape")
-                        }
-                        .accessibilityIdentifier("settings.open")
-                        .disabled(model.mode != .idle)
-                    }
-                #endif
-            }
+            #if INSTALL_A
+            NavigationStack { InstallProbe() }
+            #else
+            StudyNavigation(model: model, review: review, reminders: delegate.reminders,
+                            store: store, directory: folder, english: language == "en")
+            #endif
         }
     }
 }

@@ -6,7 +6,8 @@ import Foundation
 public struct WebStudyBackup: Sendable {
     private typealias Object = [String: Any]
     private typealias Rules = WebBackupRules
-    private static let profile = "speakly-interview-profile"
+    public static let interviewProfileGroup = "speakly-interview-profile"
+    private static let profile = interviewProfileGroup
     private static let flashcards = "speakly-flashcards"
     public static let maximumBytes = 20_000_000
     public static let cardFileMaximumBytes = 10_000_000
@@ -56,6 +57,13 @@ public struct WebStudyBackup: Sendable {
             }
         }
         guard !result.values.isEmpty else { throw ReviewDataError.emptyBackup }
+        return result
+    }
+
+    /// Narrow a validated file to the groups explicitly chosen in a transfer preview.
+    public func selecting(_ groups: Set<String>) -> Self {
+        var result = Self()
+        result.values = values.filter { groups.contains($0.key) }
         return result
     }
 

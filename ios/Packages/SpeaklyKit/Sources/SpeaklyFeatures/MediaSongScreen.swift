@@ -1,0 +1,126 @@
+#if os(iOS)
+import Foundation
+import SpeaklyCore
+import SwiftUI
+
+struct MediaSongScreen: View {
+    let song: MediaLibrary.Song
+    let session: MediaSession
+    let english: Bool
+    @Environment(\.scenePhase) private var phase
+    @State private var mode = 0
+    @State private var translated = true
+    @State private var revealed = Set<Int>()
+    @State private var answers: [Int: String] = [:]
+
+    private var correct: Int {
+        song.cloze.filter { answers[$0.lineIndex] == $0.answer }.count
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Text(song.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Picker(english ? "Practice" : "Cách học", selection: $mode) {
+                    Text(english ? "Lyrics" : "Xem lời").tag(0)
+                    Text(english ? "Recall" : "Tự nhớ").tag(1)
+                    Text(english ? "Fill the gap" : "Điền từ").tag(2)
+                }
+                .accessibilityIdentifier("media.song.mode")
+                .onChange(of: mode) { _, _ in session.stop() }
+                Toggle(english ? "Vietnamese translation" : "Bản dịch tiếng Việt", isOn: $translated)
+                MediaControls(session: session, english: english)
+                if let melody = song.melody {
+                    MediaPlay(session: session, id: song.id + ".all", source: .melody(melody, line: nil),
+                              label: english ? "Play instrumental" : "Nghe giai điệu", english: english)
+                }
+                MediaPlay(session: session, id: song.id + ".speech",
+                          source: .speak(song.lines.map(\.en).joined(separator: "\n")),
+                          label: english ? "Read all lyrics aloud" : "Đọc toàn bộ lời", english: english)
+            } footer: {
+                Text(english ? "Lyrics are spoken by the device, not sung." : "Giọng máy đọc lời, không phải giọng hát.")
+            }
+
+            ForEach(song.lines.indices, id: \.self) { index in lyric(index) }
+            if mode == 2 {
+                Section {
+                    Text((english ? "Correct: " : "Đã điền đúng: ") + "\(correct)/\(song.cloze.count)")
+                        .accessibilityIdentifier("media.song.score")
+                    Button(english ? "Try again" : "Làm lại") { answers = [:] }
+                }
+            }
+            if mode == 0 {
+                Section(english ? "Useful phrases" : "Cụm từ và cách dùng") {
+                    ForEach(song.phrases.indices, id: \.self) { index in
+                        let phrase = song.phrases[index]
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(phrase.en).font(.headline)
+                            Text(phrase.vi).foregroundStyle(.secondary)
+                        }.textSelection(.enabled)
+                    }
+                    Text(english ? song.promptEN : song.promptVI)
+                }
+            }
+
+            if let credit = song.credit, let original = song.source, let license = song.license {
+                Section(english ? "Sources and rights" : "Nguồn và quyền sử dụng") {
+                    Text(credit).font(.callout)
+                    Link(english ? "Original recording" : "Bản thu gốc", destination: original)
+                    Link(english ? "Licence" : "Giấy phép", destination: license)
+                }
+            }
+        }
+        .navigationTitle(song.level + (english ? " · Songs" : " · Bài hát"))
+        .onDisappear { session.stop() }
+        .onChange(of: phase) { _, state in if state != .active { session.stop() } }
+    }
+
+    @ViewBuilder
+    private func lyric(_ index: Int) -> some View {
+        let line = song.lines[index]
+        let number = String(index + 1)
+        let id = song.id + "." + number
+        let question = mode == 2 ? song.cloze.first { $0.lineIndex == index } : nil
+        Section {
+            if mode != 1 || revealed.contains(index) {
+                if let question, answers[index] != question.answer {
+                    Text(line.en.replacingOccurrences(of: question.answer, with: "_____")).font(.headline)
+                } else {
+                    Text(line.en).font(.headline)
+                }
+            }
+            if translated { Text(line.vi).foregroundStyle(.secondary) }
+            if mode == 1 {
+                Button(revealed.contains(index) ? (english ? "Hide line " : "Ẩn lời dòng ") + number
+                                               : (english ? "Reveal line " : "Hiện lời dòng ") + number) {
+                    if revealed.contains(index) { revealed.remove(index) }
+                    else { revealed.insert(index) }
+                }
+            }
+            if let melody = song.melody {
+                MediaPlay(session: session, id: id + ".tune", source: .melody(melody, line: index),
+                          label: (english ? "Play melody, line " : "Nghe giai điệu dòng ") + number, english: english)
+            }
+            MediaPlay(session: session, id: id + ".read", source: .speak(line.en),
+                      label: (english ? "Read line " : "Đọc dòng ") + number, english: english)
+            if let question {
+                ForEach(question.choices, id: \.self) { choice in
+                    Button {
+                        answers[index] = choice
+                    } label: {
+                        Label(choice, systemImage: answers[index] == choice ? "largecircle.fill.circle" : "circle")
+                            .frame(minHeight: 44)
+                    }
+                    .disabled(answers[index] == question.answer)
+                    .accessibilityAddTraits(answers[index] == choice ? .isSelected : [])
+                }
+                if let picked = answers[index] {
+                    Text(picked == question.answer ? (english ? "Correct." : "Đúng rồi!")
+                                                   : (english ? "Not quite. Try again." : "Chưa đúng. Thử lại nhé."))
+                        .font(.callout.bold())
+                }
+            }
+        } header: { Text((english ? "Line " : "Dòng ") + number) }
+    }
+}
+#endif

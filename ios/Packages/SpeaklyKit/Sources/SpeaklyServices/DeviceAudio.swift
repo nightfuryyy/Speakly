@@ -139,7 +139,7 @@ public final class DeviceAudio: PracticeAudio {
         guard allowed else { throw PracticeError.microphoneDenied }
         do {
             try session.setCategory(.playAndRecord, mode: .default,
-                                    options: [.defaultToSpeaker, .allowBluetooth])
+                                    options: [.defaultToSpeaker, .allowBluetoothHFP])
             try session.setActive(true)
             activated = true
             let nextEngine = AVAudioEngine()

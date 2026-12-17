@@ -16,6 +16,7 @@ public final class PracticeModel {
     public private(set) var seconds = 0
     public private(set) var stoppedAtLimit = false
     public private(set) var loaded = false
+    public private(set) var recordedCount = 0
 
     @ObservationIgnored private let store: any LessonRepository
     @ObservationIgnored private let audio: any PracticeAudio
@@ -131,6 +132,7 @@ public final class PracticeModel {
         try Task.checkCancellation()
         hasTake = audio.hasTake
         practice?.recorded()
+        recordedCount &+= 1
         save()
     }
 

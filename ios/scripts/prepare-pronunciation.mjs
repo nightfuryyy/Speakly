@@ -41,6 +41,10 @@ export function validate(data) {
   assert.equal(paths(allIDs).length, allIDs.length)
   const excluded = new Set(('work think clothes doubt hardware analysis developer engineer journey encourage three street twelve swim sugar vision spring bridge watch throw flight word especially general safe build milk editor firewall framework server through campaign priority cousin identify successful pronunciation photography exponential hire jazz juice suit focus pizza climate silicon queue garage').split(' '))
   const files = []
+  function external(link) {
+    const u = new URL(link)
+    assert.ok(u.protocol === 'https:' && !u.username && !u.password && !u.port)
+  }
   for(const pair of data.pairs) {
     assert.equal(pair.phones.length,2)
     assert.equal(pair.rounds.length,3)
@@ -61,6 +65,9 @@ export function validate(data) {
   for(const w of data.words) {
     assert.equal(w.id,'word:'+w.word.toLowerCase())
     assert.ok(!excluded.has(w.word.toLowerCase()))
+    external(w.source)
+    external(w.evidence.url)
+    assert.equal(new URL(w.source).hostname, 'dictionary.cambridge.org')
     assert.ok(w.vi.reading.wrong && w.vi.reading.closer && w.vi.fix && w.en.fix && w.syllables[w.stress])
     for(const part of ['word','phrase','sentence']) {
       const expected='audio/word-traps/'+w.word.toLowerCase()+'-'+part+'-'+sha(w[part]+'\0'+w.ipa).slice(0,12)+'.mp3'
@@ -72,7 +79,14 @@ export function validate(data) {
     assert.equal(row.options.filter(o=>o.value===row.answer).length,1)
     assert.equal(paths(row.options.map(o=>o.value)).length,row.options.length)
     assert.ok(row.options.length>=2 && row.vi.explanation && row.en.explanation)
-    if(row.mode==='linking') assert.ok(row.join && row.focusText)
+    if(row.source) external(row.source)
+    assert.equal(row.tokens.join(' '),row.phrase)
+    for (const i of [...row.hints, ...row.marked]) assert.ok(Number.isInteger(i) && i>=0 && i<row.tokens.length)
+    if(row.mode==='linking') {
+      assert.equal(row.join,row.answer+1)
+      assert.ok(row.join>0 && row.join<row.tokens.length)
+      assert.equal(row.focusText,row.tokens.slice(row.answer,row.answer+2).join(' '))
+    }
     if(row.clip) files.push(row.clip)
     if(row.focusClip) files.push(row.focusClip)
   }

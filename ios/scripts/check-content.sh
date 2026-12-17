@@ -7,5 +7,9 @@ node scripts/export-review.mjs
 node scripts/review-wire.mjs
 node scripts/export-learning-library.mjs
 node scripts/prepare-pronunciation.mjs --device-voice
+node --test scripts/test-pronunciation.mjs
+node scripts/test-learning-library.mjs
+node scripts/export-media.mjs
+node scripts/check-advanced.mjs
 bash scripts/arch-guard.sh
 python3 scripts/test-build-contract.py

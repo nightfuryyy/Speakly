@@ -55,6 +55,8 @@ export async function learningCatalog(root = resolve(here, '..')) {
   assert.equal(cafe.siteReference,version)
   for (const [i,t] of topics.entries()) {
     const id = builtinId('topic', t, i)
+    assert.ok(!t.progressId && id === 'topic:topic-'+i && t.lines.length === 8,
+      'Web topic key contract changed')
     const goals = extra.goals.filter(g=>g.names.includes(t.name)).map(g=>g.id)
     assert.ok(goals.length)
     add('topic',id,label(t.name),t.level,t.lines.map((row,n)=>{

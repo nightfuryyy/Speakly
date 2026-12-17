@@ -1,0 +1,129 @@
+import Foundation
+
+public struct ReviewCatalog: Decodable, Sendable {
+    public let rows: [ReviewCard]
+    public let starters: [ReviewCard]
+
+    public static func decode(_ data: Data) throws -> Self {
+        let value = try JSONDecoder().decode(Self.self, from: data)
+        let rowIDs = value.rows.map(\.id)
+        let starterIDs = Set(value.starters.map(\.id))
+        guard rowIDs == (0..<22).flatMap({ slot in (0..<8).map { "\(slot)-\($0)" } }),
+              starterIDs.count == 28, value.starters.count == 28 else {
+            throw ReviewDataError.invalidDocument
+        }
+        for card in value.starters {
+            guard card.id.hasPrefix("starter-"),
+                  let row = value.rows.first(where: { "starter-" + $0.id == card.id }),
+                  row.front == card.front, row.back == card.back else {
+                throw ReviewDataError.invalidEntry
+            }
+        }
+        return value
+    }
+}
+
+public struct SpeakingStats: Codable, Sendable {
+    public var days: [String: Int] = [:]
+    public var done: [String] = []
+
+    public static func localDay(_ date: Date, timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return "\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
+    }
+}
+
+public enum ReviewChange: Sendable {
+    case toggle(String)
+    case practice(String, String)
+    case upsert(ReviewCard)
+    case delete(String)
+    case grade(ReviewKind, String, ReviewGrade, Double)
+}
+
+public struct ReviewPage: Sendable {
+    public let revision: UUID?
+    public let recovered: Bool
+    public let deck: ReviewDeck
+    public let stars: [String]
+    public let schedule: [String: ReviewInterval]
+    public let stats: SpeakingStats
+    public let catalog: ReviewCatalog
+
+    public init(_ study: WebStudyBackup, catalog: ReviewCatalog, revision: UUID?, recovered: Bool) throws {
+        self.catalog = catalog
+        self.revision = revision
+        self.recovered = recovered
+        deck = try study.deck()
+        let ids = deck.cards.map(\.id)
+        guard Set(ids).count == ids.count,
+              !ids.contains(where: { $0.hasPrefix("starter-") }) else {
+            throw ReviewDataError.duplicateCard
+        }
+        stars = try study.group("speakly-stars", as: [String].self) ?? []
+        schedule = try study.group("speakly-review", as: [String: ReviewInterval].self) ?? [:]
+        stats = try study.group("speakly-stats", as: SpeakingStats.self) ?? SpeakingStats()
+    }
+
+    public var sentences: [ReviewCard] {
+        let rows = Dictionary(uniqueKeysWithValues: catalog.rows.map { ($0.id, $0) })
+        var seen = Set<String>()
+        return stars.compactMap { seen.insert($0).inserted ? rows[$0] : nil }
+    }
+
+    public var flashcards: [ReviewCard] { catalog.starters + deck.cards }
+    public var starterIDs: Set<String> { Set(catalog.starters.map(\.id)) }
+    public func cards(_ kind: ReviewKind) -> [ReviewCard] { kind == .sentence ? sentences : flashcards }
+    public func intervals(_ kind: ReviewKind) -> [String: ReviewInterval] {
+        kind == .sentence ? schedule : deck.schedule
+    }
+
+    public func due(_ kind: ReviewKind, now: Date) -> [ReviewCard] {
+        let time = now.timeIntervalSince1970 * 1_000
+        let times = intervals(kind)
+        return cards(kind).filter { (times[$0.id]?.dueAt ?? 0) <= time }
+    }
+
+    public func applying(_ change: ReviewChange, to source: WebStudyBackup) throws -> WebStudyBackup {
+        var result = source
+        var updated = deck
+        switch change {
+        case .toggle(let id):
+            guard catalog.rows.contains(where: { $0.id == id }) else { throw ReviewDataError.invalidEntry }
+            var ids = stars
+            if ids.contains(id) { ids.removeAll { $0 == id } }
+            else { ids.insert(id, at: 0) }
+            try result.setGroup("speakly-stars", value: ids)
+        case .practice(let id, let day):
+            guard catalog.rows.contains(where: { $0.id == id }) else { throw ReviewDataError.invalidEntry }
+            var latest = stats
+            latest.days[day, default: 0] += 1
+            if !latest.done.contains(id) { latest.done.append(id) }
+            try result.setGroup("speakly-stats", value: latest)
+        case .upsert(let card):
+            try updated.upsert(card)
+            try result.updateDeck(updated)
+        case .delete(let id):
+            guard updated.cards.contains(where: { $0.id == id }) else { throw ReviewDataError.invalidEntry }
+            updated.remove(id: id)
+            try result.updateDeck(updated)
+        case .grade(let kind, let id, let value, let milliseconds):
+            switch kind {
+            case .sentence:
+                guard sentences.contains(where: { $0.id == id }) else { throw ReviewDataError.invalidEntry }
+                try result.gradeSentence(id: id, value, nowMS: milliseconds)
+            case .flashcard:
+                try updated.grade(id: id, value, nowMS: milliseconds, starterIDs: starterIDs)
+                try result.updateDeck(updated)
+            }
+        }
+        return result
+    }
+}
+
+public protocol ReviewWorkspace: Sendable {
+    func open() async throws -> ReviewPage
+    func save(_ change: ReviewChange, revision: UUID?) async throws -> ReviewPage
+}

@@ -31,6 +31,9 @@ targets:
       - path: Generated/Learning
         type: folder
         buildPhase: resources
+      - path: Generated/Media
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: SpeaklyKit
         product: SpeaklyCore
@@ -41,6 +44,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nightfuryyy.speakly
+        TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: Support/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "0.2.0"

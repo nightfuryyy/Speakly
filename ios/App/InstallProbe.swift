@@ -1,6 +1,12 @@
 import SwiftUI
+#if !INSTALL_A
+import SpeaklyFeatures
+#endif
 
 struct InstallProbe: View {
+    #if !INSTALL_A
+    let reminders: ReviewReminderModel
+    #endif
     @AppStorage("speakly.install.probe.v1") private var marker = 0
     @AppStorage("speakly.locale") private var language = "vi"
     private var english: Bool { language == "en" }
@@ -28,6 +34,9 @@ struct InstallProbe: View {
                      : "Chọn một số rồi cài bản cập nhật. Mở lại để kiểm tra số này còn nguyên.")
                     .font(.callout).foregroundStyle(.secondary)
             }
+            #if !INSTALL_A
+            ReviewReminderSection(model: reminders, english: english)
+            #endif
             Section(english ? "Credits and sources" : "Giấy phép và nguồn") {
                 Text("Required Notice: Copyright (c) 2026 QuanNDbk98")
                 Text("PolyForm Noncommercial 1.0.0")

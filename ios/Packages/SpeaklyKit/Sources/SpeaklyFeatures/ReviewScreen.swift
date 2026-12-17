@@ -1,0 +1,292 @@
+#if os(iOS)
+import SpeaklyCore
+import SwiftUI
+
+/// The review queue is repopulated from saved web IDs; unknown IDs stay in
+/// the backup and are never silently shown as another sentence.
+public struct ReviewScreen<Transfer: View>: View {
+    private let model: ReviewModel
+    private let english: Bool
+    private let transfer: () -> Transfer
+    @State private var sentences = false
+    @State private var revealedID: String?
+    @State private var editor: ReviewCard?
+    @State private var deleting: ReviewCard?
+    @State private var query = ""
+    @Environment(\.scenePhase) private var phase
+
+    public init(model: ReviewModel, english: Bool, @ViewBuilder transfer: @escaping () -> Transfer) {
+        self.model = model
+        self.english = english
+        self.transfer = transfer
+    }
+
+    private var kind: ReviewKind { sentences ? .sentence : .flashcard }
+    private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
+
+    public var body: some View {
+        List {
+            if let issue = model.issue {
+                Section {
+                    ReviewProblem(issue: issue, english: english)
+                    Button(t("Tải lại", "Reload")) { model.refresh() }.disabled(model.saving)
+                }
+            }
+            if let page = model.page {
+                if page.recovered {
+                    Text(t("Đã khôi phục bản lưu trước. Hãy xuất bản sao trước khi sửa thêm.",
+                           "Using a previous snapshot. Export a copy before editing."))
+                }
+                Picker(t("Loại nội dung", "Type"), selection: $sentences) {
+                    Text(t("Thẻ từ", "Flashcards")).tag(false)
+                    Text(t("Câu đã lưu", "Saved sentences")).tag(true)
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: sentences) { revealedID = nil; query = "" }
+
+                TimelineView(.periodic(from: Date(), by: 60)) { context in
+                    let due = page.due(kind, now: context.date)
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(t("\(due.count) mục cần ôn", "\(due.count) to review"))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        if let card = due.first {
+                            study(card)
+                        } else {
+                            Text(sentences && page.stars.isEmpty
+                                 ? t("Bấm dấu trang trong Luyện nói để lưu câu.", "Bookmark a sentence in Practice.")
+                                 : t("Bạn đã ôn hết lượt này.", "You’re all caught up."))
+                        }
+                    }
+                    .padding(.vertical, 8)
+                }
+                if sentences && Set(page.stars).count > page.sentences.count {
+                    Text(t("Một số câu chưa có trong kho này. Mã câu vẫn được giữ trong bản sao lưu.",
+                           "Some lessons are unavailable. Their IDs are preserved in backups."))
+                        .font(.footnote)
+                }
+                tools
+                let list = page.cards(kind).filter {
+                    query.isEmpty || $0.front.localizedCaseInsensitiveContains(query)
+                        || $0.back.localizedCaseInsensitiveContains(query)
+                }
+                Section(t("Danh sách (\(list.count))", "Collection (\(list.count))")) {
+                    ForEach(list) { card in
+                        row(card, due: page.intervals(kind)[card.id])
+                    }
+                }
+            } else if model.issue == nil {
+                ProgressView()
+            }
+        }
+        .searchable(text: $query, prompt: t("Tìm thẻ hoặc câu", "Find a card or sentence"))
+        .navigationTitle(t("Ôn tập", "Review"))
+        .task { if model.page == nil { model.refresh() } }
+        .sheet(item: $editor) { card in
+            ReviewEditor(model: model, card: card, english: english)
+        }
+        .confirmationDialog(t("Xóa thẻ và lịch ôn?", "Delete the card and its schedule?"),
+                            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                            presenting: deleting) { card in
+            Button(t("Xóa", "Delete"), role: .destructive) { model.change(.delete(card.id)) }
+            Button(t("Hủy", "Cancel"), role: .cancel) {}
+        }
+        .onChange(of: phase) { _, state in
+            if state != .active { revealedID = nil }
+        }
+    }
+
+    private func study(_ card: ReviewCard) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(card.front).font(.title2.bold())
+                .accessibilityIdentifier("review.front")
+            if revealedID == card.id {
+                Text(card.back).font(.title3)
+                if let example = card.example, !example.isEmpty {
+                    Text(example).foregroundStyle(.secondary)
+                }
+                Text(t("Bạn nhớ câu này đến đâu?", "How well did you remember it?"))
+                    .font(.callout)
+                ViewThatFits(in: .horizontal) {
+                    HStack { grades(card.id) }
+                    VStack(alignment: .leading) { grades(card.id) }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+            } else {
+                Button(t("Xem nghĩa", "Reveal answer")) { revealedID = card.id }
+                    .accessibilityIdentifier("review.reveal")
+                    .buttonStyle(.borderedProminent)
+            }
+        }.disabled(model.saving)
+    }
+
+    @ViewBuilder private func grades(_ id: String) -> some View {
+        grade(id, .again, t("Khó", "Again"), "again")
+        grade(id, .good, t("Vừa", "Good"), "good")
+        grade(id, .easy, t("Dễ", "Easy"), "easy")
+    }
+
+    private func grade(_ id: String, _ value: ReviewGrade, _ title: String, _ label: String) -> some View {
+        Button(title) {
+            model.change(.grade(kind, id, value, Date().timeIntervalSince1970 * 1_000)) { revealedID = nil }
+        }
+        .accessibilityIdentifier("review.grade." + label)
+    }
+
+    private var tools: some View {
+        Section {
+            if !sentences {
+                Button {
+                    model.clearIssue()
+                    editor = ReviewCard(id: UUID().uuidString.lowercased(), front: "", back: "")
+                } label: {
+                    Label(t("Thêm thẻ", "New card"), systemImage: "plus.rectangle")
+                }
+                .accessibilityIdentifier("review.add")
+            }
+            NavigationLink { transfer() } label: {
+                Label(t("Sao lưu và khôi phục", "Backup and restore"), systemImage: "arrow.up.arrow.down")
+            }
+            .accessibilityIdentifier("review.transfer.open")
+        }.disabled(model.saving)
+    }
+
+    private func row(_ card: ReviewCard, due: ReviewInterval?) -> some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(card.back)
+                if let due {
+                    Text(Date(timeIntervalSince1970: due.dueAt / 1_000), format: .dateTime.day().month().year().hour().minute())
+                        .font(.caption)
+                }
+                if sentences {
+                    Button(t("Bỏ lưu", "Remove bookmark")) { model.change(.toggle(card.id)) }
+                } else if !card.id.hasPrefix("starter-") {
+                    HStack {
+                        Button(t("Sửa", "Edit")) { model.clearIssue(); editor = card }
+                        Button(t("Xóa", "Delete"), role: .destructive) { deleting = card }
+                    }
+                }
+            }
+            .buttonStyle(.bordered)
+            .disabled(model.saving)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Text(card.front)
+        }
+    }
+}
+
+private struct ReviewProblem: View {
+    let issue: ReviewDataError
+    let english: Bool
+    var body: some View {
+        switch issue {
+        case .duplicateCard:
+            Text(english ? "A card with this content already exists." : "Đã có thẻ trùng nội dung.")
+        case .staleRevision:
+            Text(english ? "The collection changed. Check the new version first."
+                 : "Kho thẻ đã thay đổi. Hãy kiểm tra lại trước khi sửa.")
+        default:
+            Text(english ? "Couldn’t read or save the data. Try again. (REVIEW_DATA)"
+                 : "Chưa đọc hoặc lưu được dữ liệu. Hãy thử lại. (REVIEW_DATA)")
+        }
+    }
+}
+
+private struct ReviewEditor: View {
+    let model: ReviewModel
+    let card: ReviewCard
+    let english: Bool
+    @State private var front: String
+    @State private var back: String
+    @State private var example: String
+    @Environment(\.dismiss) private var dismiss
+
+    init(model: ReviewModel, card: ReviewCard, english: Bool) {
+        self.model = model
+        self.card = card
+        self.english = english
+        _front = State(initialValue: card.front)
+        _back = State(initialValue: card.back)
+        _example = State(initialValue: card.example ?? "")
+    }
+
+    private var invalid: Bool {
+        [front, back].contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || $0.utf16.count > 400 }
+            || example.utf16.count > 600
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(english ? "Front" : "Mặt trước", text: $front, axis: .vertical)
+                        .accessibilityIdentifier("card.front")
+                    TextField(english ? "Back" : "Mặt sau", text: $back, axis: .vertical)
+                        .accessibilityIdentifier("card.back")
+                    TextField(english ? "Example" : "Ví dụ", text: $example, axis: .vertical)
+                } footer: {
+                    Text(english ? "400 characters per side. Up to 600 for the example."
+                         : "Mỗi mặt tối đa 400 ký tự. Ví dụ tối đa 600 ký tự.")
+                }
+                if let issue = model.issue { ReviewProblem(issue: issue, english: english) }
+            }
+            .navigationTitle(english ? "Flashcard" : "Thẻ từ")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(english ? "Cancel" : "Hủy") { dismiss() }.disabled(model.saving)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(english ? "Save" : "Lưu") {
+                        let item = ReviewCard(id: card.id, front: front, back: back, example: example, source: card.source)
+                        model.change(.upsert(item)) { dismiss() }
+                    }
+                    .accessibilityIdentifier("card.save")
+                    .disabled(invalid || model.saving)
+                }
+            }
+        }
+        .interactiveDismissDisabled(model.saving)
+    }
+}
+
+public struct ReviewProgressScreen: View {
+    private let model: ReviewModel
+    private let english: Bool
+    public init(model: ReviewModel, english: Bool) {
+        self.model = model
+        self.english = english
+    }
+
+    public var body: some View {
+        List {
+            if let page = model.page {
+                Section(english ? "Practice history" : "Lịch sử luyện tập") {
+                    LabeledContent(english ? "Sentences practised" : "Câu đã luyện", value: "\(Set(page.stats.done).count)")
+                    LabeledContent(english ? "Days practised" : "Ngày đã luyện", value: "\(page.stats.days.count)")
+                    LabeledContent(english ? "Bookmarked" : "Câu đã lưu", value: "\(Set(page.stars).count)")
+                    LabeledContent(english ? "Your cards" : "Thẻ tự tạo", value: "\(page.deck.cards.count)")
+                }
+                Section(english ? "Ready for review" : "Có thể ôn ngay") {
+                    TimelineView(.periodic(from: Date(), by: 60)) { context in
+                        VStack(spacing: 12) {
+                            LabeledContent(english ? "Flashcards" : "Thẻ từ",
+                                           value: "\(page.due(.flashcard, now: context.date).count)")
+                            LabeledContent(english ? "Sentences" : "Câu",
+                                           value: "\(page.due(.sentence, now: context.date).count)")
+                        }
+                    }
+                }
+                Text(english ? "Counts include imported history. New speaking entries count after a successful café recording."
+                     : "Tính cả lịch sử đã nhập. Với bài cà phê, hệ thống ghi nhận khi bạn ghi âm thành công.")
+                    .font(.footnote)
+            } else if let issue = model.issue {
+                ReviewProblem(issue: issue, english: english)
+            } else { ProgressView() }
+        }
+        .navigationTitle(english ? "Progress" : "Tiến độ")
+    }
+}
+#endif

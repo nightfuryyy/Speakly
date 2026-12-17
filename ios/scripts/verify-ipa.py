@@ -56,7 +56,8 @@ with ZipFile(file) as ipa:
                    "en.lproj/InfoPlist.strings", "vi.lproj/InfoPlist.strings", "Assets.car"}
     # Byte-for-byte copies of the reviewed, generated text projections only.
     for path in ("Review/index.json", "Learning/library.json", "Learning/manifest.json",
-                 "Pronunciation/catalog.json", "Pronunciation/content-manifest.json"):
+                 "Pronunciation/catalog.json", "Pronunciation/content-manifest.json",
+                 "Media/library.json", "Media/manifest.json"):
         original = source.parent / path
         if (original.is_symlink() or not original.is_file() or root + path not in names
                 or ipa.read(root + path) != original.read_bytes()):

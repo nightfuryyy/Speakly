@@ -21,7 +21,7 @@ class BuildContract(unittest.TestCase):
                     "MinimumOSVersion": "17.0", "NSMicrophoneUsageDescription": "Record"}
         metadata.update(info or {})
         files = {path.relative_to(lesson.parent).as_posix(): path.read_bytes()
-                 for folder in ("Lesson", "Review", "Learning", "Pronunciation")
+                 for folder in ("Lesson", "Review", "Learning", "Pronunciation", "Media")
                  for path in (lesson.parent / folder).rglob("*") if path.is_file()}
         files.update({"Speakly": bytes(12000), "PrivacyInfo.xcprivacy": plistlib.dumps({}),
                       "Info.plist": plistlib.dumps(metadata)})

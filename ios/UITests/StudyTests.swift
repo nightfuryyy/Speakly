@@ -46,4 +46,39 @@ final class StudyTests: XCTestCase {
         XCTAssertTrue(app.buttons["audio.sample"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["lesson.next"].isEnabled)
     }
+
+    private func openTab(_ index: Int, app: XCUIApplication) {
+        let tab = app.tabBars.buttons.element(boundBy: index)
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        tab.tap()
+    }
+
+    func testBookmarkReviewAndTransferEntry() {
+        let app = launch()
+        tap("sentence.save", in: app)
+        openTab(2, app: app)
+        tap("review.reveal", in: app)
+        tap("review.grade.good", in: app)
+        tap("review.transfer.open", in: app)
+        XCTAssertTrue(app.buttons["review.transfer.import.study"].waitForExistence(timeout: 10))
+    }
+
+    func testPronunciationAndMediaOpenInTheLibrary() {
+        let app = launch()
+        openTab(1, app: app)
+        tap("library.pronunciation", in: app)
+        XCTAssertTrue(app.buttons["pronunciation.words"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        tap("library.media", in: app)
+        XCTAssertTrue(app.buttons["media.dictation"].waitForExistence(timeout: 10))
+    }
+
+    func testSettingsProvideOptInReminderButNoInitialPrompt() {
+        let app = launch()
+        tap("settings.open", in: app)
+        let reminder = app.switches["review.reminder.enabled"]
+        for _ in 0..<3 where !reminder.exists { app.swipeUp() }
+        XCTAssertTrue(reminder.waitForExistence(timeout: 5))
+        XCTAssertEqual(reminder.value as? String, "0")
+    }
 }
