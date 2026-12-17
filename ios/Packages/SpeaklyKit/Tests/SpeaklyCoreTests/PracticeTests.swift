@@ -1,0 +1,150 @@
+import CaptureBuffer
+import Foundation
+import SpeaklyCore
+import SpeaklyFeatures
+import SpeaklyServices
+import Testing
+
+private var contentRoot: URL {
+    let test = URL(fileURLWithPath: #filePath)
+    return (0..<5).reduce(test) { url, _ in url.deletingLastPathComponent() }
+        .appendingPathComponent("Generated/Lesson")
+}
+
+private func lesson() throws -> Lesson {
+    try Lesson.decode(Data(contentsOf: contentRoot.appendingPathComponent("lesson.json")))
+}
+
+@Test func exportedContractRoundTrip() throws {
+    var practice = Practice(lesson: try lesson())
+    #expect(practice.lesson.id == "topic:topic-0")
+    #expect(practice.lesson.lines.count == 8)
+    #expect(practice.current.english == "Could I get an iced latte, please?")
+    #expect(practice.step == .listen)
+    practice.heardSample()
+    #expect(practice.step == .speak)
+    practice.recorded()
+    #expect(practice.step == .replay)
+    let saved = try JSONEncoder().encode(practice.position)
+    let position = try JSONDecoder().decode(Position.self, from: saved)
+    #expect(position == practice.position)
+    let keys = try #require(JSONSerialization.jsonObject(with: saved) as? [String: Any])
+    #expect(Set(keys.keys) == Set(["version", "lessonID", "lineID", "step"]))
+    let cold = Practice(lesson: practice.lesson, saved: position)
+    #expect(cold.step == .speak)
+    practice.replayed()
+    #expect(practice.step == .compare)
+    practice.heardSample()
+    #expect(practice.step == .compare)
+}
+
+@Test func movesByIDAndRecoversWithoutMigratingUnknownIDs() throws {
+    let topic = try lesson()
+    var practice = Practice(lesson: topic)
+    practice.next()
+    practice.next()
+    #expect(Practice(lesson: topic, saved: practice.position).index == 2)
+    practice.previous()
+    #expect(practice.index == 1)
+    for _ in 0..<7 { practice.next() }
+    #expect(practice.step == .complete)
+    practice.next()
+    #expect(practice.index == 0 && practice.step == .listen)
+    let missing = Position(lessonID: topic.id, lineID: "missing", step: .compare)
+    #expect(Practice(lesson: topic, saved: missing).step == .listen)
+}
+
+@Test func boundedMonoInputHonorsStrideAndCapacity() throws {
+    let buffer = try #require(sp_allocate(3))
+    defer { sp_release(buffer) }
+    let data: [Float] = [0.25, 0, 0.5, 0, 0.75, 0, 1, 0]
+    data.withUnsafeBufferPointer { sp_push(buffer, $0.baseAddress, 4, 2) }
+    #expect(sp_count(buffer) == 3)
+    #expect(sp_is_full(buffer) == 1)
+    let samples = try #require(sp_samples(buffer))
+    #expect(samples[0] == 0.25 && samples[2] == 0.75)
+    #expect(sp_allocate(0) == nil)
+}
+
+@Test func savedCursorSurvivesNewRepository() async throws {
+    let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: temp) }
+    let repo = LocalStore(content: contentRoot, directory: temp)
+    let start = try await repo.restore()
+    #expect(start == nil)
+    var practice = Practice(lesson: try await repo.load())
+    practice.next()
+    practice.heardSample()
+    try await repo.save(practice.position)
+    let reopened = LocalStore(content: contentRoot, directory: temp)
+    let saved = try await reopened.restore()
+    #expect(saved == practice.position)
+}
+
+private actor MemoryLesson: LessonRepository {
+    let topic: Lesson
+    init(_ topic: Lesson) { self.topic = topic }
+    func load() -> Lesson { topic }
+    func restore() -> Position? { nil }
+    func save(_ position: Position) {}
+}
+
+@MainActor
+private final class FakeAudio: PracticeAudio {
+    var onInterruption: (@MainActor () -> Void)?
+    var hasTake = false
+    var deny = false
+    var failFinish = false
+
+    func playSample(_ path: String) async throws {}
+    func replay() async throws {}
+    func begin() async throws { if deny { throw PracticeError.microphoneDenied } }
+    func finish() async throws {
+        if failFinish { throw PracticeError.silent }
+        hasTake = true
+    }
+    func cancel() {}
+    func clear() { hasTake = false }
+}
+
+@MainActor
+private func settle(_ model: PracticeModel, _ expected: PracticeModel.Mode) async throws {
+    for _ in 0..<200 {
+        if model.mode == expected { return }
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    throw PracticeError.unavailable
+}
+
+@MainActor
+@Test func previousTakeSurvivesInterruptionAndQuietRetry() async throws {
+    let audio = FakeAudio()
+    let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio)
+    await model.load()
+    model.record()
+    try await settle(model, .recording)
+    model.stop()
+    try await settle(model, .idle)
+    #expect(model.hasTake)
+    model.record()
+    try await settle(model, .recording)
+    audio.onInterruption?()
+    #expect(model.problem == .interrupted)
+    #expect(model.hasTake)
+    audio.failFinish = true
+    model.record()
+    try await settle(model, .recording)
+    model.stop()
+    try await settle(model, .idle)
+    #expect(model.problem == .silent)
+    #expect(model.hasTake)
+    model.navigate(back: false)
+    #expect(!model.hasTake)
+    audio.deny = true
+    model.record()
+    try await settle(model, .idle)
+    #expect(model.problem == .microphoneDenied)
+    model.play(own: false)
+    try await settle(model, .idle)
+    #expect(model.practice?.step == .speak)
+}

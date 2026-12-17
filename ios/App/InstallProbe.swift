@@ -28,6 +28,15 @@ struct InstallProbe: View {
                      : "Chọn một số rồi cài bản cập nhật. Mở lại để kiểm tra số này còn nguyên.")
                     .font(.callout).foregroundStyle(.secondary)
             }
+            Section(english ? "Credits and sources" : "Giấy phép và nguồn") {
+                Text("Required Notice: Copyright (c) 2026 QuanNDbk98")
+                Text("PolyForm Noncommercial 1.0.0")
+                Text("https://polyformproject.org/licenses/noncommercial/1.0.0/")
+                    .textSelection(.enabled)
+                Text("Speakly · Piper en_US-lessac-medium")
+                Text("https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/lessac/medium/MODEL_CARD")
+                    .textSelection(.enabled)
+            }.font(.footnote)
             Picker(english ? "Language" : "Ngôn ngữ", selection: $language) {
                 Text("Tiếng Việt").tag("vi")
                 Text("English").tag("en")

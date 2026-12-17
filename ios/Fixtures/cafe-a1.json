@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "scope": "subset",
+  "github": "7e14a487702e16faa30a490b0cdbb3ea3c8505f1",
+  "siteReference": "afe790a66aa61b02d1a8b12a451ece6d38711f66",
+  "omitted": ["all other topics", "IPA", "word traps", "sound drills", "sentence rhythm", "other libraries", "private media"],
+  "notice": "Required Notice: Copyright (c) 2026 QuanNDbk98",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "audioSource": "Piper en_US-lessac-medium, public/licenses.txt",
+  "titleVI": "Tại quán cà phê",
+  "titleEN": "At a coffee shop",
+  "level": "A1",
+  "id": "topic:topic-0",
+  "translationDigest": "9bfa65ef10adb52951145f6ed74ae55db1ac7fd40d8731a797a2b862f859ed74",
+  "lines": [
+    ["topic:topic-0:0","2c57d7991c1b62d52d46a2c6dd04f655aae7e60658c70eab3ff2aa2f9e1b6ad8","8fae3a49add290a11c64f562deaea6d6c910e67b6327939f1ee82f9c8d9d774e"],
+    ["topic:topic-0:1","bf5c2d75ab012aa03e29312878571815eef05d442c3d527d2f3f1a716281cb60","5036628fb6540eb00e13a24a8f30e5fbb6a6f68670f416055650ea78ac687c2e"],
+    ["topic:topic-0:2","f96e6ae02acd6f5073e46bfa9bf3da188ebbb33fb93cf39ba077935190c18abb","0f629c341cd93faab6b6e38c3f0f61a389f68b3b8438bb4141b2e8affbc2d79b"],
+    ["topic:topic-0:3","b0741dd0550f6e6697a9bf4f676fb9f288b116606a8c8139e78b7ce63afc0926","74c1eae718f5a885fd9f1cac490fc3c71f6b79b64b3338042a4adabb90873861"],
+    ["topic:topic-0:4","e86c17c586aecfed624795c7e9618e4a89a04e2388034ce07a57439ed38ebabb","eac88592faa34635abadedd9a732dad2d58b418c4ae6be01a6fcc7f014dde1a8"],
+    ["topic:topic-0:5","38005cd36e206cd0ea2d04f2ed3d89d5de95c6b7e817b505538318c32b4ab819","07e66b2f80bffdcc7d82722ef21334b8ce715cbb93c57f44317e5547d97000d6"],
+    ["topic:topic-0:6","c8ee1f4e045b950ac4652dfa79574ce78762cfe01ec9e6416955503cf02f3043","51632bed22739e7add3a6f6cc6fb13d4eaa36bedce1e3b9c4441ed1c080308d2"],
+    ["topic:topic-0:7","152bc53db2247e9c11b83287d5eb71ce4a47b96f1d3717c0352b441747336ec7","a07db90fafa6a6a5d43252743e482e5130315ffada87de15f1d3b74c97c227bb"]
+  ]
+}

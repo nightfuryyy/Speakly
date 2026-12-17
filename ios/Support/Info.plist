@@ -16,6 +16,8 @@
     <key>UIApplicationSceneManifest</key><dict>
         <key>UIApplicationSupportsMultipleScenes</key><false/>
     </dict>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Ghi giọng nói để bạn nghe lại và tự so sánh ngay trên iPhone.</string>
     <key>UILaunchScreen</key><dict/>
     <key>UISupportedInterfaceOrientations</key>
     <array>

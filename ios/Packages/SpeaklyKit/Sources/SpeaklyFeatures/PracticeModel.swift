@@ -1,0 +1,155 @@
+import Foundation
+import Observation
+import SpeaklyCore
+
+@Observable @MainActor
+public final class PracticeModel {
+    public enum Mode: Equatable {
+        case idle, sample, requesting, recording, processing, replay
+    }
+
+    public private(set) var practice: Practice?
+    public private(set) var mode = Mode.idle
+    public private(set) var hasTake = false
+    public private(set) var problem: PracticeError?
+    public private(set) var storageWarning = false
+    public private(set) var seconds = 0
+    public private(set) var loaded = false
+
+    @ObservationIgnored private let store: any LessonRepository
+    @ObservationIgnored private let audio: any PracticeAudio
+    @ObservationIgnored private var action: Task<Void, Never>?
+    @ObservationIgnored private var saving: Task<Void, Never>?
+    @ObservationIgnored private var token: UInt64 = 0
+
+    public init(store: any LessonRepository, audio: any PracticeAudio) {
+        self.store = store
+        self.audio = audio
+        audio.onInterruption = { [weak self] in self?.interrupt() }
+    }
+
+    public func load() async {
+        guard !loaded else { return }
+        loaded = true
+        do {
+            let lesson = try await store.load()
+            let restored: Position?
+            do {
+                restored = try await store.restore()
+            } catch {
+                storageWarning = true
+                restored = nil
+            }
+            practice = Practice(lesson: lesson, saved: restored)
+        } catch {
+            problem = .content
+        }
+    }
+
+    private func save() {
+        guard let position = practice?.position else { return }
+        let before = saving
+        let service = store
+        saving = Task { [weak self] in
+            await before?.value
+            do {
+                try await service.save(position)
+                self?.storageWarning = false
+            } catch {
+                self?.storageWarning = true
+            }
+        }
+    }
+
+    public func interrupt() {
+        let wasActive = mode != .idle
+        token &+= 1
+        action?.cancel()
+        action = nil
+        audio.cancel()
+        mode = .idle
+        if wasActive { problem = .interrupted }
+    }
+
+    public func navigate(back: Bool) {
+        guard mode == .idle else { return }
+        audio.clear()
+        hasTake = false
+        problem = nil
+        if back { practice?.previous() } else { practice?.next() }
+        save()
+    }
+
+    public func play(own: Bool) {
+        guard mode == .idle, let prompt = practice?.current,
+              !own || hasTake else { return }
+        perform(own ? .replay : .sample) { model in
+            if own {
+                try await model.audio.replay()
+                try Task.checkCancellation()
+                model.practice?.replayed()
+            } else {
+                try await model.audio.playSample(prompt.audio)
+                try Task.checkCancellation()
+                model.practice?.heardSample()
+            }
+            model.save()
+        }
+    }
+
+    public func record() {
+        guard mode == .idle, practice != nil else { return }
+        perform(.requesting) { model in
+            try await model.audio.begin()
+            try Task.checkCancellation()
+            model.seconds = 0
+            model.mode = .recording
+            let clock = ContinuousClock()
+            let start = clock.now
+            while model.seconds < 45 {
+                try await Task.sleep(for: .milliseconds(200))
+                model.seconds = min(45, Int((clock.now - start).components.seconds))
+            }
+            try await model.completeTake()
+        }
+    }
+
+    public func stop() {
+        guard mode == .recording else { return }
+        // Replace the clock task without stopping the device input twice.
+        action?.cancel()
+        perform(.processing) { model in try await model.completeTake() }
+    }
+
+    private func completeTake() async throws {
+        mode = .processing
+        try await audio.finish()
+        try Task.checkCancellation()
+        hasTake = audio.hasTake
+        practice?.recorded()
+        save()
+    }
+
+    private func perform(
+        _ newMode: Mode,
+        operation: @escaping @MainActor (PracticeModel) async throws -> Void
+    ) {
+        token &+= 1
+        let ticket = token
+        mode = newMode
+        problem = nil
+        action = Task { [weak self] in
+            guard let self, token == ticket else { return }
+            do {
+                try await operation(self)
+            } catch {
+                guard token == ticket else { return }
+                audio.cancel()
+                problem = (error as? PracticeError) ?? .unavailable
+            }
+            guard token == ticket else { return }
+            mode = .idle
+            action = nil
+        }
+    }
+}

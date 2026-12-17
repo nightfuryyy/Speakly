@@ -1,5 +1,7 @@
 """Validate the unsigned pre-SideStore transport without logging user data."""
 import plistlib
+import json
+import hashlib
 import sys
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
@@ -32,4 +34,21 @@ with ZipFile(file) as ipa:
         raise ValueError("Need a device build, not a simulator build")
     if ipa.getinfo(root + "Speakly").file_size < 10000 or not ipa.read(root + "PrivacyInfo.xcprivacy"):
         raise ValueError("Missing binary or privacy manifest")
+    if not info.get("NSMicrophoneUsageDescription") or "NSAppTransportSecurity" in info:
+        raise ValueError("Review microphone permission or transport settings")
+    lesson = root + "Lesson/"
+    manifest = json.loads(ipa.read(lesson + "content-manifest.json"))
+    if manifest["scope"] != "subset" or manifest["counts"] != {"topics": 1, "lines": 8, "mp3": 8}:
+        raise ValueError("Unexpected lesson scope")
+    expected_files = {lesson + entry["path"] for entry in manifest["files"]}
+    expected_files.add(lesson + "content-manifest.json")
+    actual_files = {name for name in names if name.startswith(lesson) and not name.endswith("/")}
+    if actual_files != expected_files or any(
+        name.endswith(".mp3") and name not in expected_files for name in names
+    ):
+        raise ValueError("Unexpected audio or lesson data")
+    for entry in manifest["files"]:
+        data = ipa.read(lesson + entry["path"])
+        if len(data) != entry["bytes"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
+            raise ValueError("Packaged lesson differs from the manifest")
 print("Validated unsigned device package", version, number)

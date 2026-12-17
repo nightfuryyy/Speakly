@@ -17,3 +17,15 @@ Trên repo công khai, CI chỉ tạo và kiểm chứng IPA tạm trên runner.
 - [ ] Số kiểm tra còn nguyên sau cập nhật A → B; app mở sau gia hạn thủ công.
 - [ ] Đã thử thiếu Wi-Fi/VPN, khôi phục thành công; không mất dữ liệu.
 - [ ] Nếu cập nhật lỗi: giữ app đang cài; dùng bản cuối đã xác nhận và cùng danh tính ký. Không xóa dữ liệu để “sửa” lỗi.
+
+## Bản B · Tự luyện ngoại tuyến
+
+Bản **A** (0.1.0) chỉ hiện số kiểm tra, thông tin bản cài và ngôn ngữ. Bản **B** (0.2.0) mở thẳng “Tại quán cà phê”; bấm bánh răng để xem lại số kiểm tra. Đóng gói A và B trong cùng lần chạy để so sánh cùng nguồn và cùng bundle ID. Bản A không sử dụng microphone.
+
+- [ ] Cài B rồi bật chế độ máy bay trước lần mở đầu. Có đủ 8 câu, nghĩa, IPA và lời nhắc. Kiểm từng MP3 khớp câu. Đổi ngôn ngữ, kiểm VoiceOver, Dark Mode và chữ lớn.
+- [ ] Bấm **Nghe mẫu → Ghi âm → Dừng ghi → Nghe bản của tôi**. Không có yêu cầu cấp mic trước lúc bấm ghi. Thử từ chối, tiếp tục nghe và chuyển câu; sau đó cấp lại quyền trong Cài đặt iOS.
+- [ ] Thử ở chế độ im lặng, mic Bluetooth, rút tai nghe, cuộc gọi, màn hình khóa, 45 giây, khoảng im lặng và ghi lại nhiều lần. Không tự khởi động lại mic. Nếu lượt ghi mới bị ngắt hoặc không đủ tiếng nói, vẫn nghe được bản tốt trước đó trong câu này.
+- [ ] Đến câu 3, nghe mẫu, đóng rồi mở lại. Thử cài đè bản B cùng danh tính ký với build cao hơn, kiểm tra lại vị trí. Không lưu giọng nói dài hạn: nếu đang chờ nghe lại thì khi mở lạnh sẽ trở về bước ghi cùng câu.
+- [ ] Đi đến câu 8, kết thúc và luyện lại từ đầu. Nếu thao tác bị lỗi, chỉ gửi mã lỗi, SHA, build và thao tác tái hiện; không gửi âm thanh hay dữ liệu Apple Account.
+
+Đây là bản thử cá nhân từ kho mẫu công khai, chưa hỗ trợ xuất tiến độ. Không giao dữ liệu học quan trọng cho bản thử trước khi có backup. Xem [phạm vi và nguồn](parity.md).

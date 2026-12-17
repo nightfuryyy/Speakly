@@ -1,0 +1,127 @@
+import Foundation
+
+public struct Prompt: Decodable, Identifiable, Sendable {
+    public let id: String
+    public let english: String
+    public let ipa: String
+    public let vietnamese: String
+    public let tipVI: String
+    public let tipEN: String
+    public let audio: String
+}
+
+public struct Lesson: Decodable, Identifiable, Sendable {
+    public let id: String
+    public let titleVI: String
+    public let titleEN: String
+    public let level: String
+    public let lines: [Prompt]
+
+    public static func decode(_ bytes: Data) throws -> Self {
+        let value = try JSONDecoder().decode(Self.self, from: bytes)
+        guard value.id == "topic:topic-0", value.lines.count == 8 else {
+            throw PracticeError.content
+        }
+        for (offset, line) in value.lines.enumerated() {
+            guard line.id == "\(value.id):\(offset)",
+                  line.audio == "audio/cafe/0-\(offset).mp3",
+                  !line.english.isEmpty, !line.vietnamese.isEmpty, !line.ipa.isEmpty,
+                  !line.tipEN.isEmpty, !line.tipVI.isEmpty else {
+                throw PracticeError.content
+            }
+        }
+        return value
+    }
+}
+
+public enum Step: String, Codable, Sendable, Equatable {
+    case listen, speak, replay, compare, complete
+}
+
+public struct Position: Codable, Equatable, Sendable {
+    public let version: Int
+    public let lessonID: String
+    public let lineID: String
+    public let step: Step
+
+    public init(lessonID: String, lineID: String, step: Step) {
+        self.version = 1
+        self.lessonID = lessonID
+        self.lineID = lineID
+        self.step = step
+    }
+}
+
+public struct Practice: Sendable {
+    public let lesson: Lesson
+    public private(set) var index: Int
+    public private(set) var step: Step
+    public var current: Prompt { lesson.lines[index] }
+    public var position: Position {
+        Position(lessonID: lesson.id, lineID: current.id, step: step)
+    }
+
+    public init(lesson: Lesson, saved: Position? = nil) {
+        self.lesson = lesson
+        if let saved, saved.version == 1, saved.lessonID == lesson.id,
+           let found = lesson.lines.firstIndex(where: { $0.id == saved.lineID }) {
+            index = found
+            // No recording persists beyond this session. Never offer a dead play button.
+            step = saved.step == .replay ? .speak : saved.step
+        } else {
+            index = 0
+            step = .listen
+        }
+    }
+
+    public mutating func heardSample() {
+        if step == .listen { step = .speak }
+    }
+
+    public mutating func recorded() { step = .replay }
+    public mutating func replayed() { step = .compare }
+
+    public mutating func previous() {
+        if index > 0 { index -= 1 }
+        step = .listen
+    }
+
+    public mutating func next() {
+        if step == .complete {
+            index = 0
+            step = .listen
+        } else if index + 1 < lesson.lines.count {
+            index += 1
+            step = .listen
+        } else {
+            step = .complete
+        }
+    }
+}
+
+public enum PracticeError: String, Error, Sendable {
+    case microphoneDenied = "MIC_DENIED"
+    case unavailable = "AUDIO_UNAVAILABLE"
+    case interrupted = "AUDIO_INTERRUPTED"
+    case silent = "SPEECH_NOT_DETECTED"
+    case content = "LESSON_INVALID"
+    case storage = "POSITION_UNAVAILABLE"
+}
+
+public protocol LessonRepository: Sendable {
+    func load() async throws -> Lesson
+    func restore() async throws -> Position?
+    func save(_ position: Position) async throws
+}
+
+@MainActor
+public protocol PracticeAudio: AnyObject {
+    var onInterruption: (@MainActor () -> Void)? { get set }
+    var hasTake: Bool { get }
+    func playSample(_ path: String) async throws
+    func replay() async throws
+    func begin() async throws
+    func finish() async throws
+    func cancel()
+    func clear()
+}

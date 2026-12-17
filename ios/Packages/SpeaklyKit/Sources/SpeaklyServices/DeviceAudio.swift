@@ -1,0 +1,176 @@
+#if os(iOS)
+import AVFoundation
+import Foundation
+import SpeaklyCore
+
+private final class Observers {
+    var tokens = [NSObjectProtocol]()
+
+    deinit {
+        for token in tokens { NotificationCenter.default.removeObserver(token) }
+    }
+}
+
+@MainActor
+public final class DeviceAudio: PracticeAudio {
+    public var onInterruption: (@MainActor () -> Void)?
+    public var hasTake: Bool { lastGood != nil }
+
+    private let root: URL
+    private let session = AVAudioSession.sharedInstance()
+    private let observers = Observers()
+    private var engine: AVAudioEngine?
+    private var capture: Take?
+    private var player: AVAudioPlayer?
+    private var lastGood: Data?
+    private var generation: UInt64 = 0
+    private var activated = false
+
+    public init(content: URL) {
+        root = content
+        let center = NotificationCenter.default
+        observers.tokens.append(center.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  raw == AVAudioSession.InterruptionType.began.rawValue else { return }
+            Task { @MainActor [weak self] in self?.interrupt() }
+        })
+        observers.tokens.append(center.addObserver(
+            forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
+            switch reason {
+            case .newDeviceAvailable, .oldDeviceUnavailable, .noSuitableRouteForCategory,
+                 .routeConfigurationChange:
+                Task { @MainActor [weak self] in self?.interrupt() }
+            default:
+                break  // Our own playback/record category changes are expected.
+            }
+        })
+        observers.tokens.append(center.addObserver(
+            forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.interrupt() }
+        })
+    }
+
+    private func interrupt() {
+        guard activated || capture != nil || player != nil else { return }
+        cancel()
+        onInterruption?()
+    }
+
+    private func stopInput() {
+        if let engine {
+            engine.stop()
+            engine.inputNode.removeTap(onBus: 0)
+            self.engine = nil
+        }
+    }
+
+    private func deactivate() {
+        if activated {
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            activated = false
+        }
+    }
+
+    public func cancel() {
+        generation &+= 1
+        player?.stop()
+        player = nil
+        stopInput()
+        capture = nil
+        deactivate()
+    }
+
+    public func clear() {
+        cancel()
+        lastGood = nil
+    }
+
+    public func playSample(_ path: String) async throws {
+        try await play(AVAudioPlayer(contentsOf: root.appendingPathComponent(path)))
+    }
+
+    public func replay() async throws {
+        guard let lastGood else { throw PracticeError.unavailable }
+        try await play(AVAudioPlayer(data: lastGood))
+    }
+
+    private func play(_ audio: AVAudioPlayer) async throws {
+        cancel()
+        let ticket = generation
+        defer {
+            if ticket == generation {
+                player?.stop()
+                player = nil
+                deactivate()
+            }
+        }
+        try session.setCategory(.playback, mode: .default)
+        try session.setActive(true)
+        activated = true
+        player = audio
+        guard audio.prepareToPlay(), audio.play() else { throw PracticeError.unavailable }
+        while audio.isPlaying {
+            try await Task.sleep(for: .milliseconds(50))
+            guard ticket == generation else { throw CancellationError() }
+        }
+        try Task.checkCancellation()
+        guard ticket == generation else { throw CancellationError() }
+    }
+
+    // Construct the tap outside MainActor isolation. No SwiftUI, locks, file
+    // operations, format conversion, or async tasks on the realtime thread.
+    private nonisolated static func makeTap(_ take: Take) -> AVAudioNodeTapBlock {
+        { buffer, _ in take.append(buffer) }
+    }
+
+    public func begin() async throws {
+        cancel()
+        let ticket = generation
+        let allowed = await AVAudioApplication.requestRecordPermission()
+        try Task.checkCancellation()
+        guard ticket == generation else { throw CancellationError() }
+        guard allowed else { throw PracticeError.microphoneDenied }
+        do {
+            try session.setCategory(.playAndRecord, mode: .default,
+                                    options: [.defaultToSpeaker, .allowBluetooth])
+            try session.setActive(true)
+            activated = true
+            let nextEngine = AVAudioEngine()
+            let input = nextEngine.inputNode
+            let format = input.outputFormat(forBus: 0)
+            guard format.channelCount > 0, format.sampleRate > 0,
+                  format.commonFormat == .pcmFormatFloat32 else {
+                throw PracticeError.unavailable
+            }
+            let take = try Take(sampleRate: format.sampleRate)
+            capture = take
+            input.installTap(onBus: 0, bufferSize: 1024, format: format,
+                             block: Self.makeTap(take))
+            engine = nextEngine
+            nextEngine.prepare()
+            try nextEngine.start()
+        } catch {
+            cancel()
+            throw PracticeError.unavailable
+        }
+    }
+
+    public func finish() async throws {
+        guard let take = capture else { throw PracticeError.interrupted }
+        let ticket = generation
+        stopInput()
+        capture = nil
+        deactivate()
+        let bytes = try await take.wav()
+        try Task.checkCancellation()
+        guard ticket == generation else { throw CancellationError() }
+        lastGood = bytes
+    }
+}
+#endif
