@@ -29,6 +29,19 @@ struct MediaDictationScreen: View {
         return library.dialogues.filter { filter == "all" || $0.filmID == filter }
     }
 
+    private func retryLabel(_ id: String) -> String {
+        if let index = library.dialogues.firstIndex(where: { $0.id == id }) {
+            return (english ? "Dialogue " : "Hội thoại ") + String(index + 1)
+                + " · " + library.dialogues[index].title
+        }
+        for film in library.films {
+            if let index = film.cues.firstIndex(where: { $0.id == id }) {
+                return film.title + (english ? " · Line " : " · Câu ") + String(index + 1)
+            }
+        }
+        return english ? "Retry" : "Thử lại"
+    }
+
     private func clear() {
         writing = false
         session.stop()
@@ -68,7 +81,7 @@ struct MediaDictationScreen: View {
                                 filter = mode
                                 show(id)
                             } label: {
-                                Label(id, systemImage: "arrow.counterclockwise")
+                                Label(retryLabel(id), systemImage: "arrow.counterclockwise")
                             }
                         }
                     }

@@ -57,7 +57,10 @@ struct LearningSession: View {
             if let label = deck.levelLabel {
                 Text(label).font(.subheadline).foregroundStyle(.secondary)
             }
-            if deck.kind == .roleplay {
+            if deck.isDraft && deck.kind == .reading && current == 0 {
+                Text(text("Đọc cả đoạn", "Read the full passage")).font(.callout)
+            }
+            if deck.kind == .roleplay && !deck.isDraft {
                 Text(text("Hội thoại có sẵn. Trả lời theo cách của bạn rồi so sánh với gợi ý.",
                           "Scripted conversation. Give your own answer, then compare with an example."))
                     .font(.callout)
@@ -133,6 +136,7 @@ private struct LearningExercise: View {
     let previous: () -> Void
     let advance: () -> Void
     @State private var player: PracticeModel?
+    @State private var wholePassage: LearningDeck?
     @State private var revealed = false
     @State private var matched = false
     @State private var wrong = false
@@ -156,11 +160,12 @@ private struct LearningExercise: View {
         if deck.kind == .routine {
             switch index {
             case 0: return player?.practice?.step == .speak
-            case 1: return player?.practice?.step == .compare
+            case 1: return player?.hasTake == true
             case 2: return responded
             default: return false
             }
         }
+        if deck.kind == .roleplay && deck.isDraft { return responded }
         return card.answer == nil || responded || revealed
     }
 
@@ -170,7 +175,7 @@ private struct LearningExercise: View {
         VStack(alignment: .leading, spacing: 16) {
             if deck.kind == .roleplay && index == 0 { turns }
             if deck.kind == .routine { instruction }
-            if deck.kind == .reading { passage }
+            if deck.kind == .reading && !deck.isDraft { passage }
             if let gap = card.gap, masked {
                 cloze(gap)
             } else if masked, let recall = card.recall {
@@ -179,7 +184,7 @@ private struct LearningExercise: View {
                     .buttonStyle(.bordered).controlSize(.large)
             } else {
                 prompt
-                if card.answer != nil { answer }
+                if card.answer != nil || deck.kind == .roleplay { answer }
                 if let player {
                     LearningControls(model: player, english: english,
                                      canRecord: !(deck.kind == .routine && index == 0),
@@ -204,6 +209,9 @@ private struct LearningExercise: View {
             player?.interrupt()
             player = nil
             draft = ""
+        }
+        .sheet(item: $wholePassage) { draft in
+            LearningDraftSheet(kind: .reading, english: english, deck: draft, makeAudio: shelf.makeAudio)
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -234,11 +242,15 @@ private struct LearningExercise: View {
     }
 
     private var passage: some View {
-        DisclosureGroup(text("Đọc toàn đoạn", "Read full passage")) {
-            Text(deck.cards.dropLast().map(\.text).joined(separator: " "))
-                .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+        Button {
+            let text = deck.cards.dropLast().map(\.text).joined(separator: " ")
+            wholePassage = LearningDraft.reading(text, wholeOnly: true)
+        } label: {
+            Label(text("Nghe và đọc cả đoạn", "Listen and read the full passage"),
+                  systemImage: "text.book.closed").frame(minHeight: 44)
         }
-        .frame(minHeight: 44)
+        .disabled(!idle)
+        .accessibilityIdentifier("library.whole")
     }
 
     private var prompt: some View {
@@ -266,7 +278,7 @@ private struct LearningExercise: View {
                 }
                 .frame(minHeight: 44).disabled(!idle)
             }
-            if deck.kind != .routine {
+            if deck.kind != .routine && !deck.isDraft {
                 Button(action: bookmark) {
                     Label(saved ? text("Bỏ lưu câu", "Remove bookmark") : text("Lưu câu", "Bookmark"),
                           systemImage: saved ? "bookmark.fill" : "bookmark")
@@ -334,9 +346,11 @@ private struct LearningExercise: View {
                 }
                 .frame(minHeight: 44).accessibilityIdentifier("library.hint")
             }
-            Text(text("Tự đối chiếu với gợi ý. Câu bạn viết không được lưu.",
-                      "Compare your reply yourself. Your draft is not saved."))
-                .font(.footnote).foregroundStyle(.secondary)
+            if !deck.isDraft {
+                Text(text("Tự đối chiếu với gợi ý. Câu bạn viết không được lưu.",
+                          "Compare your reply yourself. Your draft is not saved."))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
         }
     }
 

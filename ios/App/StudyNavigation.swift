@@ -44,7 +44,15 @@ struct StudyNavigation: View {
                     .toolbar { settingsButton }
             }
             .tabItem { Label(t("Tiến độ", "Progress"), systemImage: "chart.bar") }.tag(Tab.progress)
-            // advanced-tab
+            NavigationStack {
+                AdvancedPracticeScreen(
+                    english: english,
+                    audio: DevicePronunciationAudio(root: root("Pronunciation")),
+                    shadow: DeviceAdvancedShadow(),
+                    onBusy: { advancedBusy = $0 }
+                )
+            }
+            .tabItem { Label(t("Nâng cao", "Advanced"), systemImage: "trophy") }.tag(Tab.advanced)
         }
         .sheet(isPresented: $settings) {
             NavigationStack {
@@ -146,6 +154,14 @@ struct StudyNavigation: View {
                       "Use device speech, practise line by line and explore video resources.")
             }
             .accessibilityIdentifier("library.media")
+            NavigationLink {
+                LocalMediaScreen(english: english, service: DeviceLocalMediaService())
+            } label: {
+                shelf("Tệp nghe và phụ đề", "Audio and subtitles", "document.badge.plus",
+                      "Chọn tệp trên máy và phụ đề SRT hoặc VTT. Không tải lên mạng.",
+                      "Choose a local file and SRT or VTT captions. No upload.")
+            }
+            .accessibilityIdentifier("library.localTrack")
         }
         .navigationTitle(t("Kho bài", "Library"))
         .toolbar { settingsButton }

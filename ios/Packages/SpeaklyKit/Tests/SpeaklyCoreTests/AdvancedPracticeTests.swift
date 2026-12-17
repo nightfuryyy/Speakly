@@ -72,7 +72,8 @@ struct AdvancedPracticeTests {
                         #expect(dialogue.path.count == step)
                         #expect(dialogue.partner == choice.reply)
                     }
-                    let index = try #require(dialogue.options.firstIndex(where: \.advances))
+                    let advancingIndex = dialogue.options.firstIndex { $0.advances }
+                    let index = try #require(advancingIndex)
                     dialogue.select(index, step: step)
                     dialogue.select(index, step: step)
                     #expect(dialogue.path.count == step + 1)

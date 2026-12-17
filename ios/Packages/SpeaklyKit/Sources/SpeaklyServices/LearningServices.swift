@@ -43,7 +43,8 @@ public actor LearningFileStore: LearningStore {
 import AVFoundation
 
 // This adapter never accepts a URL or TTS text from a typed reply. The only
-// samples are local catalog text or the eight bundled, reviewed P1 clips.
+// samples are local catalog or in-memory exercise text, or reviewed P1 clips.
+// Avoid third-party and personal/novelty voices for user-created drafts.
 @MainActor
 public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDelegate {
     private let card: LearningCard
@@ -65,6 +66,8 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
         device.onInterruption = { [weak self] in self?.onInterruption?() }
         NotificationCenter.default.addObserver(self, selector: #selector(interruption(_:)),
             name: AVAudioSession.interruptionNotification, object: session)
+        NotificationCenter.default.addObserver(self, selector: #selector(reset(_:)),
+            name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(route(_:)),
             name: AVAudioSession.routeChangeNotification, object: session)
     }
@@ -75,10 +78,14 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
         Task { @MainActor [weak self] in self?.interruptedSpeech() }
     }
 
+    @objc nonisolated private func reset(_ notification: Notification) {
+        Task { @MainActor [weak self] in self?.interruptedSpeech() }
+    }
+
     @objc nonisolated private func route(_ notification: Notification) {
         guard let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
               let reason = AVAudioSession.RouteChangeReason(rawValue: raw),
-              [.oldDeviceUnavailable, .newDeviceAvailable, .noSuitableRouteForCategory].contains(reason)
+              [.oldDeviceUnavailable, .newDeviceAvailable, .noSuitableRouteForCategory, .routeConfigurationChange].contains(reason)
         else { return }
         Task { @MainActor [weak self] in self?.interruptedSpeech() }
     }
@@ -93,7 +100,8 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
         guard id == card.id, waiting == nil else { throw PracticeError.content }
         if let path = card.bundledClip { return try await device.playSample(path) }
         let voices = AVSpeechSynthesisVoice.speechVoices().filter {
-            $0.language == "en-US" && !$0.voiceTraits.contains(.isPersonalVoice)
+            $0.language == "en-US" && $0.identifier.hasPrefix("com.apple.")
+                && !$0.voiceTraits.contains(.isPersonalVoice) && !$0.voiceTraits.contains(.isNoveltyVoice)
         }
         guard let voice = voices.max(by: { $0.quality.rawValue < $1.quality.rawValue }) else {
             throw PracticeError.unavailable
@@ -110,7 +118,7 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
                 waiting = continuation
                 synth.speak(utterance)
                 watchdog = Task { @MainActor [weak self] in
-                    do { try await Task.sleep(for: .seconds(100)) } catch { return }
+                    do { try await Task.sleep(for: .seconds(180)) } catch { return }
                     self?.finishSpeech(key, error: PracticeError.unavailable)
                 }
             }

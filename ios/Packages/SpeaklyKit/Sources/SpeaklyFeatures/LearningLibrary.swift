@@ -74,6 +74,7 @@ public struct LearningLibraryScreen: View {
     @State private var level = ""
     @State private var query = ""
     @State private var savedOnly = false
+    @State private var composing = false
     @State private var selected: String?
     @State private var today = LearningProgress.day(Date())
     @Environment(\.scenePhase) private var scenePhase
@@ -121,6 +122,9 @@ public struct LearningLibraryScreen: View {
                     else { shelf.change { $0.toggleBookmark(card) } }
                 }.id(deck.id)
             }
+        }
+        .sheet(isPresented: $composing) {
+            LearningDraftSheet(kind: kind, english: english, makeAudio: shelf.makeAudio)
         }
         .task { await shelf.load() }
         .onChange(of: scenePhase) { _, phase in
@@ -184,6 +188,16 @@ public struct LearningLibraryScreen: View {
                 }
             }
             filters
+            if kind == .reading || kind == .roleplay {
+                Button {
+                    composing = true
+                } label: {
+                    let name = kind == .reading ? text("Tự nhập đoạn đọc", "Use my own passage")
+                                               : text("Tự tạo tình huống", "Create a roleplay")
+                    Label(name, systemImage: "square.and.pencil").frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("library.draft.new")
+            }
             if matches.isEmpty {
                 Section {
                     Text(text("Không có bài phù hợp.", "No matching lessons."))

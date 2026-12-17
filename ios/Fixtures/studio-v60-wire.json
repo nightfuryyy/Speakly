@@ -1,0 +1,257 @@
+[
+  {
+    "kind": "topic",
+    "level": "B1",
+    "title": "A change at work",
+    "titleVi": "Một thay đổi ở chỗ làm",
+    "payload": {
+      "items": [
+        {
+          "term": "shift",
+          "meaningVi": "ca làm",
+          "sentence": "My shift starts after lunch.",
+          "sentenceVi": "Ca của tôi bắt đầu sau bữa trưa."
+        }
+      ]
+    }
+  },
+  {
+    "kind": "speaking",
+    "level": "B1",
+    "title": "A change at work",
+    "titleVi": "Một thay đổi ở chỗ làm",
+    "payload": {
+      "prompt": "Ask a colleague to swap shifts.",
+      "promptVi": "Nhờ đồng nghiệp đổi ca.",
+      "example": "Could we swap shifts this Friday?",
+      "exampleVi": "Thứ Sáu này mình đổi ca được không?",
+      "tip": "Say why before you suggest another date.",
+      "tipVi": "Nêu lý do trước khi gợi ý ngày khác."
+    }
+  },
+  {
+    "kind": "reading",
+    "level": "B1",
+    "title": "A change at work",
+    "titleVi": "Một thay đổi ở chỗ làm",
+    "payload": {
+      "passage": "The shift starts at noon now. The supervisor will send a message.",
+      "passageVi": "Ca nay bắt đầu lúc giữa trưa. Người quản lý sẽ gửi tin nhắn.",
+      "questions": [
+        {
+          "question": "What will change?",
+          "choices": [
+            "The shift starts later",
+            "The cafeteria closes",
+            "The team moves"
+          ],
+          "correct": 0,
+          "explanation": "The new start time is noon.",
+          "explanationVi": "Ca mới bắt đầu lúc giữa trưa."
+        },
+        {
+          "question": "Who will contact the team?",
+          "choices": [
+            "The driver",
+            "The supervisor",
+            "The customer"
+          ],
+          "correct": 1,
+          "explanation": "The supervisor will send a message.",
+          "explanationVi": "Người quản lý sẽ gửi tin nhắn."
+        }
+      ]
+    }
+  },
+  {
+    "kind": "writing",
+    "level": "B1",
+    "title": "A change at work",
+    "titleVi": "Một thay đổi ở chỗ làm",
+    "payload": {
+      "prompt": "Ask a colleague to swap shifts.",
+      "promptVi": "Nhờ đồng nghiệp đổi ca.",
+      "example": "Could we swap shifts this Friday?",
+      "exampleVi": "Thứ Sáu này mình đổi ca được không?",
+      "tip": "Say why before you suggest another date.",
+      "tipVi": "Nêu lý do trước khi gợi ý ngày khác."
+    }
+  },
+  {
+    "kind": "grammar",
+    "level": "B1",
+    "title": "A change at work",
+    "titleVi": "Một thay đổi ở chỗ làm",
+    "payload": {
+      "questions": [
+        {
+          "question": "What will change?",
+          "choices": [
+            "The shift starts later",
+            "The cafeteria closes",
+            "The team moves"
+          ],
+          "correct": 0,
+          "explanation": "The new start time is noon.",
+          "explanationVi": "Ca mới bắt đầu lúc giữa trưa."
+        },
+        {
+          "question": "Who will contact the team?",
+          "choices": [
+            "The driver",
+            "The supervisor",
+            "The customer"
+          ],
+          "correct": 1,
+          "explanation": "The supervisor will send a message.",
+          "explanationVi": "Người quản lý sẽ gửi tin nhắn."
+        }
+      ]
+    }
+  },
+  {
+    "kind": "pronunciation",
+    "level": "B1",
+    "title": "A change at work",
+    "titleVi": "Một thay đổi ở chỗ làm",
+    "payload": {
+      "prompt": "Ask a colleague to swap shifts.",
+      "promptVi": "Nhờ đồng nghiệp đổi ca.",
+      "example": "Could we swap shifts this Friday?",
+      "exampleVi": "Thứ Sáu này mình đổi ca được không?",
+      "tip": "Say why before you suggest another date.",
+      "tipVi": "Nêu lý do trước khi gợi ý ngày khác."
+    }
+  },
+  {
+    "kind": "vocabulary",
+    "level": "B1",
+    "title": "A change at work",
+    "titleVi": "Một thay đổi ở chỗ làm",
+    "payload": {
+      "cards": [
+        {
+          "word": "shift",
+          "meaning": "a work period",
+          "meaningVi": "ca làm",
+          "example": "I changed my shift.",
+          "exampleVi": "Tôi đã đổi ca."
+        },
+        {
+          "word": "noon",
+          "meaning": "the middle of the day",
+          "meaningVi": "giữa trưa",
+          "example": "I leave at noon.",
+          "exampleVi": "Tôi đi lúc giữa trưa."
+        },
+        {
+          "word": "supervisor",
+          "meaning": "the person who leads the team at work",
+          "meaningVi": "người quản lý",
+          "example": "Ask your supervisor first.",
+          "exampleVi": "Hãy hỏi người quản lý trước."
+        }
+      ]
+    }
+  },
+  {
+    "kind": "quiz",
+    "level": "B1",
+    "title": "A change at work",
+    "titleVi": "Một thay đổi ở chỗ làm",
+    "payload": {
+      "questions": [
+        {
+          "question": "What will change?",
+          "choices": [
+            "The shift starts later",
+            "The cafeteria closes",
+            "The team moves"
+          ],
+          "correct": 0,
+          "explanation": "The new start time is noon.",
+          "explanationVi": "Ca mới bắt đầu lúc giữa trưa."
+        },
+        {
+          "question": "Who will contact the team?",
+          "choices": [
+            "The driver",
+            "The supervisor",
+            "The customer"
+          ],
+          "correct": 1,
+          "explanation": "The supervisor will send a message.",
+          "explanationVi": "Người quản lý sẽ gửi tin nhắn."
+        }
+      ]
+    }
+  },
+  {
+    "kind": "dictation",
+    "level": "B1",
+    "title": "A change at work",
+    "titleVi": "Một thay đổi ở chỗ làm",
+    "payload": {
+      "segments": [
+        "My shift starts at noon.",
+        "The bus arrives five minutes early."
+      ],
+      "translations": [
+        "Ca làm của tôi bắt đầu lúc giữa trưa.",
+        "Xe buýt đến sớm năm phút."
+      ]
+    }
+  },
+  {
+    "kind": "song",
+    "level": "B1",
+    "title": "A change at work",
+    "titleVi": "Một thay đổi ở chỗ làm",
+    "payload": {
+      "lyrics": [
+        "Start the day at noon",
+        "Take the bus with me",
+        "Close the shop at night",
+        "Walk back home with me"
+      ],
+      "translations": [
+        "Bắt đầu ngày mới lúc giữa trưa",
+        "Cùng tôi bắt xe buýt",
+        "Đóng cửa hàng khi trời tối",
+        "Cùng tôi đi bộ về nhà"
+      ],
+      "notes": [
+        [
+          60,
+          62,
+          64,
+          67
+        ],
+        [
+          60,
+          64,
+          67,
+          69
+        ],
+        [
+          67,
+          65,
+          64,
+          62
+        ],
+        [
+          60,
+          64,
+          62,
+          60
+        ]
+      ],
+      "blanks": [
+        2,
+        2,
+        2,
+        2
+      ]
+    }
+  }
+]

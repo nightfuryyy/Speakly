@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 : "${GITHUB_SHA:?Missing commit}" "${GITHUB_RUN_NUMBER:?Missing run number}" "${RUNNER_TEMP:?Missing runner workspace}"
 bash scripts/check-content.sh
 lint="$RUNNER_TEMP/swift-format.log"
-if ! xcrun swift-format lint --configuration .swift-format -r App Packages/SpeaklyKit/Sources Packages/SpeaklyKit/Tests UITests > "$lint" 2>&1; then
+if ! xcrun swift-format lint --configuration .swift-format -r App Packages/SpeaklyKit/Sources Packages/SpeaklyKit/Tests NativeTests UITests > "$lint" 2>&1; then
     tail -n 20 "$lint"
     exit 1
 fi
@@ -24,7 +24,7 @@ import json, sys
 summary = json.load(sys.stdin)
 passed, failed = summary["passedTests"], summary["failedTests"]
 print(f"Simulator tests: {passed} passed, {failed} failed")
-if passed < 5 or failed or summary.get("skippedTests", 0):
+if passed < 16 or failed or summary.get("skippedTests", 0):
     sys.exit("The full simulator suite must run successfully")
 '
 mkdir -p out

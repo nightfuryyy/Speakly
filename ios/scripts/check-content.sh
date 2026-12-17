@@ -11,5 +11,6 @@ node --test scripts/test-pronunciation.mjs
 node scripts/test-learning-library.mjs
 node scripts/export-media.mjs
 node scripts/check-advanced.mjs
+node scripts/check-studio-fixtures.mjs
 bash scripts/arch-guard.sh
 python3 scripts/test-build-contract.py

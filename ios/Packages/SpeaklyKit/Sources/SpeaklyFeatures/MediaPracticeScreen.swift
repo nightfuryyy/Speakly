@@ -220,10 +220,22 @@ private struct MediaWatchScreen: View {
     @State private var filter = "all"
     @State private var search = ""
 
+    private func label(_ item: MediaLibrary.Watch) -> String {
+        guard english else { return item.title }
+        switch item.title {
+        case "Chọn tiêu chí tuyển dụng": return "Choosing hiring criteria"
+        case "Hẹn phỏng vấn qua điện thoại": return "Scheduling an interview by phone"
+        case "Đi phỏng vấn": return "At a job interview"
+        case "Thuyết trình ngắn": return "Giving a short presentation"
+        case "Ngày đầu đi làm": return "Your first day at work"
+        default: return item.title
+        }
+    }
+
     private var results: [MediaLibrary.Watch] {
         library.watch.filter { item in
             item.matches(filter) && (search.isEmpty ||
-                [item.title, item.task, item.source, item.situation].joined(separator: " ")
+                [label(item), item.title, item.task, item.source, item.situation].joined(separator: " ")
                     .localizedCaseInsensitiveContains(search))
         }
     }
@@ -249,7 +261,7 @@ private struct MediaWatchScreen: View {
             }
             ForEach(results) { item in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(item.title).font(.headline)
+                    Text(label(item)).font(.headline)
                     Text(item.level + " · " + (english ? (item.url.host ?? "") : item.source))
                         .font(.subheadline).foregroundStyle(.secondary)
                     if !english { Text(item.situation) }
@@ -257,7 +269,7 @@ private struct MediaWatchScreen: View {
                     if !english { Text(item.access).font(.callout).foregroundStyle(.secondary) }
                     Link(english ? "Open original" : "Mở trang gốc", destination: item.url)
                         .frame(minHeight: 44)
-                        .accessibilityLabel((english ? "Open original: " : "Mở trang gốc: ") + item.title)
+                        .accessibilityLabel((english ? "Open original: " : "Mở trang gốc: ") + label(item))
                 }.padding(.vertical, 6)
             }
         }

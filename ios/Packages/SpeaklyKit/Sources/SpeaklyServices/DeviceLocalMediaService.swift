@@ -1,0 +1,261 @@
+#if os(iOS)
+import AVFoundation
+import Foundation
+import SpeaklyCore
+
+// Each picker result is coordinated once. Coordinator.cancel may be called from another
+// thread; all reads and writes are otherwise confined to the importing actor.
+private final class MediaRead: @unchecked Sendable {
+    private let coordinator = NSFileCoordinator(filePresenter: nil)
+    func cancel() { coordinator.cancel() }
+
+    func read(from url: URL, limit: Int, into destination: URL? = nil) throws -> Data {
+        guard url.isFileURL, url.host?.isEmpty != false, url.query == nil, url.fragment == nil else {
+            throw LocalTrackError.invalidFile
+        }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        try Task.checkCancellation()
+        var issue: NSError?
+        var outcome: Result<Data, Error>?
+        coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &issue) { source in
+            outcome = Result { try Self.copy(source, to: destination, limit: limit) }
+        }
+        try Task.checkCancellation()
+        guard issue == nil, let outcome else { throw LocalTrackError.invalidFile }
+        return try outcome.get()
+    }
+
+    private static func copy(_ source: URL, to destination: URL?, limit: Int) throws -> Data {
+        let attrs = try source.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+        guard attrs.isRegularFile == true, attrs.isSymbolicLink != true else { throw LocalTrackError.invalidFile }
+        if let size = attrs.fileSize, size > limit { throw LocalTrackError.size }
+        let from = try FileHandle(forReadingFrom: source)
+        defer { try? from.close() }
+        var to: FileHandle?
+        if let destination {
+            try Data().write(to: destination, options: [.withoutOverwriting, .completeFileProtection])
+            to = try FileHandle(forWritingTo: destination)
+        }
+        defer { try? to?.close() }
+        var count = 0
+        var bytes = Data()
+        while true {
+            try Task.checkCancellation()
+            guard let next = try from.read(upToCount: min(limit - count + 1, 262_144)), !next.isEmpty else { break }
+            guard next.count <= limit - count else { throw LocalTrackError.size }
+            count += next.count
+            if let to {
+                if bytes.count < 12 { bytes.append(contentsOf: next.prefix(12 - bytes.count)) }
+                try to.write(contentsOf: next)
+            } else {
+                bytes.append(next)
+            }
+        }
+        try to?.synchronize()
+        guard count > 0, attrs.fileSize == nil || count == attrs.fileSize else { throw LocalTrackError.invalidFile }
+        return bytes
+    }
+}
+
+private actor LocalCopies {
+    static let shared = LocalCopies()
+    private let root = URL.applicationSupportDirectory.appendingPathComponent("SpeaklyLocalSession-v1", isDirectory: true)
+    private var swept = false
+
+    func remove(_ id: UUID) {
+        try? FileManager.default.removeItem(at: root.appendingPathComponent(id.uuidString, isDirectory: true))
+    }
+
+    func prepare(id: UUID, media: URL, captions: URL, join: Bool) async throws -> (URL, LocalTrack) {
+        let ext = media.pathExtension.lowercased()
+        guard LocalTrack.extensions.contains(ext), ["srt", "vtt"].contains(captions.pathExtension.lowercased()) else {
+            throw LocalTrackError.invalidFile
+        }
+        let files = FileManager.default
+        var container = root
+        try files.createDirectory(at: container, withIntermediateDirectories: true,
+                                  attributes: [.protectionKey: FileProtectionType.complete])
+        var flags = URLResourceValues()
+        flags.isExcludedFromBackup = true
+        try container.setResourceValues(flags)
+        // Only UUID directories from interrupted sessions; never touch the originals or other stores.
+        if !swept {
+            let old = try files.contentsOfDirectory(at: container, includingPropertiesForKeys: nil)
+            for child in old where UUID(uuidString: child.lastPathComponent) != nil {
+                try? files.removeItem(at: child)
+            }
+            swept = true
+        }
+        let directory = container.appendingPathComponent(id.uuidString, isDirectory: true)
+        try files.createDirectory(at: directory, withIntermediateDirectories: false,
+                                  attributes: [.protectionKey: FileProtectionType.complete])
+        let file = directory.appendingPathComponent("track." + ext)
+        let reader = MediaRead()
+        let subtitleReader = MediaRead()
+        do {
+            return try await withTaskCancellationHandler {
+                let text = try subtitleReader.read(from: captions, limit: LocalTrack.subtitleBytes)
+                let header = try reader.read(from: media, limit: LocalTrack.maximumBytes, into: file)
+                guard LocalTrack.matchesHeader(header, fileExtension: ext) else { throw LocalTrackError.codec }
+                try Task.checkCancellation()
+                let duration = try await inspectedDuration(file)
+                try Task.checkCancellation()
+                let track = try LocalTrack(id: id, subtitles: text, duration: duration, join: join)
+                try Task.checkCancellation()
+                return (file, track)
+            } onCancel: {
+                reader.cancel()
+                subtitleReader.cancel()
+            }
+        } catch {
+            remove(id)
+            throw error
+        }
+    }
+}
+
+private func restrictedAsset(_ url: URL) -> AVURLAsset {
+    AVURLAsset(url: url, options: [
+        AVURLAssetReferenceRestrictionsKey: NSNumber(value: AVAssetReferenceRestrictions.forbidAll.rawValue),
+        AVURLAssetAllowsCellularAccessKey: false,
+        AVURLAssetAllowsExpensiveNetworkAccessKey: false,
+        AVURLAssetAllowsConstrainedNetworkAccessKey: false
+    ])
+}
+
+private func inspectedDuration(_ file: URL) async throws -> Double {
+    let asset = restrictedAsset(file)
+    let playable = try await asset.load(.isPlayable)
+    let protected = try await asset.load(.hasProtectedContent)
+    guard playable, !protected else { throw LocalTrackError.codec }
+    let duration = try await asset.load(.duration)
+    let audio = try await asset.loadTracks(withMediaType: .audio)
+    let video = try await asset.loadTracks(withMediaType: .video)
+    guard (1...4).contains(audio.count), video.count <= 2 else { throw LocalTrackError.codec }
+    for track in audio {
+        let descriptions = try await track.load(.formatDescriptions)
+        guard !descriptions.isEmpty, descriptions.allSatisfy({
+            [kAudioFormatMPEG4AAC, kAudioFormatMPEGLayer3, kAudioFormatAppleLossless, kAudioFormatLinearPCM]
+                .contains(CMFormatDescriptionGetMediaSubType($0))
+        }) else { throw LocalTrackError.codec }
+    }
+    for track in video {
+        let descriptions = try await track.load(.formatDescriptions)
+        guard !descriptions.isEmpty, descriptions.allSatisfy({
+            [kCMVideoCodecType_H264, kCMVideoCodecType_HEVC].contains(CMFormatDescriptionGetMediaSubType($0))
+        }) else { throw LocalTrackError.codec }
+    }
+    return duration.seconds
+}
+
+/// Only play audio from the inspected private copy, never a URL passed by the UI.
+@MainActor
+public final class DeviceLocalMediaService: NSObject, LocalMediaService {
+    private var current: (file: URL, lesson: LocalTrack)?
+    private var revision: UInt64 = 0
+    private var playback: UInt64 = 0
+    private var player: AVPlayer?
+    private var active = false
+    private let session = AVAudioSession.sharedInstance()
+
+    public override init() {
+        super.init()
+        for name in [AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification,
+                     AVAudioSession.mediaServicesWereResetNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(changed(_:)), name: name, object: nil)
+        }
+    }
+
+    @objc private nonisolated func changed(_ note: Notification) {
+        if note.name == AVAudioSession.routeChangeNotification,
+           let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+           raw == AVAudioSession.RouteChangeReason.categoryChange.rawValue { return }
+        Task { @MainActor [weak self] in self?.stop() }
+    }
+
+    public func open(media: URL, subtitles: URL, join: Bool) async throws -> LocalTrack {
+        stop()
+        revision &+= 1
+        let ticket = revision
+        let id = UUID()
+        let (url, proposed) = try await LocalCopies.shared.prepare(id: id, media: media, captions: subtitles, join: join)
+        guard !Task.isCancelled, revision == ticket else {
+            await LocalCopies.shared.remove(id)
+            throw CancellationError()
+        }
+        let previous = current?.lesson.id
+        stop()
+        current = (url, proposed)
+        if let previous { Task { await LocalCopies.shared.remove(previous) } }
+        return proposed
+    }
+
+    public func stop() {
+        playback &+= 1
+        player?.pause()
+        player?.currentItem?.cancelPendingSeeks()
+        player?.replaceCurrentItem(with: nil)
+        player = nil
+        if active {
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            active = false
+        }
+    }
+
+    public func close() {
+        revision &+= 1
+        stop()
+        if let old = current?.lesson.id { Task { await LocalCopies.shared.remove(old) } }
+        current = nil
+    }
+
+    private func verify(_ ticket: UInt64, _ item: AVPlayerItem) throws {
+        try Task.checkCancellation()
+        guard playback == ticket else { throw CancellationError() }
+        guard item.status != .failed else { throw LocalTrackError.unavailable }
+    }
+
+    public func play(id: UUID, index: Int, offset: Int, rate: Double) async throws {
+        try Task.checkCancellation()
+        guard let current, id == current.lesson.id, rate.isFinite, (0.5...1.25).contains(rate),
+              let span = current.lesson.range(index: index, offsetTenths: offset) else {
+            throw LocalTrackError.outOfRange
+        }
+        stop()
+        let ticket = playback
+        defer { if ticket == playback { stop() } }
+        let item = AVPlayerItem(asset: restrictedAsset(current.file))
+        let output = AVPlayer(playerItem: item)
+        output.allowsExternalPlayback = false
+        output.audiovisualBackgroundPlaybackPolicy = .pauses
+        player = output
+        for _ in 0..<120 {
+            try verify(ticket, item)
+            if item.status == .readyToPlay { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        try verify(ticket, item)
+        guard item.status == .readyToPlay else { throw LocalTrackError.unavailable }
+        let start = CMTime(seconds: span.lowerBound, preferredTimescale: 600)
+        let end = CMTime(seconds: span.upperBound, preferredTimescale: 600)
+        item.forwardPlaybackEndTime = end
+        let sought = await output.seek(to: start, toleranceBefore: .zero, toleranceAfter: .zero)
+        try verify(ticket, item)
+        guard sought else { throw LocalTrackError.unavailable }
+        try session.setCategory(.playback, mode: .default)
+        try session.setActive(true)
+        active = true
+        output.playImmediately(atRate: Float(rate))
+        let clock = ContinuousClock()
+        let timeout = clock.now.advanced(by: .seconds((span.upperBound - span.lowerBound) / rate + 5))
+        while clock.now < timeout {
+            try await Task.sleep(for: .milliseconds(50))
+            try verify(ticket, item)
+            let position = output.currentTime().seconds
+            if position >= span.upperBound - 0.01 { return }
+        }
+        throw LocalTrackError.unavailable
+    }
+}
+#endif

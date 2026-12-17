@@ -54,6 +54,20 @@ targets:
       configs:
         Debug:
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
+  SpeaklyPlaybackTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: NativeTests
+    dependencies:
+      - package: SpeaklyKit
+        product: SpeaklyCore
+      - package: SpeaklyKit
+        product: SpeaklyFeatures
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nightfuryyy.speakly.playback-tests
+        GENERATE_INFOPLIST_FILE: YES
   SpeaklyUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -74,4 +88,5 @@ schemes:
     test:
       config: Debug
       targets:
+        - SpeaklyPlaybackTests
         - SpeaklyUITests
