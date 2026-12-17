@@ -100,6 +100,19 @@ public final class PracticeModel {
         }
     }
 
+    public func localTranscript() async throws -> String {
+        guard mode == .idle, hasTake, let id = practice?.current.id else {
+            throw LocalTranscriptError.noResult
+        }
+        let ticket = token
+        let value = try await audio.localTranscript()
+        try Task.checkCancellation()
+        guard token == ticket, mode == .idle, hasTake, practice?.current.id == id else {
+            throw CancellationError()
+        }
+        return value
+    }
+
     public func record() {
         guard mode == .idle, practice != nil else { return }
         perform(.requesting) { model in

@@ -41,6 +41,8 @@ with ZipFile(file) as ipa:
         raise ValueError("Missing binary or privacy manifest")
     if not info.get("NSMicrophoneUsageDescription") or "NSAppTransportSecurity" in info:
         raise ValueError("Review microphone permission or transport settings")
+    if not info.get("NSSpeechRecognitionUsageDescription"):
+        raise ValueError("Missing on-device Speech usage description")
     lesson = root + "Lesson/"
     source = Path(__file__).resolve().parents[1] / "Generated/Lesson"
     encoded = ipa.read(lesson + "content-manifest.json")

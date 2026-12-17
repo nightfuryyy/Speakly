@@ -41,6 +41,11 @@ struct SpeaklyApp: App {
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-uiTesting") {
             directory = directory.appendingPathComponent("Smoke")
+            let args = ProcessInfo.processInfo.arguments
+            if let slot = args.firstIndex(of: "-fixtureRun"), slot + 1 < args.count,
+               let run = UUID(uuidString: args[slot + 1]) {
+                directory = directory.appendingPathComponent(run.uuidString)
+            }
             audio = TestAudio()
         } else {
             audio = DeviceAudio(content: root)

@@ -96,6 +96,11 @@ public final class DeviceAudio: PracticeAudio {
         try await play(AVAudioPlayer(contentsOf: root.appendingPathComponent(path)))
     }
 
+    public func localTranscript() async throws -> String {
+        guard let take = lastGood else { throw LocalTranscriptError.noResult }
+        return try await DeviceTranscript().read(take)
+    }
+
     public func replay() async throws {
         guard let lastGood else { throw PracticeError.unavailable }
         try await play(AVAudioPlayer(data: lastGood))

@@ -32,15 +32,16 @@ public struct AISettingsScreen: View {
                     .accessibilityIdentifier("ai.enabled")
                 Text(english ? "Personal keys only. Requests go directly to the selected provider, not Speakly. Server keys are unavailable."
                              : "Chỉ dùng khóa riêng. Gửi thẳng tới dịch vụ đã chọn, không qua Speakly. Chưa có quyền dùng khóa máy chủ.")
-                Text(english ? "No key file or backup. Keys are forgotten when this app process ends. Turning AI off cancels requests but keeps these keys for the session."
-                             : "Không lưu khóa vào tệp hay bản sao lưu. Khóa mất khi tiến trình ứng dụng kết thúc. Tắt AI sẽ dừng yêu cầu nhưng giữ khóa trong phiên.")
+                Text(english ? "Session only unless you choose secure storage for a provider. Turning AI off stops requests but does not remove keys. No key files or backups."
+                             : "Mặc định chỉ giữ khóa trong phiên, trừ khi bạn chọn lưu an toàn cho từng dịch vụ. Tắt AI sẽ dừng yêu cầu nhưng không xóa khóa. Không xuất khóa ra tệp hay bản sao lưu.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             provider
-            credentials
+            if state.locked.contains(state.primary) { lockedStorage }
+            else { credentials }
             if state.enabled && state.canOfferBackup { fallback }
             diagnostics
-            if state.keyCounts.values.contains(where: { $0 > 0 }) {
+            if !state.locked.isEmpty || state.keyCounts.values.contains(where: { $0 > 0 }) {
                 Button(english ? "Forget all keys and turn AI off" : "Xóa tất cả khóa và tắt AI", role: .destructive) {
                     resetDraft()
                     apply(.clearAll)
@@ -70,7 +71,7 @@ public struct AISettingsScreen: View {
                 get: { state.primary }, set: { resetDraft(); apply(.primary($0)) }
             )) {
                 ForEach(AIVendor.allCases, id: \.self) { vendor in
-                    Text(vendor.title + " · \(state.keyCounts[vendor] ?? 0)").tag(vendor)
+                    Text(vendor.title + " · " + (state.locked.contains(vendor) ? "!" : String(state.keyCounts[vendor] ?? 0))).tag(vendor)
                 }
             }
             .accessibilityIdentifier("ai.vendor")
@@ -124,6 +125,18 @@ public struct AISettingsScreen: View {
             .font(.footnote)
     }
 
+    private var lockedStorage: some View {
+        Section(state.primary.title) {
+            Text(english ? "Cannot verify these saved keys or their removal. Unlock this device and retry. No requests to this provider."
+                         : "Chưa xác nhận được việc đọc hoặc xóa khóa. Mở khóa thiết bị và thử lại. Không gửi yêu cầu đến dịch vụ này.")
+            Button(english ? "Retry loading saved keys" : "Thử đọc lại khóa") { apply(.reloadLocked(state.primary)) }
+            Button(english ? "Delete saved keys" : "Xóa khóa đã lưu", role: .destructive) {
+                resetDraft()
+                apply(.discardLocked(state.primary))
+            }
+        }
+    }
+
     private var credentials: some View {
         Section(state.primary.title + " · \(count) " + (english ? "personal keys" : "khóa riêng")) {
             ForEach(0..<count, id: \.self) { index in
@@ -155,6 +168,15 @@ public struct AISettingsScreen: View {
                 }
                 .accessibilityIdentifier("ai.add")
                 .disabled(!confirmed || !valid)
+            }
+            if count > 0 {
+                Toggle(english ? "Remember this provider’s keys on this device" : "Nhớ khóa của dịch vụ này trên máy",
+                       isOn: Binding(get: { state.remembered.contains(state.primary) },
+                                     set: { apply(.remember(state.primary, $0)) }))
+                    .accessibilityIdentifier("ai.remember")
+                Text(english ? "Includes future keys for this provider. Available only when unlocked, no iCloud sync. Turning this off removes the saved copy but keeps the keys for this session. AI and sharing permissions reset on relaunch."
+                             : "Áp dụng cả cho khóa thêm sau của dịch vụ này. Chỉ đọc được khi mở khóa, không đồng bộ iCloud. Tắt sẽ xóa bản đã lưu, vẫn giữ khóa trong phiên. Khi mở lại app, AI và quyền dự phòng mặc định tắt.")
+                    .font(.footnote)
             }
             if count > 1 {
                 Toggle(english ? "These projects or organizations have independent limits. Try one spare key on 429."

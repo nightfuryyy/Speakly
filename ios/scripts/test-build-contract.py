@@ -18,7 +18,8 @@ class BuildContract(unittest.TestCase):
         metadata = {"CFBundleShortVersionString": "0.2.0", "CFBundleVersion": "7",
                     "SpeaklyCommit": "fixture", "CFBundleIdentifier": "com.nightfuryyy.speakly",
                     "CFBundleExecutable": "Speakly", "CFBundleSupportedPlatforms": ["iPhoneOS"],
-                    "MinimumOSVersion": "17.0", "NSMicrophoneUsageDescription": "Record"}
+                    "MinimumOSVersion": "17.0", "NSMicrophoneUsageDescription": "Record",
+                    "NSSpeechRecognitionUsageDescription": "On device"}
         metadata.update(info or {})
         files = {path.relative_to(lesson.parent).as_posix(): path.read_bytes()
                  for folder in ("Lesson", "Review", "Learning", "Pronunciation", "Media")
@@ -42,6 +43,7 @@ class BuildContract(unittest.TestCase):
         self.check_archive(valid=True)
 
     def test_wrong_device_or_permission(self):
+        self.check_archive(info={"NSSpeechRecognitionUsageDescription": ""})
         self.check_archive(info={"CFBundleSupportedPlatforms": ["iPhoneSimulator"]})
         self.check_archive(info={"NSMicrophoneUsageDescription": ""})
         self.check_archive(info={"CFBundleVersion": "6"})

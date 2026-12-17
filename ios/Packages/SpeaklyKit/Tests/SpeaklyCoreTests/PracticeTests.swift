@@ -97,6 +97,13 @@ private final class FakeAudio: PracticeAudio {
     var reachedLimit = false
     var deny = false
     var failFinish = false
+    var transcriptCalls = 0
+    var delayed = false
+    func localTranscript() async throws -> String {
+        transcriptCalls += 1
+        if delayed { try await Task.sleep(for: .milliseconds(120)) }
+        return "A small coffee."
+    }
 
     func playSample(_ path: String) async throws {}
     func replay() async throws {}
@@ -178,4 +185,35 @@ private func settle(_ model: PracticeModel, _ expected: PracticeModel.Mode) asyn
     try await repo.save(Practice(lesson: topic).position)
     let recovered = try await repo.restore()
     #expect(recovered?.lineID == topic.lines[0].id)
+}
+
+@MainActor
+@Test func transcriptionRequiresAnExplicitActionAndNeverAttachesToTheNextSentence() async throws {
+    let audio = FakeAudio()
+    let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio)
+    await model.load()
+    do {
+        _ = try await model.localTranscript()
+        Issue.record("Empty take must not reach recognition")
+    } catch let failure as LocalTranscriptError {
+        #expect(failure == .noResult)
+    }
+    model.record()
+    try await settle(model, .recording)
+    model.stop()
+    try await settle(model, .idle)
+    #expect(model.hasTake)
+    #expect(audio.transcriptCalls == 0)
+    let draft = try await model.localTranscript()
+    #expect(draft == "A small coffee.")
+    audio.delayed = true
+    let work = Task { try await model.localTranscript() }
+    for _ in 0..<100 where audio.transcriptCalls < 2 { await Task.yield() }
+    #expect(audio.transcriptCalls == 2)
+    model.navigate(back: false)
+    do {
+        _ = try await work.value
+        Issue.record("Late transcript reached a different sentence")
+    } catch is CancellationError {}
+    #expect(model.hasTake == false)
 }

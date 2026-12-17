@@ -1,0 +1,132 @@
+#if os(iOS)
+import AVFoundation
+import Foundation
+import SpeaklyCore
+import Speech
+
+// AVAudioPCMBuffer does not model a frozen buffer. Only the producer writes
+// these buffers, before handoff to Speech. No file or URL ever leaves memory.
+private final class SpeechInput: @unchecked Sendable {
+    private let chunks: [AVAudioPCMBuffer]
+
+    private init(_ chunks: [AVAudioPCMBuffer]) { self.chunks = chunks }
+
+    @concurrent static func make(_ wav: Data) async throws -> SpeechInput {
+        let audio = try CapturedSpeech(wav: wav)
+        guard let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Double(audio.rate),
+                                         channels: 1, interleaved: false) else {
+            throw LocalTranscriptError.invalidAudio
+        }
+        var result: [AVAudioPCMBuffer] = []
+        let strideCount = audio.rate / 4
+        for start in stride(from: 0, to: audio.frames, by: strideCount) {
+            try Task.checkCancellation()
+            let count = min(strideCount, audio.frames - start)
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)),
+                  let target = buffer.int16ChannelData?[0] else {
+                throw LocalTranscriptError.invalidAudio
+            }
+            buffer.frameLength = AVAudioFrameCount(count)
+            let offset = audio.wav.startIndex + 44 + 2 * start
+            let raw = UnsafeMutableRawBufferPointer(start: target, count: 2 * count)
+            guard audio.wav.copyBytes(to: raw, from: offset..<(offset + 2 * count)) == count * 2 else {
+                throw LocalTranscriptError.invalidAudio
+            }
+            result.append(buffer)
+        }
+        return SpeechInput(result)
+    }
+
+    @MainActor func append(to request: SFSpeechAudioBufferRecognitionRequest) async throws {
+        for chunk in chunks {
+            try Task.checkCancellation()
+            request.append(chunk)
+            await Task.yield()
+        }
+        request.endAudio()
+    }
+}
+
+/// One owner per explicit tap. There is intentionally no online fallback, URL
+/// recognizer or second attempt that could silently remove the local-only flag.
+@MainActor
+final class DeviceTranscript {
+    private var recognizer: SFSpeechRecognizer?
+    private var running: SFSpeechRecognitionTask?
+    private var producer: Task<Void, Never>?
+    private var timeout: Task<Void, Never>?
+    private var pending: CheckedContinuation<String, any Error>?
+
+    func read(_ data: Data) async throws -> String {
+        try Task.checkCancellation()
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
+              recognizer.supportsOnDeviceRecognition else { throw LocalTranscriptError.unavailable }
+        if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
+            let granted: Bool = await withCheckedContinuation { reply in
+                SFSpeechRecognizer.requestAuthorization { @Sendable status in
+                    reply.resume(returning: status == .authorized)
+                }
+            }
+            guard granted else { throw LocalTranscriptError.permission }
+        }
+        try Task.checkCancellation()
+        guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
+            throw LocalTranscriptError.permission
+        }
+        let input = try await SpeechInput.make(data)
+        try Task.checkCancellation()
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.requiresOnDeviceRecognition = true
+        request.shouldReportPartialResults = false
+        request.taskHint = .dictation
+        return try await withTaskCancellationHandler {
+            try Task.checkCancellation()
+            return try await withCheckedThrowingContinuation { reply in
+                guard recognizer.supportsOnDeviceRecognition, recognizer.isAvailable,
+                      request.requiresOnDeviceRecognition else {
+                    reply.resume(throwing: LocalTranscriptError.unavailable)
+                    return
+                }
+                self.recognizer = recognizer
+                pending = reply
+                running = recognizer.recognitionTask(with: request) { @Sendable [weak self] result, error in
+                    let transcript = result?.isFinal == true
+                        ? result?.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
+                        : nil
+                    guard transcript != nil || error != nil else { return }
+                    Task { @MainActor [weak self] in
+                        if let transcript, !transcript.isEmpty, transcript.utf16.count <= 800 {
+                            self?.finish(.success(transcript))
+                        } else {
+                            self?.finish(.failure(LocalTranscriptError.noResult))
+                        }
+                    }
+                }
+                producer = Task { @MainActor [weak self] in
+                    do { try await input.append(to: request) }
+                    catch { self?.finish(.failure(CancellationError())) }
+                }
+                timeout = Task { @MainActor [weak self] in
+                    do { try await Task.sleep(for: .seconds(55)) } catch { return }
+                    self?.finish(.failure(LocalTranscriptError.timeout))
+                }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.finish(.failure(CancellationError())) }
+        }
+    }
+
+    private func finish(_ result: Result<String, any Error>) {
+        guard let reply = pending else { return }
+        pending = nil
+        producer?.cancel()
+        timeout?.cancel()
+        running?.cancel()
+        producer = nil
+        timeout = nil
+        running = nil
+        recognizer = nil
+        reply.resume(with: result)
+    }
+}
+#endif

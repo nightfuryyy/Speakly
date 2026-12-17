@@ -15,7 +15,7 @@ struct StudyNavigation: View {
     let english: Bool
 
     private enum Tab { case today, library, review, progress, advanced }
-    private enum LibraryRoute: Hashable { case lessons, sounds, media, track, youtube, studio }
+    private enum LibraryRoute: Hashable { case lessons, sounds, media, track, youtube, studio, interview }
     @State private var assistant = false
     @State private var selected: Tab = .today
     @State private var settings = false
@@ -176,6 +176,12 @@ struct StudyNavigation: View {
                       "Topics, roleplay, reading, vocabulary and five-minute practice.")
             }
             .accessibilityIdentifier("library.lessons")
+            NavigationLink(value: LibraryRoute.interview) {
+                shelf("Phỏng vấn", "Interview", "person.2",
+                      "Chọn nhóm câu hỏi, tập trả lời và xem ví dụ.",
+                      "Choose a set, practise your answers and review examples.")
+            }
+            .accessibilityIdentifier("library.interview")
             NavigationLink(value: LibraryRoute.sounds) {
                 shelf("Phát âm", "Pronunciation", "waveform",
                       "IPA, từ dễ nhầm, nhịp câu, trọng âm, âm cuối và nối âm.",
@@ -216,6 +222,12 @@ struct StudyNavigation: View {
                 makeAudio: { card in
                     LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")))
                 })
+        case .interview:
+            InterviewScreen(english: english, profiles: InterviewProfiles(store: store),
+                            onProfileChange: { review.refresh() },
+                            makeAudio: { card in
+                                LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")))
+                            })
         case .sounds:
             PronunciationScreen(english: english, library: BundlePronunciationLibrary(root: root("Pronunciation")),
                                 audio: DevicePronunciationAudio(root: root("Pronunciation")))

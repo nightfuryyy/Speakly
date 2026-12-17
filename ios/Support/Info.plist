@@ -18,6 +18,8 @@
     </dict>
     <key>NSMicrophoneUsageDescription</key>
     <string>Ghi giọng nói để bạn nghe lại và tự so sánh ngay trên iPhone.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Chép bản ghi bạn chọn bằng nhận dạng tiếng Anh trên thiết bị để đối chiếu từng từ. Không chuyển sang nhận dạng trực tuyến.</string>
     <key>UILaunchScreen</key><dict/>
     <key>UISupportedInterfaceOrientations</key>
     <array>

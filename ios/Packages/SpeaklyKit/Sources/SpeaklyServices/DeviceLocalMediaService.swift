@@ -1,5 +1,6 @@
 #if os(iOS)
 import AVFoundation
+import CryptoKit
 import Foundation
 import SpeaklyCore
 
@@ -9,7 +10,7 @@ private final class MediaRead: @unchecked Sendable {
     private let coordinator = NSFileCoordinator(filePresenter: nil)
     func cancel() { coordinator.cancel() }
 
-    func read(from url: URL, limit: Int, into destination: URL? = nil) throws -> Data {
+    func read(from url: URL, limit: Int, into destination: URL? = nil) throws -> (bytes: Data, digest: String) {
         guard url.isFileURL, url.host?.isEmpty != false, url.query == nil, url.fragment == nil else {
             throw LocalTrackError.invalidFile
         }
@@ -17,7 +18,7 @@ private final class MediaRead: @unchecked Sendable {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         try Task.checkCancellation()
         var issue: NSError?
-        var outcome: Result<Data, Error>?
+        var outcome: Result<(bytes: Data, digest: String), Error>?
         coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &issue) { source in
             outcome = Result { try Self.copy(source, to: destination, limit: limit) }
         }
@@ -26,7 +27,7 @@ private final class MediaRead: @unchecked Sendable {
         return try outcome.get()
     }
 
-    private static func copy(_ source: URL, to destination: URL?, limit: Int) throws -> Data {
+    private static func copy(_ source: URL, to destination: URL?, limit: Int) throws -> (bytes: Data, digest: String) {
         let attrs = try source.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
         guard attrs.isRegularFile == true, attrs.isSymbolicLink != true else { throw LocalTrackError.invalidFile }
         if let size = attrs.fileSize, size > limit { throw LocalTrackError.size }
@@ -40,6 +41,7 @@ private final class MediaRead: @unchecked Sendable {
         defer { try? to?.close() }
         var count = 0
         var bytes = Data()
+        var digest = SHA256()
         while true {
             try Task.checkCancellation()
             guard let next = try from.read(upToCount: min(limit - count + 1, 262_144)), !next.isEmpty else { break }
@@ -47,6 +49,7 @@ private final class MediaRead: @unchecked Sendable {
             count += next.count
             if let to {
                 if bytes.count < 12 { bytes.append(contentsOf: next.prefix(12 - bytes.count)) }
+                digest.update(data: next)
                 try to.write(contentsOf: next)
             } else {
                 bytes.append(next)
@@ -54,7 +57,8 @@ private final class MediaRead: @unchecked Sendable {
         }
         try to?.synchronize()
         guard count > 0, attrs.fileSize == nil || count == attrs.fileSize else { throw LocalTrackError.invalidFile }
-        return bytes
+        let fingerprint = destination == nil ? "" : digest.finalize().map { String(format: "%02x", Int($0)) }.joined()
+        return (bytes, fingerprint)
     }
 }
 
@@ -63,11 +67,51 @@ private actor LocalCopies {
     private let root = URL.applicationSupportDirectory.appendingPathComponent("SpeaklyLocalSession-v1", isDirectory: true)
     private var swept = false
 
+    private let markFolder = URL.applicationSupportDirectory
+        .appendingPathComponent("SpeaklyLocalMarks-v1", isDirectory: true)
+    private var indexFile: URL { markFolder.appendingPathComponent("positions.json") }
+
+    func clearMarks() throws {
+        try Task.checkCancellation()
+        if FileManager.default.fileExists(atPath: indexFile.path) {
+            try FileManager.default.removeItem(at: indexFile)
+        }
+    }
+
+    func marks(_ track: LocalTrack, digest: String, toggling index: Int?) throws -> [Int] {
+        try Task.checkCancellation()
+        var value = LocalCueMarks()
+        if FileManager.default.fileExists(atPath: indexFile.path) {
+            let attrs = try indexFile.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+            guard attrs.isRegularFile == true, attrs.isSymbolicLink == false, let bytes = attrs.fileSize,
+                  bytes <= LocalCueMarks.limit else { throw LocalTrackError.invalidFile }
+            value = try LocalCueMarks(data: Data(contentsOf: indexFile))
+        }
+        if let index {
+            try value.toggle(track, index: index, digest: digest)
+            try Task.checkCancellation()
+            if value.isEmpty {
+                try clearMarks()
+            } else {
+                var folder = markFolder
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
+                                                        attributes: [.protectionKey: FileProtectionType.complete])
+                var metadata = URLResourceValues()
+                metadata.isExcludedFromBackup = true
+                try folder.setResourceValues(metadata)
+                let data = try value.encoded()
+                try Task.checkCancellation()
+                try data.write(to: indexFile, options: [.atomic, .completeFileProtection])
+            }
+        }
+        return value.markedIndices(track, digest: digest)
+    }
+
     func remove(_ id: UUID) {
         try? FileManager.default.removeItem(at: root.appendingPathComponent(id.uuidString, isDirectory: true))
     }
 
-    func prepare(id: UUID, media: URL, captions: URL, join: Bool) async throws -> (URL, LocalTrack) {
+    func prepare(id: UUID, media: URL, captions: URL, join: Bool) async throws -> (URL, LocalTrack, String) {
         let ext = media.pathExtension.lowercased()
         guard LocalTrack.extensions.contains(ext), ["srt", "vtt"].contains(captions.pathExtension.lowercased()) else {
             throw LocalTrackError.invalidFile
@@ -95,15 +139,15 @@ private actor LocalCopies {
         let subtitleReader = MediaRead()
         do {
             return try await withTaskCancellationHandler {
-                let text = try subtitleReader.read(from: captions, limit: LocalTrack.subtitleBytes)
-                let header = try reader.read(from: media, limit: LocalTrack.maximumBytes, into: file)
+                let text = try subtitleReader.read(from: captions, limit: LocalTrack.subtitleBytes).bytes
+                let (header, digest) = try reader.read(from: media, limit: LocalTrack.maximumBytes, into: file)
                 guard LocalTrack.matchesHeader(header, fileExtension: ext) else { throw LocalTrackError.codec }
                 try Task.checkCancellation()
                 let duration = try await inspectedDuration(file)
                 try Task.checkCancellation()
                 let track = try LocalTrack(id: id, subtitles: text, duration: duration, join: join)
                 try Task.checkCancellation()
-                return (file, track)
+                return (file, track, digest)
             } onCancel: {
                 reader.cancel()
                 subtitleReader.cancel()
@@ -151,8 +195,8 @@ private func inspectedDuration(_ file: URL) async throws -> Double {
 
 /// Only play audio from the inspected private copy, never a URL passed by the UI.
 @MainActor
-public final class DeviceLocalMediaService: NSObject, LocalMediaService {
-    private var current: (file: URL, lesson: LocalTrack)?
+public final class DeviceLocalMediaService: NSObject, LocalMediaService, LocalCueMarker {
+    private var current: (file: URL, lesson: LocalTrack, digest: String)?
     private var revision: UInt64 = 0
     private var playback: UInt64 = 0
     private var player: AVPlayer?
@@ -179,16 +223,27 @@ public final class DeviceLocalMediaService: NSObject, LocalMediaService {
         revision &+= 1
         let ticket = revision
         let id = UUID()
-        let (url, proposed) = try await LocalCopies.shared.prepare(id: id, media: media, captions: subtitles, join: join)
+        let (url, proposed, digest) = try await LocalCopies.shared.prepare(
+            id: id, media: media, captions: subtitles, join: join
+        )
         guard !Task.isCancelled, revision == ticket else {
             await LocalCopies.shared.remove(id)
             throw CancellationError()
         }
         let previous = current?.lesson.id
         stop()
-        current = (url, proposed)
+        current = (url, proposed, digest)
         if let previous { Task { await LocalCopies.shared.remove(previous) } }
         return proposed
+    }
+
+    public func marks(for id: UUID, toggling index: Int?) async throws -> [Int] {
+        guard let current, current.lesson.id == id else { throw LocalTrackError.unavailable }
+        return try await LocalCopies.shared.marks(current.lesson, digest: current.digest, toggling: index)
+    }
+
+    public func clearCueMarks() async throws {
+        try await LocalCopies.shared.clearMarks()
     }
 
     public func stop() {

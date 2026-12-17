@@ -24,7 +24,7 @@ import json, sys
 summary = json.load(sys.stdin)
 passed, failed = summary["passedTests"], summary["failedTests"]
 print(f"Simulator tests: {passed} passed, {failed} failed")
-if passed < 16 or failed or summary.get("skippedTests", 0):
+if passed < 17 or failed or summary.get("skippedTests", 0):
     sys.exit("The full simulator suite must run successfully")
 '
 mkdir -p out

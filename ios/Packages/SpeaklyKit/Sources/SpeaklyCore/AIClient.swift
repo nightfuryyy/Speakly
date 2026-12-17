@@ -68,7 +68,7 @@ public enum AIContract {
     }
 }
 
-/// Session-only, intentionally neither Codable nor printable. Never a cache key.
+/// Never Codable or printable. Only the opt-in secure store can persist a value.
 public struct AISecret: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     package let raw: String
     public init(_ value: String) { raw = value }
@@ -80,6 +80,8 @@ public struct AISecret: Sendable, CustomStringConvertible, CustomDebugStringConv
 public struct AIState: Sendable {
     public package(set) var revision: UInt64 = 0
     public package(set) var enabled = false
+    public package(set) var remembered: Set<AIVendor> = []
+    public package(set) var locked: Set<AIVendor> = []
     public package(set) var primary: AIVendor = .gemini
     public package(set) var geminiModel = AIContract.gemini[0]
     public package(set) var available: [String]?
@@ -123,6 +125,9 @@ public struct AIState: Sendable {
 
 public enum AIChange: Sendable {
     case enabled(Bool)
+    case remember(AIVendor, Bool)
+    case discardLocked(AIVendor)
+    case reloadLocked(AIVendor)
     case primary(AIVendor)
     case geminiModel(String)
     case add(vendor: AIVendor, secret: AISecret, confirmed: Bool, base: String, model: String)
@@ -156,7 +161,7 @@ public protocol AIClient: Sendable {
 public struct AIFailure: Error, Sendable, Equatable {
     public enum Kind: String, Sendable {
         case disabled, settings, key, billing, permission, audio, schema, model, region, quota
-        case unavailable, timeout, network, cancelled, redirect
+        case unavailable, timeout, network, cancelled, redirect, storage, storageSize
     }
     public enum Scope: Sendable { case model, project, global }
 
@@ -189,6 +194,8 @@ public struct AIFailure: Error, Sendable, Equatable {
         case .network: english ? "Check the connection." : "Kiểm tra kết nối."
         case .cancelled: english ? "Stopped. Check current settings." : "Đã dừng. Kiểm tra lại cài đặt."
         case .redirect: english ? "Redirect blocked." : "Đã chặn chuyển hướng."
+        case .storage: english ? "Cannot verify the saved keys. Unlock this device and retry." : "Chưa xác nhận được khóa đã lưu. Mở khóa máy và thử lại."
+        case .storageSize: english ? "Too many keys to save securely. Reduce the list." : "Quá nhiều khóa để lưu an toàn. Hãy bớt khóa."
         }
         let code = status.map { " (HTTP \($0))" } ?? ""
         let wait = retrySeconds.map { english ? " Retry in \($0) s." : " Thử lại sau \($0) giây." } ?? ""

@@ -23,6 +23,43 @@ private final class LocalMediaSession {
     var playing = false
     var answer = ""
     var score: MediaDictation?
+    var marks: [Int] = []
+    var marking = false
+    var marksFailed = false
+    var supportsMarks: Bool { service is any LocalCueMarker }
+    @ObservationIgnored private var markingTask: Task<Void, Never>?
+    @ObservationIgnored private var markToken: UInt64 = 0
+
+    func refreshMarks(toggling line: Int? = nil, clearAll: Bool = false) {
+        guard let store = service as? any LocalCueMarker else { return }
+        let trackID = track?.id
+        markToken &+= 1
+        markingTask?.cancel()
+        let token = markToken
+        marking = true
+        marksFailed = false
+        markingTask = Task { [weak self] in
+            do {
+                try Task.checkCancellation()
+                let result: [Int]
+                if clearAll {
+                    try await store.clearCueMarks()
+                    result = []
+                } else if let trackID {
+                    result = try await store.marks(for: trackID, toggling: line)
+                } else {
+                    result = []
+                }
+                if self?.markToken == token { self?.marks = result }
+            } catch {
+                if self?.markToken == token { self?.marksFailed = true }
+            }
+            if self?.markToken == token {
+                self?.marking = false
+                self?.markingTask = nil
+            }
+        }
+    }
 
     init(service: any LocalMediaService) { self.service = service }
 
@@ -39,6 +76,12 @@ private final class LocalMediaSession {
     func clear() {
         stop()
         service.close()
+        markToken &+= 1
+        markingTask?.cancel()
+        markingTask = nil
+        marking = false
+        marks = []
+        marksFailed = false
         media = nil
         captions = nil
         track = nil
@@ -68,6 +111,8 @@ private final class LocalMediaSession {
                 let track = try await service.open(media: media, subtitles: captions, join: join)
                 guard let self, self.revision == ticket else { return }
                 self.track = track
+                self.marks = []
+                self.refreshMarks()
                 self.index = 0
                 self.offset = 0
                 self.answer = ""
@@ -115,6 +160,7 @@ public struct LocalMediaScreen: View {
     @State private var session: LocalMediaSession
     @State private var choosingSubtitles = false
     @State private var showingPicker = false
+    @State private var confirmErase = false
     @FocusState private var writing: Bool
 
     public init(english: Bool, service: any LocalMediaService) {
@@ -134,6 +180,27 @@ public struct LocalMediaScreen: View {
                     .accessibilityIdentifier("media.local.problem")
             }
             importer
+            if session.supportsMarks {
+                Section {
+                    Button(t("Xóa mọi dấu trang tệp cá nhân", "Clear all local media bookmarks"), role: .destructive) {
+                        confirmErase = true
+                    }
+                    .disabled(session.marking || session.opening)
+                    .confirmationDialog(t("Xóa tất cả dấu trang tệp cá nhân?", "Clear all local media bookmarks?"),
+                                        isPresented: $confirmErase, titleVisibility: .visible) {
+                        Button(t("Xóa dấu trang", "Remove bookmarks"), role: .destructive) {
+                            session.refreshMarks(clearAll: true)
+                        }
+                        Button(t("Hủy", "Cancel"), role: .cancel) {}
+                    }
+                    if session.marksFailed {
+                        Text(t("Không thể cập nhật dấu trang. Hãy thử lại.", "Could not update bookmarks. Try again."))
+                    }
+                } footer: {
+                    Text(t("Chỉ khi bấm lưu, ứng dụng mới giữ mã băm tệp và mốc thời gian trên máy. Mở lại cùng tệp và phụ đề để tìm câu đã lưu.",
+                           "Only saved bookmarks keep a local file hash and timestamp. Reopen the same file and subtitles to find them."))
+                }
+            }
         }
         .navigationTitle(t("Tệp của tôi", "My media"))
         .fileImporter(isPresented: $showingPicker,
@@ -229,6 +296,26 @@ public struct LocalMediaScreen: View {
     }
 
     @ViewBuilder
+    private var bookmarks: some View {
+        let saved = session.marks.contains(session.index)
+        Button {
+            session.refreshMarks(toggling: session.index)
+        } label: {
+            Label(saved ? t("Bỏ dấu trang câu này", "Remove this bookmark") : t("Lưu mốc câu này", "Bookmark this time"),
+                  systemImage: saved ? "bookmark.fill" : "bookmark")
+        }
+        .disabled(session.marking)
+        .accessibilityIdentifier("media.local.bookmark")
+        if !session.marks.isEmpty {
+            DisclosureGroup(t("Đã lưu trên máy: ", "Saved on device: ") + String(session.marks.count)) {
+                ForEach(session.marks, id: \.self) { line in
+                    Button(t("Câu ", "Line ") + String(line + 1)) { session.select(line) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
     private func exercise(_ track: LocalTrack, cue: LocalTrack.Cue) -> some View {
         Section {
             Stepper(t("Câu ", "Line ") + "\(session.index + 1)/\(track.cues.count)",
@@ -284,6 +371,7 @@ public struct LocalMediaScreen: View {
                 session.show.toggle()
                 if !session.show { session.score = nil }
             }
+            if session.supportsMarks { bookmarks }
             Button(t("Đóng bài và xóa bản sao tạm", "Close lesson and remove temporary copy"), role: .destructive) {
                 session.clear()
             }

@@ -67,6 +67,8 @@ public struct PracticeScreen: View {
                               systemImage: "ear")
                             .font(.callout)
                     }
+                    OfflineFeedback(reference: session.current.english, model: model, english: english)
+                        .id(session.current.id + ":" + String(model.recordedCount))
                     navigation(session)
                 }
             }

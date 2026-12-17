@@ -119,6 +119,7 @@ public protocol PracticeAudio: AnyObject {
     var onInterruption: (@MainActor () -> Void)? { get set }
     var hasTake: Bool { get }
     var reachedLimit: Bool { get }
+    func localTranscript() async throws -> String
     func playSample(_ path: String) async throws
     func replay() async throws
     func begin() async throws
@@ -128,4 +129,5 @@ public protocol PracticeAudio: AnyObject {
 }
 public extension PracticeAudio {
     var reachedLimit: Bool { false }
+    func localTranscript() async throws -> String { throw LocalTranscriptError.unavailable }
 }

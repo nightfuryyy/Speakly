@@ -4,11 +4,13 @@ import FoundationNetworking
 #endif
 import SpeaklyCore
 
-/// A single session shared by Settings and explicitly requested text tasks.
+/// A single actor shared by Settings and explicitly requested AI tasks.
 /// Credentials are never part of AIState, backups, log fields or model output.
 public actor PersonalAI: AIClient {
     private let transport: any AIHTTPTransport
     private let clock: any AITime
+    private let vault: (any AIKeyVault)?
+    private var loaded = false
     private var state = AIState()
     private var keys = [AIVendor: [AICredential]]()
     private var cursor = [AIVendor: Int]()
@@ -19,16 +21,77 @@ public actor PersonalAI: AIClient {
     #if os(iOS)
     public init() {
         transport = DirectAITransport()
+        vault = DeviceAIKeyVault()
         clock = SystemAITime()
     }
     #endif
 
-    init(transport: any AIHTTPTransport, clock: any AITime = SystemAITime()) {
+    init(transport: any AIHTTPTransport, clock: any AITime = SystemAITime(),
+         vault: (any AIKeyVault)? = nil) {
         self.transport = transport
+        self.vault = vault
         self.clock = clock
     }
 
-    public func snapshot() -> AIState { state }
+    public func snapshot() -> AIState {
+        loadOnce()
+        return state
+    }
+
+    private func loadOnce() {
+        guard !loaded else { return }
+        loaded = true
+        guard vault != nil else { return }
+        for vendor in AIVendor.allCases { restore(vendor) }
+    }
+
+    private func restore(_ vendor: AIVendor) {
+        do {
+            var next = state
+            next.locked.remove(vendor)
+            if let data = try vault?.read(vendor) {
+                let restored = try AIKeyRecord.open(data, for: vendor, state: &next)
+                guard !restored.contains(where: { entry in
+                    keys.values.joined().contains(where: { $0.secret.raw == entry.secret.raw })
+                }), !keys.values.joined().contains(where: { next.compatibleModel.contains($0.secret.raw) })
+                else { throw AIFailure(.storage) }
+                keys[vendor] = restored
+                next.keyCounts[vendor] = restored.count
+                next.remembered.insert(vendor)
+            }
+            state = next
+        } catch { state.locked.insert(vendor) }
+    }
+
+    // Only a user-requested change writes a record. An uncertain result
+    // deactivates all providers and quarantines the affected one until retry.
+    private func persist(_ pool: [AICredential], vendor: AIVendor, metadata: AIState) throws {
+        guard let vault else { throw AIFailure(.storage) }
+        let bytes: Data?
+        if pool.isEmpty { bytes = nil }
+        else { bytes = try AIKeyRecord.seal(pool, for: vendor, state: metadata) }
+        do {
+            if let bytes { try vault.store(bytes, for: vendor) }
+            else { try vault.delete(vendor) }
+        } catch {
+            if let origin = keys[vendor]?.first?.origin {
+                cooldowns.invalidateOrder(origin: origin, now: clock.now())
+            }
+            keys[vendor] = nil
+            cursor[vendor] = nil
+            state.keyCounts[vendor] = nil
+            state.independent.remove(vendor)
+            state.remembered.remove(vendor)
+            state.locked.insert(vendor)
+            state.enabled = false
+            state.textFallback = false
+            state.recordingFallback = false
+            if vendor == .compatible { state.compatibleBase = ""; state.compatibleModel = "" }
+            if vendor == .gemini { state.available = nil }
+            state.revision &+= 1
+            throw AIFailure(.storage)
+        }
+    }
 
     public func cancel() {
         activeID = nil
@@ -37,6 +100,7 @@ public actor PersonalAI: AIClient {
     }
 
     public func apply(_ change: AIChange, revision: UInt64) throws -> AIState {
+        loadOnce()
         switch change {
         case .enabled(false), .recordingFallback(false), .textFallback(false), .clearAll: break
         default: guard revision == state.revision else { throw AIFailure(.cancelled) }
@@ -47,6 +111,24 @@ public actor PersonalAI: AIClient {
         case .enabled(let on):
             next.enabled = on
             if !on { next.textFallback = false; next.recordingFallback = false }
+        case .remember(let vendor, let on):
+            guard let pool = keys[vendor], !pool.isEmpty, !state.locked.contains(vendor) else {
+                throw AIFailure(.settings)
+            }
+            try persist(on ? pool : [], vendor: vendor, metadata: state)
+            if on { next.remembered.insert(vendor) } else { next.remembered.remove(vendor) }
+        case .discardLocked(let vendor):
+            guard state.locked.contains(vendor) else { throw AIFailure(.settings) }
+            try persist([], vendor: vendor, metadata: state)
+            next.locked.remove(vendor)
+        case .reloadLocked(let vendor):
+            guard state.locked.contains(vendor) else { throw AIFailure(.settings) }
+            restore(vendor)
+            guard !state.locked.contains(vendor) else { throw AIFailure(.storage) }
+            next = state
+            next.enabled = false
+            next.textFallback = false
+            next.recordingFallback = false
         case .primary(let selected):
             next.primary = selected
             next.textFallback = false
@@ -54,8 +136,12 @@ public actor PersonalAI: AIClient {
         case .geminiModel(let model):
             guard (state.available ?? AIContract.gemini).contains(model) else { throw AIFailure(.model) }
             next.geminiModel = model
+            if state.remembered.contains(.gemini), let pool = keys[.gemini] {
+                try persist(pool, vendor: .gemini, metadata: next)
+            }
         case .add(let vendor, let secret, let confirmed, let base, let model):
             guard confirmed else { throw AIFailure(.permission) }
+            guard !state.locked.contains(vendor) else { throw AIFailure(.storage) }
             let count = keys[vendor]?.count ?? 0
             guard count < ((vendor == .gemini || vendor == .groq) ? 100 : 1),
                   AIContract.accepts(secret.raw, vendor: vendor, base: base),
@@ -71,11 +157,19 @@ public actor PersonalAI: AIClient {
                 next.compatibleModel = model
             }
             let origin = try AITarget(vendor: vendor, state: next).origin
-            keys[vendor, default: []].append(AICredential(origin: origin, secret: secret))
+            let updated = (keys[vendor] ?? []) + [AICredential(origin: origin, secret: secret)]
+            if state.remembered.contains(vendor) { try persist(updated, vendor: vendor, metadata: next) }
+            keys[vendor] = updated
             reset(&next, vendor: vendor, origin: origin)
         case .remove(let vendor, let index):
             guard let entries = keys[vendor], entries.indices.contains(index) else { throw AIFailure(.settings) }
-            keys[vendor]?.remove(at: index)
+            var updated = entries
+            updated.remove(at: index)
+            if state.remembered.contains(vendor) {
+                try persist(updated, vendor: vendor, metadata: state)
+                if updated.isEmpty { next.remembered.remove(vendor) }
+            }
+            keys[vendor] = updated
             reset(&next, vendor: vendor, origin: entries[index].origin)
             if vendor == .compatible { next.compatibleBase = ""; next.compatibleModel = "" }
         case .independent(let vendor, let on):
@@ -93,9 +187,20 @@ public actor PersonalAI: AIClient {
             for credential in keys.values.joined() {
                 cooldowns.invalidateOrder(origin: credential.origin, now: clock.now())
             }
+            var unresolved = Set<AIVendor>()
+            for vendor in state.remembered.union(state.locked) {
+                do { try vault?.delete(vendor) }
+                catch { unresolved.insert(vendor) }
+            }
             keys.removeAll()
             cursor.removeAll()
             next = AIState()
+            next.locked = unresolved
+            if !unresolved.isEmpty {
+                next.revision = state.revision &+ 1
+                state = next
+                throw AIFailure(.storage)
+            }
         }
         next.revision = state.revision &+ 1
         state = next
