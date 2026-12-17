@@ -44,8 +44,8 @@ public struct PracticeScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if model.storageWarning {
-                    Label(text("Chưa lưu được vị trí. Đừng đóng ứng dụng lúc này.",
-                               "Could not save your place. Please keep the app open."),
+                    Label(text("Chưa lưu được vị trí. Đừng đóng ứng dụng lúc này. (POSITION_UNAVAILABLE)",
+                               "Could not save your place. Please keep the app open. (POSITION_UNAVAILABLE)"),
                           systemImage: "exclamationmark.triangle")
                         .font(.callout)
                 }
@@ -55,7 +55,12 @@ public struct PracticeScreen: View {
                     heading(session)
                     promptCard(session.current)
                     controlPanel
-                    if let issue = model.problem { errorNote(issue) }
+                    if let issue = model.problem {
+                        errorNote(issue)
+                    } else if model.stoppedAtLimit && model.hasTake {
+                        Text(text("Đã dừng ở giới hạn 45 giây.", "Stopped at the 45-second limit."))
+                            .font(.callout)
+                    }
                     if session.step == .compare {
                         Label(text("Thử nghe xen kẽ hai bản. Điểm nhấn và âm cuối đã giống chưa?",
                                    "Alternate both clips. Do the stress and final sounds match?"),

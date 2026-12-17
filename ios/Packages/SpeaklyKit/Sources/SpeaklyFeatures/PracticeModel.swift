@@ -14,6 +14,7 @@ public final class PracticeModel {
     public private(set) var problem: PracticeError?
     public private(set) var storageWarning = false
     public private(set) var seconds = 0
+    public private(set) var stoppedAtLimit = false
     public private(set) var loaded = false
 
     @ObservationIgnored private let store: any LessonRepository
@@ -75,6 +76,7 @@ public final class PracticeModel {
         guard mode == .idle else { return }
         audio.clear()
         hasTake = false
+        stoppedAtLimit = false
         problem = nil
         if back { practice?.previous() } else { practice?.next() }
         save()
@@ -103,13 +105,15 @@ public final class PracticeModel {
             try await model.audio.begin()
             try Task.checkCancellation()
             model.seconds = 0
+            model.stoppedAtLimit = false
             model.mode = .recording
             let clock = ContinuousClock()
             let start = clock.now
-            while model.seconds < 45 {
+            while model.seconds < 45 && !model.audio.reachedLimit {
                 try await Task.sleep(for: .milliseconds(200))
                 model.seconds = min(45, Int((clock.now - start).components.seconds))
             }
+            model.stoppedAtLimit = true
             try await model.completeTake()
         }
     }

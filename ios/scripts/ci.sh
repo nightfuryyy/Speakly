@@ -2,9 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${GITHUB_SHA:?Missing commit}" "${GITHUB_RUN_NUMBER:?Missing run number}" "${RUNNER_TEMP:?Missing runner workspace}"
-node scripts/export-web-content.mjs
-node scripts/check-subset.mjs
-bash scripts/arch-guard.sh
+bash scripts/check-content.sh
 xcrun swift-format lint -r App Packages/SpeaklyKit/Sources Packages/SpeaklyKit/Tests UITests
 xcrun swift test --package-path Packages/SpeaklyKit
 xcodegen generate --spec project.yml

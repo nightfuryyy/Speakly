@@ -3,6 +3,7 @@ import plistlib
 import json
 import hashlib
 import sys
+import stat
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
@@ -12,6 +13,10 @@ if not 0 < Path(file).stat().st_size <= 10_000_000:
 root = "Payload/Speakly.app/"
 with ZipFile(file) as ipa:
     names = ipa.namelist()
+    if any(stat.S_ISLNK(info.external_attr >> 16) for info in ipa.infolist()):
+        raise ValueError("Unexpected symbolic link")
+    if sum(entry.file_size for entry in ipa.infolist()) > 32_000_000:
+        raise ValueError("Unexpected expanded size")
     if len(names) != len(set(names)) or ipa.testzip():
         raise ValueError("Duplicate or corrupt ZIP entry")
     for name in names:
@@ -37,12 +42,22 @@ with ZipFile(file) as ipa:
     if not info.get("NSMicrophoneUsageDescription") or "NSAppTransportSecurity" in info:
         raise ValueError("Review microphone permission or transport settings")
     lesson = root + "Lesson/"
-    manifest = json.loads(ipa.read(lesson + "content-manifest.json"))
+    source = Path(__file__).resolve().parents[1] / "Generated/Lesson"
+    encoded = ipa.read(lesson + "content-manifest.json")
+    if encoded != (source / "content-manifest.json").read_bytes():
+        raise ValueError("Packaged manifest differs from reviewed content")
+    manifest = json.loads(encoded)
     if manifest["scope"] != "subset" or manifest["counts"] != {"topics": 1, "lines": 8, "mp3": 8}:
         raise ValueError("Unexpected lesson scope")
     expected_files = {lesson + entry["path"] for entry in manifest["files"]}
     expected_files.add(lesson + "content-manifest.json")
     actual_files = {name for name in names if name.startswith(lesson) and not name.endswith("/")}
+    allowed_app = {"Speakly", "Info.plist", "PkgInfo", "PrivacyInfo.xcprivacy",
+                   "en.lproj/InfoPlist.strings", "vi.lproj/InfoPlist.strings", "Assets.car"}
+    for name in names:
+        if (not name.endswith("/") and name not in expected_files
+                and name.removeprefix(root) not in allowed_app):
+            raise ValueError("Unreviewed file outside the lesson")
     if actual_files != expected_files or any(
         name.endswith(".mp3") and name not in expected_files for name in names
     ):

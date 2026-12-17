@@ -38,6 +38,9 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
         SUPPORTS_MACCATALYST: NO
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
   SpeaklyUITests:
     type: bundle.ui-testing
     platform: iOS

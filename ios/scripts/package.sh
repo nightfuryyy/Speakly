@@ -13,8 +13,8 @@ xcodebuild -project Speakly.xcodeproj -scheme Speakly -configuration Release \
 app="$output/Build/Products/Release-iphoneos/Speakly.app"
 test -x "$app/Speakly"
 mkdir -p "$output/Payload"
-ditto "$app" "$output/Payload/Speakly.app"
+ditto --norsrc "$app" "$output/Payload/Speakly.app"
 ipa="$PWD/out/Speakly-$label-$version-$number.ipa"
-(cd "$output" && ditto -c -k --keepParent Payload "$ipa")
+(cd "$output" && ditto -c -k --norsrc --keepParent Payload "$ipa")
 python3 scripts/verify-ipa.py "$ipa" "$version" "$number" "$GITHUB_SHA"
 shasum -a 256 "$ipa"

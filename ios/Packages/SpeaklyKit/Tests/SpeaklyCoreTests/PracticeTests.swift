@@ -34,6 +34,7 @@ private func lesson() throws -> Lesson {
     #expect(cold.step == .speak)
     practice.replayed()
     #expect(practice.step == .compare)
+    #expect(Practice(lesson: practice.lesson, saved: practice.position).step == .speak)
     practice.heardSample()
     #expect(practice.step == .compare)
 }
@@ -93,6 +94,7 @@ private actor MemoryLesson: LessonRepository {
 private final class FakeAudio: PracticeAudio {
     var onInterruption: (@MainActor () -> Void)?
     var hasTake = false
+    var reachedLimit = false
     var deny = false
     var failFinish = false
 
@@ -147,4 +149,33 @@ private func settle(_ model: PracticeModel, _ expected: PracticeModel.Mode) asyn
     model.play(own: false)
     try await settle(model, .idle)
     #expect(model.practice?.step == .speak)
+}
+@MainActor
+@Test func fullBufferEndsTheAttemptAndDoesNotRestart() async throws {
+    let audio = FakeAudio()
+    audio.reachedLimit = true
+    let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio)
+    await model.load()
+    model.record()
+    try await settle(model, .idle)
+    #expect(model.hasTake && model.stoppedAtLimit)
+    #expect(model.practice?.step == .replay)
+    model.navigate(back: false)
+    #expect(!model.hasTake && !model.stoppedAtLimit)
+}
+
+@Test func corruptAndUnrelatedPositionNeverChangeTheLesson() async throws {
+    let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: temp) }
+    let repo = LocalStore(content: contentRoot, directory: temp)
+    let topic = try await repo.load()
+    let foreign = Position(lessonID: "notThisLesson", lineID: topic.lines[2].id, step: .complete)
+    try await repo.save(foreign)
+    let saved = try await repo.restore()
+    #expect(Practice(lesson: topic, saved: saved).index == 0)
+    try Data("broken".utf8).write(to: temp.appendingPathComponent("speakly-position-v1.json"))
+    await #expect(throws: DecodingError.self) { try await repo.restore() }
+    try await repo.save(Practice(lesson: topic).position)
+    let recovered = try await repo.restore()
+    #expect(recovered?.lineID == topic.lines[0].id)
 }

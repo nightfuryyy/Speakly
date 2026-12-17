@@ -15,6 +15,7 @@ private final class Observers {
 public final class DeviceAudio: PracticeAudio {
     public var onInterruption: (@MainActor () -> Void)?
     public var hasTake: Bool { lastGood != nil }
+    public var reachedLimit: Bool { capture?.full == true }
 
     private let root: URL
     private let session = AVAudioSession.sharedInstance()

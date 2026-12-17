@@ -67,7 +67,7 @@ public struct Practice: Sendable {
            let found = lesson.lines.firstIndex(where: { $0.id == saved.lineID }) {
             index = found
             // No recording persists beyond this session. Never offer a dead play button.
-            step = saved.step == .replay ? .speak : saved.step
+            step = [.replay, .compare].contains(saved.step) ? .speak : saved.step
         } else {
             index = 0
             step = .listen
@@ -118,10 +118,14 @@ public protocol LessonRepository: Sendable {
 public protocol PracticeAudio: AnyObject {
     var onInterruption: (@MainActor () -> Void)? { get set }
     var hasTake: Bool { get }
+    var reachedLimit: Bool { get }
     func playSample(_ path: String) async throws
     func replay() async throws
     func begin() async throws
     func finish() async throws
     func cancel()
     func clear()
+}
+public extension PracticeAudio {
+    var reachedLimit: Bool { false }
 }
