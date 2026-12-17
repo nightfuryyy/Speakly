@@ -75,7 +75,7 @@ public actor ReviewSnapshotStore {
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         var published = false
         defer {
-            if !published { try? manager.removeItem(at: destination) }
+            if !published { OwnedFile.unlinkRegular(destination) }
         }
         // Never await in the transaction. Incomplete generations are not addressable
         // until the single same-directory atomic publication succeeds.
@@ -99,8 +99,9 @@ public actor ReviewSnapshotStore {
         if let children = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
             for url in children where url.pathExtension == "json" {
                 guard let candidate = UUID(uuidString: url.deletingPathExtension().lastPathComponent),
+                      url.lastPathComponent == candidate.uuidString + ".json",
                       candidate != id, candidate != prior.revision else { continue }
-                try? manager.removeItem(at: url)
+                OwnedFile.unlinkRegular(url)
             }
         }
         return verified

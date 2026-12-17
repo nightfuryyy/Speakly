@@ -136,6 +136,27 @@ final class FeatureFixtureTests: XCTestCase {
         tap("review.fixture.export.cancel", in: app)
     }
 
+    func testW06W07EmptyRestoreSelectionBlocksReplacementAndCancelPreservesBookmark() {
+        let app = launch()
+        FixtureUI.bookmark(app)
+        openReview(app)
+        chooseReviewFile("valid", in: app)
+        let stars = app.switches["review.transfer.group.speakly-stars"].firstMatch
+        let rate = app.switches["review.transfer.group.speakly-rate"].firstMatch
+        let restore = app.buttons["review.transfer.restore"].firstMatch
+        FixtureUI.reach(stars, in: app)
+        toggle(stars, to: "0")
+        FixtureUI.reach(rate, in: app)
+        toggle(rate, to: "0")
+        FixtureUI.wait(restore, until: NSPredicate(format: "exists == true AND enabled == false"))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        FixtureUI.reach(stars, in: app)
+        toggle(stars, to: "1")
+        FixtureUI.wait(restore, until: NSPredicate(format: "exists == true AND enabled == true"))
+        tap("review.transfer.cancel", in: app)
+        XCTAssertEqual(exportSummary(app), "stars=0-0 rate=- profile=excluded")
+    }
+
     func testW06FlashcardsMergeNotReplaceAndReimportIsNoOp() {
         let app = launch()
         openReview(app)
@@ -161,11 +182,39 @@ final class FeatureFixtureTests: XCTestCase {
 
         tap("Tạo 8 thành ngữ B1 về công việc", in: app)
         tap("assistant.ask", in: app)
+        let summary = app.staticTexts["assistant.draft.summary"].firstMatch
+        FixtureUI.reach(summary, in: app)
+        let draft = summary.label
+        XCTAssertTrue(draft.contains("B1") && draft.contains("8 mục"))
         tap("assistant.openDraft", in: app)
         XCTAssertTrue(app.navigationBars["Tạo bài luyện với AI"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["studio.generate"].exists)
         let offline = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Chưa cấu hình AI'")).firstMatch
         FixtureUI.reach(offline, in: app)
+    }
+
+    func testC18C19AssistantDraftRequiresCorrectingAnOversizedTopicBeforeGeneration() {
+        let app = launch(english: true)
+        tap("assistant.open", in: app)
+        let question = app.descendants(matching: .any).matching(identifier: "assistant.question").firstMatch
+        FixtureUI.tap(question, in: app)
+        question.typeText("Create 51 B1 idioms about work")
+        tap("assistant.ask", in: app)
+        FixtureUI.reach(app.staticTexts["assistant.draft.count.invalid"].firstMatch, in: app)
+        tap("assistant.openDraft", in: app)
+        let invalid = app.staticTexts["studio.count.invalid"].firstMatch
+        FixtureUI.reach(invalid, in: app)
+        let generate = app.buttons["studio.generate"].firstMatch
+        FixtureUI.wait(generate, until: NSPredicate(format: "exists == true AND enabled == false"))
+        let count = app.textFields["studio.count"].firstMatch
+        FixtureUI.tap(count, in: app)
+        XCTAssertEqual(count.value as? String, "51")
+        count.typeText(XCUIKeyboardKey.delete.rawValue + "0")
+        FixtureUI.wait(count, until: NSPredicate(format: "value == '50'"))
+        FixtureUI.wait(invalid, until: NSPredicate(format: "exists == false"))
+        FixtureUI.reach(generate, in: app)
+        XCTAssertTrue(generate.isEnabled)
+        XCTAssertFalse(app.buttons["studio.preview"].exists)
     }
 
     func testW02C18AssistantEnglishIPADoesNotInventPageContext() {
@@ -220,17 +269,43 @@ final class FeatureFixtureTests: XCTestCase {
     }
 
     func testG04W02LargeTextEnglishBackupPreviewRemainsReachable() {
-        let app = launch(["-reviewFixtureLargeText"], english: true)
+        checkLargeTextPreview(english: true, rotate: false)
+    }
+
+    func testG04W02LargeTextVietnameseBackupSurvivesRotation() {
+        addTeardownBlock {
+            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
+        }
+        XCUIDevice.shared.orientation = .portrait
+        checkLargeTextPreview(english: false, rotate: true)
+    }
+
+    private func checkLargeTextPreview(english: Bool, rotate: Bool) {
+        let app = launch(["-reviewFixtureLargeText"], english: english)
         openReview(app)
-        XCTAssertTrue(app.navigationBars["Backup and restore"].waitForExistence(timeout: 6))
+        let title = english ? "Backup and restore" : "Sao lưu và khôi phục"
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 6))
         chooseReviewFile("valid", in: app)
         let stars = app.switches["review.transfer.group.speakly-stars"].firstMatch
         FixtureUI.reach(stars, in: app)
-        XCTAssertTrue(stars.label.contains("Saved sentences"))
+        XCTAssertTrue(stars.label.contains(english ? "Saved sentences" : "Câu đã lưu"))
+        if rotate {
+            // Rotate with an unsaved edit. A rebuilt preview must not silently
+            // reset the selection or strand the user without a cancel button.
+            let window = app.windows.firstMatch
+            let portrait = window.frame
+            XCTAssertLessThan(portrait.width, portrait.height)
+            XCTAssertEqual(stars.value as? String, "1")
+            toggle(stars, to: "0")
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertTrue(window.wait(for: \.frame.size.width, toEqual: portrait.height, timeout: 8))
+            FixtureUI.reach(stars, in: app)
+            XCTAssertEqual(stars.value as? String, "0")
+        }
         tap("review.transfer.cancel", in: app)
         let status = app.staticTexts["review.transfer.status"]
         XCTAssertTrue(status.waitForExistence(timeout: 8))
-        XCTAssertTrue(status.label.contains("Nothing was changed"))
+        XCTAssertTrue(status.label.contains(english ? "Nothing was changed" : "Dữ liệu không thay đổi"))
     }
 
     func testC15C20StopPreventsAStaleLesson() {

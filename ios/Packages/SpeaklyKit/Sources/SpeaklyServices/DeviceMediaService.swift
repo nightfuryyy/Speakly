@@ -21,8 +21,10 @@ private final class MediaObservers {
 
 /// One foreground playback owner; stop and generation checks cover row switches and dismissal.
 @MainActor
-public final class DeviceMediaService: MediaPracticeService {
+public final class DeviceMediaService: MediaPracticeService, MediaDictationPersistence {
     private let root: URL
+    private let history: ReviewSnapshotStore?
+    private let onHistoryChange: @MainActor () -> Void
     private let worker = MediaWorker()
     private let session = AVAudioSession.sharedInstance()
     private let observers = MediaObservers()
@@ -31,8 +33,11 @@ public final class DeviceMediaService: MediaPracticeService {
     private var speech: AVSpeechSynthesizer?
     private var generation: UInt64 = 0
 
-    public init(content: URL) {
+    public init(content: URL, history: ReviewSnapshotStore? = nil,
+                onHistoryChange: @escaping @MainActor () -> Void = {}) {
         root = content
+        self.history = history
+        self.onHistoryChange = onHistoryChange
         let center = NotificationCenter.default
         observers.tokens.append(center.addObserver(
             forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
@@ -58,6 +63,20 @@ public final class DeviceMediaService: MediaPracticeService {
     public func load() async throws -> MediaLibrary {
         guard root.isFileURL else { throw PracticeError.content }
         return try await worker.load(root)
+    }
+
+    public func dictationHistory(library: MediaLibrary) async throws -> MediaDictationHistory {
+        guard let history else { throw PracticeError.storage }
+        return try await history.dictationHistory(library: library)
+    }
+
+    public func recordDictation(
+        _ submission: MediaDictationHistory.Submission, library: MediaLibrary
+    ) async throws -> MediaDictationHistory {
+        guard let history else { throw PracticeError.storage }
+        let current = try await history.recordDictation(submission, library: library)
+        onHistoryChange()
+        return current
     }
 
     public func stop() {

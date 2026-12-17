@@ -176,3 +176,25 @@ private func compareGroups(_ lhs: WebStudyBackup, _ rhs: WebStudyBackup) throws 
     #expect(recovered.recoveredPrevious && recovered.revision == first.revision)
     try compareGroups(recovered.study, old)
 }
+
+@Test func reviewGenerationCleanupIgnoresLookalikeFoldersAndLinks() async throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? fm.removeItem(at: root) }
+    let store = ReviewSnapshotStore(directory: root)
+    let data = try nativeStudy()
+    let first = try await store.commit(data, replacing: nil)
+    let folder = root.appendingPathComponent("SpeaklyReview-v1", isDirectory: true)
+    let other = folder.appendingPathComponent(UUID().uuidString + ".json", isDirectory: true)
+    try fm.createDirectory(at: other, withIntermediateDirectories: false)
+    let source = other.appendingPathComponent("keep")
+    try Data([2]).write(to: source)
+    let link = folder.appendingPathComponent(UUID().uuidString + ".json")
+    try fm.createSymbolicLink(at: link, withDestinationURL: source)
+    let next = try await store.commit(data, replacing: first.revision)
+    _ = try await store.commit(data, replacing: next.revision)
+    let retired = try #require(first.revision)
+    #expect(!fm.fileExists(atPath: folder.appendingPathComponent(retired.uuidString + ".json").path))
+    #expect(try Data(contentsOf: source) == Data([2]))
+    #expect(fm.fileExists(atPath: link.path))
+}

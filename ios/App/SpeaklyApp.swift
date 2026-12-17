@@ -7,13 +7,24 @@ import UIKit
 
 @MainActor
 final class ReminderAppDelegate: NSObject, UIApplicationDelegate {
-    let reminders = ReviewReminderModel(store: DeviceReminderStore(), notifications: DeviceReviewNotifications())
+    let reminders: ReviewReminderModel = {
+        #if DEBUG && targetEnvironment(simulator)
+        if SimulatorReviewReminder.isolated {
+            let inMemory = SimulatorReviewReminder()
+            return ReviewReminderModel(store: inMemory, notifications: inMemory)
+        }
+        #endif
+        return ReviewReminderModel(store: DeviceReminderStore(), notifications: DeviceReviewNotifications())
+    }()
     private lazy var taps = ReviewReminderDelegate { [weak self] in
         self?.reminders.receiveReviewTap()
     }
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        if SimulatorReviewReminder.isolated { return true }
+        #endif
         taps.install()
         return true
     }
@@ -49,7 +60,7 @@ struct SpeaklyApp: App {
                let run = UUID(uuidString: args[slot + 1]) {
                 directory = directory.appendingPathComponent(run.uuidString)
             }
-            audio = TestAudio()
+            audio = SimulatorRecordingAudio.make(arguments: arguments) ?? TestAudio()
         } else {
             ai = PersonalAI()
             audio = DeviceAudio(content: root)

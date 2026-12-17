@@ -97,6 +97,9 @@ public struct AISettingsScreen: View {
                 }
             }
             .accessibilityIdentifier("ai.vendor")
+            if state.primary == .gemini {
+                GeminiTermsNotice(english: english)
+            }
             if state.destination == "openrouter.ai" || (state.primary == .compatible && endpoint == AIContract.presets[0].1) {
                 OpenRouterDisclosure(english: english)
             }
@@ -347,6 +350,25 @@ public struct AISettingsScreen: View {
             notice = message
             check = nil
         }
+    }
+}
+
+struct GeminiTermsNotice: View {
+    let english: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(english
+                 ? "Gemini API is for professional or business development, ages 18+. Not for consumer apps or audiences likely to include minors. Check region and billing rules."
+                 : "Gemini API dành cho lập trình viên từ 18 tuổi, phục vụ công việc hoặc kinh doanh. Không dùng cho ứng dụng tiêu dùng hoặc có khả năng có người dưới 18 tuổi sử dụng. Hãy kiểm tra khu vực và gói dịch vụ.")
+            Text(english
+                 ? "On unpaid services Google may use inputs and outputs to improve products, including human review. Do not send personal, confidential or sensitive content."
+                 : "Ở gói miễn phí, Google có thể dùng dữ liệu gửi và nhận để cải tiến sản phẩm, kể cả qua người đánh giá. Không gửi dữ liệu cá nhân, bí mật hoặc nhạy cảm.")
+            if let url = URL(string: "https://aistudio.google.com/docs/terms") {
+                Link(english ? "Read Gemini API terms" : "Đọc điều khoản Gemini API", destination: url)
+                    .buttonStyle(.borderless)
+            }
+        }
+        .font(.footnote)
     }
 }
 

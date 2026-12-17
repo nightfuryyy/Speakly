@@ -29,7 +29,7 @@ private final class PublicLessonRestrictions: NSObject, URLSessionTaskDelegate {
 
 /// No configurable origin, identity, database, key, referrer, private library,
 /// or signed URL. Never copy the session of a signed-in web user.
-public struct DevicePublicCurriculum: PublicCurriculumTransport {
+public actor DevicePublicCurriculum: PublicCurriculumTransport {
     public init() {}
 
     static func request(kind: CurriculumKind, after: String?) throws -> URLRequest {
@@ -59,9 +59,13 @@ public struct DevicePublicCurriculum: PublicCurriculumTransport {
         else { throw PublicCurriculumError.unavailable }
     }
 
-    public func page(kind: CurriculumKind, after: String?) async throws -> Data {
 #if os(iOS) || os(macOS)
-        let request = try Self.request(kind: kind, after: after)
+    // A screen can fetch many pages; create neither the session nor its
+    // delegate until the user first taps Fetch. No shared persistent state.
+    private var connection: URLSession?
+    deinit { connection?.invalidateAndCancel() }
+    private func session() -> URLSession {
+        if let connection { return connection }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
@@ -69,13 +73,44 @@ public struct DevicePublicCurriculum: PublicCurriculumTransport {
         configuration.urlCredentialStorage = nil
         configuration.waitsForConnectivity = false
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = request.timeoutInterval
-        configuration.timeoutIntervalForResource = request.timeoutInterval
+        configuration.timeoutIntervalForRequest = 12
+        configuration.timeoutIntervalForResource = 12
+        let new = URLSession(configuration: configuration, delegate: PublicLessonRestrictions(), delegateQueue: nil)
+        connection = new
+        return new
+    }
+#endif
+
+    public func page(kind: CurriculumKind, after: String?, timeout: TimeInterval) async throws -> Data {
+#if os(iOS) || os(macOS)
+        var request = try Self.request(kind: kind, after: after)
+        guard timeout > 0 else { throw PublicCurriculumError.unavailable }
+        request.timeoutInterval = min(timeout, 12)
         try Task.checkCancellation()
-        let session = URLSession(configuration: configuration, delegate: PublicLessonRestrictions(),
-                                 delegateQueue: nil)
-        defer { session.invalidateAndCancel() }
+        let session = session()
+        // A slow trickle can reset URLRequest's idle timer. A continuous timer
+        // also cancels a transfer approaching the end of the shared budget.
+        let activeRequest = request
+        return try await withThrowingTaskGroup(of: Data.self) { tasks in
+            defer { tasks.cancelAll() }
+            tasks.addTask { try await Self.fetch(activeRequest, on: session) }
+            tasks.addTask {
+                try await Task.sleep(for: .seconds(activeRequest.timeoutInterval))
+                throw PublicCurriculumError.unavailable
+            }
+            guard let result = try await tasks.next() else { throw PublicCurriculumError.unavailable }
+            return result
+        }
+#else
+        throw PublicCurriculumError.unavailable
+#endif
+    }
+
+#if os(iOS) || os(macOS)
+    private static func fetch(_ request: URLRequest, on session: URLSession) async throws -> Data {
+        try Task.checkCancellation()
         let (bytes, response) = try await session.bytes(for: request)
+        defer { bytes.task.cancel() }
         guard let http = response as? HTTPURLResponse else { throw PublicCurriculumError.unavailable }
         try Self.validate(http, request: request)
         var data = Data()
@@ -86,8 +121,6 @@ public struct DevicePublicCurriculum: PublicCurriculumTransport {
         }
         try Task.checkCancellation()
         return data
-#else
-        throw PublicCurriculumError.unavailable
-#endif
     }
+#endif
 }

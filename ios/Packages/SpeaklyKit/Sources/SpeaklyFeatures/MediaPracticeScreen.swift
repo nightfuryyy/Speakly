@@ -11,7 +11,12 @@ final class MediaSession {
     private(set) var loadFailed = false
     private(set) var playing: String?
     private(set) var audioFailed = false
-    private(set) var retryIDs: [String] = []
+    private(set) var dictation = MediaDictationHistory()
+    private(set) var historyFailed = false
+    private(set) var historySaving = false
+    @ObservationIgnored private var historyWork: Task<Void, Never>?
+    @ObservationIgnored private var historyToken: UInt64 = 0
+    @ObservationIgnored private var opening = false
     var speed = 1.0
     @ObservationIgnored private var playback: Task<Void, Never>?
     @ObservationIgnored private var ticket: UInt64 = 0
@@ -19,10 +24,14 @@ final class MediaSession {
     init(service: any MediaPracticeService) { self.service = service }
 
     func load() async {
-        guard library == nil else { return }
+        guard library == nil, !opening else { return }
+        opening = true
+        defer { opening = false }
         loadFailed = false
         do {
             let result = try await service.load()
+            try Task.checkCancellation()
+            await loadHistory(library: result)
             try Task.checkCancellation()
             library = result
         } catch is CancellationError {
@@ -32,11 +41,43 @@ final class MediaSession {
         }
     }
 
-    func mark(_ id: String, score: Int) {
-        retryIDs.removeAll { $0 == id }
-        if score != 100 {
-            retryIDs.insert(id, at: 0)
-            retryIDs = Array(retryIDs.prefix(12))
+    func loadHistory(library: MediaLibrary) async {
+        guard let storage = service as? any MediaDictationPersistence, !historySaving else { return }
+        let token = historyToken
+        do {
+            let restored = try await storage.dictationHistory(library: library)
+            try Task.checkCancellation()
+            guard historyToken == token, !historySaving else { return }
+            dictation = restored
+            historyFailed = false
+        } catch is CancellationError {
+            return
+        } catch {
+            guard historyToken == token, !historySaving else { return }
+            historyFailed = true
+        }
+    }
+
+    func mark(_ id: String, result: MediaDictation) {
+        guard let library, let storage = service as? any MediaDictationPersistence else { return }
+        let submission = MediaDictationHistory.Submission(id: id, result: result)
+        let previous = historyWork
+        historyToken &+= 1
+        let token = historyToken
+        historySaving = true
+        historyWork = Task { [weak self] in
+            await previous?.value
+            do {
+                let saved = try await storage.recordDictation(submission, library: library)
+                self?.dictation = saved
+                self?.historyFailed = false
+            } catch {
+                self?.historyFailed = true
+            }
+            if self?.historyToken == token {
+                self?.historyWork = nil
+                self?.historySaving = false
+            }
         }
     }
 

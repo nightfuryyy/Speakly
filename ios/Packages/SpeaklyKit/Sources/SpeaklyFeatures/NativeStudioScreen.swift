@@ -15,6 +15,7 @@ public struct NativeStudioScreen: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var draft: StudioDraft
+    @State private var countText: String
     @State private var ai = AIState()
     @State private var preview: StudioExercise?
     @State private var previous = false
@@ -37,8 +38,12 @@ public struct NativeStudioScreen: View {
         self.shelf = shelf
         self.media = media
         self.openSettings = openSettings
-        self._draft = State(initialValue: draft ?? StudioDraft())
+        let initialDraft = draft ?? StudioDraft()
+        self._draft = State(initialValue: initialDraft)
+        self._countText = State(initialValue: String(initialDraft.count))
     }
+
+    private var topicCount: Int? { StudioDraft.topicCount(from: countText) }
 
     private func copy(_ vi: String, _ en: String) -> String { english ? en : vi }
 
@@ -87,6 +92,9 @@ public struct NativeStudioScreen: View {
             catch { notice(copy("Không đọc được kho bài đã lưu.", "Could not open saved exercises.")) }
         }
         .onChange(of: draft) { _, _ in if preview != nil { previous = true } }
+        .onChange(of: countText) { _, _ in
+            if draft.mode == .topic, preview != nil { previous = true }
+        }
         .onDisappear {
             if working == .generating || working == .importing { cancel(announce: false) }
         }
@@ -126,14 +134,15 @@ public struct NativeStudioScreen: View {
                     ForEach(StudioLevel.allCases, id: \.self) { level in
                         Text(level.rawValue).tag(level)
                     }
-                }
+                }.accessibilityIdentifier("studio.level")
                 if draft.mode == .topic {
-                    TextField(copy("Số mục (1–50)", "Items (1–50)"),
-                              value: $draft.count, format: .number.grouping(.never))
+                    TextField(copy("Số mục (1–50)", "Items (1–50)"), text: $countText)
                         .keyboardType(.numberPad)
                         .accessibilityIdentifier("studio.count")
-                    if !(1...50).contains(draft.count) {
-                        Text(StudioIssue.badCount.message(english: english)).foregroundStyle(.secondary)
+                    if topicCount == nil {
+                        Text(StudioIssue.badCount.message(english: english))
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("studio.count.invalid")
                     }
                     Text(copy("Mỗi mục có một câu ví dụ. Danh sách dài được tạo theo nhóm tối đa 10 mục.",
                               "Each item gets one example sentence; longer lists are generated in groups of up to 10."))
@@ -161,7 +170,7 @@ public struct NativeStudioScreen: View {
                 Button(copy("Tạo bài", "Generate")) { generate() }
                     .disabled(working != nil || draft.topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                               || draft.topic.utf16.count > 500
-                              || (draft.mode == .topic && !(1...50).contains(draft.count)))
+                              || (draft.mode == .topic && topicCount == nil))
                     .accessibilityIdentifier("studio.generate")
             } else {
                 Text(copy("Chưa cấu hình AI để tạo bài mới. Bạn vẫn có thể mở bài đã lưu và tệp hợp lệ.",
@@ -173,9 +182,9 @@ public struct NativeStudioScreen: View {
             }
 
             if let working {
-                if working == .generating && draft.mode == .topic {
-                    ProgressView(value: Double(progress), total: Double(max(1, draft.count))) {
-                        Text(copy("Đã tạo \(progress)/\(draft.count) mục", "Generated \(progress)/\(draft.count) items"))
+                if working == .generating, draft.mode == .topic, let goal = topicCount {
+                    ProgressView(value: Double(progress), total: Double(goal)) {
+                        Text(copy("Đã tạo \(progress)/\(goal) mục", "Generated \(progress)/\(goal) items"))
                     }
                 } else {
                     ProgressView(workLabel(working))
@@ -224,8 +233,13 @@ public struct NativeStudioScreen: View {
     private func generate() {
         guard working == nil, let client, ai.ready else { return }
         previous = preview != nil
+        var edited = draft
+        if edited.mode == .topic {
+            guard let topicCount else { showError(StudioIssue.badCount); return }
+            edited.count = topicCount
+        }
         let request: StudioDraft
-        do { request = try draft.validated() }
+        do { request = try edited.validated() }
         catch { showError(error); return }
         let revision = ai.revision
         working = .generating

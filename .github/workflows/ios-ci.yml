@@ -4,6 +4,7 @@ on:
     branches: [ios-main, "ios/**"]
   pull_request:
     branches: [ios-main]
+    types: [opened, reopened, synchronize, ready_for_review]
 permissions:
   contents: read
 concurrency:
@@ -27,14 +28,41 @@ jobs:
       - name: Check content, guards and build contracts
         run: bash ios/scripts/check-content.sh
       - name: Test cross-platform Swift core
+        # While the diagnostic marker exists, the PR already runs this exact
+        # package on both platforms. Keep the branch push's contract check.
+        if: github.ref != 'refs/heads/ios/offline-first-p01' || hashFiles('ios/ci-focused.json') == ''
         run: |
           swift --version
           swift test --package-path ios/Packages/SpeaklyKit
+  diagnostic-scope:
+    # A single in-repository draft may opt in. A normal PR, another branch,
+    # a fork or an ios-main push must always take the complete route.
+    if: >-
+      github.event_name == 'pull_request' && github.event.pull_request.draft &&
+      github.event.pull_request.number == 19 && github.head_ref == 'ios/offline-first-p01' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      focused: ${{ steps.selection.outputs.focused }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - id: selection
+        name: Check temporary diagnostic manifest
+        run: |
+          if [[ -f ios/ci-focused.json ]]; then
+            python3 ios/scripts/report-simulator.py --focus-plan
+            echo "focused=true" >> "$GITHUB_OUTPUT"
+          fi
+
   ios:
-    # Feature pushes get fast Ubuntu checks. Drafts and open PRs exercise the
-    # full simulator on the merge ref; ios-main validates the second toolchain.
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/ios-main'
-    name: ${{ github.event_name == 'push' && github.ref != 'refs/heads/ios-main' && 'Open an iOS PR for Simulator checks' || 'ios' }}
+    needs: diagnostic-scope
+    if: >-
+      !cancelled() && (needs.diagnostic-scope.result == 'success' || needs.diagnostic-scope.result == 'skipped') &&
+      (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios-main')
+    name: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 'Focused Simulator diagnostics (no IPA)' || github.event_name == 'push' && github.ref != 'refs/heads/ios-main' && 'Open an iOS PR for Simulator checks' || 'ios' }}
     runs-on: ${{ github.ref == 'refs/heads/ios-main' && 'macos-26' || 'macos-15' }}
     timeout-minutes: 55
     env:
@@ -67,17 +95,36 @@ jobs:
       - name: Compile the app and tests for iOS Simulator
         run: bash ios/scripts/ci.sh compile
       - name: Smoke test the first offline launch before XCTest
+        if: needs.diagnostic-scope.outputs.focused != 'true'
         run: bash ios/scripts/ci.sh smoke
+      - name: Exercise prior failures and new cases only (not full CI)
+        if: needs.diagnostic-scope.outputs.focused == 'true'
+        run: bash ios/scripts/ci.sh focused
       - name: Exercise the simulator with synthetic data only
+        if: needs.diagnostic-scope.outputs.focused != 'true'
         run: bash ios/scripts/ci.sh simulator
       - name: Build and validate both unsigned iPhone packages
+        if: needs.diagnostic-scope.outputs.focused != 'true'
         run: bash ios/scripts/ci.sh package
       # A public repo cannot serve as a private distribution channel.
       - name: Retain only in a private project on a trusted push
-        if: github.event_name == 'push' && github.ref == 'refs/heads/ios-main' && github.event.repository.private == true
+        if: needs.diagnostic-scope.outputs.focused != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/ios-main' && github.event.repository.private == true
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: Speakly-local-${{ github.sha }}
           path: ios/out/*.ipa
           if-no-files-found: error
           retention-days: 3
+
+  # A passing diagnostic run must never satisfy the normal "ios" merge check.
+  full-required:
+    needs: [diagnostic-scope, ios]
+    if: ${{ !cancelled() && needs.diagnostic-scope.outputs.focused == 'true' }}
+    name: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 'ios' || 'Diagnostic guard (inactive)' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require the complete Simulator suite before merge
+        run: |
+          echo "::error::Diagnostic only. Remove ios/ci-focused.json and rerun full CI before merging."
+          exit 1

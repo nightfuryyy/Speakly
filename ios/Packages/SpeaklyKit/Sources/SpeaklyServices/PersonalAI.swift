@@ -451,6 +451,7 @@ extension PersonalAI: CloudReviewClient {
         // Pin one key per provider for all turns. Key removal, reordering,
         // provider changes or permission changes revoke the entire review.
         let timer = clock
+        let budget = AIRecordingBudget(clock: timer)
         return try await run(approval.revision) { id in
             update(.preparing)
             let prepared = try await ReviewWaveConversion.prepare(audio)
@@ -463,7 +464,7 @@ extension PersonalAI: CloudReviewClient {
                 do {
                     return try await self.sendRecording(id: id, approval: approval, vendor: vendor,
                                                         step: step, take: prepared,
-                                                        sentence: target, english: english)
+                                                        sentence: target, english: english, budget: budget)
                 } catch let error as AIFailure {
                     if approval.allowGroq && turn < 4 && error.mayRecoverRecording(for: vendor) { update(.waiting) }
                     throw error
@@ -475,18 +476,21 @@ extension PersonalAI: CloudReviewClient {
                 let result = try await dispatch(.groq, .feedback(transcript: text, attachAudio: false), 1)
                 review = .groq(transcript: text, feedback: result)
             } else {
-                review = try await AIRecordingRetry.run(recordingConsent: approval.allowGroq, clock: timer,
+                review = try await AIRecordingRetry.run(recordingConsent: approval.allowGroq, clock: timer, budget: budget,
                     validate: { try await self.check(id) },
                     send: { try await dispatch($0.provider, $0.step, $0.number) })
             }
             try await self.check(id)
+            try budget.remaining()
             return try CloudFeedback(review: review)
         }
     }
 
     private func sendRecording(id: UUID, approval: CloudApproval, vendor: AIVendor,
-                               step: RecordingStep, take: Data, sentence: String, english: Bool) async throws -> String {
+                               step: RecordingStep, take: Data, sentence: String, english: Bool,
+                               budget: AIRecordingBudget) async throws -> String {
         try check(id)
+        try budget.remaining()
         guard approval.valid(in: state),
               vendor == approval.primary || (vendor == .groq && approval.allowGroq),
               let pool = keys[vendor], !pool.isEmpty else { throw AIFailure(.permission) }
@@ -511,9 +515,10 @@ extension PersonalAI: CloudReviewClient {
         }
         guard let slot = chosen else { throw pending ?? AIFailure(.unavailable) }
         recordingPins[vendor] = slot
-        let request = try CloudWire.request(step: step, target: target, key: pool[slot], take: take,
+        var request = try CloudWire.request(step: step, target: target, key: pool[slot], take: take,
                                             sentence: sentence, english: english)
         try check(id)
+        request.timeoutInterval = min(request.timeoutInterval, try budget.remaining())
         cursor[vendor] = (slot + 1) % pool.count
         state.requests[vendor, default: 0] += 1
         let reply: AIHTTPReply
@@ -541,6 +546,7 @@ extension PersonalAI: CloudReviewClient {
             cooldowns.block(bucket, failure: error, now: clock.now())
             throw error
         }
+        try budget.remaining()
         return try CloudWire.decode(reply.data, step: step, target: target, secrets: keys.values.joined().map(\.secret))
     }
 }

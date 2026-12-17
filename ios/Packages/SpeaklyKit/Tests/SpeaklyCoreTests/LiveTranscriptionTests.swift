@@ -92,6 +92,8 @@ private actor LiveStub: LiveSocket {
 private struct LiveTimer: AITime {
     let fast: Int
     init(_ fast: Int = 0) { self.fast = fast }
+    private let time = SystemAITime()
+    func monotonicSeconds() -> TimeInterval { time.monotonicSeconds() }
     func now() -> Date { Date() }
     func sleep(milliseconds: Int) async throws {
         try await Task.sleep(for: .milliseconds(milliseconds == fast ? 15 : milliseconds))

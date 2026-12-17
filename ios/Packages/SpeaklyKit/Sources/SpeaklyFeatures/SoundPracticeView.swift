@@ -33,6 +33,8 @@ struct SoundPracticeView: View {
     @State private var level = ""
     @State private var selectedID = ""
     @State private var session = SentencePractice()
+    @State private var pendingRevealFocus: String?
+    @AccessibilityFocusState(for: .voiceOver) private var feedbackFocused: Bool
 
     var body: some View {
         let group = data.drills.filter { $0.mode == mode.rawValue }
@@ -81,6 +83,8 @@ struct SoundPracticeView: View {
 
     private func select(_ id: String) {
         player.cancel(clear: true)
+        pendingRevealFocus = nil
+        feedbackFocused = false
         selectedID = id
     }
 
@@ -129,6 +133,7 @@ struct SoundPracticeView: View {
             }
             ForEach(row.options) { option in
                 Button(english ? option.en : option.vi) {
+                    pendingRevealFocus = row.id
                     session.choose(option.value, for: row)
                 }
                 .accessibilityIdentifier("sounds.choice.\(option.value)")
@@ -141,15 +146,33 @@ struct SoundPracticeView: View {
     private func feedback(_ row: Drill, _ info: Drill.PromptInfo, chosen: Int) -> some View {
         Section {
             let right = chosen == row.answer
-            Label(right ? (english ? "Correct" : "Đúng rồi") : (english ? "Compare the two" : "So sánh hai lựa chọn"),
-                  systemImage: right ? "checkmark.circle" : "ear")
+            let result = right ? (english ? "Correct" : "Đúng rồi") : (english ? "Compare the two" : "So sánh hai lựa chọn")
+            let target = row.options.first(where: { $0.value == row.answer })
+            Label(result, systemImage: right ? "checkmark.circle" : "ear")
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityLabel(target.map {
+                    result + (english ? ". Target: \($0.en)" : ". Đáp án: \($0.vi)")
+                } ?? result)
+                .accessibilityFocused($feedbackFocused)
                 .accessibilityIdentifier("sounds.feedback")
+                .task(id: pendingRevealFocus) {
+                    guard pendingRevealFocus == row.id else { return }
+                    // The choices are gone after reveal; give VoiceOver a stable next element.
+                    await Task.yield()
+                    guard !Task.isCancelled, pendingRevealFocus == row.id else { return }
+                    feedbackFocused = true
+                }
             if !right, let pick = row.options.first(where: { $0.value == chosen }) {
                 CoachingStep(title: english ? "You chose" : "Bạn chọn", text: english ? pick.en : pick.vi)
             }
             if let answer = row.options.first(where: { $0.value == row.answer }) {
                 CoachingStep(title: english ? "Target" : "Đáp án", text: english ? answer.en : answer.vi)
+            }
+            if let annotation = revealedAnnotation(row) {
+                Text(verbatim: annotation)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("sounds.annotation")
             }
             if let ipa = row.ipa { Text("/\(ipa)/") }
             Text(info.explanation)
@@ -161,6 +184,21 @@ struct SoundPracticeView: View {
                 .disabled(player.busy)
             }
             if let source = row.source { PracticeReference(raw: source, english: english) }
+        }
+    }
+
+    private func revealedAnnotation(_ row: Drill) -> String? {
+        if mode == .linking, let joint = row.join, joint > 0, row.tokens.indices.contains(joint) {
+            let left = row.tokens[joint - 1], right = row.tokens[joint]
+            return english ? "Link \(left) to \(right)." : "Nối \(left) với \(right)."
+        }
+        let highlighted = row.tokens.enumerated().filter { row.marked.contains($0.offset) }.map(\.element)
+        guard !highlighted.isEmpty else { return nil }
+        let words = highlighted.joined(separator: ", ")
+        switch mode {
+        case .stress, .rhythm: return english ? "Emphasis: \(words)." : "Nhấn vào: \(words)."
+        case .endings: return english ? "Listen for the endings in: \(words)." : "Chú ý âm cuối ở: \(words)."
+        case .linking: return english ? "Highlighted words: \(words)." : "Các từ cần nghe kỹ: \(words)."
         }
     }
 

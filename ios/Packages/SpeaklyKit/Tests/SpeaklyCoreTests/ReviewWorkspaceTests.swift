@@ -1,5 +1,5 @@
 import Foundation
-import SpeaklyCore
+@testable import SpeaklyCore
 import SpeaklyServices
 import SpeaklyFeatures
 import Testing
@@ -157,4 +157,138 @@ private actor DelayedPracticeWrites: ReviewWorkspace {
     #expect(model.issue == nil)
     #expect(page.stars == ["0-2"])
     #expect(page.stats.days["2026-12-17"] == 2)
+}
+
+@Test func realOverdueCardsPrecedeNewStartersAndNeverCountAsNew() throws {
+    let catalog = try ReviewCatalog.decode(Data(contentsOf: publicIndex))
+    let now = Date(timeIntervalSince1970: 1_702_000_000)
+    var study = WebStudyBackup()
+    var deck = ReviewDeck()
+    try deck.upsert(ReviewCard(id: "user-a", front: "A", back: "Một"))
+    try deck.upsert(ReviewCard(id: "user-b", front: "B", back: "Hai"))
+    try deck.grade(id: "user-b", .again, nowMS: now.timeIntervalSince1970 * 1_000 - 600_000)
+    try deck.grade(id: "starter-0-0", .good, nowMS: now.timeIntervalSince1970 * 1_000,
+                   starterIDs: Set(catalog.starters.map(\.id)))
+    try study.updateDeck(deck)
+    let page = try ReviewPage(study, catalog: catalog, revision: nil, recovered: false)
+    let summary = page.queue(.flashcard).summary(now: now)
+    #expect(summary.first?.id == "user-b")
+    #expect(summary.dueCount == 1 && summary.newCount == 28)
+    #expect(page.due(.flashcard, now: now)[1].id == "user-a")
+}
+
+@Test func reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits() async throws {
+    let catalog = try ReviewCatalog.decode(Data(contentsOf: publicIndex))
+    var study = WebStudyBackup()
+    try study.setGroup("speakly-stars", value: catalog.rows.map(\.id))
+    let page = try ReviewPage(study, catalog: catalog, revision: nil, recovered: false)
+    let search = ReviewSearchIndex()
+    func request(_ text: String, start: Int = 0) -> ReviewSearchRequest {
+        ReviewSearchRequest(page: page, kind: .sentence, needle: text, offset: start)
+    }
+    let one = try await search.result(request(""), in: page)
+    let two = try await search.result(request("", start: 40), in: page)
+    #expect(one.total == 176 && one.cards.count == 40)
+    #expect(two.cards.first == catalog.rows[40])
+    let first = try await search.result(request("MEDIUM"), in: page)
+    #expect(first.cards.contains { $0.id == "0-2" })
+    let vietnamese = try await search.result(request("cho"), in: page)
+    #expect(!vietnamese.cards.isEmpty)
+    let builds = await search.buildCount
+    #expect(builds == 1)
+    let next = try ReviewPage(WebStudyBackup(), catalog: catalog, revision: nil, recovered: false)
+    let old = request("cho")
+    await #expect(throws: ReviewDataError.staleRevision) {
+        _ = try await search.result(old, in: next)
+    }
+    let empty = try await search.result(ReviewSearchRequest(page: next, kind: .sentence, needle: "cho", offset: 0), in: next)
+    #expect(empty.total == 0)
+}
+
+@Test func originResolvesEachKnownSentenceAndStarterButNotLookalikes() throws {
+    let catalog = try ReviewCatalog.decode(Data(contentsOf: publicIndex))
+    let path = publicIndex.deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Learning/library.json")
+    let learning = try LearningCatalog.decode(Data(contentsOf: path))
+    var study = WebStudyBackup()
+    try study.setGroup("speakly-stars", value: catalog.rows.map(\.id))
+    let page = try ReviewPage(study, catalog: catalog, revision: nil, recovered: false)
+    for card in catalog.rows {
+        let route = try #require(page.source(of: card, kind: .sentence))
+        let hit = try #require(route.locate(in: learning))
+        #expect(hit.deck.cards[hit.index].text == card.front)
+        #expect(page.source(of: card, kind: .flashcard) == nil)
+    }
+    for card in catalog.starters {
+        let route = try #require(page.source(of: card, kind: .flashcard))
+        #expect(route.locate(in: learning) != nil)
+    }
+}
+
+// Generated in memory, never written to the app, repository or test artifacts.
+// Record timings rather than gating success on the speed of the shared runner.
+@Test func largeBackupSearchUsesOneOffUIIndexAndReturnsAPageOfStableHits() async throws {
+    let catalog = try ReviewCatalog.decode(Data(contentsOf: publicIndex))
+    var wire = Data(#"{"format":"speakly-backup-1","data":{"speakly-flashcards":{"schedule":{},"cards":["#.utf8)
+    wire.reserveCapacity(WebStudyBackup.maximumBytes)
+    let front = String(repeating: "a", count: 380)
+    let back = String(repeating: "á", count: 340)
+    for index in 0..<17_200 {
+        if index != 0 { wire.append(44) }
+        wire.append(contentsOf: #"{"id":"c-\#(index)","front":"\#(front) reference \#(index)","back":"Đồng \#(back) cột \#(index)."}"#.utf8)
+    }
+    wire.append(contentsOf: "]}}}".utf8)
+    try #require(wire.count > 19_000_000 && wire.count < WebStudyBackup.maximumBytes)
+    let page = try ReviewPage(WebStudyBackup.read(wire), catalog: catalog, revision: nil, recovered: false)
+    let index = ReviewSearchIndex()
+    func query(_ needle: String, offset: Int = 0) -> ReviewSearchRequest {
+        ReviewSearchRequest(page: page, kind: .flashcard, needle: needle, offset: offset)
+    }
+    let clock = ContinuousClock()
+    let start = clock.now
+    let initial = try await index.result(query("reference "), in: page)
+    let loaded = clock.now
+    let refined = try await index.result(query("DONG "), in: page)
+    let filtered = clock.now
+    let last = try await index.result(query("cot 17199."), in: page)
+    let finished = clock.now
+    print("Synthetic review search: bytes=\(wire.count), index+first=\(start.duration(to: loaded)), second=\(loaded.duration(to: filtered)), final=\(filtered.duration(to: finished))")
+    #expect(initial.cards.count == ReviewSearchRequest.pageSize)
+    #expect(refined.cards.count == ReviewSearchRequest.pageSize)
+    #expect(last.cards.map(\.id) == ["c-17199"])
+    #expect(last.total == 1)
+    let builds = await index.buildCount
+    #expect(builds == 1)
+}
+
+@MainActor
+@Test func savedHistoryCannotDiscardPendingPracticeOrToggleImportedStars() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = ReviewSnapshotStore(directory: directory)
+    let workspace = LocalReviewWorkspace(catalogURL: publicIndex, store: store)
+    let model = ReviewModel(storage: workspace)
+    model.refresh()
+    try await waitForReview(model)
+    // A separate screen just wrote dictation history. This revision cannot
+    // silently drop a recording or lose the new score.
+    let raw = Data(#"{"format":"speakly-backup-1","data":{"speakly-dictation":[{"score":87,"dialogue":true}]}}"#.utf8)
+    let data = try WebStudyBackup.read(raw)
+    _ = try await store.commit(data, replacing: nil)
+    model.change(.practice("0-3", "2026-12-17"))
+    model.change(.toggle("0-3"))
+    try await waitForReview(model)
+    let saved = try await store.read()
+    #expect(model.issue == nil)
+    #expect(model.page?.stars == ["0-3"])
+    #expect(model.page?.stats.done == ["0-3"])
+    #expect(saved.study.includedGroups.contains("speakly-dictation"))
+    // Conversely a concurrent explicit restore of stars is a real conflict.
+    var replacement = saved.study
+    try replacement.setGroup("speakly-stars", value: ["0-2"])
+    _ = try await store.commit(replacement, replacing: saved.revision)
+    model.change(.toggle("0-2"))
+    try await waitForReview(model)
+    #expect(model.issue == .staleRevision)
+    #expect(model.page?.stars == ["0-2"])
 }

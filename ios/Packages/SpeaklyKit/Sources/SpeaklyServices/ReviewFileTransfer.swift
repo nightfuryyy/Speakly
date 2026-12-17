@@ -19,6 +19,7 @@ public enum ReviewTransferKind: String, Sendable {
 private let activeStudyGroups: Set<String> = [
     "speakly-stats", "speakly-stars", "speakly-review", "speakly-rate",
     "speakly-flashcards", WebStudyBackup.interviewProfileGroup,
+    MediaDictationHistory.scoresGroup, MediaDictationHistory.mistakesGroup,
 ]
 
 /// A projection prepared from one exact revision; constructing it never writes to disk.
@@ -43,7 +44,7 @@ public struct ReviewImportPreview: Sendable {
         switch kind {
         case .study:
             let backup = try WebStudyBackup.read(data, includeProfile: includeProfile)
-            incoming = backup.selecting(activeStudyGroups)
+            incoming = try MediaDictationHistory.transferProjection(backup.selecting(activeStudyGroups))
             availableGroups = incoming.includedGroups
             guard !availableGroups.isEmpty else { throw ReviewDataError.emptyBackup }
             skippedGroupCount = backup.skippedGroupCount + (backup.includedGroups.count - availableGroups.count)
@@ -91,7 +92,7 @@ public struct ReviewExportPreview: Sendable {
     init(kind: ReviewTransferKind, snapshot: ReviewSnapshot) throws {
         self.kind = kind
         self.recoveredPrevious = snapshot.recoveredPrevious
-        self.backup = snapshot.study.selecting(activeStudyGroups)
+        self.backup = try MediaDictationHistory.transferProjection(snapshot.study.selecting(activeStudyGroups))
         switch kind {
         case .study:
             availableGroups = backup.includedGroups

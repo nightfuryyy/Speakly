@@ -53,7 +53,7 @@ public final class ReviewModel {
         Task {
             defer { complete() }
             do {
-                self.page = try await storage.save(change, revision: page.revision)
+                self.page = try await save(change, startingAt: page)
                 onSuccess?()
             } catch {
                 issue = (error as? ReviewDataError) ?? .unreadableSnapshot
@@ -62,6 +62,27 @@ public final class ReviewModel {
                     self.page = try? await storage.open()
                 }
             }
+        }
+    }
+
+    // Recording, dictation and profile edits may finish independently. Once,
+    // after a failed compare-and-swap, pick up the newer snapshot only when
+    // the groups used by this whole pending queue are unchanged. Never replay
+    // a grade, card mutation, conflict with an import, or a successful write.
+    private func save(_ change: ReviewChange, startingAt prior: ReviewPage) async throws -> ReviewPage {
+        do {
+            return try await storage.save(change, revision: prior.revision)
+        } catch ReviewDataError.staleRevision {
+            switch change {
+            case .practice, .toggle, .pace: break
+            default: throw ReviewDataError.staleRevision
+            }
+            let fresh = try await storage.open()
+            guard fresh.revision != prior.revision, !fresh.recovered,
+                  fresh.stars == prior.stars, fresh.pace == prior.pace,
+                  fresh.stats.days == prior.stats.days, fresh.stats.done == prior.stats.done
+            else { throw ReviewDataError.staleRevision }
+            return try await storage.save(change, revision: fresh.revision)
         }
     }
 

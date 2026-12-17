@@ -1,71 +1,136 @@
 import Foundation
+#if canImport(CryptoKit)
+import CryptoKit
+#endif
 import SpeaklyCore
 
-// One opt-in private pack at a time. Keep a compact progress index separate
-// so marking a lesson done never rewrites all MP3 data. App supplies its own
-// Application Support directory. No learner data enters public catalog caches.
-public actor LocalStudyDocuments: StudyDocumentStore {
+/// The Files reader never occupies the local disk actor. Every operation
+/// receives a device-only directory, not a source URL from the picker.
+public struct LocalStudyDocuments: StudyDocumentStore {
+    private let disk: PrivateStudyFiles
+    private let reader: StudyDocumentReader
+
+    public init(directory: URL) {
+        self.init(directory: directory, reader: .shared)
+    }
+
+    init(directory: URL, reader: StudyDocumentReader) {
+        self.disk = PrivateStudyFiles(folder: directory.appendingPathComponent("PrivateStudy-v1", isDirectory: true))
+        self.reader = reader
+    }
+
+    public func preview(file: URL) async throws -> StudyPack { try await reader.preview(file) }
+
+    public func saved() async throws -> StudyDocumentSnapshot? {
+        try await PrivateStudyDisk.shared.run { try disk.current().saved() }
+    }
+
+    public func retain(_ pack: StudyPack, expected: UUID?) async throws -> StudyDocumentSnapshot {
+        try await PrivateStudyDisk.shared.run { try disk.current().retain(pack, expected: expected) }
+    }
+
+    public func complete(_ id: String, expected: UUID) async throws -> Set<String> {
+        try await PrivateStudyDisk.shared.run { try disk.current().complete(id, expected: expected) }
+    }
+
+    public func remove(expected: UUID) async throws {
+        try await PrivateStudyDisk.shared.run { try disk.current().remove(expected: expected) }
+    }
+
+    public func isolate(expected damage: StudyIndexDamage) async throws {
+        try await PrivateStudyDisk.shared.run { try disk.current().isolate(expected: damage) }
+    }
+}
+
+/// Multiple screen/store instances can address the same folder. Serialize
+/// their index checks, commits and recovery; never suspend a transaction.
+private actor PrivateStudyDisk {
+    static let shared = PrivateStudyDisk()
+    func run<T: Sendable>(_ operation: @Sendable () throws -> T) rethrows -> T {
+        try operation()
+    }
+}
+
+private struct PrivateStudyFiles: Sendable {
     private struct Index: Codable {
         let schema: Int
         let revision: UUID
         let ids: Set<String>
         var done: Set<String>
-    }
-    private let folder: URL
-    private var index: URL { folder.appendingPathComponent("index.json") }
 
-    public init(directory: URL) {
-        folder = directory.appendingPathComponent("PrivateStudy-v1", isDirectory: true)
+        var valid: Bool {
+            schema == 1 && (1...100).contains(ids.count) && done.isSubset(of: ids)
+        }
+    }
+
+    /// Created before any new archive. References only revision IDs, never a
+    /// file-picker URL. Authorizes startup cleanup of stage and previous copy
+    /// once they are no longer the active index revision.
+    private struct Pending: Codable {
+        let schema: Int
+        let revision: UUID
+        let replaced: UUID?
+        var valid: Bool { schema == 1 && revision != replaced }
+    }
+
+    let folder: URL
+    private let generation: Int
+    private static let maxIsolations = 4
+    private var manager: FileManager { .default }
+    private var index: URL { folder.appendingPathComponent("index.json", isDirectory: false) }
+    private var isolatedIndex: URL { folder.appendingPathComponent("index-isolated-v1.json", isDirectory: false) }
+    private var freshStore: URL { folder.appendingPathComponent("FreshStudy-v1", isDirectory: true) }
+
+    init(folder: URL, generation: Int = 0) {
+        self.folder = folder
+        self.generation = generation
+    }
+
+    /// A one-file rename freezes the old generation, including its cleanup
+    /// journals. They are never swept with a guessed nil active revision.
+    /// No archive, file-picker original or unknown item is moved or deleted.
+    func current() throws -> Self {
+        var store = self
+        for _ in 0...Self.maxIsolations {
+            guard let folderType = try type(store.folder) else { return store }
+            guard folderType == .typeDirectory else { throw StudyDocumentIssue.storage }
+            guard let markerType = try type(store.isolatedIndex) else { return store }
+            guard markerType == .typeRegular, try type(store.index) == nil,
+                  store.generation < Self.maxIsolations else { throw StudyDocumentIssue.storage }
+            store = Self(folder: store.freshStore, generation: store.generation + 1)
+        }
+        throw StudyDocumentIssue.storage
     }
 
     private func archive(_ revision: UUID) -> URL {
-        folder.appendingPathComponent(revision.uuidString + ".json")
+        folder.appendingPathComponent(revision.uuidString + ".json", isDirectory: false)
     }
 
-    public func preview(file: URL) throws -> StudyPack {
-        guard file.isFileURL, file.host?.isEmpty != false, file.pathExtension.lowercased() == "json",
-              file.query == nil, file.fragment == nil else { throw StudyDocumentIssue.unsupported }
-        try Task.checkCancellation()
-        #if canImport(Darwin)
-        let scoped = file.startAccessingSecurityScopedResource()
-        defer { if scoped { file.stopAccessingSecurityScopedResource() } }
-        let coordinator = NSFileCoordinator(filePresenter: nil)
-        var issue: NSError?
-        var result: Result<Data, any Error>?
-        coordinator.coordinate(readingItemAt: file, options: .withoutChanges, error: &issue) { selected in
-            result = Result { try Self.read(selected, limit: StudyPack.limit) }
-        }
-        guard issue == nil, let result else { throw StudyDocumentIssue.storage }
-        let bytes = try result.get()
-        #else
-        let bytes = try Self.read(file, limit: StudyPack.limit)
-        #endif
-        try Task.checkCancellation()
-        return try StudyPack(data: bytes)
+    private func pending(_ revision: UUID) -> URL {
+        folder.appendingPathComponent("pending-" + revision.uuidString + ".json", isDirectory: false)
     }
 
-    private static func read(_ file: URL, limit: Int) throws -> Data {
-        let meta = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
-        guard meta.isRegularFile == true, meta.isSymbolicLink != true else { throw StudyDocumentIssue.unsupported }
-        if let size = meta.fileSize, size > limit { throw StudyDocumentIssue.tooLarge }
-        let input = try FileHandle(forReadingFrom: file)
-        defer { try? input.close() }
-        var data = Data()
-        while true {
-            try Task.checkCancellation()
-            let room = limit - data.count
-            guard let next = try input.read(upToCount: min(room + 1, 131_072)), !next.isEmpty else { break }
-            guard next.count <= room else { throw StudyDocumentIssue.tooLarge }
-            data.append(next)
-        }
-        guard meta.fileSize == nil || meta.fileSize == data.count else { throw StudyDocumentIssue.storage }
-        return data
+    private func retire(_ revision: UUID) -> URL {
+        folder.appendingPathComponent("removed-" + revision.uuidString + ".json", isDirectory: false)
+    }
+
+    /// Query the inode itself, not its destination. Refuse to traverse a link
+    /// masquerading as the private store, marker, archive or index.
+    private func type(_ url: URL) throws -> FileAttributeType? {
+        do {
+            let attributes = try manager.attributesOfItem(atPath: url.path)
+            guard let type = attributes[.type] as? FileAttributeType else { throw StudyDocumentIssue.storage }
+            return type
+        } catch CocoaError.fileNoSuchFile { return nil }
+        catch CocoaError.fileReadNoSuchFile { return nil }
     }
 
     private func prepare() throws {
-        var url = folder
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let before = try type(folder)
+        if before == nil { try manager.createDirectory(at: folder, withIntermediateDirectories: true) }
+        guard try type(folder) == .typeDirectory else { throw StudyDocumentIssue.storage }
         #if canImport(Darwin)
+        var url = folder
         var flags = URLResourceValues()
         flags.isExcludedFromBackup = true
         try url.setResourceValues(flags)
@@ -80,79 +145,180 @@ public actor LocalStudyDocuments: StudyDocumentStore {
         #endif
     }
 
-    private func readIndex() throws -> Index? {
-        let data: Data
-        do { data = try Self.read(index, limit: 48 * 1_024) }
-        catch CocoaError.fileReadNoSuchFile { return nil }
-        catch CocoaError.fileNoSuchFile { return nil }
-        let state = try JSONDecoder().decode(Index.self, from: data)
-        guard state.schema == 1, (1...100).contains(state.ids.count), state.done.isSubset(of: state.ids) else {
+    private func read(_ file: URL, limit: Int) throws -> Data {
+        try StudyDocumentBytes.read(file, limit: limit) { try Task.checkCancellation() }
+    }
+
+    private func readIndex(check: () throws -> Void = { try Task.checkCancellation() }) throws -> Index? {
+        guard let folderType = try type(folder) else { return nil }
+        guard folderType == .typeDirectory else { throw StudyDocumentIssue.storage }
+        guard let indexType = try type(index) else { return nil }
+        guard indexType == .typeRegular else { throw StudyDocumentIssue.storage }
+        let size = try index.resourceValues(forKeys: [.fileSizeKey]).fileSize
+        let bytes = try StudyDocumentBytes.read(index, limit: 48 * 1_024, check: check)
+        guard size == bytes.count else { throw StudyDocumentIssue.storage }
+        try check()
+        let state: Index
+        do { state = try JSONDecoder().decode(Index.self, from: bytes) }
+        catch let parsing as DecodingError {
+            if recognizableBrokenIndex(bytes), let damage = proof(bytes) {
+                throw StudyDocumentIssue.damagedIndex(damage)
+            }
+            throw parsing
+        }
+        // A future version is not broken. Do not offer to set it aside.
+        guard state.schema == 1 else { throw StudyDocumentIssue.storage }
+        guard state.valid else {
+            if let damage = proof(bytes) { throw StudyDocumentIssue.damagedIndex(damage) }
             throw StudyDocumentIssue.storage
         }
         return state
     }
 
-    /// Only recover a deletion already authorized for this exact revision.
-    /// Never sweep recently staged archives, unrelated files or a live index.
-    private func retire(_ revision: UUID) -> URL {
-        folder.appendingPathComponent("removed-" + revision.uuidString + ".json")
+    private func proof(_ bytes: Data) -> StudyIndexDamage? {
+        guard generation < Self.maxIsolations else { return nil }
+        #if canImport(CryptoKit)
+        var digest = SHA256()
+        digest.update(data: Data(index.standardizedFileURL.path.utf8))
+        digest.update(data: Data([0]))
+        digest.update(data: bytes)
+        return StudyIndexDamage(proof: Data(digest.finalize()))
+        #else
+        return nil
+        #endif
     }
 
-    private func finishRemovals(keeping active: UUID?) {
-        let manager = FileManager.default
-        guard let files = try? manager.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]) else { return }
-        for marker in files where marker.lastPathComponent.hasPrefix("removed-") {
-            guard let id = UUID(uuidString: String(marker.deletingPathExtension().lastPathComponent.dropFirst(8))),
-                  id != active, marker.lastPathComponent == retire(id).lastPathComponent,
-                  let attributes = try? marker.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
-                  attributes.isRegularFile == true, attributes.isSymbolicLink != true,
-                  let bytes = try? Self.read(marker, limit: 48 * 1_024),
-                  let old = try? JSONDecoder().decode(Index.self, from: bytes),
-                  old.revision == id, old.schema == 1 else { continue }
-            let target = archive(id)
-            if manager.fileExists(atPath: target.path) {
-                guard let file = try? target.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
-                      file.isRegularFile == true, file.isSymbolicLink != true else { continue }
-                do { try manager.removeItem(at: target) } catch { continue }
-            }
-            try? manager.removeItem(at: marker)
+    private func recognizableBrokenIndex(_ bytes: Data) -> Bool {
+        // Fully read zero-byte reserved index or recognizable v1 metadata.
+        // Do not classify file providers/errors or arbitrary JSON as corruption.
+        if bytes.isEmpty { return true }
+        let keys: Set<String> = ["schema", "revision", "ids", "done"]
+        if let record = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any] {
+            guard Set(record.keys).isSubset(of: keys) else { return false }
+            if let schema = record["schema"] as? Int { return schema == 1 }
+            return record["schema"] == nil && record["revision"] != nil && record["ids"] != nil
         }
+        guard let text = String(data: bytes, encoding: .utf8) else { return false }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.range(of: #""schema"\s*:"#, options: .regularExpression) != nil &&
+            trimmed.range(of: #""schema"\s*:\s*1(?=\s*[},]|\s*$)"#, options: .regularExpression) == nil { return false }
+        return trimmed.range(of: #"^\{\s*"(schema|revision|ids|done)"\s*:"#,
+                             options: .regularExpression) != nil
     }
 
-    public func saved() throws -> StudyDocumentSnapshot? {
+    func isolate(expected proof: StudyIndexDamage) throws {
+        try Task.checkCancellation()
+        let observed: StudyIndexDamage
+        do {
+            _ = try readIndex()
+            throw StudyDocumentIssue.stale
+        } catch StudyDocumentIssue.damagedIndex(let damage) {
+            observed = damage
+        }
+        guard observed == proof else { throw StudyDocumentIssue.stale }
+        guard try type(isolatedIndex) == nil, try type(freshStore) == nil else {
+            throw StudyDocumentIssue.storage
+        }
+        try Task.checkCancellation()
+        try manager.moveItem(at: index, to: isolatedIndex)
+    }
+
+    /// Never remove an unrecognized filename, symlink, directory or any path
+    /// outside our app-owned folder. Require verified absence, not just a failed lookup.
+    private func unlinkRegular(_ url: URL) -> Bool {
+        do {
+            guard let target = try type(url) else { return true }
+            guard target == .typeRegular, OwnedFile.unlinkRegular(url) else { return false }
+            return try type(url) == nil
+        } catch { return false }
+    }
+
+    private func markerData(_ url: URL) throws -> Data {
+        // Once a confirmed commit/delete starts its cleanup, allow it to
+        // finish even if the waiting screen disappears.
+        guard try type(url) == .typeRegular else { throw StudyDocumentIssue.storage }
+        return try StudyDocumentBytes.read(url, limit: 48 * 1_024, check: {})
+    }
+
+    private func finishRemovals(keeping active: UUID?) -> Bool {
+        do {
+            guard let folderType = try type(folder) else { return true }
+            guard folderType == .typeDirectory else { return false }
+            let files = try manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            var clean = true
+            for url in files {
+                let filename = url.lastPathComponent
+                let isDelete = filename.hasPrefix("removed-")
+                guard isDelete || filename.hasPrefix("pending-"),
+                      let id = UUID(uuidString: String(url.deletingPathExtension().lastPathComponent.dropFirst(8))),
+                      filename == (isDelete ? retire(id) : pending(id)).lastPathComponent else { continue }
+                guard let bytes = try? markerData(url) else { clean = false; continue }
+                if isDelete {
+                    guard let old = try? JSONDecoder().decode(Index.self, from: bytes),
+                          old.valid, old.revision == id, id != active else { clean = false; continue }
+                    if !unlinkRegular(archive(id)) || !unlinkRegular(url) { clean = false }
+                } else {
+                    guard let staged = try? JSONDecoder().decode(Pending.self, from: bytes),
+                          staged.valid, staged.revision == id else { clean = false; continue }
+                    let stageRemoved = id == active || unlinkRegular(archive(id))
+                    let priorRemoved = staged.replaced.map { $0 == active || unlinkRegular(archive($0)) } ?? true
+                    if !stageRemoved || !priorRemoved || !unlinkRegular(url) { clean = false }
+                }
+            }
+            return clean
+        } catch { return false }
+    }
+
+    func saved() throws -> StudyDocumentSnapshot? {
+        try Task.checkCancellation()
+        // If the index is unreadable, do not guess that a pack is inactive.
         let current = try readIndex()
-        finishRemovals(keeping: current?.revision)
-        guard let state = current else { return nil }
-        let pack = try StudyPack(data: Self.read(archive(state.revision), limit: StudyPack.limit))
-        guard state.ids == pack.ids else { throw StudyDocumentIssue.storage }
-        return StudyDocumentSnapshot(pack: pack, revision: state.revision, done: state.done)
+        let cleanupPending = !finishRemovals(keeping: current?.revision)
+        guard let current else {
+            if cleanupPending { throw StudyDocumentIssue.cleanupPending }
+            return nil
+        }
+        let pack = try StudyPack(data: read(archive(current.revision), limit: StudyPack.limit))
+        guard current.ids == pack.ids else { throw StudyDocumentIssue.storage }
+        return StudyDocumentSnapshot(pack: pack, revision: current.revision, done: current.done,
+                                     cleanupPending: cleanupPending)
     }
 
-    public func retain(_ pack: StudyPack, expected: UUID?) throws -> StudyDocumentSnapshot {
+    func retain(_ pack: StudyPack, expected: UUID?) throws -> StudyDocumentSnapshot {
+        try Task.checkCancellation()
         let prior = try readIndex()
         guard prior?.revision == expected else { throw StudyDocumentIssue.stale }
         let data = try pack.normalizedData()
-        if let prior, prior.ids == pack.ids, try Self.read(archive(prior.revision), limit: StudyPack.limit) == data {
-            return StudyDocumentSnapshot(pack: pack, revision: prior.revision, done: prior.done)
+        let clean = finishRemovals(keeping: prior?.revision)
+        if let prior, prior.ids == pack.ids, try read(archive(prior.revision), limit: StudyPack.limit) == data {
+            return StudyDocumentSnapshot(pack: pack, revision: prior.revision, done: prior.done,
+                                         cleanupPending: !clean)
         }
+        guard clean else { throw StudyDocumentIssue.cleanupPending }
+        try Task.checkCancellation()
         try prepare()
         let state = Index(schema: 1, revision: UUID(), ids: pack.ids, done: [])
+        let stage = Pending(schema: 1, revision: state.revision, replaced: prior?.revision)
         let target = archive(state.revision)
-        try write(data, to: target)
+        try write(JSONEncoder().encode(stage), to: pending(state.revision))
         do {
+            try write(data, to: target)
+            guard try read(target, limit: StudyPack.limit) == data else { throw StudyDocumentIssue.storage }
             try Task.checkCancellation()
-            guard try Self.read(target, limit: StudyPack.limit) == data else { throw StudyDocumentIssue.storage }
             try write(JSONEncoder().encode(state), to: index)
         } catch {
-            try? FileManager.default.removeItem(at: target)
+            // If publication had an ambiguous I/O failure, recover against
+            // the current index rather than risk removing a live archive.
+            let written = Result { try readIndex(check: {}) }
+            if case .success(let active) = written { _ = finishRemovals(keeping: active?.revision) }
             throw error
         }
-        if let prior { try? FileManager.default.removeItem(at: archive(prior.revision)) }
-        return StudyDocumentSnapshot(pack: pack, revision: state.revision, done: [])
+        let cleanupPending = !finishRemovals(keeping: state.revision)
+        return StudyDocumentSnapshot(pack: pack, revision: state.revision, done: [], cleanupPending: cleanupPending)
     }
 
-    public func complete(_ id: String, expected: UUID) throws -> Set<String> {
+    func complete(_ id: String, expected: UUID) throws -> Set<String> {
+        try Task.checkCancellation()
         guard var state = try readIndex(), state.revision == expected, state.ids.contains(id) else {
             throw StudyDocumentIssue.stale
         }
@@ -160,13 +326,18 @@ public actor LocalStudyDocuments: StudyDocumentStore {
         return state.done
     }
 
-    public func remove(expected: UUID) throws {
+    func remove(expected: UUID) throws {
+        try Task.checkCancellation()
         guard let prior = try readIndex(), prior.revision == expected else { throw StudyDocumentIssue.stale }
-        // Same-directory rename unpublishes the index first. A crash after
-        // this exact point leaves a recoverable marker, never a dangling index.
+        // Index first: rename in the same directory, then delete only the
+        // confirmed app copy. The same marker is recovered on next open.
         let marker = retire(prior.revision)
-        try FileManager.default.moveItem(at: index, to: marker)
-        finishRemovals(keeping: nil)
-        if FileManager.default.fileExists(atPath: marker.path) { throw StudyDocumentIssue.storage }
+        try manager.moveItem(at: index, to: marker)
+        guard finishRemovals(keeping: nil) else { throw StudyDocumentIssue.cleanupPending }
+        do {
+            guard try type(marker) == nil, try type(archive(prior.revision)) == nil else {
+                throw StudyDocumentIssue.cleanupPending
+            }
+        } catch { throw StudyDocumentIssue.cleanupPending }
     }
 }

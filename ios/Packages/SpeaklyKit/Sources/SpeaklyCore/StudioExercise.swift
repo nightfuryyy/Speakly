@@ -25,14 +25,17 @@ public enum StudioLevel: String, Codable, Sendable, CaseIterable {
 }
 
 public enum StudioIssue: Error, Equatable, Sendable {
-    case badTopic, badCount, sensitiveText, invalidExercise, tooLarge, shelfFull
+    case badTopic, badCount, badLevel, sensitiveText, invalidExercise, tooLarge, shelfFull
 
     public func message(english: Bool) -> String {
         switch self {
         case .badTopic:
             english ? "Enter a topic in up to 500 characters." : "Nhập chủ đề, tối đa 500 ký tự."
         case .badCount:
-            english ? "Choose between 1 and 50 items." : "Chọn từ 1 đến 50 mục."
+            english ? "Enter a whole number from 1 to 50." : "Nhập một số nguyên từ 1 đến 50."
+        case .badLevel:
+            english ? "Choose one CEFR level: A1, A2, B1, B2, C1, or C2."
+                    : "Chọn một trình độ CEFR: A1, A2, B1, B2, C1 hoặc C2."
         case .sensitiveText:
             english ? "Remove the key, credentials, URL, or contact details and try again."
                     : "Bỏ khóa API, thông tin đăng nhập, đường dẫn hoặc liên hệ rồi thử lại."
@@ -77,6 +80,7 @@ public struct StudioDraft: Equatable, Sendable {
     public var level: StudioLevel
     public var topic: String
     public var count: Int
+    public static let topicCountRange = 1...50
 
     public init(mode: StudioMode = .speaking, level: StudioLevel = .b1, topic: String = "", count: Int = 10) {
         self.mode = mode
@@ -85,8 +89,18 @@ public struct StudioDraft: Equatable, Sendable {
         self.count = count
     }
 
+    /// An empty or invalid edit must not silently reuse the last valid number.
+    public static func topicCount(from input: String) -> Int? {
+        let digits = input.trimmingCharacters(in: .whitespacesAndNewlines)
+            .precomposedStringWithCompatibilityMapping
+        guard !digits.isEmpty, digits.utf8.count < 9,
+              digits.utf8.allSatisfy({ (48...57).contains($0) }),
+              let value = Int(digits), topicCountRange.contains(value) else { return nil }
+        return value
+    }
+
     public func validated() throws -> Self {
-        if mode == .topic && !(1...50).contains(count) { throw StudioIssue.badCount }
+        if mode == .topic && !Self.topicCountRange.contains(count) { throw StudioIssue.badCount }
         var result = self
         do { result.topic = try StudioPrivacy.line(topic, limit: 500) }
         catch StudioIssue.sensitiveText { throw StudioIssue.sensitiveText }

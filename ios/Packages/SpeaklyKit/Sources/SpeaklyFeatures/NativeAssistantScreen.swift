@@ -18,6 +18,7 @@ public struct NativeAssistantScreen: View {
     @State private var pending: Task<Void, Never>?
     @State private var status: String?
     @State private var lastReply: Reply?
+    @State private var previousReply = false
 
     private enum Reply {
         case local(question: String, text: String)
@@ -45,6 +46,11 @@ public struct NativeAssistantScreen: View {
                     .lineLimit(2...5)
                     .disabled(pending != nil)
                     .accessibilityIdentifier("assistant.question")
+                if question.utf16.count > 500 {
+                    Text(copy("Câu hỏi tối đa 500 ký tự.", "Questions can be up to 500 characters."))
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("assistant.question.invalid")
+                }
                 Button(copy("Hỏi trợ lý", "Ask assistant")) { submit() }
                     .disabled(pending != nil || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                               || question.utf16.count > 500)
@@ -70,6 +76,9 @@ public struct NativeAssistantScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             if let client { ai = await client.snapshot() }
+        }
+        .onChange(of: question) { _, _ in
+            if lastReply != nil { previousReply = true }
         }
         .onDisappear { if pending != nil { cancel(announce: false) } }
         .onChange(of: scenePhase) { _, phase in
@@ -98,7 +107,7 @@ public struct NativeAssistantScreen: View {
     }
 
     @ViewBuilder private func replySection(_ reply: Reply) -> some View {
-        Section(copy("Phản hồi", "Reply")) {
+        Section {
             switch reply {
             case .local(let q, let text):
                 questionLabel(q)
@@ -107,12 +116,19 @@ public struct NativeAssistantScreen: View {
             case .draft(let q, let draft):
                 questionLabel(q)
                 Text(copy("Đã soạn bản nháp, chưa gửi yêu cầu tạo bài.", "Draft prepared. Nothing was sent to generate it."))
-                Text(draft.mode.title(english: english) + " · " + draft.level.rawValue)
+                let kind = draft.mode.title(english: english)
+                let count = draft.mode == .topic ? copy(" · \(draft.count) mục", " · \(draft.count) items") : ""
+                Text(kind + " · " + draft.level.rawValue + count)
                     .foregroundStyle(.secondary)
-                if draft.mode == .topic && !(1...50).contains(draft.count) {
-                    Text(StudioIssue.badCount.message(english: english)).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("assistant.draft.summary")
+                if draft.mode == .topic && !StudioDraft.topicCountRange.contains(draft.count) {
+                    Text(copy("Mở bản nháp để đổi số mục thành một số nguyên từ 1 đến 50.",
+                              "Open the draft to change the count to a whole number from 1 to 50."))
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("assistant.draft.count.invalid")
                 }
-                Button(copy("Mở bản nháp", "Open draft")) { openDraft(draft) }
+                Button(previousReply ? copy("Mở bản nháp trước", "Open previous draft")
+                                     : copy("Mở bản nháp", "Open draft")) { openDraft(draft) }
                     .accessibilityIdentifier("assistant.openDraft")
             case .answer(let q, let content, let provider):
                 questionLabel(q)
@@ -128,6 +144,10 @@ public struct NativeAssistantScreen: View {
                         .foregroundStyle(.secondary)
                 }
             }
+        } header: {
+            Text(previousReply ? copy("Phản hồi cho câu hỏi trước", "Reply to your previous question")
+                               : copy("Phản hồi", "Reply"))
+                .accessibilityIdentifier(previousReply ? "assistant.reply.previous" : "assistant.reply.current")
         }
     }
 
@@ -143,15 +163,18 @@ public struct NativeAssistantScreen: View {
         guard pending == nil else { return }
         let query = question.trimmingCharacters(in: .whitespacesAndNewlines)
         status = nil
+        previousReply = lastReply != nil
         let local: StudioGuide.LocalReply
         do { local = try StudioGuide.local(query, english: english, context: context) }
         catch { showError(error); return }
         switch local {
         case .instruction(let text):
             lastReply = .local(question: query, text: text)
+            previousReply = false
             announceReply()
         case .draft(let draft):
             lastReply = .draft(question: query, value: draft)
+            previousReply = false
             announceReply()
         case .external:
             guard let client, ai.ready else {
@@ -170,6 +193,7 @@ public struct NativeAssistantScreen: View {
                     guard !Task.isCancelled else { return }
                     let answer = try StudioGuide.interpret(result.text, question: query)
                     lastReply = .answer(question: query, content: answer, provider: result.provider)
+                    previousReply = false
                     announceReply()
                 } catch {
                     if !Task.isCancelled { showError(error) }

@@ -20,7 +20,7 @@ public enum CurriculumKind: String, CaseIterable, Sendable {
 }
 
 public protocol PublicCurriculumTransport: Sendable {
-    func page(kind: CurriculumKind, after: String?) async throws -> Data
+    func page(kind: CurriculumKind, after: String?, timeout: TimeInterval) async throws -> Data
 }
 
 public enum PublicCurriculumError: Error, Sendable, Equatable {
@@ -88,7 +88,16 @@ public struct PublicCurriculum: Sendable {
     /// Returns an entire validated set or throws. A partial or cancelled fetch
     /// never replaces the last good set and cannot redirect a running exercise.
     public static func read(_ kind: CurriculumKind, offline: LearningCatalog,
-                            using source: any PublicCurriculumTransport) async throws -> Self {
+                            using source: any PublicCurriculumTransport,
+                            clock: any AITime = SystemAITime()) async throws -> Self {
+        // One deadline covers networking, cursor validation and projection.
+        let deadline = clock.monotonicSeconds() + 30
+        func remaining() throws -> TimeInterval {
+            try Task.checkCancellation()
+            let duration = deadline - clock.monotonicSeconds()
+            guard duration > 0 else { throw PublicCurriculumError.unavailable }
+            return duration
+        }
         guard CurriculumKind.readable.contains(kind) else { throw PublicCurriculumError.unsupported }
         var next: String?
         var previous = Set<String>()
@@ -97,8 +106,8 @@ public struct PublicCurriculum: Sendable {
         repeat {
             try Task.checkCancellation()
             guard result.pages < Self.maxPages else { throw PublicCurriculumError.overLimit }
-            let raw = try await source.page(kind: kind, after: next)
-            try Task.checkCancellation()
+            let raw = try await source.page(kind: kind, after: next, timeout: min(12, try remaining()))
+            _ = try remaining()
             guard raw.count <= Self.pageLimit, raw.count <= Self.totalLimit - total
             else { throw PublicCurriculumError.overLimit }
             total += raw.count
@@ -118,7 +127,7 @@ public struct PublicCurriculum: Sendable {
                 result.accepted.insert(id)
             }
         } while next != nil
-        try Task.checkCancellation()
+        _ = try remaining()
         guard !result.accepted.isEmpty else { throw PublicCurriculumError.noLessons }
         return result
     }

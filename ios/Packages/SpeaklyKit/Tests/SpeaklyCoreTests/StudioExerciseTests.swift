@@ -177,3 +177,89 @@ private actor StudioMockProvider {
     await #expect(throws: CancellationError.self) { _ = try await work.value }
     #expect(await provider.requests.count == 1)
 }
+
+@Test func assistantUsesObservedStepsAndDoesNotGuessWhenContextIsMissing() throws {
+    let ready = StudioGuide.Context(page: .today, step: .readyToSpeak)
+    let active = StudioGuide.Context(page: .today, step: .recording)
+    let compare = StudioGuide.Context(page: .today, step: .reviewing)
+    let ask = "Bước tiếp theo?"
+    guard case .instruction(let readyText) = try StudioGuide.local(ask, english: false, context: ready),
+          case .instruction(let activeText) = try StudioGuide.local(ask, english: false, context: active),
+          case .instruction(let compareText) = try StudioGuide.local(ask, english: false, context: compare),
+          case .instruction(let unknown) = try StudioGuide.local(ask, english: false) else {
+        Issue.record("Context questions should be handled locally")
+        return
+    }
+    #expect(readyText.contains("Bấm Ghi âm"))
+    #expect(!readyText.contains("dừng ghi âm"))
+    #expect(activeText.contains("dừng ghi âm"))
+    #expect(compareText.contains("đối chiếu với câu mẫu"))
+    #expect(!compareText.contains("đến hạn"))
+    #expect(unknown.contains("chưa biết"))
+    #expect(!unknown.contains("Bạn đang ở"))
+    let sample = try StudioGuide.local("How should I prepare for my next lesson on Tuesday?",
+                                       english: true, context: active)
+    #expect(sample == .external)
+    let result = try StudioGuide.interpret(
+        #"{"answer":"You are currently on the pronunciation screen. Try one short exercise.","ipa":null}"#,
+        question: "Which current page am I on?")
+    #expect(result.text == "Try one short exercise.")
+    let literal = try StudioGuide.interpret(
+        #"{"answer":"You're in good shape. This means you are healthy.","ipa":null}"#,
+        question: "Explain this sentence")
+    #expect(literal.text.hasPrefix("You're in good shape."))
+}
+
+@Test func studioValidatesLiveTopicCountWithoutReusingAnEarlierValue() {
+    #expect(StudioDraft.topicCount(from: "1") == 1)
+    #expect(StudioDraft.topicCount(from: "50") == 50)
+    #expect(StudioDraft.topicCount(from: " 8 ") == 8)
+    #expect(StudioDraft.topicCount(from: "５０") == 50)
+    for invalid in ["", " ", "0", "51", "7.5", "7,5", "10 - 20", "5x", "-5", "99999999999"] {
+        #expect(StudioDraft.topicCount(from: invalid) == nil)
+    }
+}
+
+@Test func assistantPreservesExplicitTopicQuantityAndCEFRWithoutChangingTheRequestedMode() throws {
+    let topics: [(String, StudioMode, StudioLevel, Int)] = [
+        ("Tạo 1 thành ngữ A1", .topic, .a1, 1),
+        ("Create 8 B1 idioms about work", .topic, .b1, 8),
+        ("Hãy tạo 8 CEFR B1 thành ngữ về công việc", .topic, .b1, 8),
+        ("Create 50 C2 idioms about work", .topic, .c2, 50),
+        ("Tạo bài nghe và nói về công việc, gồm 9 mục ở trình độ B2.", .topic, .b2, 9),
+        ("Create 5 idioms about vitamin B12", .topic, .b1, 5),
+        ("Tạo 10 từ vựng về phỏng vấn trình độ A2", .topic, .a2, 10),
+        ("Tạo bài luyện đọc B2 về các loài động vật", .reading, .b2, 10),
+        ("Tạo bài nghe chép về từ vựng công việc trình độ C1", .dictation, .c1, 10),
+        ("Tạo bài hát về đi làm trình độ A1", .song, .a1, 10),
+    ]
+    for (question, mode, level, count) in topics {
+        let result = try StudioGuide.local(question, english: false)
+        guard case .draft(let draft) = result else {
+            Issue.record("Expected a draft for: \(question)")
+            continue
+        }
+        #expect(draft.mode == mode)
+        #expect(draft.level == level)
+        #expect(draft.count == count)
+        #expect(try draft.validated() == draft)
+    }
+    for (question, expected) in [("Tạo 0 thành ngữ B1", 0),
+                                 ("Create 51 idioms at C1", 51), ("Tạo -5 thành ngữ B1", -5)] {
+        guard case .draft(let draft) = try StudioGuide.local(question, english: false) else {
+            Issue.record("Expected an editable draft holding the invalid requested integer")
+            continue
+        }
+        #expect(draft.count == expected)
+        #expect(throws: StudioIssue.badCount) { _ = try draft.validated() }
+    }
+    #expect(throws: StudioIssue.badLevel) {
+        _ = try StudioGuide.local("Create 8 B3 idioms", english: true)
+    }
+    #expect(throws: StudioIssue.badLevel) {
+        _ = try StudioGuide.local("Tạo 8 thành ngữ C2 về công việc, trình độ B1", english: false)
+    }
+    for invalid in ["Create 7.5 idioms", "Tạo 7,5 thành ngữ", "Create 10–20 idioms"] {
+        #expect(throws: StudioIssue.badCount) { _ = try StudioGuide.local(invalid, english: true) }
+    }
+}

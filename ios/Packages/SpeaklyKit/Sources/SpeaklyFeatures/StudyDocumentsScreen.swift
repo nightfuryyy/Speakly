@@ -10,6 +10,27 @@ private struct StudyLaunch: Identifiable {
     let initial: Int
 }
 
+private enum StudyOperation: Equatable {
+    case preview, save, delete, retry
+}
+
+private struct StudyAction {
+    let id: UUID
+    let operation: StudyOperation
+    let task: Task<Void, Never>
+}
+
+private nonisolated struct StudyQuery: Equatable, Sendable {
+    let pack: UUID
+    let filters: StudyFilters
+    let done: Set<String>
+}
+
+private struct StudyMatches {
+    let query: StudyQuery
+    let rows: [StudyLesson]
+}
+
 public struct StudyDocumentsScreen: View {
     private let english: Bool
     private let store: any StudyDocumentStore
@@ -21,8 +42,15 @@ public struct StudyDocumentsScreen: View {
     @State private var picker = false
     @State private var preview: StudyPack?
     @State private var launch: StudyLaunch?
-    @State private var action: Task<Void, Never>?
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var action: StudyAction?
+    @State private var matches: StudyMatches?
+    @State private var cleanupPending = false
     @State private var confirmRemoval = false
+    @State private var confirmIsolation = false
+    @State private var damagedIndex: StudyIndexDamage?
+    @State private var proposedIsolation: StudyIndexDamage?
+    @State private var isolated = false
     @State private var loaded = false
     @State private var readOnly = false
     @State private var issue: String?
@@ -37,27 +65,69 @@ public struct StudyDocumentsScreen: View {
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
     private var active: StudyPack? { memory ?? saved?.pack }
     private var done: Set<String> { memory != nil ? temporaryDone : (saved?.done ?? []) }
+    private var writeInProgress: Bool { action != nil && action?.operation != .preview }
+    private var query: StudyQuery? {
+        active.map { StudyQuery(pack: $0.id, filters: filters, done: filters.unfinished ? done : []) }
+    }
 
     public var body: some View {
-        List {
+        let selectedQuery = query
+        return List {
             Section {
                 Button { picker = true } label: {
                     Label(t("Nhập bài học từ tệp JSON", "Import lessons from JSON"),
                           systemImage: "square.and.arrow.down").frame(minHeight: 44)
                 }
                 .accessibilityIdentifier("documents.import")
-                if action != nil || !loaded { ProgressView() }
+                .disabled(action != nil || !loaded)
+                if action?.operation == .preview {
+                    ProgressView(t("Đang mở tệp đã chọn…", "Opening the selected file…"))
+                        .accessibilityIdentifier("documents.importing")
+                    Button(role: .cancel, action: cancelPreview) {
+                        Text(t("Hủy nhập", "Cancel import")).frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("documents.cancelImport")
+                } else if writeInProgress || !loaded {
+                    ProgressView()
+                }
                 if let issue {
                     Label(issue, systemImage: "exclamationmark.triangle")
                         .font(.callout).accessibilityIdentifier("documents.error")
+                }
+                if cleanupPending {
+                    Label(t("Còn bản sao cũ chưa dọn được trên thiết bị.",
+                            "An old device copy still needs cleanup."),
+                          systemImage: "exclamationmark.triangle")
+                        .font(.callout).accessibilityIdentifier("documents.cleanupPending")
+                }
+                if readOnly || cleanupPending {
+                    Button(t("Thử đọc lại bản lưu", "Retry device copy")) {
+                        start(.retry) { _ in await loadSaved() }
+                    }
+                    .frame(minHeight: 44).disabled(action != nil)
+                    .accessibilityIdentifier("documents.retry")
+                }
+                if let damagedIndex {
+                    Button(t("Tách chỉ mục bị hỏng…", "Set damaged index aside…")) {
+                        proposedIsolation = damagedIndex
+                        confirmIsolation = true
+                    }
+                    .frame(minHeight: 44).disabled(action != nil)
+                    .accessibilityIdentifier("documents.isolateIndex")
+                }
+                if isolated {
+                    Label(t("Đã tách chỉ mục. Bạn có thể nhập và lưu gói mới.",
+                            "Index set aside. You can import and save a new pack."),
+                          systemImage: "checkmark.circle")
+                        .font(.callout).accessibilityIdentifier("documents.isolated")
                 }
             } footer: {
                 Text(t("Gói speakly-study-1 · 1–100 bài · tối đa 16 MB. Không tự mở liên kết hay gửi tài liệu cho AI.",
                        "speakly-study-1 · 1–100 lessons · up to 16 MB. Links are never fetched; no AI upload."))
             }
             if let pack = active {
-                summary(pack)
-                filtersAndLessons(pack)
+                summary(pack).disabled(writeInProgress)
+                filtersAndLessons(pack, request: selectedQuery).disabled(writeInProgress)
             } else if loaded {
                 ContentUnavailableView(t("Chưa có tài liệu", "No documents yet"),
                                        systemImage: "doc.text",
@@ -65,18 +135,22 @@ public struct StudyDocumentsScreen: View {
                                                            "Select a file and preview it before saving.")))
             }
         }
-        .disabled(action != nil || !loaded)
         .navigationTitle(t("Tài liệu của tôi", "My documents"))
-        .searchable(text: $filters.query, prompt: t("Tìm bài hoặc cụm từ", "Find a lesson or phrase"))
+        .searchable(text: Binding(get: { filters.query },
+                                  set: { filters.query = StudyFilters.limitedQuery($0) }),
+                    prompt: t("Tìm bài hoặc cụm từ", "Find a lesson or phrase"))
+        .task(id: selectedQuery) {
+            guard let selectedQuery, let pack = active, pack.id == selectedQuery.pack else { return }
+            let delay: Duration = selectedQuery.filters.query.isEmpty ? .zero : .milliseconds(180)
+            do {
+                let rows = try await pack.search(selectedQuery.filters, done: selectedQuery.done, debounce: delay)
+                guard !Task.isCancelled, query == selectedQuery else { return }
+                matches = StudyMatches(query: selectedQuery, rows: rows)
+            } catch { /* A replaced query must never update the list. */ }
+        }
         .task {
             guard !loaded else { return }
-            defer { loaded = true }
-            do { saved = try await store.saved() }
-            catch {
-                readOnly = true
-                issue = t("Không đọc được gói đã lưu. Bạn vẫn có thể mở tệp cho phiên này.",
-                          "Saved pack unreadable. You can still open a file for this session.")
-            }
+            await loadSaved()
         }
         .fileImporter(isPresented: $picker, allowedContentTypes: [.json]) { result in
             switch result {
@@ -102,7 +176,23 @@ public struct StudyDocumentsScreen: View {
         } message: {
             Text(t("Tệp gốc trong Tệp không bị xóa.", "The original file in Files will remain untouched."))
         }
-        .onDisappear { action?.cancel() }
+        .alert(t("Tách chỉ mục hỏng và dùng kho mới?", "Set aside the damaged index and start a fresh library?"),
+               isPresented: $confirmIsolation) {
+            Button(t("Hủy", "Cancel"), role: .cancel) { proposedIsolation = nil }
+            Button(t("Tách chỉ mục", "Set index aside"), role: .destructive) { isolate() }
+        } message: {
+            Text(t("Bài và tiến độ cũ sẽ không còn trong danh sách. Bản sao cũ và tệp gốc không bị xóa.",
+                   "Old lessons and progress will no longer appear. The old device copy and original file will not be deleted."))
+        }
+        .onDisappear { cancelPreview() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                cancelPreview()
+                preview = nil
+                proposedIsolation = nil
+                confirmIsolation = false
+            }
+        }
     }
 
     private func summary(_ pack: StudyPack) -> some View {
@@ -114,25 +204,30 @@ public struct StudyDocumentsScreen: View {
                    "Completed \(done.count)/\(pack.lessons.count) lessons · \(pack.audioCount) MP3"))
             if memory != nil {
                 Button(t("Đóng gói tạm", "Close temporary pack")) {
+                    cancelPreview()
+                    matches = nil
                     memory = nil
                     temporaryDone = []
-                    filters = StudyFilters()
+                    resetFilters()
                 }
             } else {
                 Button(t("Xóa bản lưu trên máy", "Delete device copy"), role: .destructive) {
+                    cancelPreview()
                     confirmRemoval = true
                 }
+                .disabled(readOnly)
             }
         }
     }
 
-    @ViewBuilder private func filtersAndLessons(_ pack: StudyPack) -> some View {
-        let rows = pack.matching(filters, done: done)
-        let categories = Array(Set(pack.lessons.map(\.category))).filter { !$0.isEmpty }.sorted()
+    @ViewBuilder private func filtersAndLessons(_ pack: StudyPack, request: StudyQuery?) -> some View {
+        let current = matches.flatMap { $0.query.pack == pack.id ? $0 : nil }
+        let fresh = current?.query == request && current != nil
+        let rows = current?.rows ?? []
         Section {
             Picker(t("Nhóm", "Category"), selection: $filters.category) {
                 Text(t("Tất cả", "All")).tag("")
-                ForEach(categories, id: \.self) { Text($0).tag($0) }
+                ForEach(pack.categories, id: \.self) { Text($0).tag($0) }
             }
             Picker(t("Nội dung", "Format"), selection: $filters.type) {
                 Text(t("Tất cả", "All")).tag(StudyFormat.all)
@@ -145,21 +240,26 @@ public struct StudyDocumentsScreen: View {
             }
             Toggle(t("Chưa hoàn tất", "Unfinished only"), isOn: $filters.unfinished)
         }
-        Section(t("Bài phù hợp", "Matches") + " · \(rows.count)") {
-            if rows.isEmpty {
-                Button(t("Bỏ bộ lọc", "Clear filters")) { filters = StudyFilters() }
-            } else {
+        Section(fresh ? t("Bài phù hợp", "Matches") + " · \(rows.count)" : t("Tìm bài", "Find lessons")) {
+            if !fresh {
+                ProgressView(t("Đang lọc bài…", "Finding lessons…"))
+                    .accessibilityIdentifier("documents.searching")
+            }
+            if rows.isEmpty && fresh {
+                Button(t("Bỏ bộ lọc", "Clear filters")) { resetFilters() }
+            } else if !rows.isEmpty {
                 Button {
                     let pending = rows.indices.filter { !done.contains(rows[$0].id) }
                     let first = pending.randomElement() ?? rows.indices.randomElement() ?? 0
-                    launch = StudyLaunch(items: rows, initial: first)
+                    open(rows, at: first)
                 } label: {
                     Label(t("Chọn ngẫu nhiên", "Choose at random"), systemImage: "shuffle").frame(minHeight: 44)
                 }
+                .disabled(!fresh)
                 ForEach(rows) { row in
                     Button {
                         if let index = rows.firstIndex(where: { $0.id == row.id }) {
-                            launch = StudyLaunch(items: rows, initial: index)
+                            open(rows, at: index)
                         }
                     } label: {
                         VStack(alignment: .leading, spacing: 8) {
@@ -174,24 +274,119 @@ public struct StudyDocumentsScreen: View {
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .accessibilityIdentifier("documents.lesson." + row.id)
+                    .disabled(!fresh)
                 }
             }
         }
     }
 
-    private func prepare(_ file: URL) {
+    private func loadSaved() async {
+        do {
+            let restored = try await store.saved()
+            try Task.checkCancellation()
+            if memory == nil, saved?.pack.id != restored?.pack.id {
+                matches = nil
+                resetFilters()
+            }
+            saved = restored
+            damagedIndex = nil
+            readOnly = false
+            cleanupPending = restored?.cleanupPending == true
+            issue = nil
+        } catch StudyDocumentIssue.damagedIndex(let damage) {
+            guard !Task.isCancelled else { return }
+            markDamaged(damage)
+        } catch StudyDocumentIssue.cleanupPending {
+            guard !Task.isCancelled else { return }
+            saved = nil
+            damagedIndex = nil
+            readOnly = false
+            cleanupPending = true
+            issue = nil
+        } catch {
+            guard !Task.isCancelled, !(error is CancellationError) else { return }
+            damagedIndex = nil
+            readOnly = true
+            issue = t("Chưa đọc được bản lưu. Hãy mở khóa máy rồi thử lại. Bạn vẫn có thể dùng tệp riêng cho phiên này.",
+                      "Could not read the device copy. Unlock the device and retry. You can still use a separate file this session.")
+        }
+        loaded = true
+    }
+
+    private func markDamaged(_ damage: StudyIndexDamage) {
+        damagedIndex = damage
+        isolated = false
+        readOnly = true
+        cleanupPending = false
+        issue = t("Đã phát hiện chỉ mục hỏng. Chưa thay đổi bản lưu cũ.",
+                  "The index is damaged. The old device copy has not been changed.")
+    }
+
+    private func isolate() {
+        defer { proposedIsolation = nil }
+        guard let damage = proposedIsolation, damage == damagedIndex, action == nil else { return }
+        start(.retry) { _ in
+            do {
+                try await store.isolate(expected: damage)
+                damagedIndex = nil
+                isolated = true
+                await loadSaved()
+            } catch {
+                // A stale proof or unavailable volume is not authorization
+                // to remove any other file. Require a fresh read/confirmation.
+                damagedIndex = nil
+                readOnly = true
+                issue = t("Chưa tách được chỉ mục. Thử đọc lại trước khi xác nhận.",
+                          "Could not set aside that index. Retry the read before confirming again.")
+            }
+        }
+    }
+
+    private func resetFilters() {
+        if filters != StudyFilters() { filters = StudyFilters() }
+    }
+
+    private func open(_ rows: [StudyLesson], at index: Int) {
+        cancelPreview()
+        launch = StudyLaunch(items: rows, initial: index)
+    }
+
+    private func cancelPreview() {
+        guard let running = action, running.operation == .preview else { return }
+        action = nil
+        running.task.cancel()
+    }
+
+    private func start(_ operation: StudyOperation, run: @escaping @MainActor (UUID) async -> Void) {
         guard action == nil else { return }
+        let id = UUID()
+        action = StudyAction(id: id, operation: operation, task: Task {
+            defer { if action?.id == id { action = nil } }
+            await run(id)
+        })
+    }
+
+    private func prepare(_ file: URL) {
+        guard action == nil, scenePhase != .background else { return }
         issue = nil
-        action = Task {
-            defer { action = nil }
+        start(.preview) { id in
             do {
                 let pack = try await store.preview(file: file)
-                try Task.checkCancellation()
+                guard action?.id == id, !Task.isCancelled, scenePhase != .background else { return }
                 preview = pack
-            } catch is CancellationError { return }
-            catch {
-                issue = t("Không nhập được. Kiểm tra định dạng, dung lượng, liên kết nguồn và MP3 trong tệp.",
-                          "Import failed. Check the format, size, approved source links and embedded MP3s.")
+            } catch {
+                guard action?.id == id, !Task.isCancelled, !(error is CancellationError) else { return }
+                switch error as? StudyDocumentIssue {
+                case .busy:
+                    issue = t("Lượt đọc trước chưa dừng hẳn. Hãy thử lại sau một lát.",
+                              "The previous file read is still stopping. Try again in a moment.")
+                case .timedOut:
+                    issue = t("Đã dừng chờ tệp. Thử lại hoặc tải tệp về thiết bị trước.",
+                              "Stopped waiting for the file. Try again, or download it to your device first.")
+                default:
+                    issue = t("Không nhập được. Kiểm tra định dạng, dung lượng, liên kết nguồn và MP3 trong tệp.",
+                              "Import failed. Check the format, size, approved source links and embedded MP3s.")
+                }
             }
         }
     }
@@ -199,20 +394,29 @@ public struct StudyDocumentsScreen: View {
     private func use(_ pack: StudyPack, retain: Bool) {
         preview = nil
         if !retain {
+            matches = nil
             memory = pack
             temporaryDone = []
-            filters = StudyFilters()
+            resetFilters()
             return
         }
         guard !readOnly, action == nil else { return }
-        action = Task {
-            defer { action = nil }
+        start(.save) { _ in
             do {
-                saved = try await store.retain(pack, expected: saved?.revision)
+                let retained = try await store.retain(pack, expected: saved?.revision)
+                matches = nil
+                saved = retained
+                cleanupPending = retained.cleanupPending
                 memory = nil
                 temporaryDone = []
-                filters = StudyFilters()
+                resetFilters()
                 issue = nil
+            } catch StudyDocumentIssue.damagedIndex(let damage) {
+                markDamaged(damage)
+            } catch StudyDocumentIssue.cleanupPending {
+                cleanupPending = true
+                // Previous confirmed pack remains active; this is not a successful replacement.
+                issue = t("Chưa lưu gói mới.", "The new pack was not saved.")
             } catch {
                 issue = t("Chưa lưu được. Hãy mở lại Tài liệu của tôi.", "Could not save. Reopen My documents.")
             }
@@ -220,15 +424,27 @@ public struct StudyDocumentsScreen: View {
     }
 
     private func remove() {
-        guard let revision = saved?.revision, action == nil else { return }
-        action = Task {
-            defer { action = nil }
+        guard let revision = saved?.revision else { return }
+        cancelPreview()
+        start(.delete) { _ in
             do {
                 try await store.remove(expected: revision)
-                saved = nil
-                filters = StudyFilters()
+                cleanupPending = false
                 issue = nil
-            } catch { issue = t("Chưa thể xóa bản lưu.", "Could not delete the saved copy.") }
+            } catch StudyDocumentIssue.damagedIndex(let damage) {
+                markDamaged(damage)
+                return
+            } catch StudyDocumentIssue.cleanupPending {
+                // The index is gone, but don't claim the private bytes are gone.
+                cleanupPending = true
+                issue = nil
+            } catch {
+                issue = t("Chưa thể xóa bản lưu.", "Could not delete the saved copy.")
+                return
+            }
+            matches = nil
+            saved = nil
+            resetFilters()
         }
     }
 
@@ -236,7 +452,8 @@ public struct StudyDocumentsScreen: View {
         if memory != nil { temporaryDone.insert(id); return }
         guard let snapshot = saved else { throw StudyDocumentIssue.storage }
         let completed = try await store.complete(id, expected: snapshot.revision)
-        saved = StudyDocumentSnapshot(pack: snapshot.pack, revision: snapshot.revision, done: completed)
+        saved = StudyDocumentSnapshot(pack: snapshot.pack, revision: snapshot.revision, done: completed,
+                                      cleanupPending: snapshot.cleanupPending)
     }
 }
 

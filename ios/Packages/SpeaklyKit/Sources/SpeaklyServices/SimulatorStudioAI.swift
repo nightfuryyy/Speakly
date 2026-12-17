@@ -3,16 +3,30 @@ import Foundation
 import SpeaklyCore
 
 /// XCTest fixture only. It does not instantiate a URLSession, key store or real provider.
-public actor SimulatorStudioAI: AIClient {
+public actor SimulatorStudioAI: CloudReviewClient {
     private var state = AIState()
     private let failFirst: Bool
     private let waitForCancel: Bool
+    private let recordingFixture: Bool
     private var calls = 0
+    private let allowKeyRemovalFixture: Bool
+    private var recordings = 0
 
     public init(arguments: [String]) {
+        let slot = arguments.firstIndex(of: "-fixtureRun").map { $0 + 1 }
+        let isolated = slot.flatMap { arguments.indices.contains($0) ? UUID(uuidString: arguments[$0]) : nil } != nil
+        allowKeyRemovalFixture = isolated && arguments.contains("-uiTesting")
+            && arguments.contains("-mockStudio") && arguments.contains("-mockKeyRemoval")
+            && !arguments.contains("-mockRecording")
         let fixture = arguments.contains("-uiTesting") && arguments.contains("-mockStudio")
+        if let offset = arguments.firstIndex(of: "-fixtureRun"), arguments.indices.contains(offset + 1),
+           UUID(uuidString: arguments[offset + 1]) != nil {
+            recordingFixture = arguments.contains("-uiTesting") && arguments.contains("-mockRecording")
+        } else {
+            recordingFixture = false
+        }
         state.primary = .groq
-        state.enabled = fixture && !arguments.contains("-mockStudioNoKey")
+        state.enabled = recordingFixture || (fixture && !arguments.contains("-mockStudioNoKey"))
         state.keyCounts = state.enabled ? [.groq: 1] : [:]
         failFirst = fixture && arguments.contains("-mockStudio503")
         waitForCancel = fixture && arguments.contains("-mockStudioSlow")
@@ -21,7 +35,21 @@ public actor SimulatorStudioAI: AIClient {
     public func snapshot() -> AIState { state }
 
     public func apply(_ change: AIChange, revision: UInt64) throws -> AIState {
-        throw AIFailure(.permission)
+        // No material key or transport exists. Exercise the real settings
+        // consent flow with synthetic, count-only data in an isolated app run.
+        guard allowKeyRemovalFixture, revision == state.revision else { throw AIFailure(.permission) }
+        switch change {
+        case .enabled(let flag): state.enabled = flag
+        case .clearAll:
+            state.enabled = false
+            state.keyCounts = [:]
+        case .remove(let vendor, let index):
+            guard vendor == .groq, index == 0, state.keyCounts[.groq] == 1 else { throw AIFailure(.schema) }
+            state.keyCounts = [:]
+        default: throw AIFailure(.permission)
+        }
+        state.revision &+= 1
+        return state
     }
 
     public func listModels(revision: UInt64) throws -> [String] {
@@ -59,6 +87,28 @@ public actor SimulatorStudioAI: AIClient {
         let data = try JSONSerialization.data(withJSONObject: reply, options: [.sortedKeys])
         return AITextResult(text: String(decoding: data, as: UTF8.self),
                             provider: .groq, model: "speakly-ui-test-fixture-model")
+    }
+
+    public func reviewRecording(audio: Data, target: String, english: Bool, approval: CloudApproval,
+                                update: @escaping @Sendable (CloudStage) -> Void) async throws -> CloudFeedback {
+        // This actor has no transport. Even a forged SwiftUI action without the
+        // explicit fixture flags cannot read a result or increment the counter.
+        try Task.checkCancellation()
+        guard recordingFixture, approval.valid(in: state), !target.isEmpty else {
+            throw AIFailure(.permission)
+        }
+        _ = try ReviewWave.validate(audio, ready: true)
+        let i = audio.startIndex + 44
+        let marker = Int(audio[i]) | (Int(audio[i + 1]) << 8)
+        let attempt = (marker - 1_000) / 256
+        guard (1...8).contains(attempt), marker == 1_000 + attempt * 256 else {
+            throw AIFailure(.audio)
+        }
+        recordings += 1
+        let evidence = #"{"meaning":"Simulated request \#(recordings) for take \#(attempt).","usage":""}"#
+        update(.feedback(.groq, 1, textOnly: true))
+        return try CloudFeedback(review: .groq(transcript: "Synthetic transcript for take \(attempt).",
+                                               feedback: evidence))
     }
 
     private static var idioms: [[String: String]] {

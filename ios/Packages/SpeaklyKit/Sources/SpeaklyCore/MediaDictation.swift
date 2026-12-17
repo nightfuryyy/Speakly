@@ -13,13 +13,28 @@ public struct MediaDictation: Equatable, Sendable {
     public let edits: [Edit]
     public var corrections: [Edit] { edits.filter { $0.kind != .correct } }
 
-    private static func words(_ raw: String) -> [String] {
+    static func words(_ raw: String) -> [String] {
         let text = raw.precomposedStringWithCompatibilityMapping
         let pattern = #"[\p{L}\p{N}]+(?:['’‘ʼ][\p{L}\p{N}]+)*"#
         guard let expression = try? NSRegularExpression(pattern: pattern) else { return [] }
         return expression.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap {
             guard let range = Range($0.range, in: text) else { return nil }
             return String(text[range])
+        }
+    }
+
+    /// Content only, never a copy of anything the learner typed.
+    public static func hint(_ reference: [String], focusing positions: [Int]) -> [String] {
+        let focused = Set(positions)
+        var offset = 0
+        return reference.map { line in
+            let tokens = words(line)
+            return tokens.enumerated().map { index, word in
+                let current = offset
+                offset += 1
+                return offset.isMultiple(of: 3) || focused.contains(current) || word.count >= 7
+                    || (tokens.count < 3 && index == 0) ? "____" : word
+            }.joined(separator: " ")
         }
     }
 

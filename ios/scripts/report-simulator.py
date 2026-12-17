@@ -6,7 +6,7 @@ import re
 import sys
 
 IOS = Path(__file__).resolve().parents[1]
-MIN_TESTS = 29  # 27 UI + 2 playback at introduction; new cases also count.
+MIN_TESTS = 30  # 28 UI + 2 playback at minimum; new cases also count.
 CASE = re.compile(r"Test Case '?-?\[(?:\w+[.])?(\w+) (test\w+)\]'? "
                   r"(started|(?:passed|failed) \(([0-9]+(?:[.][0-9]+)?) seconds\))", re.ASCII)
 PLAYBACK = re.compile(r"Test (\w+)\(\) (started|(?:passed|failed) after [0-9]+(?:[.][0-9]+)? seconds)", re.ASCII)
@@ -35,9 +35,69 @@ def report(lines):
             print(lines, file=stream)
 
 
-def summarize(log):
+def focus_plan():
+    # This signal never turns the default workflow green. Only a diagnostic
+    # job can call it. Any new method not present in the reference run is
+    # included automatically, not silently marked as a previous pass.
+    marker = IOS / "ci-focused.json"
+    if marker.is_symlink() or not marker.is_file() or marker.stat().st_size > 65536:
+        sys.exit("Missing or invalid temporary diagnostic manifest")
+    data = json.loads(marker.read_text(encoding="utf-8"))
+    if (set(data) != {"commit", "run", "passed", "failed"}
+            or not re.fullmatch("[a-f0-9]{40}", str(data["commit"]))
+            or type(data["run"]) is not int or data["run"] <= 0):
+        sys.exit("Invalid diagnostic source")
+    classes = {}
+    for path in (IOS / "UITests").glob("*.swift"):
+        for method in re.findall(r"^\s*func (test\w+)\(", path.read_text(encoding="utf-8"), re.M | re.ASCII):
+            if method in classes or not re.fullmatch(r"[A-Za-z0-9_]+", path.stem):
+                sys.exit("Ambiguous diagnostic test identity")
+            classes[method] = path.stem
+    methods, _ = catalog()
+    if len(methods) < MIN_TESTS:
+        sys.exit("The complete test catalog must be present")
+    supported = {classes.get(name, "SpeaklyPlaybackTests") + "/" + name for name in methods}
+    for key in ("passed", "failed"):
+        items = data[key]
+        if (not isinstance(items, list) or not all(isinstance(x, str) and x in supported for x in items)
+                or len(set(items)) != len(items)):
+            sys.exit("Unknown or duplicated diagnostic selector")
+    passed, failed = (set(data[k]) for k in ("passed", "failed"))
+    if passed & failed or len(passed | failed) < 29:
+        sys.exit("Inconsistent reference run; provide a complete baseline")
+    added = supported - (passed | failed)
+    selected = failed | added
+    # Never expand an unverified playback test into a rerun of verified
+    # ones: this temporary runner only supports the intact playback target.
+    native = {name for name in supported if name.startswith("SpeaklyPlaybackTests/")}
+    if selected & native and passed & native:
+        sys.exit("Partial playback target would repeat a verified pass; use exact selectors")
+    if not selected or selected == supported:
+        sys.exit("Remove the diagnostic manifest and run the complete suite")
+    return data, selected, added
+
+
+def focus_report():
+    data, selected, added = focus_plan()
+    report("### Focused diagnostics only, not the full Simulator gate\n"
+           f"Reference run {data['run']} at {data['commit'][:12]}. "
+           f"Selected {len(selected)}; previous failures {len(data['failed'])}; "
+           f"new {len(added)}. No packages.\n"
+           + "\n".join(f"- `{name}`" for name in sorted(selected)))
+
+
+def focus_selectors():
+    _, selected, _ = focus_plan()
+    options = {"SpeaklyPlaybackTests" if name.startswith("SpeaklyPlaybackTests/") else "SpeaklyUITests/" + name
+               for name in selected}
+    for option in sorted(options):
+        print("-only-testing:" + option)
+
+
+def summarize(log, *, focused=False):
     methods, files = catalog()
     times = []
+    finished = []
     for line in log:
         if error := ERROR.search(line):
             file, number = error.groups()
@@ -51,39 +111,59 @@ def summarize(log):
             if not seconds:
                 print(f"XCTest {cls}.{name}: started")
             else:
+                finished.append((cls + "/" + name, outcome.startswith("passed")))
                 times.append((float(seconds), name))
                 print(f"XCTest {cls}.{name}: {outcome}")
         elif native := PLAYBACK.search(line):
             name, outcome = native.groups()
             if name in methods:
+                if outcome != "started":
+                    finished.append(("SpeaklyPlaybackTests/" + name, outcome.startswith("passed")))
                 print(f"Swift Testing {name}: {outcome}")
     if times:
         rows = [f"- `{name}`: {seconds:.2f}s" for seconds, name in sorted(times, reverse=True)[:5]]
         report("### Longest UI cases (XCTest)\n" + "\n".join(rows))
 
 
-def verify(summary):
+    if focused:
+        _, expected, _ = focus_plan()
+        if sorted(finished) != [(name, True) for name in sorted(expected)]:
+            sys.exit("Diagnostic run did not pass exactly the requested identities once")
+
+
+def verify(summary, *, focused=False):
     methods, _ = catalog()
     passed, failed, skipped = (summary["passedTests"], summary["failedTests"], summary.get("skippedTests", 0))
     if any(type(n) is not int or n < 0 for n in (passed, failed, skipped)):
         sys.exit("Invalid simulator result counts")
-    report(f"### Simulator: {passed} passed, {failed} failed, {skipped} skipped")
+    scope = "Focused diagnostics only" if focused else "Simulator"
+    report(f"### {scope}: {passed} passed, {failed} failed, {skipped} skipped")
     for item in summary.get("testFailures", []):
         identifier = item.get("testIdentifierString") or item.get("testName") or ""
         for match in re.findall(r"\w+", identifier, re.ASCII):
             if match in methods:
                 print(f"::error::Failed simulator test: {match}")
                 break
-    if passed < max(MIN_TESTS, len(methods)) or failed or skipped or summary.get("expectedFailures", 0):
-        sys.exit("The full simulator suite must run successfully")
+    if focused:
+        _, expected, _ = focus_plan()
+        complete = passed == len(expected)
+    else:
+        complete = passed >= max(MIN_TESTS, len(methods))
+    if not complete or failed or skipped or summary.get("expectedFailures", 0):
+        sys.exit("The requested simulator scope must run successfully")
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "--stream":
+    mode = sys.argv[1]
+    if mode == "--focus-plan":
+        focus_report()
+    elif mode == "--focus-selectors":
+        focus_selectors()
+    elif mode in ("--stream", "--focus-stream"):
         sys.stdin.reconfigure(errors="replace")
-        summarize(sys.stdin)
-    elif sys.argv[1] == "--summary":
-        verify(json.load(sys.stdin))
+        summarize(sys.stdin, focused=mode == "--focus-stream")
+    elif mode in ("--summary", "--focus-summary"):
+        verify(json.load(sys.stdin), focused=mode == "--focus-summary")
     else:
-        with Path(sys.argv[1]).open(encoding="utf-8", errors="replace") as stream:
+        with Path(mode).open(encoding="utf-8", errors="replace") as stream:
             summarize(stream)

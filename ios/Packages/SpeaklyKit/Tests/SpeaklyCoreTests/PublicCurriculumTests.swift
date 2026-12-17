@@ -12,7 +12,7 @@ private actor PublicFixtures: PublicCurriculumTransport {
 
     init(_ responses: [Data]) { self.responses = responses }
 
-    func page(kind: CurriculumKind, after: String?) throws -> Data {
+    func page(kind: CurriculumKind, after: String?, timeout: TimeInterval) throws -> Data {
         calls.append(after)
         guard calls.count <= responses.count else { throw PublicCurriculumError.unavailable }
         return responses[calls.count - 1]
@@ -200,7 +200,7 @@ private func publicLesson(_ name: String) -> [String: Any] {
 
 
 private struct DelayedCurriculum: PublicCurriculumTransport {
-    func page(kind: CurriculumKind, after: String?) async throws -> Data {
+    func page(kind: CurriculumKind, after: String?, timeout: TimeInterval) async throws -> Data {
         try await Task.sleep(for: .seconds(5))
         return try publicPage(.lesson, rows: [publicLesson("late")])
     }
@@ -213,4 +213,36 @@ private struct DelayedCurriculum: PublicCurriculumTransport {
     }
     request.cancel()
     await #expect(throws: CancellationError.self) { _ = try await request.value }
+}
+
+private actor SlowPages: PublicCurriculumTransport {
+    let clock: AIClockFixture
+    var timeouts: [TimeInterval] = []
+    init(_ clock: AIClockFixture) { self.clock = clock }
+
+    func page(kind: CurriculumKind, after: String?, timeout: TimeInterval) async throws -> Data {
+        timeouts.append(timeout)
+        let index = timeouts.count
+        // Simulate a data source that returns a valid page after the deadline.
+        try await clock.sleep(milliseconds: 11_000)
+        return try publicPage(.lesson, rows: [publicLesson("slow\(index)")],
+                              next: index < 4 ? "\(index):lesson:slow\(index)" : nil)
+    }
+}
+
+@Test func publicRefreshSharesOneDeadlineAndLeavesUsableEarlierResults() async throws {
+    let offline = try publicOffline()
+    let prior = PublicFixtures([try publicPage(.lesson, rows: [publicLesson("original")])])
+    var cache = PublicCurriculumCache()
+    let good = try await PublicCurriculum.read(.lesson, offline: offline, using: prior)
+    try cache.install(good)
+    let clock = AIClockFixture()
+    let source = SlowPages(clock)
+    await #expect(throws: PublicCurriculumError.unavailable) {
+        _ = try await PublicCurriculum.read(.lesson, offline: offline, using: source, clock: clock)
+    }
+    let limits = await source.timeouts
+    #expect(limits == [12, 12, 8])
+    #expect(cache[.lesson]?.accepted == good.accepted)
+    #expect(!good.decks.isEmpty)
 }

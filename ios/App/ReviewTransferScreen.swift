@@ -23,6 +23,7 @@ struct ReviewTransferScreen: View {
     let english: Bool
     let starterIDs: Set<String>
     let onChanged: @MainActor () -> Void
+    let onCriticalChange: @MainActor (Bool) -> Void
 
     private enum Preview {
         case restoring(ReviewImportPreview)
@@ -54,11 +55,13 @@ struct ReviewTransferScreen: View {
     #endif
 
     init(store: ReviewSnapshotStore, english: Bool, starterIDs: Set<String>,
-         onChanged: @escaping @MainActor () -> Void) {
+         onChanged: @escaping @MainActor () -> Void,
+         onCriticalChange: @escaping @MainActor (Bool) -> Void = { _ in }) {
         self.store = store
         self.english = english
         self.starterIDs = starterIDs
         self.onChanged = onChanged
+        self.onCriticalChange = onCriticalChange
     }
 
     private var profile: String { WebStudyBackup.interviewProfileGroup }
@@ -95,6 +98,9 @@ struct ReviewTransferScreen: View {
         .navigationTitle(copy("Sao lưu và khôi phục", "Backup and restore"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(work == .committing)
+        .onChange(of: busy || preview != nil || confirmReplace, initial: true) { _, active in
+            onCriticalChange(active)
+        }
         .fileImporter(isPresented: $importerPresented, allowedContentTypes: [.json],
                       allowsMultipleSelection: false, onCompletion: imported, onCancellation: canceledImport)
         .fileExporter(isPresented: $exporterPresented, item: exportItem, contentTypes: [.json],
@@ -151,11 +157,11 @@ struct ReviewTransferScreen: View {
                 Text(copy("Nhập từ Tệp", "Import from Files"))
             } footer: {
                 Text(copy("Xem trước rồi chọn dữ liệu cần nhập. Tối đa 20 MB cho bản sao lưu, 10 MB cho tệp thẻ. "
-                              + "Chỉ hỗ trợ câu, thẻ, lịch ôn, thống kê nói, tốc độ và hồ sơ. "
-                              + "Buổi 5 phút, nghe chép, bộ lọc và bài luyện riêng không nhập hay xuất ở đây.",
+                              + "Hỗ trợ câu, thẻ, lịch ôn, thống kê nói, tốc độ, hồ sơ và điểm nghe chép. "
+                              + "Chỉ chuyển lỗi nghe chép của bài có sẵn. Không chuyển Buổi 5 phút, bộ lọc hay bài luyện riêng.",
                           "Preview before applying. Up to 20 MB per backup or 10 MB per deck. "
-                              + "Supports saved sentences, cards, reviews, speaking stats, speed and profile only. "
-                              + "Five-minute progress, dictation, filters and custom drills aren't transferred."))
+                              + "Supports saved sentences, cards, reviews, speaking stats, speed, profile and dictation scores. "
+                              + "Only mistakes from bundled dictation are transferred. Five-minute progress, filters and custom drills are excluded."))
             }
             Section {
                 Button {

@@ -25,7 +25,9 @@ struct StudyNavigation: View {
     @State private var aiEpoch: UInt64 = 0
     @State private var routineDay: String?
     @State private var routineLoaded = false
+    @State private var reviewPath: [ReviewRoute] = []
     @State private var transferActive = false
+    @State private var reviewEditing = false
     @Environment(\.timeZone) private var timeZone
 
     private func root(_ name: String) -> URL { Bundle.main.bundleURL.appendingPathComponent(name) }
@@ -42,16 +44,16 @@ struct StudyNavigation: View {
                     .navigationDestination(for: LibraryRoute.self) { route in destination(route) }
             }
             .tabItem { Label(t("Kho bài", "Library"), systemImage: "books.vertical") }.tag(Tab.library)
-            NavigationStack {
+            NavigationStack(path: $reviewPath) {
                 ReviewScreen(model: review, english: english, makeAudio: {
                     DevicePronunciationAudio(root: root("Pronunciation"))
-                }) {
-                    ReviewTransferScreen(store: store, english: english, starterIDs: review.starterIDs,
-                                         onChanged: { review.refresh() })
-                        .onAppear { transferActive = true }
-                        .onDisappear { transferActive = false }
-                }
+                }, openOrigin: { reviewPath.append(.origin($0)) },
+                   onEditing: { reviewEditing = $0 })
+                .navigationDestination(for: ReviewRoute.self) { route in reviewDestination(route) }
                 .toolbar { assistantButton; settingsButton }
+            }
+            .onChange(of: reviewPath) { _, route in
+                if route.last != .transfer { transferActive = false }
             }
             .tabItem { Label(t("Ôn tập", "Review"), systemImage: "square.stack") }.tag(Tab.review)
             NavigationStack {
@@ -136,8 +138,36 @@ struct StudyNavigation: View {
          routineDue].compactMap { $0 }.min()
     }
 
+    @ViewBuilder private func reviewDestination(_ route: ReviewRoute) -> some View {
+        switch route {
+        case .transfer:
+            ReviewTransferScreen(store: store, english: english, starterIDs: review.starterIDs,
+                                 onChanged: { review.refresh() }, onCriticalChange: { transferActive = $0 })
+                #if DEBUG && targetEnvironment(simulator)
+                .safeAreaInset(edge: .bottom) {
+                    if SimulatorReviewReminder.canTap {
+                        Button(reminders.pendingReview ? "Reminder pending" : "Simulate reminder tap") {
+                            reminders.receiveReviewTap()
+                        }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier(reminders.pendingReview ? "review.fixture.pending" : "review.fixture.tap")
+                    }
+                }
+                #endif
+        case .origin(let origin):
+            ReviewOriginScreen(origin: origin, english: english, review: review,
+                               store: LearningFileStore(content: root("Learning"), directory: directory),
+                               session: ai, makeAudio: { card in
+                                   LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")))
+                               })
+        }
+    }
+
     private func openScheduledReview() {
-        if let due = nextReviewDate, due <= Date() {
+        // An idle backup screen may still be on the tab's navigation stack.
+        // The gate below protects an active Files dialog, preview or edit.
+        reviewPath = []
+        if reminders.preference.dueOnly, let due = nextReviewDate, due <= Date() {
             if due == routineDue && libraryPath.isEmpty {
                 selected = .library
                 libraryPath.append(LibraryRoute.routine)
@@ -150,7 +180,9 @@ struct StudyNavigation: View {
 
     private var safeToOpenReview: Bool {
         guard routineLoaded, review.page != nil || review.issue != nil,
-              !settings, !assistant, !transferActive, !review.saving, model.mode == .idle, !advancedBusy else { return false }
+              !settings, !assistant, !transferActive, !reviewEditing, !review.saving,
+              model.mode == .idle, !advancedBusy else { return false }
+        if selected == .review, case .origin? = reviewPath.last { return false }
         // Child lessons may be recording. Defer navigation until they leave
         // their nested screen; never switch away from a document picker.
         return selected != .library || libraryPath.isEmpty
@@ -162,7 +194,7 @@ struct StudyNavigation: View {
             let step: StudioGuide.Context.Step
             switch model.practice?.step {
             case .listen: step = .listening
-            case .speak: step = .recording
+            case .speak: step = model.mode == .recording ? .recording : .readyToSpeak
             case .replay, .compare: step = .reviewing
             case .complete, nil: step = .ready
             }
@@ -321,7 +353,8 @@ struct StudyNavigation: View {
             PronunciationScreen(english: english, library: BundlePronunciationLibrary(root: root("Pronunciation")),
                                 audio: DevicePronunciationAudio(root: root("Pronunciation")))
         case .media:
-            MediaPracticeScreen(english: english, service: DeviceMediaService(content: root("Media")))
+            MediaPracticeScreen(english: english, service: DeviceMediaService(
+                content: root("Media"), history: store, onHistoryChange: { review.refresh() }))
         case .track:
             LocalMediaScreen(english: english, service: DeviceLocalMediaService())
         case .online:

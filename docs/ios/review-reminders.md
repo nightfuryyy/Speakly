@@ -6,7 +6,7 @@ Trong **Cài đặt → Ôn tập**, chọn giờ địa phương, chọn cách 
 - **Chỉ khi có bài đến hạn**: lấy hạn sớm nhất của **câu đã lưu, thẻ đã chấm và Buổi 5 phút đã hẹn**. Không dựa vào số thẻ mẫu chưa học. Chỉ hẹn một lần vào khung giờ đầu tiên không sớm hơn hạn thật. Ví dụ bạn chọn 19:00, thẻ đầu tiên đến hạn lúc 19:05: hẹn 19:00 ngày mai. Chưa có lịch thì không gửi.
 - Mở lại ứng dụng, chấm thẻ, bỏ lưu, nhập nhóm dữ liệu được hỗ trợ hoặc hẹn lại Buổi 5 phút để cập nhật lịch. Không có tác vụ nền tự lập chuỗi lời nhắc. Giữ nguyên hạn ôn thực. Thông báo không nêu nội dung, tên bài hoặc số thẻ. Tập trung và Tóm tắt theo lịch của iOS có thể làm chậm thời điểm hiển thị.
 
-**Chạm thông báo:** Speakly đợi tải dữ liệu rồi mở danh sách phù hợp. Nếu đang học trong màn hình con, ghi âm hoặc nhập liệu, trở về màn hình chính để tiếp tục. Nếu mục không còn, ưu tiên màn Ôn tập thay vì mở lại dữ liệu cũ. Không tự bật mic.
+**Chạm thông báo:** Speakly đợi tải dữ liệu rồi mở danh sách phù hợp. Nếu đang ở màn hình sao lưu mà chưa nhập hoặc xuất, ứng dụng quay về Ôn tập. Khi bạn đang chọn tệp, xem trước, xác nhận, sửa thẻ, ghi âm hay luyện trong màn hình con, ứng dụng chờ đến lúc bạn hoàn tất hoặc thoát. Nếu mục không còn, ưu tiên màn Ôn tập thay vì mở lại dữ liệu cũ. Không tự bật mic.
 
 ## Lưu ý kỹ thuật
 

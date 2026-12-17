@@ -89,6 +89,7 @@ struct RecallCardView<Grades: View>: View {
     @ViewBuilder private var comparison: some View {
         if card.matches(answer, reversed: reverse) {
             Label(t("Khớp với đáp án mẫu.", "Matches the suggested answer."), systemImage: "checkmark.circle")
+                .accessibilityIdentifier("review.match")
         } else {
             Text(t("Bạn đã nhập: ", "You entered: ") + answer)
             Text(t("Hãy so sánh với đáp án mẫu rồi tự chấm. Cách diễn đạt khác vẫn có thể đúng.",

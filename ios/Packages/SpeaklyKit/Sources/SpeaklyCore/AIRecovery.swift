@@ -18,14 +18,41 @@ public extension AIFailure {
 /// Injected in tests. A wait is cancellable and never defines authorization.
 public protocol AITime: Sendable {
     func now() -> Date
+    /// Independent of wall-clock corrections. Only differences are meaningful.
+    func monotonicSeconds() -> TimeInterval
     func sleep(milliseconds: Int) async throws
 }
 
 public struct SystemAITime: AITime {
+    private let origin = ContinuousClock.now
     public init() {}
+    public func monotonicSeconds() -> TimeInterval {
+        let parts = origin.duration(to: ContinuousClock.now).components
+        return Double(parts.seconds) + Double(parts.attoseconds) / 1e18
+    }
     public func now() -> Date { Date() }
     public func sleep(milliseconds: Int) async throws {
         try await Task.sleep(for: .milliseconds(milliseconds))
+    }
+}
+
+/// A single ceiling across preparation, transcription, feedback, retries and
+/// waits, even when the user changes the system time. HTTP-date parsing and
+/// provider cooldowns still use the wall clock separately.
+public struct AIRecordingBudget: Sendable {
+    private let clock: any AITime
+    private let end: TimeInterval
+
+    public init(clock: any AITime) {
+        self.clock = clock
+        end = clock.monotonicSeconds() + 120
+    }
+
+    @discardableResult
+    public func remaining() throws -> TimeInterval {
+        let seconds = end - clock.monotonicSeconds()
+        guard seconds.isFinite, seconds > 0 else { throw AIFailure(.timeout) }
+        return seconds
     }
 }
 
@@ -56,20 +83,25 @@ public struct RecordingReview: Sendable {
 public enum AIRecordingRetry {
     public static func run(
         recordingConsent: Bool, transcript: String = "", clock: any AITime = SystemAITime(),
+        budget: AIRecordingBudget? = nil,
         validate: @Sendable () async throws -> Void,
         send: @Sendable (RecordingTurn) async throws -> String
     ) async throws -> RecordingReview {
         let providers: [AIVendor] = recordingConsent ? [.gemini, .groq, .groq, .gemini] : [.gemini]
-        var hold = [AIVendor: (until: Date, failure: AIFailure)]()
+        let limit = budget ?? AIRecordingBudget(clock: clock)
+        var hold = [AIVendor: (until: TimeInterval, failure: AIFailure)]()
         var spoken = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard spoken.utf8.count <= 32_000 else { throw AIFailure(.schema) }
         for (index, provider) in providers.enumerated() {
             try Task.checkCancellation()
             try await validate()
-            if let limit = hold[provider] {
-                while limit.until > clock.now() {
-                    let left = limit.until.timeIntervalSince(clock.now())
-                    guard left <= 120 else { throw limit.failure.withWait(Int(ceil(left))) }
+            try limit.remaining()
+            if let pause = hold[provider] {
+                while pause.until > clock.monotonicSeconds() {
+                    let left = pause.until - clock.monotonicSeconds()
+                    guard left <= 120, left < (try limit.remaining()) else {
+                        throw pause.failure.withWait(Int(ceil(left)))
+                    }
                     try await clock.sleep(milliseconds: max(1, Int(ceil(left * 1_000))))
                     try Task.checkCancellation()
                     try await validate()
@@ -81,6 +113,7 @@ public enum AIRecordingRetry {
                 if neededTranscript {
                     try await validate()
                     try Task.checkCancellation()
+                    try limit.remaining()
                     let result = try await send(RecordingTurn(number: number, provider: provider, step: .transcribe))
                     try Task.checkCancellation()
                     try await validate()
@@ -91,9 +124,11 @@ public enum AIRecordingRetry {
                 let step = RecordingStep.feedback(transcript: spoken, attachAudio: attach)
                 try await validate()
                 try Task.checkCancellation()
+                try limit.remaining()
                 let feedback = try await send(RecordingTurn(number: number, provider: provider, step: step))
                 try Task.checkCancellation()
                 try await validate()
+                try limit.remaining()
                 guard !feedback.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                     throw AIFailure(.schema)
                 }
@@ -104,7 +139,10 @@ public enum AIRecordingRetry {
                 guard number < providers.count, error.mayRecoverRecording(for: provider) else { throw error }
                 let minimum = number == 2 ? 5 : 0
                 let delay = min(31_536_000, max(minimum, error.retrySeconds ?? 0))
-                hold[provider] = (clock.now().addingTimeInterval(Double(delay)), error)
+                // Do not disclose to a second provider if the requested wait
+                // cannot fit in the budget for this single approved review.
+                guard Double(delay) < (try limit.remaining()) else { throw error.withWait(delay) }
+                hold[provider] = (clock.monotonicSeconds() + Double(delay), error)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {

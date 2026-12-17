@@ -20,7 +20,7 @@ public enum StudioGuide {
 
     /// Intentionally has no learner text, identifiers, microphone data, or profile.
     public struct Context: Sendable {
-        public enum Step: String, Sendable { case listening, recording, reviewing, ready }
+        public enum Step: String, Sendable { case listening, readyToSpeak, recording, reviewing, ready }
         public let page: Page
         public let step: Step?
 
@@ -44,22 +44,34 @@ public enum StudioGuide {
         let q = normalize(question)
         func label(_ vi: String, _ en: String) -> LocalReply { .instruction(english ? en : vi) }
         if dictionary(q) { return .external }
-        if let draft = draft(question, canonical: q) { return .draft(draft) }
-        if needsContext(q), let context {
+        if let draft = try draft(question, canonical: q) { return .draft(draft) }
+        if needsContext(q) {
+            guard let context else {
+                return label(
+                    "Mình chưa biết bạn đang ở bước nào. Bạn có thể mở Hôm nay để luyện một bài ngắn.",
+                    "I cannot see your current step. Open Today if you want to try a short exercise."
+                )
+            }
             let location = context.page.label(english: english)
-            switch context.step {
-            case .recording:
-                return label("Bạn đang ở \(location). Hãy dừng ghi âm và nghe lại trước khi chuyển bài.",
-                             "You are in \(location). Stop recording and listen back before changing exercises.")
-            case .listening:
-                return label("Bạn đang ở \(location). Nghe mẫu một lần, sau đó thử nhắc lại mà không nhìn chữ.",
-                             "You are in \(location). Listen to the sample once, then try repeating it without reading.")
-            case .reviewing:
-                return label("Bạn đang ở \(location). Ôn một câu đến hạn hoặc một thẻ khó trước.",
-                             "You are in \(location). Review one due sentence or one difficult card first.")
+            switch (context.page, context.step) {
+            case (_, .recording):
+                return label("Bạn đang ở \(location). Hãy dừng ghi âm rồi nghe lại.",
+                             "You are in \(location). Stop recording, then listen back.")
+            case (.today, .readyToSpeak), (.speaking, .readyToSpeak):
+                return label("Bạn đang ở \(location). Bấm Ghi âm khi sẵn sàng nói.",
+                             "You are in \(location). Select Record when you are ready to speak.")
+            case (.today, .listening), (.speaking, .listening):
+                return label("Bạn đang ở \(location). Nghe câu mẫu một lần, rồi thử nói theo.",
+                             "You are in \(location). Listen to the sample once, then try saying it yourself.")
+            case (.today, .reviewing), (.speaking, .reviewing):
+                return label("Bạn đang ở \(location). Chọn Nghe lại rồi đối chiếu với câu mẫu.",
+                             "You are in \(location). Listen back, then compare your recording with the sample.")
+            case (.review, _):
+                return label("Bạn đang ở \(location). Chọn một câu đã lưu hoặc một thẻ để luyện.",
+                             "You are in \(location). Choose a saved sentence or a card to practise.")
             default:
-                return label("Bạn đang ở \(location). Nếu chưa biết bắt đầu ở đâu, chọn một bài ngắn trong mục Hôm nay.",
-                             "You are in \(location). If you are unsure where to start, try one short exercise in Today.")
+                return label("Bạn đang ở \(location). Nếu chưa biết bắt đầu ở đâu, chọn một bài ngắn trong Hôm nay.",
+                             "You are in \(location). For a short exercise, start in Today.")
             }
         }
         if matches(q, #"\b(phuong phap|cai thien|luyen .* hieu qua|hoc .* hieu qua|how to learn|how .* improve|study (?:method|tips)|practice .* effectively)\b"#) {
@@ -127,10 +139,12 @@ public enum StudioGuide {
         }
         let q = normalize(question)
         let cleaned = try StudioPrivacy.line(response, limit: 1600)
-        let staticAnswer = !needsContext(q) ? cleaned.replacingOccurrences(
-            of: #"(?i)(^|[.!?]\s+)(?:(?:currently|right now|hiện tại|bây giờ)[,:]?\s+)?(?:bạn đang (?:ở|học|luyện)|you(?: are|['’]re) (?:currently )?(?:on |in |viewing |studying |practic(?:ing|sing) ))[^.!?]*(?:[.!?]\s*|$)"#,
+        // The native online assistant never sends page/step data. Strip an invented app-location
+        // preamble, not ordinary language examples such as "You're in good shape."
+        let staticAnswer = cleaned.replacingOccurrences(
+            of: #"(?i)(^|[.!?]\s+)(?:(?:currently|right now|hiện tại|bây giờ)[,:]?\s+)?(?:bạn đang (?:(?:ở (?:màn hình|trang|mục))|(?:học|luyện) (?:bài|chủ đề))|you(?: are|['’]re) (?:currently )?(?:(?:on|in) (?:the )?(?:screen|page|tab|today|library|review|studio|speaking|pronunciation|progress|advanced|settings)\b|(?:viewing|studying|practic(?:ing|sing)) (?:the )?(?:current )?(?:lesson|exercise|topic|screen)\b))[^.!?]*(?:[.!?]\s*|$)"#,
             with: "$1", options: .regularExpression
-        ).trimmingCharacters(in: .whitespacesAndNewlines) : cleaned
+        ).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !staticAnswer.isEmpty else { throw StudioIssue.invalidExercise }
         var ipa: String?
         if dictionary(q) {
@@ -173,32 +187,83 @@ public enum StudioGuide {
     }
 
     private static func needsContext(_ q: String) -> Bool {
-        !dictionary(q) && matches(q, #"\b(hoc gi tiep|bay gio hoc gi|tiep theo|buoc tiep theo|bam (?:vao )?dau|dang o dau|man hinh (?:nay|hien tai)|bai (?:nay|dang hoc)|tien do cua (?:toi|minh)|current (?:page|screen|lesson|step|progress)|this (?:screen|page|lesson)|where (?:am i|should i click)|my progress|what should i (?:study|do) next|next step)\b"#)
+        guard !dictionary(q) else { return false }
+        return matches(q, #"^(?:tiep theo|buoc tiep theo|next(?: step)?)$"#)
+            || matches(q, #"\b(hoc gi tiep|bay gio hoc gi|lam gi tiep theo|bam (?:vao )?dau|dang o dau|man hinh (?:nay|hien tai)|bai dang hoc|tien do cua (?:toi|minh)|current (?:page|screen|lesson|step|progress)|this (?:screen|page)|where (?:am i|should i click)|my progress|what should i (?:study|do) next)\b"#)
     }
 
-    private static func draft(_ original: String, canonical: String) -> StudioDraft? {
-        let start = #"^(?:(?:hay|xin|vui long|ban co the|toi muon|minh muon|giup toi|please|can you|could you|would you|i want to) )*(?:tao|soan|thiet ke|viet|create|make|generate|write|design)\b"#
+    private static func draft(_ original: String, canonical: String) throws -> StudioDraft? {
+        let start = #"^(?:(?:hay|xin|vui long|ban co the|toi muon(?: ban)?|minh muon(?: ban)?|giup toi|nho ban|please|can you|could you|would you|i want(?: you)? to) )*(?:tao|soan|thiet ke|viet|create|make|generate|write|design)\b"#
         guard matches(canonical, start),
               !matches(canonical, #"\b(o dau|bang cach nao|the nao|where|how)$"#) else { return nil }
+        let command = requestPart(canonical)
         let themes: [(StudioMode, String)] = [
             (.dictation, #"\b(nghe chep|chep chinh ta|dictation)\b"#),
             (.song, #"\b(bai hat|loi hat|song|lyrics)\b"#),
-            (.topic, #"\b(thanh ngu|con vat|dong vat|danh sach|nghe noi|animals?|idioms?|topic listening|list of)\b"#),
             (.pronunciation, #"\b(phat am|pronunciation)\b"#),
-            (.reading, #"\b(doc hieu|bai doc|reading|passage)\b"#),
+            (.reading, #"\b(doc hieu|bai doc|luyen doc|reading|passage)\b"#),
             (.grammar, #"\b(ngu phap|grammar)\b"#),
             (.writing, #"\b(luyen viet|bai viet|writing)\b"#),
-            (.vocabulary, #"\b(tu vung|vocabulary|flashcards?)\b"#),
             (.quiz, #"\b(trac nghiem|quiz|multiple choice)\b"#),
+            (.topic, #"\b(thanh ngu|con vat|dong vat|danh sach|nghe noi|nghe va noi|luyen nghe|animals?|idioms?|topic listening|list of|listening and speaking|speaking and listening)\b"#),
+            (.vocabulary, #"\b(tu vung|vocabulary|flashcards?)\b"#),
             (.speaking, #"\b(hoi thoai|phong van|luyen noi|bai hoc|bai luyen|bai tap|lesson|exercise|conversation|dialogue|interview|speaking)\b"#),
         ]
-        guard let mode = themes.first(where: { matches(canonical, $0.1) })?.0 else { return nil }
-        let level = canonical.range(of: #"\b[abc][12]\b"#, options: .regularExpression)
-            .flatMap { StudioLevel(rawValue: canonical[$0].uppercased()) } ?? .b1
-        let count = canonical.range(of: #"\b[0-9]+ (?=muc|tu\b|cum tu|loai|thanh ngu|idioms?|terms?|animals?|items?|entries|words?)"#,
-                                    options: .regularExpression).flatMap {
-            Int(canonical[$0].trimmingCharacters(in: .whitespaces)) ?? Int.max
-        } ?? 10
+        let modeInCommand = themes.first(where: { matches(command, $0.1) })?.0
+        guard var mode = modeInCommand ?? themes.first(where: { matches(canonical, $0.1) })?.0 else {
+            return nil
+        }
+        if mode == .speaking, !matches(command, #"\b(hoi thoai|phong van|luyen noi|conversation|dialogue|interview|speaking)\b"#),
+           matches(canonical, #"\b(thanh ngu|con vat|dong vat|idioms?|animals?)\b"#) {
+            mode = .topic
+        }
+
+        // Look for CEFR in the instruction, or explicitly marked after the topic. "Vitamin B12"
+        // in the topic is not a level. Refuse conflicting or unsupported requested levels.
+        let levels = Set(captures(command, #"\b([abc][0-9]+)\b"#)
+            + captures(canonical, #"\b(?:cefr|trinh do|at(?: level)?|level)\s+([abc][0-9]+)\b"#))
+        guard levels.count <= 1 else { throw StudioIssue.badLevel }
+        let level: StudioLevel
+        if let value = levels.first {
+            guard let selected = StudioLevel(rawValue: value.uppercased()) else { throw StudioIssue.badLevel }
+            level = selected
+        } else {
+            level = .b1
+        }
+
+        var count = 10
+        if mode == .topic || mode == .vocabulary {
+            let numeric = original.precomposedStringWithCompatibilityMapping
+                .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "vi_VN"))
+                .replacingOccurrences(of: "đ", with: "d")
+                .replacingOccurrences(of: "−", with: "-")
+            let quantity = #"(?<![a-z0-9.,+\-])([+\-]?[0-9]+(?:[.,]\s*[0-9]+)?(?:\s*[-–/]\s*[0-9]+)?)\s+(?:(?:cefr\s+)?[abc][0-9]+\s+)?(?:muc|tu|cum tu|loai|con vat|thanh ngu|cau|idioms?|terms?|phrases?|animals?|items?|entries|words?|sentences?|flashcards?)\b"#
+            let inCommand = captures(requestPart(numeric), quantity)
+            let explicit = captures(numeric, #"(?:[,;]\s*|\b(?:with|gom|so muc|so luong)\s*:?\s*)"# + quantity)
+            let supplied = Set(inCommand + explicit)
+            guard supplied.count <= 1 else { throw StudioIssue.badCount }
+            if let token = supplied.first {
+                // Preserve an integer just outside the range for editing, never coerce a
+                // decimal/range or a number that overflowed into a seemingly valid request.
+                guard let selected = Int(token) else { throw StudioIssue.badCount }
+                count = selected
+                if mode == .vocabulary { mode = .topic }
+            }
+        }
         return StudioDraft(mode: mode, level: level, topic: original, count: count)
+    }
+
+    private static func requestPart(_ value: String) -> String {
+        guard let topic = value.range(of: #"\b(?:theo chu de|chu de|ve|about|on the topic of)\s+"#,
+                                      options: .regularExpression) else { return value }
+        return String(value[..<topic.lowerBound])
+    }
+
+    private static func captures(_ text: String, _ pattern: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let range = NSRange(text.startIndex..., in: text)
+        return regex.matches(in: text, range: range).compactMap {
+            Range($0.range(at: 1), in: text).map { String(text[$0]) }
+        }
     }
 }

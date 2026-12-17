@@ -2,6 +2,8 @@
 
 **Chưa ngang tính năng web.** Bảng này mô tả nhánh [ios/offline-first-p01](https://github.com/nightfuryyy/Speakly/pull/19) ở trạng thái thử nghiệm. “Có mã” không đồng nghĩa đã chạy được trên iPhone. [Bắt đầu](../../ios/README.md) · [Phiếu nghiệm thu SideStore và âm thanh](install-sidestore.md).
 
+[Ma trận từng luồng v60](parity-acceptance.md) · [Bảo mật và điều kiện phân phối](release-readiness.md)
+
 ## Chốt nguồn
 
 | Nguồn | Dùng để làm gì |
@@ -21,6 +23,7 @@
 - [4832da2 · Ubuntu](https://github.com/nightfuryyy/Speakly/actions/runs/50021564500/job/154196087691): 101 kiểm thử Swift lõi, không dùng dịch vụ thực.
 - [fb61458 · Ubuntu](https://github.com/nightfuryyy/Speakly/actions/runs/50021044473/job/154194381673): 87 kiểm thử Swift bằng dữ liệu mẫu. Không dùng kết quả trên Ubuntu để kết luận SwiftUI, mic, mạng hay iPhone hoạt động.
 - [72a2140 · Ubuntu](https://github.com/nightfuryyy/Speakly/actions/runs/50025668866/job/154210114102): 142 kiểm thử lõi. [Cùng SHA trên macOS](https://github.com/nightfuryyy/Speakly/actions/runs/50025668866/job/154210113485): 142 kiểm thử Swift lõi và đối chiếu hai chiều Swift ↔ Node đạt; mã iOS biên dịch được. Simulator chỉ đạt **20/29**: 2 bài nâng cao không mở kịp, 6 luồng Trợ lý/Studio/sao lưu và 1 luồng phỏng vấn chưa qua. Lượt này bị chặn trước khi tạo gói. Không dùng kết quả cũ để suy ra bản mới đạt.
+- [b7e000a · Ubuntu](https://github.com/nightfuryyy/Speakly/actions/runs/50032822578/job/154234705687): 158 kiểm thử Swift và 8 kiểm tra hợp đồng đóng gói. [Cùng SHA trên macOS](https://github.com/nightfuryyy/Speakly/actions/runs/50032822578/job/154234706225): 158 kiểm thử Swift lõi, đối chiếu hai chiều và khởi động ngoại tuyến đạt. Mô phỏng **28/29**, không bỏ qua: 2 bài nâng cao, 6 trường hợp Trợ lý/Studio/sao lưu đã qua. Phỏng vấn đã mở được gợi ý nhưng chưa tìm thấy lựa chọn khi xác nhận rời bài (`InterviewBankTests.swift:36`). Chưa tạo gói.
 
 ## Đối chiếu theo màn hình
 
@@ -30,13 +33,13 @@
 | Hội thoại | Kho bài → Luyện nói và nghe: 3 tình huống, đổi vai và tự đặt tình huống. | Hội thoại theo kịch bản không phải đối thoại AI thời gian thực. |
 | Phỏng vấn | Kho bài → Phỏng vấn: 4 bộ × 6 câu; chọn 3 hoặc 6, ghi âm, gợi ý STAR, nhận xét câu gõ và xuất ghi chú TXT. | Chỉ nhớ hồ sơ khi chọn. Không gửi ghi âm, lịch sử hoặc hồ sơ. Chưa sinh bộ câu hỏi từ hồ sơ hay xác minh dịch vụ thật. |
 | Buổi 5 phút | Kho bài → Luyện nói và nghe: 14 tình huống và 60 gợi ý. | Cần đối chiếu bước dở, qua ngày và đổi múi giờ. |
-| Thư viện | Kho bài: danh mục, luyện theo chủ đề, 24 nguồn xem ngoài, nội dung tự tạo, tải 6 nhóm công khai khi bạn chọn. | Không tải 9 nhóm còn lại qua API công khai. Không gộp kho riêng hay ánh xạ lại ID không biết. |
+| Thư viện | Kho bài: danh mục, luyện theo chủ đề, 24 nguồn xem ngoài, nội dung tự tạo, tải 6 nhóm công khai khi bạn chọn. Giới hạn 30 giây cho một nhóm; mở bài có sẵn sẽ hủy lượt tải. | Không tải 9 nhóm còn lại qua API công khai. Không gộp kho riêng hay ánh xạ lại ID không biết. |
 | Luyện đọc | 16 bài đọc, 24 bài nói, đoạn tự nhập và Tài liệu của tôi (`speakly-study-1`). | Đọc tệp cá nhân và giữ đúng lựa chọn giữa các lần khởi động cần kiểm riêng. |
 | Theo phim | 8 phim, 78 câu; YouTube khi người dùng mở; tệp trên máy + phụ đề SRT/VTT, chỉnh tốc độ và mốc nghe. | Không đóng gói phim, không tự tải phụ đề YouTube, chỉ dùng SRT/VTT bạn chọn để chia cảnh 10–30 giây, trình phát nhúng cần thử sau ký lại. |
-| Nghe chép | 24 đoạn, đối chiếu từng từ và luyện lại. | Mẫu bằng giọng máy không tương đương chất giọng gốc. |
+| Nghe chép | 24 đoạn, đối chiếu từng từ và luyện lại. Giữ tối đa 20 kết quả và 12 mục cần ôn kèm vị trí từ sai, không giữ câu người học nhập. | Mẫu bằng giọng máy không tương đương chất giọng gốc. |
 | Bài hát | 6 bài, chọn dòng và điền từ; 4 nhạc nền tạo trên máy. | Không phải bản thu giọng hát. |
 | Ôn tập | Câu lưu, lịch ôn, nhắc hằng ngày hoặc hẹn một lần theo hạn sớm nhất của câu, thẻ và Buổi 5 phút. | Kiểm thông báo khi mở lạnh, đang ghi âm, đổi múi giờ và tắt quyền. |
-| Flashcard | Ôn tập: 28 thẻ mẫu, thêm/sửa/xóa thẻ, đổi chiều, nghe giọng máy, gõ và tự chấm; xuất/nhập riêng và chuyển từ web. | Kiểm trùng, sai tệp và xung đột khi đang sửa. |
+| Flashcard | Ôn tập: 28 thẻ mẫu, thêm/sửa/xóa thẻ, đổi chiều, nghe giọng máy, gõ và tự chấm; thẻ đến hạn trước thẻ mới. Tìm từng trang 40 thẻ, mở lại ngữ cảnh gốc với thẻ mẫu và câu đã lưu có ID khớp. Xuất/nhập riêng và chuyển từ web. | Kiểm trùng, sai tệp và xung đột khi đang sửa. |
 | Tiến độ | Thống kê cục bộ. | Chưa đồng bộ tài khoản. [Điều kiện P8](native-account-gates.md). |
 | Nâng cao | 6 bài, từ nghe chỗ dễ sót đến hội thoại tìm thông tin. | Đồng hồ 4–3–2 không kéo dài bản ghi tạm 45 giây thành bản thu trọn 4 phút. |
 | Tiếng Anh công việc | 7 nhóm từ vựng, 42 mục. | Không phải kho MP3 riêng. Không đóng gói dữ liệu tài khoản. |
@@ -44,9 +47,9 @@
 ## Tính năng dùng chung
 
 - **P0–P1:** [Thử cài và cập nhật](install-sidestore.md) trên iPhone iOS 17, kiểm tra trên máy thật: quyền mic, tai nghe, cuộc gọi, khóa màn hình, giữ dữ liệu và gia hạn. Đo VoiceOver, cỡ chữ lớn, chế độ tối, VI/EN. Đối chiếu phát âm trên thiết bị hỗ trợ và không hỗ trợ [nhận dạng bắt buộc tại máy](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition). Không âm thầm đổi sang nhận dạng qua mạng.
-- **P2–P4:** [Sao lưu](review-transfer-qa.md) chỉ chuyển sáu nhóm hoạt động: câu, thẻ, lịch ôn câu, số liệu luyện nói, tốc độ và hồ sơ tùy chọn. Không chuyển tiến độ Buổi 5 phút. Tên hồ sơ, tệp media, cấu hình, tiến độ nội bộ và dữ liệu web không phải cùng một kho. [Nhắc ôn](review-reminders.md) là tính năng iOS riêng, không đòi hỏi thông báo đẩy máy chủ.
+- **P2–P4:** [Sao lưu](review-transfer-qa.md) chỉ chuyển tám nhóm hoạt động: câu, thẻ, lịch ôn câu, số liệu luyện nói, tốc độ, điểm nghe chép, vị trí chép sai trong bài có sẵn và hồ sơ tùy chọn. Không chuyển tiến độ Buổi 5 phút. Tên hồ sơ, tệp media, cấu hình, tiến độ nội bộ và dữ liệu web không phải cùng một kho. [Nhắc ôn](review-reminders.md) là tính năng iOS riêng, không đòi hỏi thông báo đẩy máy chủ.
 - **P5:** 26 cặp âm × 3 lượt, 37 hướng dẫn, 130 từ, 42 câu trọng âm + 42 câu âm cuối + 42 câu nối âm và 16 bài nhịp câu. Không đóng gói bộ MP3 từ web khi chưa chốt quyền. Chưa tích hợp Pronunciada; bản chép không phải chấm lỗi phát âm.
-- **P6:** [Trợ lý và Studio](studio-assistant-qa.md) có luồng chuẩn bị bài, 10 dạng và xác nhận trước khi lưu. Giữ Cài đặt AI với 4 lựa chọn nhà cung cấp. Gửi văn bản bằng khóa cá nhân trực tiếp; khóa trong phiên hoặc Keychain nếu chọn. Không cấp khóa máy chủ. Giọng AI yêu cầu bật riêng và bấm đọc mẫu. Ở Hôm nay và chủ đề có sẵn: sau khi thu, xem nơi nhận và xác nhận riêng trước khi chép/nhận xét trực tuyến. Dự phòng chữ và bản ghi là hai quyền riêng. Không cho gửi lại bản trước khi lượt mới lỗi. Kết quả nhận xét chỉ lưu trong RAM cho lượt đang xem. Bằng chứng giả lập không thay kiểm tra dịch vụ thật. [Gemini Live](live-byok.md) mới có hợp đồng truyền âm thanh và mẫu thử, chưa mở giao diện hoặc nối mic. Cần rà tờ khai dữ liệu và chính sách của bên nhận giọng nói trước khi phân phối.
+- **P6:** [Trợ lý và Studio](studio-assistant-qa.md) có luồng chuẩn bị bài, 10 dạng và xác nhận trước khi lưu. Giữ Cài đặt AI với 4 lựa chọn nhà cung cấp. Gửi văn bản bằng khóa cá nhân trực tiếp; khóa trong phiên hoặc Keychain nếu chọn. Không cấp khóa máy chủ. Giọng AI yêu cầu bật riêng và bấm đọc mẫu. Ở Hôm nay và chủ đề có sẵn: sau khi thu, xem nơi nhận và xác nhận riêng trước khi chép/nhận xét trực tuyến. Dự phòng chữ và bản ghi là hai quyền riêng. Tổng thời gian mỗi lượt gửi bản ghi, bao gồm chờ và thử lại, tối đa 120 giây. Không cho gửi lại bản trước khi lượt mới lỗi. Kết quả nhận xét chỉ lưu trong RAM cho lượt đang xem. Bằng chứng giả lập không thay kiểm tra dịch vụ thật. [Gemini Live](live-byok.md) mới có hợp đồng truyền âm thanh và mẫu thử, chưa mở giao diện hoặc nối mic. Cần rà tờ khai dữ liệu và chính sách của bên nhận giọng nói trước khi phân phối.
 - **P7–P9:** kiểm ứng dụng video và media sau ký lại. Không giả phiên web, không xem đăng nhập web là đăng nhập app. Không mở quyền TestFlight hoặc nguồn cập nhật công khai.
 
 ## Nguồn và quyền

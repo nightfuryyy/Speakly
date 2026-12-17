@@ -5,6 +5,7 @@ import json
 import os
 import plistlib
 import runpy
+import shutil
 import subprocess
 import sys
 import unittest
@@ -78,11 +79,15 @@ class BuildContract(unittest.TestCase):
     def test_simulator_priority_is_order_independent(self):
         phones = [{"name": "iPhone " + name, "isAvailable": True, "udid": name}
                   for name in ["16", "17 Pro", "Air"]]
-        for order in [phones, phones[::-1]]:
-            available = {"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-26-2": order}}
-            result = subprocess.run([sys.executable, scripts / "select-simulator.py", "26-2"],
-                                    input=json.dumps(available), text=True, capture_output=True, check=True)
-            self.assertEqual(result.stdout.strip(), "17 Pro")
+        narrow = phones + [{"name": "iPhone 17e", "isAvailable": True, "udid": "17e"}]
+        for version, available, expected in [("26-2", narrow, "17 Pro"),
+                                             ("26-5", narrow, "17e"),
+                                             ("26-5", phones, "17 Pro")]:
+            for order in [available, available[::-1]]:
+                devices = {"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-" + version: order}}
+                result = subprocess.run([sys.executable, scripts / "select-simulator.py", version],
+                                        input=json.dumps(devices), text=True, capture_output=True, check=True)
+                self.assertEqual(result.stdout.strip(), expected)
 
     def test_sanitized_simulator_progress(self):
         log = "\n".join([
@@ -104,6 +109,64 @@ class BuildContract(unittest.TestCase):
         self.assertIn("StudyTests.swift:25: XCTAssertTrue", result.stdout)
         self.assertNotIn("secret", result.stdout.lower())
 
+    def test_diagnostics_are_exact_and_cannot_satisfy_the_complete_gate(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            local = root / "scripts"
+            local.mkdir()
+            for name in ("ci.sh", "select-simulator.py", "report-simulator.py"):
+                shutil.copyfile(scripts / name, local / name)
+            source = root / "UITests"
+            source.mkdir()
+            # 28 prior successes, 1 prior failure, 1 new. No previously successful case is selected.
+            (source / "Cases.swift").write_text("\n".join(f"func testID{i}() {{}}" for i in range(30)))
+            prior = [f"Cases/testID{i}" for i in range(28)]
+            plan = {"commit": "a" * 40, "run": 5, "passed": prior,
+                    "failed": ["Cases/testID28"]}
+            marker = root / "ci-focused.json"
+            marker.write_text(json.dumps(plan))
+            for command, code in {
+                "xcrun": """#!/bin/bash
+case "$1:$2" in
+    simctl:list) echo '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-2":[{"name":"iPhone","udid":"ok","isAvailable":true}]}}';;
+    xcresulttool:get) echo '{"passedTests":2,"failedTests":0}' ;;
+    *) exit 2;;
+esac""",
+                "xcodebuild": """#!/bin/bash
+[[ "$*" == *test-without-building* ]] || exit 3
+mkdir -p "$RUNNER_TEMP/Speakly.xcresult"
+for item in "$@"; do
+  if [[ "$item" == -only-testing:* ]]; then
+    echo "$item" >> "$RUNNER_TEMP/args"
+    echo "Test Case '-[UITests.Cases ${item##*/}]' passed (0.123 seconds)."
+  fi
+done"""
+            }.items():
+                mock = root / command
+                mock.write_text(code)
+                mock.chmod(0o700)
+            env = {"PATH": folder + os.pathsep + os.environ["PATH"], "RUNNER_TEMP": folder,
+                   "GITHUB_SHA": "fixture", "GITHUB_RUN_NUMBER": "1", "SPEAKLY_SIM_RUNTIME": "26-2"}
+
+            def run(phase):
+                return subprocess.run(["bash", local / "ci.sh", phase], capture_output=True, text=True, env=env)
+
+            result = run("focused")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Focused diagnostics only: 2 passed", result.stdout)
+            self.assertEqual((root / "args").read_text().splitlines(),
+                             ["-only-testing:SpeaklyUITests/Cases/testID" + n for n in ("28", "29")])
+            self.assertNotEqual(run("simulator").returncode, 0)  # full gate ignores the marker
+            forged = "Test Case '-[UITests.Cases testID0]' passed (0.1 seconds).\n" * 2
+            bad = subprocess.run([sys.executable, local / "report-simulator.py", "--focus-stream"],
+                                 input=forged, capture_output=True, text=True, env=env)
+            self.assertNotEqual(bad.returncode, 0)
+            for invalid in (["Cases/testID0"], ["Cases/testID28"] * 2, ["-skip-testing:SpeaklyUITests"]):
+                marker.write_text(json.dumps({**plan, "failed": invalid}))
+                self.assertNotEqual(run("focused").returncode, 0)
+            marker.unlink()
+            self.assertNotEqual(run("focused").returncode, 0)
+
     def test_simulator_gate_with_synthetic_runner(self):
         # Exercise the same shell entry point as Actions without invoking Apple tools.
         with TemporaryDirectory() as folder:
@@ -112,7 +175,7 @@ class BuildContract(unittest.TestCase):
                 "xcrun": '''#!/bin/bash
 case "$1:$2" in
     simctl:list) echo '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-2":[{"name":"iPhone 17 Pro","udid":"stub","isAvailable":true}]}}';;
-    simctl:bootstatus) exit "$BOOT_CODE";;
+    simctl:bootstatus) echo "raw boot details" >&2; exit "$BOOT_CODE";;
     simctl:install) [[ "$4" == */Debug-iphonesimulator/Speakly.app ]];;
     simctl:get_app_container) echo "$RUNNER_TEMP";;
     simctl:launch)
@@ -137,7 +200,7 @@ exit "$BUILD_CODE"'''
                 mock.chmod(0o700)
 
             methods, _ = runpy.run_path(str(scripts / "report-simulator.py"))["catalog"]()
-            self.assertGreaterEqual(len(methods), 29)
+            self.assertGreaterEqual(len(methods), 30)
 
             def run(*, phase="simulator", boot=0, build=0, bundle="yes", **summary):
                 encoded = json.dumps({"passedTests": len(methods), "failedTests": 0, **summary})
@@ -147,6 +210,13 @@ exit "$BUILD_CODE"'''
                 result = subprocess.run(["bash", scripts / "ci.sh", phase], capture_output=True, text=True, env=env)
                 if phase == "simulator":
                     self.assertNotIn("secret", (result.stdout + result.stderr).lower())
+                if phase == "compile":
+                    self.assertNotIn("raw boot details", result.stdout + result.stderr)
+                    self.assertIn("App and test compilation alone:", result.stdout)
+                    if boot:
+                        self.assertIn("::error::Simulator failed to boot", result.stderr)
+                    else:
+                        self.assertIn("Simulator boot alone:", result.stdout)
                 return result.returncode
 
             self.assertEqual(run(phase="smoke"), 0)

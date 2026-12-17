@@ -1,4 +1,5 @@
 #if os(iOS)
+import Accessibility
 import Foundation
 import SpeaklyCore
 import SwiftUI
@@ -13,8 +14,16 @@ struct StudioExerciseScreen: View {
     @State private var checked: Set<Int> = []
     @State private var written: [Int: String] = [:]
     @State private var corrections: [Int: MediaDictation] = [:]
+    @State private var inputErrors: Set<Int> = []
     @State private var audioWork: Task<Void, Never>?
-    @State private var audioStatus: String?
+    @State private var playing: Clip?
+    @State private var failed: Clip?
+    @State private var generation: UInt64 = 0
+
+    private struct Clip: Equatable {
+        let id: String
+        let name: String
+    }
 
     private func copy(_ vi: String, _ en: String) -> String { english ? en : vi }
 
@@ -26,38 +35,73 @@ struct StudioExerciseScreen: View {
                     Text(copy("Chưa có trình phát âm thanh thiết bị.", "Device audio is not available."))
                         .foregroundStyle(.secondary)
                 }
-                if let audioStatus { Text(audioStatus).foregroundStyle(.secondary) }
-                if audioWork != nil {
-                    Button(copy("Dừng nghe", "Stop playback"), action: stop)
-                }
             }
             exerciseRows
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { audioControls }
         .navigationTitle(english ? exercise.title.english : exercise.title.vietnamese)
         .navigationBarTitleDisplayMode(.inline)
-        .onDisappear(perform: stop)
-        .onChange(of: scenePhase) { _, phase in if phase != .active { stop() } }
+        .onDisappear { stop(clearError: true) }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { stop(clearError: true) } }
+    }
+
+    @ViewBuilder private var audioControls: some View {
+        if let playing {
+            audioPanel {
+                Text(copy("Đang phát: \(playing.name)", "Playing: \(playing.name)"))
+                    .font(.subheadline)
+                Button {
+                    stop()
+                } label: {
+                    Label(copy("Dừng âm thanh đang phát", "Stop current audio"), systemImage: "stop.fill")
+                        .frame(minHeight: 44, alignment: .leading)
+                }
+                .accessibilityIdentifier("studio.audio.stop")
+            }
+        } else if let failed {
+            audioPanel {
+                Text(audioError(for: failed))
+                    .font(.subheadline)
+                    .accessibilityIdentifier("studio.audio.error")
+                Button {
+                    self.failed = nil
+                } label: {
+                    Text(copy("Đóng thông báo âm thanh", "Dismiss audio message"))
+                        .frame(minHeight: 44, alignment: .leading)
+                }
+            }
+        }
+    }
+
+    private func audioPanel<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0, content: content)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal)
+            .padding(.top, 8)
+            .background(.regularMaterial)
     }
 
     @ViewBuilder private var exerciseRows: some View {
         switch exercise.activity {
         case .topic(let terms):
-            ForEach(Array(terms.enumerated()), id: \.offset) { _, term in
+            ForEach(Array(terms.enumerated()), id: \.offset) { index, term in
                 Section {
-                    hear(term.word, title: copy("Nghe từ", "Hear term"))
-                    bilingual(term.sentence)
-                    hear(term.sentence.english)
+                    hear(.speak(term.word), clip: Clip(id: "topic.word.\(index)", name: copy("từ \(term.word)", "term \(term.word)")))
+                    let sample = copy("câu mẫu mục \(index + 1)", "example sentence for item \(index + 1)")
+                    bilingual(term.sentence, name: sample)
+                    hear(.speak(term.sentence.english), clip: Clip(id: "topic.example.\(index)", name: sample))
                 } header: { Text(verbatim: term.word + " · " + term.meaningVI) }
             }
         case .drill(let drill):
             Section {
-                bilingual(drill.instruction)
+                bilingual(drill.instruction, name: copy("hướng dẫn", "instructions"))
                 TextField(copy("Thử viết câu trả lời", "Try writing your answer"),
                           text: answer(0), axis: .vertical).lineLimit(2...6)
                 DisclosureGroup(copy("Câu mẫu và mẹo", "Example and tip")) {
-                    bilingual(drill.example)
-                    hear(drill.example.english)
-                    bilingual(drill.tip)
+                    let sample = copy("câu mẫu", "example sentence")
+                    bilingual(drill.example, name: sample)
+                    hear(.speak(drill.example.english), clip: Clip(id: "drill.example", name: sample))
+                    bilingual(drill.tip, name: copy("mẹo", "tip"))
                 }
                 if exercise.mode == .pronunciation {
                     Text(copy("Giọng thiết bị để nghe mẫu, bài này không chấm phát âm.",
@@ -67,54 +111,64 @@ struct StudioExerciseScreen: View {
             }
         case .reading(let passage, let questions):
             Section {
-                bilingual(passage)
-                hear(passage.english, title: copy("Nghe bài đọc", "Hear passage"))
+                let name = copy("bài đọc", "passage")
+                bilingual(passage, name: name)
+                hear(.speak(passage.english), clip: Clip(id: "reading.passage", name: name))
             }
             quizRows(questions)
         case .test(let questions):
             quizRows(questions)
         case .vocabulary(let cards):
-            ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
+            ForEach(Array(cards.enumerated()), id: \.offset) { index, card in
                 Section {
-                    hear(card.word, title: copy("Nghe từ", "Hear word"))
-                    DisclosureGroup(copy("Xem nghĩa và ví dụ", "Reveal meaning and example")) {
-                        bilingual(card.meaning)
-                        bilingual(card.example)
-                        hear(card.example.english)
+                    hear(.speak(card.word), clip: Clip(id: "vocabulary.word.\(index)", name: copy("từ \(card.word), mục \(index + 1)", "word \(card.word), item \(index + 1)")))
+                    DisclosureGroup(copy("Xem nghĩa và ví dụ của \(card.word)", "Reveal meaning and example for \(card.word)")) {
+                        bilingual(card.meaning, name: copy("nghĩa mục \(index + 1)", "meaning of item \(index + 1)"))
+                        let sample = copy("câu mẫu mục \(index + 1)", "example sentence for item \(index + 1)")
+                        bilingual(card.example, name: sample)
+                        hear(.speak(card.example.english), clip: Clip(id: "vocabulary.example.\(index)", name: sample))
                     }
                 } header: { Text(verbatim: card.word) }
             }
         case .dictation(let pairs):
             ForEach(Array(pairs.enumerated()), id: \.offset) { index, pair in
                 Section {
-                    hear(pair.english, title: copy("Nghe câu", "Listen to sentence"))
-                    TextField(copy("Chép câu bạn nghe", "Transcribe what you hear"),
+                    let name = copy("câu \(index + 1)", "sentence \(index + 1)")
+                    hear(.speak(pair.english), clip: Clip(id: "dictation.\(index)", name: name))
+                    TextField(copy("Chép câu \(index + 1)", "Transcribe sentence \(index + 1)"),
                               text: answer(index), axis: .vertical)
                         .lineLimit(2...5)
-                    check(pair.english, at: index)
-                    DisclosureGroup(copy("Hiện câu mẫu", "Reveal sentence")) { bilingual(pair) }
+                        .accessibilityIdentifier("studio.dictation.answer.\(index)")
+                    check(pair.english, index: index, name: name)
+                    DisclosureGroup(copy("Hiện câu mẫu \(index + 1)", "Reveal sentence \(index + 1)")) {
+                        bilingual(pair, name: name)
+                    }
                 } header: { Text(copy("Câu \(index + 1)", "Sentence \(index + 1)")) }
             }
         case .song(let song):
             Section {
-                if media != nil {
-                    Button(copy("Nghe nhạc đệm", "Play instrumental backing")) {
-                        play(.melody(MediaMelody(bpm: 96, rows: song.notes), line: nil))
-                    }
-                }
+                hear(.melody(MediaMelody(bpm: 96, rows: song.notes), line: nil),
+                     clip: Clip(id: "song.backing", name: copy("nhạc đệm", "instrumental backing")))
                 Text(copy("Nhạc đệm không có giọng hát; có thể nghe lời bằng giọng đọc thiết bị.",
                           "The backing track has no vocals; lyrics can be read aloud by the device."))
                     .foregroundStyle(.secondary)
             }
             ForEach(Array(song.lines.enumerated()), id: \.offset) { index, pair in
                 Section {
-                    Text(verbatim: song.lineWithBlank(at: index))
-                    hear(pair.english, title: copy("Nghe lời dòng này", "Hear this lyric"))
+                    let name = copy("lời dòng \(index + 1)", "lyrics on line \(index + 1)")
+                    let masked = song.lineWithBlank(at: index)
+                    Text(verbatim: masked)
+                        .accessibilityLabel(masked.replacingOccurrences(of: "_____", with: copy("chỗ trống", "blank")))
+                    hear(.speak(pair.english), clip: Clip(id: "song.lyric.\(index)", name: name))
                     if let blank = song.blankWord(in: index) {
-                        TextField(copy("Từ còn thiếu", "Missing word"), text: answer(index))
-                        check(blank, at: index)
+                        TextField(copy("Từ còn thiếu ở dòng \(index + 1)", "Missing word on line \(index + 1)"),
+                                  text: answer(index))
+                            .accessibilityIdentifier("studio.song.answer.\(index)")
+                        check(blank, index: index, name: copy("dòng \(index + 1)", "line \(index + 1)"))
                     }
-                    DisclosureGroup(copy("Hiện lời và bản dịch", "Reveal lyric and translation")) { bilingual(pair) }
+                    DisclosureGroup(copy("Hiện lời và bản dịch dòng \(index + 1)", "Reveal lyric and translation on line \(index + 1)")) {
+                        bilingual(pair, name: name)
+                    }
                 } header: { Text(copy("Dòng \(index + 1)", "Line \(index + 1)")) }
             }
         }
@@ -131,37 +185,56 @@ struct StudioExerciseScreen: View {
                         Label(choice, systemImage: answers[index] == option ? "checkmark.circle.fill" : "circle")
                     }
                     .disabled(checked.contains(index))
+                    .accessibilityLabel(copy("Câu \(index + 1), lựa chọn \(option + 1): \(choice)",
+                                             "Question \(index + 1), option \(option + 1): \(choice)"))
                     .accessibilityAddTraits(answers[index] == option ? .isSelected : [])
+                    .accessibilityIdentifier("studio.quiz.choice.\(index).\(option)")
                 }
                 if checked.contains(index) {
                     Text(answers[index] == question.correct ? copy("Đúng", "Correct") : copy("Chưa đúng", "Not quite"))
                         .font(.headline)
                     Text(verbatim: question.choices[question.correct])
-                    bilingual(question.explanation)
+                    bilingual(question.explanation, name: copy("giải thích câu \(index + 1)", "explanation for question \(index + 1)"))
                     Button(copy("Thử lại", "Try again")) {
                         answers.removeValue(forKey: index)
                         checked.remove(index)
                     }
+                    .accessibilityLabel(copy("Thử lại câu \(index + 1)", "Retry question \(index + 1)"))
                 } else {
                     Button(copy("Kiểm tra", "Check")) { _ = checked.insert(index) }
                         .disabled(answers[index] == nil)
+                        .accessibilityLabel(copy("Kiểm tra câu \(index + 1)", "Check question \(index + 1)"))
+                        .accessibilityIdentifier("studio.quiz.check.\(index)")
                 }
             }
         }
     }
 
-    private func bilingual(_ pair: StudioExercise.Pair) -> some View {
+    private func bilingual(_ pair: StudioExercise.Pair, name: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: pair.english)
-            DisclosureGroup(copy("Bản dịch tiếng Việt", "Vietnamese translation")) {
+            DisclosureGroup {
                 Text(verbatim: pair.vietnamese).foregroundStyle(.secondary)
+            } label: {
+                Text(copy("Bản dịch tiếng Việt", "Vietnamese translation"))
+                    .accessibilityLabel(copy("Bản dịch tiếng Việt của \(name)", "Vietnamese translation of \(name)"))
             }
         }
     }
 
-    @ViewBuilder private func hear(_ text: String, title: String? = nil) -> some View {
+    @ViewBuilder private func hear(_ sound: MediaSound, clip: Clip) -> some View {
         if media != nil {
-            Button(title ?? copy("Nghe mẫu", "Hear example")) { play(.speak(text)) }
+            let active = playing?.id == clip.id
+            let retry = failed?.id == clip.id
+            let label = active ? copy("Dừng nghe \(clip.name)", "Stop \(clip.name)")
+                : retry ? copy("Nghe lại \(clip.name)", "Retry \(clip.name)") : copy("Nghe \(clip.name)", "Play \(clip.name)")
+            Button {
+                if active { stop() } else { play(sound, clip: clip) }
+            } label: {
+                Label(label, systemImage: active ? "stop.fill" : "speaker.wave.2")
+                    .frame(minHeight: 44, alignment: .leading)
+            }
+            .accessibilityIdentifier("studio.audio.\(clip.id)")
         }
     }
 
@@ -169,13 +242,28 @@ struct StudioExerciseScreen: View {
         Binding(get: { written[index] ?? "" }, set: { candidate in
             written[index] = String(candidate.prefix(900))
             corrections.removeValue(forKey: index)
+            inputErrors.remove(index)
         })
     }
 
-    @ViewBuilder private func check(_ text: String, at index: Int) -> some View {
+    @ViewBuilder private func check(_ text: String, index: Int, name: String) -> some View {
         Button(copy("Kiểm tra", "Check")) {
-            corrections[index] = try? MediaDictation.check([text], answer: written[index] ?? "")
-        }.disabled(written[index]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+            do {
+                corrections[index] = try MediaDictation.check([text], answer: written[index] ?? "")
+                inputErrors.remove(index)
+            } catch {
+                corrections.removeValue(forKey: index)
+                inputErrors.insert(index)
+            }
+        }
+        .disabled(written[index]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        .accessibilityLabel(copy("Kiểm tra \(name)", "Check \(name)"))
+        .accessibilityIdentifier("studio.text.check.\(index)")
+        if inputErrors.contains(index) {
+            Text(copy("Chưa kiểm tra được. Rút ngắn câu trả lời rồi thử lại.",
+                      "Could not check this. Shorten your answer and try again."))
+                .foregroundStyle(.secondary)
+        }
         if let result = corrections[index] {
             Text(copy("Đúng \(result.score)%", "\(result.score)% correct")).font(.headline)
             ForEach(Array(result.corrections.enumerated()), id: \.offset) { _, edit in
@@ -185,25 +273,41 @@ struct StudioExerciseScreen: View {
         }
     }
 
-    private func play(_ sound: MediaSound) {
+    private func play(_ sound: MediaSound, clip: Clip) {
         guard let media else { return }
-        stop()
-        audioStatus = nil
+        stop(clearError: true)
+        let ticket = generation
+        playing = clip
         audioWork = Task { @MainActor in
-            do { try await media.play(sound, speed: 1) }
-            catch {
-                if !Task.isCancelled {
-                    audioStatus = copy("Không phát được âm thanh. Hãy thử lại.", "Could not play audio. Try again.")
+            defer {
+                if generation == ticket {
+                    playing = nil
+                    audioWork = nil
                 }
             }
-            if !Task.isCancelled { audioWork = nil }
+            do { try await media.play(sound, speed: 1) }
+            catch is CancellationError { }
+            catch {
+                guard generation == ticket, !Task.isCancelled else { return }
+                failed = clip
+                AccessibilityNotification.Announcement(audioError(for: clip)).post()
+            }
         }
     }
 
-    private func stop() {
+    private func stop(clearError: Bool = false) {
+        generation &+= 1
+        let wasPlaying = audioWork != nil
         audioWork?.cancel()
         audioWork = nil
-        media?.stop()
+        playing = nil
+        if wasPlaying { media?.stop() }
+        if clearError { failed = nil }
+    }
+
+    private func audioError(for clip: Clip) -> String {
+        copy("Không phát được \(clip.name). Dùng nút nghe ở mục đó để thử lại.",
+             "Could not play \(clip.name). Use its play button to try again.")
     }
 }
 #endif

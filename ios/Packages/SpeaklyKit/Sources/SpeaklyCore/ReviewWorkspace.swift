@@ -53,6 +53,11 @@ public struct ReviewPage: Sendable {
     public let pace: SamplePace
     public let stats: SpeakingStats
     public let catalog: ReviewCatalog
+    public let searchIdentity = UUID()
+    public let sentences: [ReviewCard]
+    public let flashcards: [ReviewCard]
+    private let sentenceQueue: ReviewQueue
+    private let flashcardQueue: ReviewQueue
 
     public init(_ study: WebStudyBackup, catalog: ReviewCatalog, revision: UUID?, recovered: Bool) throws {
         self.catalog = catalog
@@ -70,35 +75,44 @@ public struct ReviewPage: Sendable {
         guard let value = SamplePace(rawValue: speed) else { throw ReviewDataError.invalidEntry }
         pace = value
         stats = try study.group("speakly-stats", as: SpeakingStats.self) ?? SpeakingStats()
-    }
-
-    public var sentences: [ReviewCard] {
         let rows = Dictionary(uniqueKeysWithValues: catalog.rows.map { ($0.id, $0) })
         var seen = Set<String>()
-        return stars.compactMap { seen.insert($0).inserted ? rows[$0] : nil }
+        sentences = stars.compactMap { seen.insert($0).inserted ? rows[$0] : nil }
+        flashcards = deck.cards + catalog.starters
+        sentenceQueue = ReviewQueue(cards: sentences, schedule: schedule)
+        flashcardQueue = ReviewQueue(cards: flashcards, schedule: deck.schedule)
     }
 
-    public var flashcards: [ReviewCard] { catalog.starters + deck.cards }
     public var starterIDs: Set<String> { Set(catalog.starters.map(\.id)) }
     public func cards(_ kind: ReviewKind) -> [ReviewCard] { kind == .sentence ? sentences : flashcards }
     public func intervals(_ kind: ReviewKind) -> [String: ReviewInterval] {
         kind == .sentence ? schedule : deck.schedule
     }
 
-    /// Never count unscheduled starter cards or unresolved remote IDs.
-    public func firstDeadline(_ kind: ReviewKind) -> Date? {
-        let times = intervals(kind)
-        guard let milliseconds = cards(kind).compactMap({ times[$0.id]?.dueAt }).min() else { return nil }
-        return Date(timeIntervalSince1970: milliseconds / 1_000)
+    public func queue(_ kind: ReviewKind) -> ReviewQueue {
+        kind == .sentence ? sentenceQueue : flashcardQueue
     }
 
-    public func due(_ kind: ReviewKind, now: Date) -> [ReviewCard] {
-        let time = now.timeIntervalSince1970 * 1_000
-        let times = intervals(kind)
-        let available = cards(kind).filter { (times[$0.id]?.dueAt ?? 0) <= time }
-        return available.sorted {
-            (times[$0.id]?.dueAt ?? .infinity) < (times[$1.id]?.dueAt ?? .infinity)
+    /// Never count unscheduled starter cards or unresolved remote IDs.
+    public func firstDeadline(_ kind: ReviewKind) -> Date? { queue(kind).deadline }
+
+    public func due(_ kind: ReviewKind, now: Date) -> [ReviewCard] { queue(kind).ready(now: now) }
+
+    /// Only a bundled starter card or a known bookmark can return to its
+    /// source. A custom card with the same spelling or ID must never qualify.
+    public func source(of card: ReviewCard, kind: ReviewKind) -> ReviewOrigin? {
+        let id: String
+        switch kind {
+        case .sentence:
+            guard stars.contains(card.id) else { return nil }
+            id = card.id
+        case .flashcard:
+            guard catalog.starters.contains(card) else { return nil }
+            id = String(card.id.dropFirst("starter-".count))
         }
+        guard let row = catalog.rows.first(where: { $0.id == id }),
+              row.front == card.front, row.back == card.back else { return nil }
+        return ReviewOrigin(id: id, text: row.front)
     }
 
     public func applying(_ change: ReviewChange, to source: WebStudyBackup) throws -> WebStudyBackup {

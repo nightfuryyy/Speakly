@@ -49,6 +49,9 @@ struct AIRecordingReviewView: View {
                 Text(takeLabel).font(.subheadline)
                     .accessibilityIdentifier("recording.take")
                 Text(disclosure(config)).font(.footnote).foregroundStyle(.secondary)
+                Text(label("Tối đa 120 giây cho cả lượt, gồm chép lời, chờ và thử lại.",
+                           "One 120-second limit for transcription, feedback, waits and retries."))
+                    .font(.footnote).foregroundStyle(.secondary)
                 if state.busy {
                     ProgressView(status(state.stage))
                     Button(label("Dừng gửi và thử lại", "Stop request and retries"), role: .cancel) { state.stop() }
@@ -110,11 +113,14 @@ struct AIRecordingReviewView: View {
         }
         let own = label("Gửi giọng nói tới \(host) để chép lời, sau đó gửi bản ghi cùng câu mẫu và bản chép cho \(model) để nhận xét. Có thể tốn hạn mức.",
                         "Send audio to \(host) for transcription, then send the recording, sentence and transcript to \(model) for coaching. Uses your quota.")
+        let caution = label("Không gửi giọng nhận diện được hoặc dữ liệu cá nhân qua gói Gemini miễn phí.",
+                            "Do not send identifiable voice or personal data to unpaid Gemini services.")
+        let summary = own + "\n" + caution
         if config.canOfferBackup && config.recordingFallback {
-            return own + "\n" + label("Đã bật dự phòng: nếu lỗi, api.groq.com có thể nhận bản ghi và câu mẫu. Khi đã có bản chép, chỉ gửi văn bản. Tối đa 4 lượt: Gemini → Groq → chờ ít nhất 5 giây → Groq → Gemini.",
+            return summary + "\n" + label("Đã bật dự phòng: nếu lỗi, api.groq.com có thể nhận bản ghi và câu mẫu. Khi đã có bản chép, chỉ gửi văn bản. Tối đa 4 lượt: Gemini → Groq → chờ ít nhất 5 giây → Groq → Gemini.",
                                       "Fallback on: api.groq.com may receive your voice and sentence on failure. Once transcribed, retries send text only. Up to 4 turns: Gemini → Groq → wait at least 5 s → Groq → Gemini.")
         }
-        return own + " " + label("Không gửi sang Groq.", "No Groq handoff.")
+        return summary + " " + label("Không gửi sang Groq.", "No Groq handoff.")
     }
 
     private func status(_ stage: CloudStage) -> String {
@@ -137,8 +143,8 @@ struct AIRecordingReviewView: View {
         Text(label("Bản chép có thể sai. Đây là gợi ý, không phải điểm phát âm.",
                    "Transcripts can be wrong. This is coaching, not a pronunciation score."))
             .font(.footnote)
-        row(label("Bản chép", "Transcript"), value.transcript)
-        row(label("Nội dung", "Meaning"), value.meaning)
+        row(label("Bản chép", "Transcript"), value.transcript, id: "recording.feedback.transcript")
+        row(label("Nội dung", "Meaning"), value.meaning, id: "recording.feedback.meaning")
         row(label("Cách dùng", "Usage"), value.usage)
         if !value.textOnly {
             row(label("Từ cần chú ý", "Focus word"), value.focus)
@@ -147,12 +153,14 @@ struct AIRecordingReviewView: View {
         row(label("Thử nói lại", "Try saying"), value.suggestion)
     }
 
-    @ViewBuilder private func row(_ heading: String, _ body: String) -> some View {
+    @ViewBuilder private func row(_ heading: String, _ body: String, id: String? = nil) -> some View {
         if !body.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text(heading).font(.subheadline.bold())
                 Text(verbatim: body).textSelection(.enabled)
-            }.accessibilityElement(children: .combine)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(id ?? heading)
         }
     }
 }

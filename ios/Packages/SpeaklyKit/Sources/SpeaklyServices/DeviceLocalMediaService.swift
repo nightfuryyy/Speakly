@@ -74,7 +74,9 @@ private actor LocalCopies {
     func clearMarks() throws {
         try Task.checkCancellation()
         if FileManager.default.fileExists(atPath: indexFile.path) {
-            try FileManager.default.removeItem(at: indexFile)
+            // The confirmation authorizes deletion of one local mark file,
+            // never a whole directory, symbolic link or the imported track.
+            try LocalMediaCleanup.clearIndex(in: markFolder)
         }
     }
 
@@ -108,7 +110,7 @@ private actor LocalCopies {
     }
 
     func remove(_ id: UUID) {
-        try? FileManager.default.removeItem(at: root.appendingPathComponent(id.uuidString, isDirectory: true))
+        LocalMediaCleanup.discard(id, in: root)
     }
 
     func prepare(id: UUID, media: URL, captions: URL, join: Bool) async throws -> (URL, LocalTrack, String) {
@@ -120,15 +122,13 @@ private actor LocalCopies {
         var container = root
         try files.createDirectory(at: container, withIntermediateDirectories: true,
                                   attributes: [.protectionKey: FileProtectionType.complete])
+        guard LocalMediaCleanup.isDirectory(container) else { throw LocalTrackError.invalidFile }
         var flags = URLResourceValues()
         flags.isExcludedFromBackup = true
         try container.setResourceValues(flags)
         // Only UUID directories from interrupted sessions; never touch the originals or other stores.
         if !swept {
-            let old = try files.contentsOfDirectory(at: container, includingPropertiesForKeys: nil)
-            for child in old where UUID(uuidString: child.lastPathComponent) != nil {
-                try? files.removeItem(at: child)
-            }
+            try LocalMediaCleanup.sweep(container)
             swept = true
         }
         let directory = container.appendingPathComponent(id.uuidString, isDirectory: true)

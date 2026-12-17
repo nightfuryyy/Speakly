@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 : "${GITHUB_SHA:?Missing commit}" "${GITHUB_RUN_NUMBER:?Missing run number}" "${RUNNER_TEMP:?Missing runner workspace}"
 part="${1:-all}"
 case "$part" in
-    all|prepare|compile|smoke|simulator|package) ;;
+    all|prepare|compile|smoke|simulator|focused|package) ;;
     *) echo "Unknown CI phase"; exit 2 ;;
 esac
 if [[ "$part" == prepare || "$part" == all ]]; then
@@ -21,7 +21,7 @@ if [[ "$part" == prepare || "$part" == all ]]; then
     xcodegen generate --spec project.yml
 fi
 
-if [[ "$part" == compile || "$part" == smoke || "$part" == simulator || "$part" == all ]]; then
+if [[ "$part" == compile || "$part" == smoke || "$part" == simulator || "$part" == focused || "$part" == all ]]; then
     device="$(xcrun simctl list devices available -j | python3 scripts/select-simulator.py "$SPEAKLY_SIM_RUNTIME")"
     common=(-project Speakly.xcodeproj -scheme Speakly -configuration Debug
             -destination "platform=iOS Simulator,arch=arm64,id=$device"
@@ -32,17 +32,24 @@ if [[ "$part" == compile || "$part" == all ]]; then
     # Overlap a cold simulator boot with the existing ~1 min compile.
     # bootstatus -b is also safe for an already booted device.
     began=$SECONDS
-    python3 - "$device" >"$RUNNER_TEMP/speakly-boot.log" 2>&1 <<'PYTHON' &
-import subprocess, sys
-subprocess.run(["xcrun", "simctl", "bootstatus", sys.argv[1], "-b"], check=True, timeout=360)
+    python3 - "$device" <<'PYTHON' &
+import subprocess, sys, time
+
+start = time.monotonic()
+try:
+    subprocess.run(["xcrun", "simctl", "bootstatus", sys.argv[1], "-b"], check=True, timeout=360,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+except subprocess.TimeoutExpired:
+    sys.exit("::error::Simulator boot timed out after 360s")
+except (OSError, subprocess.CalledProcessError):
+    sys.exit("::error::Simulator failed to boot on the pinned iOS runtime")
+print(f"Simulator boot alone: {time.monotonic() - start:.1f}s")
 PYTHON
     boot=$!
     build=0
     xcodebuild "${common[@]}" build-for-testing -quiet || build=$?
-    if ! wait "$boot"; then
-        echo "::error::Simulator failed to boot on the pinned iOS runtime"
-        exit 1
-    fi
+    echo "App and test compilation alone: $(( SECONDS - began ))s"
+    if ! wait "$boot"; then exit 1; fi
     if (( build != 0 )); then exit "$build"; fi
     echo "Compile and boot: $(( SECONDS - began ))s"
 fi
@@ -51,14 +58,26 @@ if [[ "$part" == smoke || "$part" == all ]]; then
     python3 scripts/smoke-simulator.py "$device" "$RUNNER_TEMP/ui/Build/Products/Debug-iphonesimulator/Speakly.app"
 fi
 
-if [[ "$part" == simulator || "$part" == all ]]; then
+if [[ "$part" == simulator || "$part" == focused || "$part" == all ]]; then
+    stream=--stream
+    summary=--summary
+    if [[ "$part" == focused ]]; then
+        # Read trusted selector arguments as individual array elements. Do
+        # not evaluate shell fragments, and never silently run an empty list.
+        options="$RUNNER_TEMP/speakly-focus"
+        python3 scripts/report-simulator.py --focus-selectors > "$options"
+        test -s "$options"
+        while IFS= read -r selector; do common+=("$selector"); done < "$options"
+        stream=--focus-stream
+        summary=--focus-summary
+    fi
     status=0
     began=$SECONDS
     xcodebuild "${common[@]}" \
         -resultBundlePath "$RUNNER_TEMP/Speakly.xcresult" \
         -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
         -maximum-test-execution-time-allowance 240 -parallel-testing-enabled NO \
-        test-without-building 2>&1 | python3 -u scripts/report-simulator.py --stream || status=$?
+        test-without-building 2>&1 | python3 -u scripts/report-simulator.py "$stream" || status=$?
     echo "Simulator execution: $(( SECONDS - began ))s"
     # pipefail preserves the xcodebuild result. No raw logs, screenshots,
     # accessibility trees, xcresult or media leave the ephemeral runner.
@@ -69,7 +88,7 @@ if [[ "$part" == simulator || "$part" == all ]]; then
     fi
     verify=0
     xcrun xcresulttool get test-results summary --path "$result" |
-        python3 scripts/report-simulator.py --summary || verify=$?
+        python3 scripts/report-simulator.py "$summary" || verify=$?
     if (( status != 0 )); then exit "$status"; fi
     if (( verify != 0 )); then exit "$verify"; fi
 fi

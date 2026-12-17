@@ -10,6 +10,8 @@ struct MediaDictationScreen: View {
 
     @State private var filter = "all"
     @State private var selectedID: String?
+    @State private var reviewFocus: [Int]?
+    @State private var mastered = false
     @State private var answer = ""
     @State private var result: MediaDictation?
     @State private var revealed = false
@@ -49,6 +51,8 @@ struct MediaDictationScreen: View {
         answer = ""
         oversized = false
         revealed = false
+        reviewFocus = nil
+        mastered = false
     }
 
     private func show(_ id: String) {
@@ -72,19 +76,21 @@ struct MediaDictationScreen: View {
                     Text(english ? "Single lines" : "Từng câu").tag("single")
                     ForEach(library.films) { film in Text(film.title).tag(film.id) }
                 }
-                if !session.retryIDs.isEmpty {
-                    DisclosureGroup((english ? "Retry this session: " : "Ôn lại trong phiên: ")
-                                    + String(session.retryIDs.count)) {
-                        ForEach(session.retryIDs, id: \.self) { id in
+                if !session.dictation.retries.isEmpty {
+                    DisclosureGroup((english ? "Review mistakes: " : "Ôn lỗi nghe chép: ")
+                                    + String(session.dictation.retries.count)) {
+                        ForEach(session.dictation.retries) { entry in
                             Button {
-                                let mode = id.hasPrefix("dictation:") ? "all" : "single"
-                                filter = mode
-                                show(id)
+                                filter = entry.id.hasPrefix("dictation:") ? "all" : "single"
+                                show(entry.id)
+                                reviewFocus = entry.wordIndexes
                             } label: {
-                                Label(retryLabel(id), systemImage: "arrow.counterclockwise")
+                                Label(retryLabel(entry.id), systemImage: "arrow.counterclockwise")
                             }
+                            .accessibilityIdentifier("media.dictation.retry." + entry.id)
                         }
                     }
+                    .accessibilityIdentifier("media.dictation.retry")
                 }
             }
             let items = lessons
@@ -99,16 +105,60 @@ struct MediaDictationScreen: View {
                     Button(english ? "Start over" : "Làm lại") { clear() }
                 }
             }
+            history
         }
         .navigationTitle(english ? "Dictation" : "Nghe chép")
         .onDisappear { session.stop() }
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
     }
 
+    private var history: some View {
+        Section(english ? "Recent dictation results" : "Kết quả nghe chép gần đây") {
+            if session.historyFailed {
+                Text(english ? "Could not read or save history. You can still practice."
+                             : "Chưa đọc hoặc lưu được lịch sử. Bạn vẫn có thể luyện.")
+                    .font(.callout).accessibilityIdentifier("media.dictation.historyError")
+                Button(english ? "Reload history" : "Tải lại lịch sử") {
+                    Task { await session.loadHistory(library: library) }
+                }
+                .disabled(session.historySaving)
+            }
+            if let average = session.dictation.average {
+                let count = session.dictation.attempts.count
+                let summary = count == 1 ? "1 attempt" : "\(count) attempts"
+                Text(english ? "Average \(average)% · \(summary)" : "Trung bình \(average)% · \(count) lượt")
+                    .font(.headline).accessibilityIdentifier("media.dictation.history")
+                let recent = Array(session.dictation.attempts.prefix(5))
+                ForEach(recent.indices, id: \.self) { index in
+                    let attempt = recent[index]
+                    Text("\(attempt.score)% · " + (attempt.dialogue
+                        ? (english ? "Dialogue" : "Hội thoại")
+                        : (english ? "Single line" : "Một câu")))
+                }
+            } else if !session.historyFailed {
+                Text(english ? "Check an answer to start tracking results." : "Chấm bài đầu tiên để theo dõi kết quả.")
+            }
+        }
+    }
+
     @ViewBuilder
     private func exercise(_ item: MediaLibrary.Dialogue, index: Int, count: Int) -> some View {
         Section {
             Text(item.title).font(.title3.bold())
+            if let reviewFocus {
+                Text(english ? "Reviewing a previous mistake" : "Đang ôn lại lỗi").font(.callout)
+                if mastered {
+                    Text(english ? "Correct on this retry." : "Bạn đã sửa đúng trong lượt này.")
+                        .accessibilityIdentifier("media.dictation.mastered")
+                }
+                DisclosureGroup(english ? "Fill-in hint" : "Gợi ý điền từ") {
+                    let hints = MediaDictation.hint(item.lines, focusing: reviewFocus)
+                    ForEach(hints.indices, id: \.self) { index in
+                        Text(verbatim: hints[index])
+                    }
+                }
+                .accessibilityIdentifier("media.dictation.hint")
+            }
             MediaControls(session: session, english: english)
             MediaPlay(session: session, id: item.id, source: .speak(item.lines.joined(separator: "\n")),
                       label: english ? "Listen with device voice" : "Nghe bằng giọng máy", english: english)
@@ -122,12 +172,15 @@ struct MediaDictationScreen: View {
                 do {
                     let checked = try MediaDictation.check(item.lines, answer: answer)
                     result = checked
-                    if !revealed { session.mark(item.id, score: checked.score) }
+                    if !revealed {
+                        session.mark(item.id, result: checked)
+                        mastered = reviewFocus != nil && checked.corrections.isEmpty
+                    }
                 } catch {
                     oversized = true
                 }
             }
-            .disabled(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(result != nil || answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityIdentifier("media.dictation.check")
             if oversized { Text(english ? "Shorten your answer." : "Hãy rút gọn câu trả lời.") }
             if let result {

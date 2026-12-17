@@ -4,10 +4,16 @@ import SwiftUI
 
 /// The review queue is repopulated from saved web IDs; unknown IDs stay in
 /// the backup and are never silently shown as another sentence.
-public struct ReviewScreen<Transfer: View>: View {
+public nonisolated enum ReviewRoute: Hashable, Sendable {
+    case transfer
+    case origin(ReviewOrigin)
+}
+
+public struct ReviewScreen: View {
     private let model: ReviewModel
+    private let openOrigin: @MainActor (ReviewOrigin) -> Void
     private let english: Bool
-    private let transfer: () -> Transfer
+    private let onEditing: @MainActor (Bool) -> Void
     private let makeAudio: @MainActor () -> any PronunciationAudio
     @State private var reverse = false
     @State private var recall = false
@@ -16,15 +22,21 @@ public struct ReviewScreen<Transfer: View>: View {
     @State private var editor: ReviewCard?
     @State private var deleting: ReviewCard?
     @State private var query = ""
+    @State private var offset = 0
+    @State private var index = ReviewSearchIndex()
+    @State private var results: ReviewSearchResult?
+    @State private var searchFailed = false
     @Environment(\.scenePhase) private var phase
 
     public init(model: ReviewModel, english: Bool,
                 makeAudio: @escaping @MainActor () -> any PronunciationAudio,
-                @ViewBuilder transfer: @escaping () -> Transfer) {
+                openOrigin: @escaping @MainActor (ReviewOrigin) -> Void,
+                onEditing: @escaping @MainActor (Bool) -> Void = { _ in }) {
+        self.openOrigin = openOrigin
         self.makeAudio = makeAudio
         self.model = model
         self.english = english
-        self.transfer = transfer
+        self.onEditing = onEditing
     }
 
     private var kind: ReviewKind { sentences ? .sentence : .flashcard }
@@ -50,21 +62,21 @@ public struct ReviewScreen<Transfer: View>: View {
                         .tag(true)
                 }
                 .pickerStyle(.segmented)
-                .onChange(of: sentences) { revealedID = nil; query = "" }
+                .onChange(of: sentences) { revealedID = nil; query = ""; offset = 0 }
 
                 TimelineView(.periodic(from: Date(), by: 60)) { context in
-                    let due = page.due(kind, now: context.date)
+                    let due = page.queue(kind).summary(now: context.date)
                     VStack(alignment: .leading, spacing: 14) {
-                        Text(t("\(due.count) mục cần ôn", "\(due.count) to review"))
+                        Text(t("\(due.total) mục cần ôn", "\(due.total) to review"))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                         if let card = due.first {
                             if sentences {
                                 study(card)
                             } else {
-                                let newCount = due.filter { page.deck.schedule[$0.id] == nil }.count
-                                Text(t("\(newCount) thẻ mới · \(due.count - newCount) thẻ đến hạn",
-                                       "\(newCount) new · \(due.count - newCount) due"))
+                                let newCount = due.newCount
+                                Text(t("\(newCount) thẻ mới · \(due.total - newCount) thẻ đến hạn",
+                                       "\(newCount) new · \(due.total - newCount) due"))
                                     .font(.caption)
                                 RecallCardView(card: card, english: english, reverse: $reverse, recall: $recall,
                                                makeAudio: makeAudio) {
@@ -78,6 +90,7 @@ public struct ReviewScreen<Transfer: View>: View {
                                 .disabled(model.saving)
                                 .id(card.id)
                             }
+                            original(card, page: page)
                         } else {
                             Text(sentences && page.stars.isEmpty
                                  ? t("Bấm dấu trang trong Luyện nói để lưu câu.", "Bookmark a sentence in Practice.")
@@ -93,21 +106,19 @@ public struct ReviewScreen<Transfer: View>: View {
                         .font(.footnote)
                 }
                 tools
-                let list = page.cards(kind).filter {
-                    query.isEmpty || $0.front.localizedCaseInsensitiveContains(query)
-                        || $0.back.localizedCaseInsensitiveContains(query)
-                }
-                Section(t("Danh sách (\(list.count))", "Collection (\(list.count))")) {
-                    ForEach(list) { card in
-                        row(card, due: page.intervals(kind)[card.id])
-                    }
-                }
+                collection(page)
             } else if model.issue == nil {
                 ProgressView()
             }
         }
         .searchable(text: $query, prompt: t("Tìm thẻ hoặc câu", "Find a card or sentence"))
         .navigationTitle(t("Ôn tập", "Review"))
+        .onChange(of: query) { _, text in
+            if text.count > 240 { query = String(text.prefix(240)) }
+            offset = 0
+        }
+        .onChange(of: model.page?.searchIdentity) { _, _ in offset = 0 }
+        .onChange(of: editor != nil || deleting != nil, initial: true) { _, active in onEditing(active) }
         .onChange(of: model.requestedSentenceList, initial: true) { _, request in
             guard let request else { return }
             sentences = request
@@ -127,6 +138,69 @@ public struct ReviewScreen<Transfer: View>: View {
         }
         .onChange(of: phase) { _, state in
             if state != .active { revealedID = nil }
+        }
+    }
+
+    @ViewBuilder
+    private func collection(_ page: ReviewPage) -> some View {
+        let request = ReviewSearchRequest(page: page, kind: kind, needle: query, offset: offset)
+        let displayed = results?.request == request ? results : nil
+        Section {
+            if let displayed {
+                if displayed.total == 0 {
+                    Text(t("Không có mục phù hợp.", "No matches."))
+                }
+                ForEach(displayed.cards) { card in
+                    row(card, due: page.intervals(kind)[card.id])
+                }
+                if displayed.total > ReviewSearchRequest.pageSize {
+                    HStack {
+                        Button(t("Trước", "Previous")) { offset = max(0, offset - ReviewSearchRequest.pageSize) }
+                            .disabled(offset == 0)
+                        Spacer()
+                        Button(t("Tiếp", "Next")) { offset += ReviewSearchRequest.pageSize }
+                            .disabled(offset + displayed.cards.count >= displayed.total)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            } else if searchFailed {
+                Text(t("Chưa lọc được danh sách.", "Could not filter the collection."))
+            } else {
+                ProgressView(t("Đang lọc…", "Filtering…"))
+            }
+        } header: {
+            let count = displayed.map { " (\($0.total))" } ?? ""
+            Text(t("Danh sách", "Collection") + count)
+        }
+        .task(id: request) {
+            searchFailed = false
+            do {
+                if !request.needle.isEmpty { try await Task.sleep(for: .milliseconds(180)) }
+                let found = try await index.result(request, in: page)
+                try Task.checkCancellation()
+                guard let active = model.page,
+                      request == ReviewSearchRequest(page: active, kind: kind, needle: query, offset: offset)
+                else { return }
+                results = found
+            } catch is CancellationError {
+                return
+            } catch {
+                if !Task.isCancelled { searchFailed = true }
+            }
+        }
+    }
+
+    @ViewBuilder private func original(_ card: ReviewCard, page: ReviewPage) -> some View {
+        if let origin = page.source(of: card, kind: kind) {
+            Button { openOrigin(origin) } label: {
+                Label(t("Luyện trong bài gốc", "Practise in context"), systemImage: "text.book.closed")
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("review.source." + card.id)
+        } else {
+            Text(t("Thẻ tự tạo không có câu gốc trong kho.", "No bundled source is linked to this custom card."))
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -179,7 +253,7 @@ public struct ReviewScreen<Transfer: View>: View {
                 }
                 .accessibilityIdentifier("review.add")
             }
-            NavigationLink { transfer() } label: {
+            NavigationLink(value: ReviewRoute.transfer) {
                 Label(t("Sao lưu và khôi phục", "Backup and restore"), systemImage: "arrow.up.arrow.down")
             }
             .accessibilityIdentifier("review.transfer.open")
@@ -194,6 +268,7 @@ public struct ReviewScreen<Transfer: View>: View {
                     Text(Date(timeIntervalSince1970: due.dueAt / 1_000), format: .dateTime.day().month().year().hour().minute())
                         .font(.caption)
                 }
+                if let page = model.page { original(card, page: page) }
                 if sentences {
                     Button(t("Bỏ lưu", "Remove bookmark")) { model.change(.toggle(card.id)) }
                 } else if !card.id.hasPrefix("starter-") {
@@ -305,11 +380,13 @@ public struct ReviewProgressScreen: View {
                 }
                 Section(english ? "Ready for review" : "Có thể ôn ngay") {
                     TimelineView(.periodic(from: Date(), by: 60)) { context in
+                        let cards = page.queue(.flashcard).summary(now: context.date)
+                        let sentences = page.queue(.sentence).summary(now: context.date)
                         VStack(spacing: 12) {
-                            LabeledContent(english ? "Flashcards" : "Thẻ từ",
-                                           value: "\(page.due(.flashcard, now: context.date).count)")
-                            LabeledContent(english ? "Sentences" : "Câu",
-                                           value: "\(page.due(.sentence, now: context.date).count)")
+                            LabeledContent(english ? "Due cards" : "Thẻ đến hạn", value: "\(cards.dueCount)")
+                            LabeledContent(english ? "New cards" : "Thẻ mới", value: "\(cards.newCount)")
+                            LabeledContent(english ? "Due sentences" : "Câu đến hạn", value: "\(sentences.dueCount)")
+                            LabeledContent(english ? "New sentences" : "Câu mới", value: "\(sentences.newCount)")
                         }
                     }
                 }

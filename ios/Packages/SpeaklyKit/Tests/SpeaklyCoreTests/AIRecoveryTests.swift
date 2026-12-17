@@ -8,7 +8,8 @@ final class AIClockFixture: AITime, @unchecked Sendable {
     private let lock = NSLock()
     private var elapsed = 0
     var milliseconds: Int { lock.withLock { elapsed } }
-    func now() -> Date { Date(timeIntervalSince1970: 1_700_000_000 + Double(milliseconds) / 1000) }
+    func monotonicSeconds() -> TimeInterval { Double(milliseconds) / 1_000 }
+    func now() -> Date { Date(timeIntervalSince1970: 1_700_000_000 + monotonicSeconds()) }
     func sleep(milliseconds: Int) async throws {
         try Task.checkCancellation()
         lock.withLock { elapsed += milliseconds }
@@ -92,7 +93,7 @@ private actor ReviewAttempts {
         #expect(error.retrySeconds == 121)
     }
     let first = await events.recorded()
-    #expect(first.map(\.provider) == [.gemini, .groq])
+    #expect(first.map(\.provider) == [.gemini]) // The delay exceeds the entire review; no Groq disclosure.
     #expect(clock.milliseconds == 0)
     let cancel = ReviewAttempts()
     do {
@@ -120,4 +121,40 @@ private actor ReviewAttempts {
     }
     #expect(clock.milliseconds == 18_000)
     #expect(result.provider == .groq && result.textOnly)
+}
+
+@Test func recordingWillNotStartAWaitOrAnotherProviderBeyondTheSharedBudget() async throws {
+    let clock = AIClockFixture()
+    let events = ReviewAttempts()
+    do {
+        _ = try await AIRecordingRetry.run(recordingConsent: true, clock: clock, validate: {}) { turn in
+            await events.add(turn)
+            try await clock.sleep(milliseconds: 45_000)
+            if turn.number == 1 { throw AIFailure(.timeout) }
+            throw AIFailure(.quota, status: 429, retrySeconds: 31)
+        }
+        Issue.record("The 31s wait does not fit into the 30s remaining")
+    } catch let error as AIFailure {
+        #expect(error.retrySeconds == 31)
+    }
+    let requests = await events.recorded()
+    #expect(requests.map(\.provider) == [.gemini, .groq])
+    #expect(clock.milliseconds == 90_000)
+}
+
+@Test func recordingBudgetIncludesPreparationAndCheckingResults() async throws {
+    let clock = AIClockFixture()
+    let budget = AIRecordingBudget(clock: clock)
+    try await clock.sleep(milliseconds: 5_000)
+    let events = ReviewAttempts()
+    await #expect(throws: AIFailure(.timeout)) {
+        _ = try await AIRecordingRetry.run(recordingConsent: true, clock: clock,
+                                             budget: budget, validate: {}) { turn in
+            await events.add(turn)
+            try await clock.sleep(milliseconds: 115_000)
+            return "Late transcript"
+        }
+    }
+    let turns = await events.recorded()
+    #expect(turns.count == 1 && turns.first?.step == .transcribe)
 }

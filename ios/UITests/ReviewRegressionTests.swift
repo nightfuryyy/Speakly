@@ -1,0 +1,150 @@
+import Foundation
+import XCTest
+
+/// Exercises actual navigation, schedule commits and confirmation state with
+/// isolated fixture storage. No microphone, real notification or provider calls.
+@MainActor
+final class ReviewRegressionTests: XCTestCase {
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-speakly.locale", "en"] + extra
+        app.launch()
+        XCTAssertTrue(app.staticTexts["lesson.prompt"].waitForExistence(timeout: 12))
+        return app
+    }
+
+    private func tap(_ name: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        FixtureUI.tap(app.buttons[name].firstMatch, in: app, file: file, line: line)
+    }
+
+    private func tab(_ number: Int, in app: XCUIApplication) {
+        let item = app.tabBars.buttons.element(boundBy: number)
+        XCTAssertTrue(item.waitForExistence(timeout: 8))
+        item.tap()
+    }
+
+    func testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer() {
+        let app = launch()
+        tab(2, in: app)
+        let front = app.staticTexts["review.front"].firstMatch
+        FixtureUI.reach(front, in: app)
+        let first = front.label
+        XCTAssertEqual(first, "Could I get an iced latte, please?")
+        FixtureUI.tap(app.segmentedControls.buttons["Type"].firstMatch, in: app)
+        tap("review.reverse", in: app)
+        FixtureUI.wait(front, until: NSPredicate(format: "exists == true AND label != %@", first))
+        let prompt = front.label
+        XCTAssertFalse(app.buttons["review.listen"].exists, "English audio would disclose the answer")
+        XCTAssertFalse(app.buttons["review.grade.good"].exists)
+        let entry = app.descendants(matching: .any).matching(identifier: "review.typed").firstMatch
+        FixtureUI.tap(entry, in: app)
+        entry.typeText("could i get an iced latte please")
+        tap("review.check", in: app)
+        let solution = app.staticTexts["review.solution"].firstMatch
+        FixtureUI.reach(solution, in: app)
+        XCTAssertEqual(solution.label, first)
+        FixtureUI.reach(app.descendants(matching: .any).matching(identifier: "review.match").firstMatch, in: app)
+        FixtureUI.reach(front, in: app)
+        XCTAssertEqual(front.label, prompt, "Text comparison alone must not advance the schedule")
+        tap("review.grade.good", in: app)
+        FixtureUI.wait(front, until: NSPredicate(format: "exists == true AND label != %@", prompt))
+        FixtureUI.reach(entry, in: app)
+        XCTAssertFalse((entry.value as? String ?? "").lowercased().contains("latte"))
+        XCTAssertFalse(app.staticTexts["review.solution"].exists)
+    }
+
+    func testBookmarkOpensExactLineWithoutMovingLibrary() {
+        let app = launch()
+        let line = app.staticTexts["lesson.prompt"].firstMatch
+        let first = line.label
+        tap("lesson.next", in: app)
+        FixtureUI.wait(line, until: NSPredicate(format: "exists == true AND label != %@ AND value == 'committed'", first))
+        let second = line.label
+        FixtureUI.bookmark(app)
+        tab(2, in: app)
+        let segment = NSPredicate(format: "identifier == 'review.sentences' OR label == %@", "Saved sentences")
+        FixtureUI.tap(app.segmentedControls.buttons.matching(segment).firstMatch, in: app)
+        let front = app.staticTexts["review.front"].firstMatch
+        FixtureUI.wait(front, until: NSPredicate(format: "exists == true AND label == %@", second))
+        tap("review.source.0-1", in: app)
+        let original = app.staticTexts["library.prompt"].firstMatch
+        FixtureUI.wait(original, until: NSPredicate(format: "exists == true AND label == %@", second))
+        tap("library.next", in: app)
+        FixtureUI.wait(original, until: NSPredicate(format: "exists == true AND label != %@", second))
+        tab(1, in: app)
+        tap("library.lessons", in: app)
+        tap("library.deck.topic:topic-0", in: app)
+        FixtureUI.wait(original, until: NSPredicate(format: "exists == true AND label == %@", first))
+    }
+
+    func testReminderWaitsForProtectedPreviewAndEntersReview() {
+        let app = launch(["-reviewFilesFixture", "-reminderFixture"])
+        tab(2, in: app)
+        tap("review.transfer.open", in: app)
+        tap("review.transfer.import.study", in: app)
+        tap("review.fixture.import.valid", in: app)
+        let cancel = app.buttons["review.transfer.cancel"].firstMatch
+        FixtureUI.reach(cancel, in: app)
+        tap("review.fixture.tap", in: app)
+        XCTAssertTrue(app.buttons["review.fixture.pending"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(cancel.exists)
+        FixtureUI.tap(cancel, in: app)
+        let review = app.staticTexts["review.front"].firstMatch
+        XCTAssertTrue(review.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["review.fixture.pending"].exists)
+        tap("review.transfer.open", in: app)
+        // The pending tap was consumed once. A new one while idle can go
+        // straight back to Review without destroying a preview.
+        tap("review.fixture.tap", in: app)
+        XCTAssertTrue(review.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["review.fixture.tap"].exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        tap("settings.open", in: app)
+        toggle("review.reminder.dueOnly", to: "1", in: app)
+        FixtureUI.reach(app.staticTexts["review.reminder.waiting"].firstMatch, in: app)
+        toggle("review.reminder.dueOnly", to: "0", in: app)
+        let scheduled = app.descendants(matching: .any).matching(identifier: "review.reminder.scheduled").firstMatch
+        FixtureUI.reach(scheduled, in: app)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
+    private func toggle(_ name: String, to value: String, in app: XCUIApplication) {
+        let control = app.switches[name].firstMatch
+        FixtureUI.reach(control, in: app)
+        let child = control.switches.firstMatch
+        if child.exists && child.isHittable { child.tap() } else { control.tap() }
+        FixtureUI.wait(control, until: NSPredicate(format: "value == %@", value))
+    }
+
+    func testKeyRemovalRequiresConfirmationButDisablingDoesNot() {
+        let app = launch(["-mockStudio", "-mockKeyRemoval"])
+        tap("settings.open", in: app)
+        tap("settings.ai", in: app)
+        let key = app.buttons["ai.remove.0"].firstMatch
+        FixtureUI.tap(key, in: app)
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 6))
+        let cancel = alert.buttons["Cancel"].firstMatch
+        FixtureUI.wait(cancel, until: NSPredicate(format: "exists == true AND hittable == true"))
+        cancel.tap()
+        FixtureUI.wait(alert, until: NSPredicate(format: "exists == false"))
+        FixtureUI.reach(key, in: app)
+        toggle("ai.enabled", to: "0", in: app)
+        XCTAssertFalse(alert.exists)
+        FixtureUI.reach(key, in: app)
+        toggle("ai.enabled", to: "1", in: app)
+        tap("ai.clear", in: app)
+        XCTAssertTrue(alert.waitForExistence(timeout: 6))
+        let remove = alert.buttons["Remove"].firstMatch
+        FixtureUI.wait(remove, until: NSPredicate(format: "exists == true AND hittable == true"))
+        remove.tap()
+        FixtureUI.wait(alert, until: NSPredicate(format: "exists == false"))
+        let enabled = app.switches["ai.enabled"].firstMatch
+        FixtureUI.reach(enabled, in: app)
+        FixtureUI.wait(enabled, until: NSPredicate(format: "value == '0'"))
+        FixtureUI.reach(app.secureTextFields["ai.key"].firstMatch, in: app)
+        XCTAssertFalse(key.exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+}

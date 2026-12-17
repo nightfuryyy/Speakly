@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 
 @MainActor
@@ -30,18 +31,29 @@ final class InterviewBankTests: XCTestCase {
         XCTAssertFalse(find("library.audio.stop").exists)
 
         let question = find("interview.question").label
-        func confirm(_ id: String, _ vi: String, _ en: String) {
-            let option = NSPredicate(format: "identifier == %@ OR label == %@ OR label == %@", id, vi, en)
-            let button = app.buttons.matching(option).firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 5))
+        func confirm(keep: Bool, file: StaticString = #filePath, line: UInt = #line) {
+            let alert = app.alerts.firstMatch
+            XCTAssertTrue(alert.waitForExistence(timeout: 5), file: file, line: line)
+            // Never accept an unrelated system prompt. The interview-specific
+            // destructive action must exist even when testing cancellation.
+            let leave = NSPredicate(format: "identifier == %@ OR label IN %@",
+                                    "interview.discard", ["Rời buổi phỏng vấn", "Leave interview"] as NSArray)
+            let stay = NSPredicate(format: "identifier == %@ OR label IN %@",
+                                   "interview.keep", ["Tiếp tục phỏng vấn", "Keep practising", "Hủy", "Cancel"] as NSArray)
+            let discard = alert.buttons.matching(leave).firstMatch
+            XCTAssertTrue(discard.waitForExistence(timeout: 5), file: file, line: line)
+            let button = keep ? alert.buttons.matching(stay).firstMatch : discard
+            FixtureUI.wait(button, until: NSPredicate(format: "exists == true AND enabled == true AND hittable == true"),
+                           file: file, line: line)
             button.tap()
+            FixtureUI.wait(alert, until: NSPredicate(format: "exists == false"), file: file, line: line)
         }
         tap("interview.back")
-        confirm("interview.keep", "Tiếp tục phỏng vấn", "Keep practising")
+        confirm(keep: true)
         XCTAssertTrue(find("interview.question").waitForExistence(timeout: 5))
         XCTAssertEqual(find("interview.question").label, question)
         tap("interview.back")
-        confirm("interview.discard", "Rời buổi phỏng vấn", "Leave interview")
+        confirm(keep: false)
         XCTAssertTrue(find("interview.start").waitForExistence(timeout: 5))
         XCTAssertFalse(find("interview.question").exists)
     }

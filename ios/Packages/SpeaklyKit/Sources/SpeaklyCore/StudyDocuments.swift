@@ -2,6 +2,15 @@ import Foundation
 
 public enum StudyDocumentIssue: Error, Equatable, Sendable {
     case unsupported, malformed, tooLarge, unsafeSource, invalidAudio, stale, storage
+    case busy, timedOut, cleanupPending
+    case damagedIndex(StudyIndexDamage)
+}
+
+/// An opaque proof for one exact unreadable index, not a reference to the
+/// source document or a copy of its contents.
+public struct StudyIndexDamage: Sendable, Equatable {
+    package let proof: Data
+    package init(proof: Data) { self.proof = proof }
 }
 
 public enum StudyFormat: String, Sendable, CaseIterable { case all, audio, text }
@@ -109,26 +118,36 @@ public struct StudyPack: Identifiable, Sendable {
     public let id = UUID()
     public let lessons: [StudyLesson]
     public let repeated: Int
-    public var audioCount: Int { lessons.filter { $0.mp3 != nil }.count }
-    public var ids: Set<String> { Set(lessons.map(\.id)) }
+    public let audioCount: Int
+    public let ids: Set<String>
+    private let searchIndex: StudyDocumentIndex
+    public var categories: [String] { searchIndex.categories }
 
-    public init(data: Data) throws {
+    public init(data: Data, checkCancellation: () throws -> Void = { try Task.checkCancellation() }) throws {
         guard data.count <= Self.limit else { throw StudyDocumentIssue.tooLarge }
+        try checkCancellation()
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               root["format"] as? String == "speakly-study-1" else { throw StudyDocumentIssue.unsupported }
+        try checkCancellation()
         guard let rows = root["lessons"] as? [[String: Any]], (1...100).contains(rows.count) else {
             throw StudyDocumentIssue.malformed
         }
         var seen = Set<String>()
         var output = [StudyLesson]()
+        var audio = 0
         for (index, row) in rows.enumerated() {
-            try Task.checkCancellation()
+            try checkCancellation()
             let lesson = try StudyLesson(row, index: index)
             seen.insert(StudyLesson.identity([lesson.title, lesson.question, lesson.text]))
+            if lesson.mp3 != nil { audio += 1 }
             output.append(lesson)
         }
         lessons = output
+        ids = Set(output.map(\.id))
+        audioCount = audio
         repeated = output.count - seen.count
+        searchIndex = try StudyDocumentIndex(lessons: output, check: checkCancellation)
+        try checkCancellation()
     }
 
     // Project known fields only. Drop all unrecognized keys, stale done lists
@@ -141,30 +160,76 @@ public struct StudyPack: Identifiable, Sendable {
     }
 
     public func matching(_ filters: StudyFilters, done: Set<String>) -> [StudyLesson] {
-        let availableCategory = lessons.contains { $0.category == filters.category }
-        let availableLevel = lessons.contains { $0.level == filters.level }
-        let term = StudyFilters.fold(filters.query)
-        return lessons.filter { item in
-            guard filters.category.isEmpty || !availableCategory || item.category == filters.category,
-                  filters.level.isEmpty || !availableLevel || item.level == filters.level,
-                  !filters.unfinished || !done.contains(item.id),
-                  filters.type == .all || (filters.type == .audio) == (item.mp3 != nil)
-            else { return false }
-            if term.isEmpty { return true }
-            let body = [item.title, item.source, item.question, item.text, item.phrase, item.meaning]
-            return StudyFilters.fold(body.joined(separator: " ")).contains(term)
-        }
+        searchIndex.positions(filters, done: done, check: {}).map { lessons[$0] }
+    }
+
+    @concurrent public func search(_ filters: StudyFilters, done: Set<String>,
+                                   debounce: Duration = .milliseconds(180)) async throws -> [StudyLesson] {
+        if debounce > .zero { try await Task.sleep(for: debounce) }
+        try Task.checkCancellation()
+        let positions = try searchIndex.positions(filters, done: done) { try Task.checkCancellation() }
+        try Task.checkCancellation()
+        return positions.map { lessons[$0] }
     }
 }
 
-public struct StudyFilters: Sendable {
+/// Store one folded string per document, in source order. No case folding,
+/// concatenation or tag collection happens per row while SwiftUI renders.
+private struct StudyDocumentIndex: Sendable {
+    private struct Entry: Sendable {
+        let id, category, level, searchable: String
+        let hasAudio: Bool
+    }
+
+    private let entries: [Entry]
+    private let levels: Set<String>
+    private let categorySet: Set<String>
+    let categories: [String]
+
+    init(lessons: [StudyLesson], check: () throws -> Void) throws {
+        let indexed = try lessons.map { item in
+            try check()
+            let text = [item.title, item.source, item.question, item.text, item.phrase, item.meaning]
+                .joined(separator: " ")
+            return Entry(id: item.id, category: item.category, level: item.level,
+                         searchable: StudyFilters.fold(text), hasAudio: item.mp3 != nil)
+        }
+        entries = indexed
+        levels = Set(indexed.map(\.level))
+        let groups = Set(indexed.map(\.category))
+        categorySet = groups
+        categories = groups.filter { !$0.isEmpty }.sorted()
+    }
+
+    func positions(_ filters: StudyFilters, done: Set<String>, check: () throws -> Void) rethrows -> [Int] {
+        let category = categorySet.contains(filters.category) ? filters.category : ""
+        let level = levels.contains(filters.level) ? filters.level : ""
+        let term = StudyFilters.fold(StudyFilters.limitedQuery(filters.query))
+        var matches = [Int]()
+        for (position, row) in entries.enumerated() {
+            try check()
+            guard (category.isEmpty || row.category == category),
+                  (level.isEmpty || row.level == level),
+                  (!filters.unfinished || !done.contains(row.id)),
+                  (filters.type == .all || (filters.type == .audio) == row.hasAudio),
+                  (term.isEmpty || row.searchable.contains(term)) else { continue }
+            matches.append(position)
+        }
+        return matches
+    }
+}
+
+public struct StudyFilters: Sendable, Equatable {
     public var query = ""
     public var type = StudyFormat.all
     public var level = ""
     public var category = ""
     public var unfinished = false
     public init() {}
-    static func fold(_ text: String) -> String {
+
+    public static func limitedQuery(_ raw: String) -> String { InterviewProfile.clip(raw, 240) }
+
+    fileprivate static func fold(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             .folding(options: .diacriticInsensitive, locale: Locale(identifier: "vi_VN"))
             .replacingOccurrences(of: "đ", with: "d")
@@ -175,10 +240,12 @@ public struct StudyDocumentSnapshot: Sendable {
     public let pack: StudyPack
     public let revision: UUID
     public let done: Set<String>
-    public init(pack: StudyPack, revision: UUID, done: Set<String>) {
+    public let cleanupPending: Bool
+    public init(pack: StudyPack, revision: UUID, done: Set<String>, cleanupPending: Bool = false) {
         self.pack = pack
         self.revision = revision
         self.done = done.intersection(pack.ids)
+        self.cleanupPending = cleanupPending
     }
 }
 
@@ -188,4 +255,5 @@ public protocol StudyDocumentStore: Sendable {
     func retain(_ pack: StudyPack, expected: UUID?) async throws -> StudyDocumentSnapshot
     func complete(_ id: String, expected: UUID) async throws -> Set<String>
     func remove(expected: UUID) async throws
+    func isolate(expected damage: StudyIndexDamage) async throws
 }

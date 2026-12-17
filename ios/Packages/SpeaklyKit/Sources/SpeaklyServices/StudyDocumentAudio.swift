@@ -10,6 +10,7 @@ public final class StudyDocumentAudio: NSObject, PracticeAudio {
     private let local: LearningAudio
     private let session = AVAudioSession.sharedInstance()
     private var player: AVAudioPlayer?
+    private var playbackEnd: DevicePlaybackEnd?
     private var generation: UInt64 = 0
     public var onInterruption: (@MainActor () -> Void)?
     public var hasTake: Bool { local.hasTake }
@@ -57,27 +58,22 @@ public final class StudyDocumentAudio: NSObject, PracticeAudio {
         let ticket = generation
         // Decode the confirmed pack in memory, never from a path embedded in JSON.
         let audio = try AVAudioPlayer(data: sample, fileTypeHint: AVFileType.mp3.rawValue)
-        guard audio.duration.isFinite, audio.duration > 0 else { throw PracticeError.unavailable }
+        let playback = DevicePlaybackEnd()
         try session.setCategory(.playback, mode: .default)
         try session.setActive(true)
         audio.enableRate = true
         audio.rate = Float(pace.rawValue)
         player = audio
+        playbackEnd = playback
         defer { if ticket == generation { stopSample() } }
-        guard audio.prepareToPlay(), audio.play() else { throw PracticeError.unavailable }
-        let clock = ContinuousClock()
-        let started = clock.now
-        while audio.isPlaying {
-            try await Task.sleep(for: .milliseconds(80))
-            guard ticket == generation, started.duration(to: clock.now) < .seconds(audio.duration / pace.rawValue + 3) else {
-                throw PracticeError.interrupted
-            }
-        }
+        try await playback.play(audio)
         try Task.checkCancellation()
         guard ticket == generation else { throw PracticeError.interrupted }
     }
 
     private func stopSample() {
+        playbackEnd?.cancel()
+        playbackEnd = nil
         guard let player else { return }
         player.stop()
         self.player = nil

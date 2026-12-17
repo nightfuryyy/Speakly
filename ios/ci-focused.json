@@ -1,0 +1,37 @@
+{
+  "commit": "b7e000acba4fd088cfbd2d4f828d1ac7f1d0d421",
+  "run": 50032822578,
+  "passed": [
+    "AdvancedNavigationTests/testAllAdvancedModesOpenWithoutPermission",
+    "AdvancedNavigationTests/testInformationGapRetriesThenReversesRoles",
+    "FeatureFixtureTests/testC15C20ErrorShowsNoPreviewAndManualRetryCanSucceed",
+    "FeatureFixtureTests/testC15C20StopPreventsAStaleLesson",
+    "FeatureFixtureTests/testC18C19AssistantDraftExplicitlyGenerateThenSaveAndReopen",
+    "FeatureFixtureTests/testG04W02LargeTextEnglishBackupPreviewRemainsReachable",
+    "FeatureFixtureTests/testW02C18AssistantEnglishIPADoesNotInventPageContext",
+    "FeatureFixtureTests/testW06FlashcardsMergeNotReplaceAndReimportIsNoOp",
+    "FeatureFixtureTests/testW06W07BackupPreviewCancelThenSelectiveRestoreAndExport",
+    "FeatureFixtureTests/testW06W07InvalidFileAndProfileOptInAreIndependent",
+    "FeatureFixtureTests/testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending",
+    "LearningLibraryTests/testQuickReplyRevealsModelWithoutStartingMic",
+    "LearningLibraryTests/testReadingAllowsFullPassageAndReturnsToSentence",
+    "LearningLibraryTests/testRoutineRequiresListeningBeforeAdvancing",
+    "LearningLibraryTests/testScriptedRoleplayAndEmptyDraftGuard",
+    "LearningLibraryTests/testSpeakingStarterIsSeparateFromModelAnswer",
+    "LearningLibraryTests/testTopicMovesBetweenCardsAndBackWithoutAudio",
+    "LearningLibraryTests/testVocabularyDoesNotLeakAnswerUntilReveal",
+    "PublicCurriculumTests/testPublicCatalogStartsOnBundledLessonsUntilUserFetches",
+    "SpeaklyPlaybackTests/pronunciationRecordingIsOptInBoundedAndClearedOnChange",
+    "SpeaklyPlaybackTests/voiceFailuresAndCancellationNeverUnlockAnswers",
+    "StudyDocumentsTests/testMyDocumentsEntryDoesNotAutomaticallyOpenFiles",
+    "StudyTests/testBookmarkReviewAndTransferEntry",
+    "StudyTests/testDeniedMicLeavesStudyAvailable",
+    "StudyTests/testLocalSpeechUnavailableKeepsTypingAndPlayback",
+    "StudyTests/testOfflineLoopAndResume",
+    "StudyTests/testPronunciationAndMediaOpenInTheLibrary",
+    "StudyTests/testSettingsProvideOptInReminderButNoInitialPrompt"
+  ],
+  "failed": [
+    "InterviewBankTests/testBankOpensBilinguallyWithoutSendingAnAnswer"
+  ]
+}

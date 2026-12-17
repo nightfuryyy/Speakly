@@ -220,8 +220,8 @@ private struct InterviewRound: View {
                 }.accessibilityIdentifier("interview.back")
             }
         }
-        .confirmationDialog(t("Rời buổi phỏng vấn và bỏ các câu trả lời?",
-                              "Leave this interview and discard your answers?"), isPresented: $confirmReset) {
+        .alert(t("Rời buổi phỏng vấn và bỏ các câu trả lời?",
+                 "Leave this interview and discard your answers?"), isPresented: $confirmReset) {
             Button(t("Rời buổi phỏng vấn", "Leave interview"), role: .destructive, action: reset)
                 .accessibilityIdentifier("interview.discard")
             Button(t("Tiếp tục phỏng vấn", "Keep practising"), role: .cancel) {}

@@ -11,6 +11,14 @@ public struct PublicCurriculumScreen: View {
     @State private var shelf: LearningShelf
     @State private var cache = PublicCurriculumCache()
     @State private var kind = CurriculumKind.topic
+    private nonisolated struct Selection: Hashable, Sendable {
+        let id = UUID()
+        let deck: LearningDeck?
+        let tracks: [InterviewTrack]
+        static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+        func hash(into hasher: inout Hasher) { hasher.combine(id) }
+    }
+    @State private var selection: Selection?
     @State private var request: UUID?
     @State private var failed = false
     @State private var query = ""
@@ -70,6 +78,16 @@ public struct PublicCurriculumScreen: View {
             }
             if request == id { request = nil }
         }
+        .navigationDestination(item: $selection) { choice in
+            if let deck = choice.deck {
+                LearningSession(shelf: shelf, deck: deck, english: english,
+                                isSaved: { shelf.progress.bookmarks.contains($0.id) },
+                                bookmark: { card in shelf.change { $0.toggleBookmark(card) } })
+                    .id(deck.id)
+            } else {
+                InterviewScreen(english: english, tracks: choice.tracks, makeAudio: shelf.makeAudio)
+            }
+        }
         .onDisappear { request = nil }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { request = nil }
@@ -84,13 +102,13 @@ public struct PublicCurriculumScreen: View {
                 }
             }
             .accessibilityIdentifier("public.kind")
-            .disabled(request != nil)
-            .onChange(of: kind) { _, _ in failed = false; query = "" }
+            .onChange(of: kind) { _, _ in request = nil; failed = false; query = "" }
             Text(t("Tải nhóm đã chọn từ speakly-redesign.vigilanthibiscus32.chatgpt.site. Máy chủ thấy địa chỉ IP và nhóm bài, không nhận hồ sơ, khóa API hay bản ghi.",
                    "Fetch this category from speakly-redesign.vigilanthibiscus32.chatgpt.site. The site sees your IP and category, not your profile, API keys or recordings."))
                 .font(.callout).foregroundStyle(.secondary)
             if request != nil {
-                ProgressView(t("Đang kiểm tra bài học…", "Checking lessons…"))
+                ProgressView(t("Đang tải (tối đa 30 giây). Bạn vẫn có thể mở bài bên dưới.",
+                               "Updating (up to 30 seconds). You can still start a lesson below."))
                 Button(t("Hủy tải", "Cancel download"), role: .cancel) { request = nil }
                     .accessibilityIdentifier("public.cancel")
             } else {
@@ -138,13 +156,14 @@ public struct PublicCurriculumScreen: View {
     private func lessons(_ snapshot: PublicCurriculum) -> some View {
         if kind == .interview {
             Section(title(kind)) {
-                NavigationLink {
-                    InterviewScreen(english: english, tracks: snapshot.tracks, makeAudio: shelf.makeAudio)
+                Button {
+                    request = nil
+                    selection = Selection(deck: nil, tracks: snapshot.tracks)
                 } label: {
                     Label(t("Chọn trong \(snapshot.tracks.count) nhóm phỏng vấn",
                             "Choose from \(snapshot.tracks.count) interview tracks"),
                           systemImage: "person.2")
-                }.disabled(request != nil)
+                }
             }
         } else {
             let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -186,11 +205,11 @@ public struct PublicCurriculumScreen: View {
     }
 
     private func row(_ deck: LearningDeck) -> some View {
-        NavigationLink {
-            LearningSession(shelf: shelf, deck: deck, english: english,
-                            isSaved: { shelf.progress.bookmarks.contains($0.id) },
-                            bookmark: { card in shelf.change { $0.toggleBookmark(card) } })
-                .id(deck.id)
+        Button {
+            // Invalidate this refresh before navigating. Never exchange a lesson
+            // the learner has already chosen for a newer page with the same ID.
+            request = nil
+            selection = Selection(deck: deck, tracks: [])
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 if deck.kind == .reply { Text(t("Hỏi đáp", "Quick replies")).font(.caption) }
@@ -203,7 +222,6 @@ public struct PublicCurriculumScreen: View {
                 }
             }.frame(minHeight: 44)
         }
-        .disabled(request != nil)
         .accessibilityIdentifier("public.lesson." + deck.id)
     }
 }

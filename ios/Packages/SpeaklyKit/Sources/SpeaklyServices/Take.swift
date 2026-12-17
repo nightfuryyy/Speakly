@@ -3,6 +3,7 @@ import Foundation
 import SpeaklyCore
 #if os(iOS)
 import AVFoundation
+#endif
 
 // One writer: the input tap. The C buffer publishes completed frames with
 // acquire/release and never overwrites a published frame. Capturing this
@@ -22,9 +23,17 @@ final class Take: @unchecked Sendable {
 
     deinit { sp_release(memory) }
 
+    #if os(iOS)
     func append(_ input: AVAudioPCMBuffer) {
         guard let channel = input.floatChannelData?[0] else { return }
-        sp_push(memory, channel, input.frameLength, UInt32(input.stride))
+        append(channel, frames: input.frameLength, stride: UInt32(input.stride))
+    }
+    #endif
+
+    // The audio callback and the synthetic CI input use the same single-writer
+    // buffer. No allocations or access to the mic are needed by this method.
+    @inline(__always) func append(_ channel: UnsafePointer<Float>?, frames: UInt32, stride: UInt32) {
+        sp_push(memory, channel, frames, stride)
     }
 
     var full: Bool { sp_is_full(memory) != 0 }
@@ -62,4 +71,3 @@ final class Take: @unchecked Sendable {
         return data
     }
 }
-#endif

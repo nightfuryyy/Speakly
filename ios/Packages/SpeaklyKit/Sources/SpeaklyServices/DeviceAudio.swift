@@ -23,6 +23,7 @@ public final class DeviceAudio: PracticeAudio {
     private var engine: AVAudioEngine?
     private var capture: Take?
     private var player: AVAudioPlayer?
+    private var playbackEnd: DevicePlaybackEnd?
     private var lastGood: Data?
     private var generation: UInt64 = 0
     private var activated = false
@@ -80,6 +81,8 @@ public final class DeviceAudio: PracticeAudio {
 
     public func cancel() {
         generation &+= 1
+        playbackEnd?.cancel()
+        playbackEnd = nil
         player?.stop()
         player = nil
         stopInput()
@@ -114,12 +117,15 @@ public final class DeviceAudio: PracticeAudio {
     }
 
     private func play(_ audio: AVAudioPlayer) async throws {
+        try Task.checkCancellation()
         cancel()
         let ticket = generation
+        let playback = DevicePlaybackEnd()
         defer {
             if ticket == generation {
                 player?.stop()
                 player = nil
+                playbackEnd = nil
                 deactivate()
             }
         }
@@ -127,11 +133,8 @@ public final class DeviceAudio: PracticeAudio {
         try session.setActive(true)
         activated = true
         player = audio
-        guard audio.prepareToPlay(), audio.play() else { throw PracticeError.unavailable }
-        while audio.isPlaying {
-            try await Task.sleep(for: .milliseconds(50))
-            guard ticket == generation else { throw CancellationError() }
-        }
+        playbackEnd = playback
+        try await playback.play(audio)
         try Task.checkCancellation()
         guard ticket == generation else { throw CancellationError() }
     }

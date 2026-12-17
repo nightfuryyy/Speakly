@@ -67,10 +67,17 @@ private struct CapturedCloud: Sendable {
 private actor CloudStub: AIHTTPTransport {
     private var results: [AIHTTPReply]
     private var records = [CapturedCloud]()
-    init(_ results: [AIHTTPReply]) { self.results = results }
+    private let latency: AIClockFixture?
+    init(_ results: [AIHTTPReply], latency: AIClockFixture? = nil) {
+        self.results = results
+        self.latency = latency
+    }
     func all() -> [CapturedCloud] { records }
     func send(_ request: URLRequest) async throws -> AIHTTPReply {
         records.append(CapturedCloud(request))
+        if let latency {
+            try await latency.sleep(milliseconds: Int(min(40, request.timeoutInterval) * 1_000))
+        }
         guard !results.isEmpty else { throw AIFailure(.permission) }
         return results.removeFirst()
     }
@@ -265,4 +272,14 @@ private func submitTake(_ ai: PersonalAI, _ state: AIState, take: Data = sampleT
     #expect(request.result == nil)
     let calls = await mock.all()
     #expect(calls.count == 2)
+}
+
+@Test func finalCallCannotOutliveOneEndToEndRecordingBudget() async throws {
+    let clock = AIClockFixture()
+    let mock = CloudStub([temporaryError, whisperStub, try reviewReply(.groq)], latency: clock)
+    let (client, state) = try await reviewClient(mock, backup: true, clock: clock)
+    await #expect(throws: AIFailure(.timeout)) { _ = try await submitTake(client, state) }
+    let calls = await mock.all()
+    #expect(calls.map(\.seconds) == [50, 50, 40])
+    #expect(clock.milliseconds == 120_000)
 }
