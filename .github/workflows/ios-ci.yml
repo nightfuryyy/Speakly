@@ -1,0 +1,51 @@
+name: Speakly iOS
+on:
+  push:
+    branches: [ios-main, "ios/**"]
+  pull_request:
+    branches: [ios-main]
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '22.22.0'
+          package-manager-cache: false
+      - name: Verify Xcode and install the pinned XcodeGen release
+        run: |
+          set -euo pipefail
+          test -x "$DEVELOPER_DIR/usr/bin/xcodebuild" || { echo "::error::Xcode 26.5 not installed"; exit 1; }
+          xcodebuild -version
+          xcrun swift --version
+          xcrun swift-format --version
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o xcodegen.zip
+          echo '85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip' | shasum -a 256 -c -
+          unzip -q xcodegen.zip
+          test -x "$RUNNER_TEMP/xcodegen/bin/xcodegen"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" --version
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Build and validate unsigned iPhone packages
+        run: bash ios/scripts/ci.sh
+      # A public repo cannot serve as a private distribution channel.
+      - name: Retain only in a private project on a trusted push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/ios-main' && github.event.repository.private == true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: Speakly-local-${{ github.sha }}
+          path: ios/out/*.ipa
+          if-no-files-found: error
+          retention-days: 3
