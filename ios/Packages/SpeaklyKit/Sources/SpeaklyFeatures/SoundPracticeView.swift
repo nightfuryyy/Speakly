@@ -209,6 +209,7 @@ struct SoundPracticeView: View {
         Section {
             Text(english ? "Answered \(answered)/\(rows.count) · \(right) correct"
                          : "Đã chọn \(answered)/\(rows.count) · Đúng \(right) câu")
+                .accessibilityIdentifier("sounds.progress")
             if let next = session.next(in: rows, after: index) {
                 if next != rows[index].id {
                     Button(english ? "Next unanswered sentence" : "Câu tiếp theo chưa làm") { select(next) }

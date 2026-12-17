@@ -16,6 +16,9 @@ struct StudyNavigation: View {
 
     private enum Tab { case today, library, review, progress, advanced }
     private enum LibraryRoute: Hashable { case lessons, routine, sounds, media, track, youtube, studio, interview, documents, online }
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var lessonFixtures = SimulatorLessonFixtures.make()
+    #endif
     @State private var assistant = false
     @State private var selected: Tab = .today
     @State private var settings = false
@@ -338,11 +341,14 @@ struct StudyNavigation: View {
                     LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")))
                 })
         case .documents:
-            StudyDocumentsScreen(english: english, store: LocalStudyDocuments(directory: directory),
+            StudyDocumentsScreen(english: english, store: documentsStore,
                                  makeAudio: { card, sample in
                                      StudyDocumentAudio(card: card, sample: sample,
                                                         device: DeviceAudio(content: root("Lesson")))
                                  })
+            #if DEBUG && targetEnvironment(simulator)
+            .environment(\.studySimulatedPickerURL, lessonFixtures?.selection)
+            #endif
         case .interview:
             InterviewScreen(english: english, profiles: InterviewProfiles(store: store),
                             onProfileChange: { review.refresh() }, client: ai,
@@ -351,7 +357,7 @@ struct StudyNavigation: View {
                             })
         case .sounds:
             PronunciationScreen(english: english, library: BundlePronunciationLibrary(root: root("Pronunciation")),
-                                audio: DevicePronunciationAudio(root: root("Pronunciation")))
+                                audio: soundPracticeAudio())
         case .media:
             MediaPracticeScreen(english: english, service: DeviceMediaService(
                 content: root("Media"), history: store, onHistoryChange: { review.refresh() }))
@@ -360,9 +366,8 @@ struct StudyNavigation: View {
         case .online:
             PublicCurriculumScreen(
                 english: english,
-                source: DevicePublicCurriculum(),
-                store: LearningFileStore(content: root("Learning"),
-                                         directory: directory.appendingPathComponent("PublicLessons")),
+                source: publicLessonSource,
+                store: publicLessonStore,
                 makeAudio: { card in LearningAudio(card: card, device: DeviceAudio(content: root("Lesson"))) }
             )
         case .youtube: YouTubeScreen(english: english)
@@ -370,6 +375,37 @@ struct StudyNavigation: View {
             StudioRoute(english: english, client: ai, shelf: studio, context: nil,
                         mediaRoot: root("Media"))
         }
+    }
+
+    private func soundPracticeAudio() -> any PronunciationAudio {
+        #if DEBUG && targetEnvironment(simulator)
+        if let fixture = SimulatorPronunciationAudio.make(ProcessInfo.processInfo.arguments) {
+            return fixture
+        }
+        #endif
+        return DevicePronunciationAudio(root: root("Pronunciation"))
+    }
+
+    private var documentsStore: any StudyDocumentStore {
+        #if DEBUG && targetEnvironment(simulator)
+        if let simulated = lessonFixtures?.documents { return simulated }
+        #endif
+        return LocalStudyDocuments(directory: directory)
+    }
+
+    private var publicLessonSource: any PublicCurriculumTransport {
+        #if DEBUG && targetEnvironment(simulator)
+        if let simulated = lessonFixtures?.publicSource { return simulated }
+        #endif
+        return DevicePublicCurriculum()
+    }
+
+    private var publicLessonStore: any LearningStore {
+        #if DEBUG && targetEnvironment(simulator)
+        if let simulated = lessonFixtures?.publicStore { return simulated }
+        #endif
+        return LearningFileStore(content: root("Learning"),
+                                 directory: directory.appendingPathComponent("PublicLessons"))
     }
 
     private func shelf(_ vi: String, _ en: String, _ image: String,

@@ -10,6 +10,7 @@ public actor SimulatorStudioAI: CloudReviewClient {
     private let recordingFixture: Bool
     private var calls = 0
     private let allowKeyRemovalFixture: Bool
+    private let voiceControlsFixture: Bool
     private var recordings = 0
 
     public init(arguments: [String]) {
@@ -19,6 +20,8 @@ public actor SimulatorStudioAI: CloudReviewClient {
             && arguments.contains("-mockStudio") && arguments.contains("-mockKeyRemoval")
             && !arguments.contains("-mockRecording")
         let fixture = arguments.contains("-uiTesting") && arguments.contains("-mockStudio")
+        voiceControlsFixture = fixture && isolated && arguments.contains("-exerciseVoiceControls")
+            && !arguments.contains("-mockRecording")
         if let offset = arguments.firstIndex(of: "-fixtureRun"), arguments.indices.contains(offset + 1),
            UUID(uuidString: arguments[offset + 1]) != nil {
             recordingFixture = arguments.contains("-uiTesting") && arguments.contains("-mockRecording")
@@ -28,6 +31,11 @@ public actor SimulatorStudioAI: CloudReviewClient {
         state.primary = .groq
         state.enabled = recordingFixture || (fixture && !arguments.contains("-mockStudioNoKey"))
         state.keyCounts = state.enabled ? [.groq: 1] : [:]
+        if voiceControlsFixture {
+            state.primary = .gemini
+            state.enabled = true
+            state.keyCounts = [.groq: 1, .gemini: 2]
+        }
         failFirst = fixture && arguments.contains("-mockStudio503")
         waitForCancel = fixture && arguments.contains("-mockStudioSlow")
     }
@@ -37,6 +45,16 @@ public actor SimulatorStudioAI: CloudReviewClient {
     public func apply(_ change: AIChange, revision: UInt64) throws -> AIState {
         // No material key or transport exists. Exercise the real settings
         // consent flow with synthetic, count-only data in an isolated app run.
+        if voiceControlsFixture, state.revision == revision {
+            switch change {
+            case .textFallback(let on): state.textFallback = on
+            case .recordingFallback(let on): state.recordingFallback = on
+            case .voice(let choice): state.voice = choice
+            default: throw AIFailure(.permission)
+            }
+            state.revision &+= 1
+            return state
+        }
         guard allowKeyRemovalFixture, revision == state.revision else { throw AIFailure(.permission) }
         switch change {
         case .enabled(let flag): state.enabled = flag
@@ -53,10 +71,23 @@ public actor SimulatorStudioAI: CloudReviewClient {
     }
 
     public func listModels(revision: UInt64) throws -> [String] {
-        throw AIFailure(.permission)
+        guard voiceControlsFixture, revision == state.revision else { throw AIFailure(.permission) }
+        return Array(AIContract.gemini.prefix(2))
     }
 
-    public func probe(revision: UInt64) throws { throw AIFailure(.permission) }
+    public func probe(revision: UInt64) throws {
+        guard voiceControlsFixture, revision == state.revision else { throw AIFailure(.permission) }
+        throw AIFailure(.quota, status: 429)
+    }
+
+    public func speak(text: String, revision: UInt64) async throws {
+        guard voiceControlsFixture, state.revision == revision, state.voice == .kore,
+              text == "Could you repeat that, please?" else { throw AIFailure(.permission) }
+        // Provide a window in which to stop the button's in-flight operation.
+        // No test consumes a real key, requests speech or touches AVAudioSession.
+        try await Task.sleep(for: .seconds(20))
+        throw AIFailure(.timeout)
+    }
 
     public func cancel() {}
 

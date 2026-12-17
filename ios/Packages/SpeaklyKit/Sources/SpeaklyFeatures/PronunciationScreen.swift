@@ -246,18 +246,22 @@ struct SelfComparison: View {
             } else if player.state == .recording {
                 Button(english ? "Stop recording" : "Dừng ghi", systemImage: "stop.circle.fill") { player.finish() }
                     .tint(.red)
+                    .accessibilityIdentifier("pronunciation.finish")
             } else {
                 ProgressView(english ? "Preparing playback" : "Đang xử lý bản ghi")
             }
             Button(english ? "Cancel" : "Hủy") { player.cancel() }
         default:
             Button(english ? "Play sample" : "Nghe mẫu", systemImage: "speaker.wave.2.fill") { player.play(sample) }
+                .accessibilityIdentifier("pronunciation.sample")
             Button(english ? "Play slowly" : "Nghe chậm", systemImage: "tortoise") { player.play(sample, slow: true) }
+                .accessibilityIdentifier("pronunciation.slow")
             Button(english ? (player.hasTake ? "Record again" : "Record") : (player.hasTake ? "Ghi lại" : "Ghi âm"),
                    systemImage: "mic.fill") { player.record(seconds: seconds) }
                 .accessibilityIdentifier("pronunciation.record")
             if player.hasTake {
                 Button(english ? "My recording" : "Bản thu của tôi", systemImage: "waveform") { player.replay() }
+                    .accessibilityIdentifier("pronunciation.replay")
                 Button(english ? "Sample then me" : "Mẫu rồi bản thu") { player.play(sample, slow: true, thenTake: true) }
             }
         }

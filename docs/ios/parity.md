@@ -2,7 +2,7 @@
 
 **Chưa ngang tính năng web.** Bảng này mô tả nhánh [ios/offline-first-p01](https://github.com/nightfuryyy/Speakly/pull/19) ở trạng thái thử nghiệm. “Có mã” không đồng nghĩa đã chạy được trên iPhone. [Bắt đầu](../../ios/README.md) · [Phiếu nghiệm thu SideStore và âm thanh](install-sidestore.md).
 
-[Ma trận từng luồng v60](parity-acceptance.md) · [Bảo mật và điều kiện phân phối](release-readiness.md)
+[Ma trận từng luồng v60](parity-acceptance.md) · [Phiếu kiểm tra chức năng và thiết bị](functional-device-checklist.md) · [Bảo mật và điều kiện phân phối](release-readiness.md)
 
 ## Chốt nguồn
 

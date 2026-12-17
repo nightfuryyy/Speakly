@@ -178,7 +178,10 @@ public struct PublicCurriculumScreen: View {
             Section {
                 TextField(t("Tìm tiêu đề hoặc câu", "Find a title or sentence"), text: $query)
                     .accessibilityIdentifier("public.search")
-                if rows.isEmpty { Text(t("Chưa có bài phù hợp", "No matching lessons")) }
+                if rows.isEmpty {
+                    Text(t("Chưa có bài phù hợp", "No matching lessons"))
+                        .accessibilityIdentifier("public.empty")
+                }
                 if let last = shelf.progress.lastDeck, belongs(last),
                    !snapshot.decks.contains(where: { $0.id == last }) {
                     Text(t("Bài đang học không có trong nguồn này. Tiến độ vẫn còn trên máy.",

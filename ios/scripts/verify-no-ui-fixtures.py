@@ -26,6 +26,13 @@ MARKERS = (
     b"-fixtureRun",
     b"-preflightSmoke",
     b"speakly-ready-",
+    b"SimulatorPronunciationAudio",
+    b"-exerciseSpeech",
+    b"-exerciseVoiceControls",
+    b"SimulatorLessonFixtures",
+    b"-curriculumLessonFixture",
+    b"-studyDocumentFixture",
+    b"studySimulatedPickerURL",
     b"SimulatorSmoke",
 )
 

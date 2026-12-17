@@ -33,6 +33,33 @@ final class TestAudio: PracticeAudio {
     func clear() { hasTake = false }
 }
 
+/// The first sample fails. A second completed sample can unlock a response,
+/// but no system audio session, Speech recognizer or mic is ever opened.
+@MainActor
+final class SimulatorPronunciationAudio: PronunciationAudio {
+    let recorder: any PracticeAudio = TestAudio()
+    private var first = true
+
+    static func make(_ args: [String]) -> SimulatorPronunciationAudio? {
+        guard args.contains("-uiTesting"), args.contains("-exerciseSpeech"),
+              let slot = args.firstIndex(of: "-fixtureRun"), args.indices.contains(slot + 1),
+              UUID(uuidString: args[slot + 1]) != nil else { return nil }
+        return SimulatorPronunciationAudio()
+    }
+
+    func play(_ sample: PronunciationSample, slow: Bool) async throws {
+        try Task.checkCancellation()
+        guard !sample.text.isEmpty else { throw PracticeError.unavailable }
+        try await Task.sleep(for: .milliseconds(100))
+        if first {
+            first = false
+            throw PracticeError.unavailable
+        }
+    }
+
+    func stop() {}
+}
+
 /// Only the recording-specific UI tests receive this capability. No system mic,
 /// speech recognition, saved user take or real provider is ever involved.
 @MainActor

@@ -18,4 +18,49 @@ final class PublicCurriculumTests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "public.received").firstMatch.exists)
         // Intentionally do not access the real service in a Simulator test.
     }
+
+    func testRefreshFailureKeepsLastGoodLessonsOpenable() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-curriculumLessonFixture", "-fixtureRun", UUID().uuidString]
+        app.launch()
+        let library = app.tabBars.buttons.element(boundBy: 1)
+        XCTAssertTrue(library.waitForExistence(timeout: 8))
+        library.tap()
+        func element(_ id: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: id).firstMatch
+        }
+        func tap(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+            FixtureUI.tap(element(id), in: app, file: file, line: line)
+        }
+        tap("library.public")
+        XCTAssertFalse(element("public.received").exists)
+        tap("public.fetch")
+        XCTAssertTrue(element("public.received").waitForExistence(timeout: 6))
+
+        // Network denial on a refresh must not erase page two.
+        tap("public.fetch")
+        XCTAssertTrue(element("public.failed").waitForExistence(timeout: 6))
+        XCTAssertTrue(element("public.received").exists)
+        let search = element("public.search")
+        FixtureUI.tap(search, in: app)
+        search.typeText("Synthetic study Beta")
+        let beta = "public.lesson.topic:qa-remote-beta"
+        FixtureUI.reach(element(beta), in: app)
+        XCTAssertFalse(element("public.lesson.topic:qa-remote-alpha").exists)
+
+        // Start a slow retry but open an existing lesson before it returns.
+        tap("public.fetch")
+        XCTAssertTrue(element("public.cancel").waitForExistence(timeout: 6))
+        tap(beta)
+        let prompt = element("library.prompt")
+        XCTAssertTrue(prompt.waitForExistence(timeout: 6))
+        XCTAssertEqual(prompt.label, "The blue folder is ready.")
+        FixtureUI.tap(app.navigationBars.buttons.firstMatch, in: app)
+        XCTAssertTrue(element("public.fetch").waitForExistence(timeout: 6))
+        XCTAssertFalse(element("public.cancel").exists)
+        tap("public.offline")
+        XCTAssertTrue(element("public.empty").waitForExistence(timeout: 6))
+        XCTAssertFalse(element(beta).exists)
+    }
 }

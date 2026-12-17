@@ -27,6 +27,7 @@ struct StudyDocumentPractice: View {
                 } else {
                     ContentUnavailableView(t("Đã xong lượt học", "Practice complete"),
                                            systemImage: "checkmark.circle")
+                        .accessibilityIdentifier("documents.practice.completed")
                 }
             }
             .navigationTitle(t("Tài liệu của tôi", "My documents"))
@@ -34,6 +35,7 @@ struct StudyDocumentPractice: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(t("Đóng", "Close")) { dismiss() }.disabled(busy)
+                        .accessibilityIdentifier("documents.practice.close")
                 }
             }
         }
@@ -140,6 +142,7 @@ private struct StudyDocumentTurn: View {
                           text: $draft, axis: .vertical)
                     .focused($focused).autocorrectionDisabled().textInputAutocapitalization(.never)
                     .textFieldStyle(.roundedBorder).lineLimit(2...8)
+                    .accessibilityIdentifier("documents.practice.input")
                     .onChange(of: draft) { _, new in
                         result = nil
                         oversized = false
@@ -150,10 +153,12 @@ private struct StudyDocumentTurn: View {
             case .shadow:
                 Button(t("Luyện trả lời", "Try your own answer")) { switchMode(.answer) }
                     .buttonStyle(.borderedProminent).controlSize(.large).disabled(!idle)
+                    .accessibilityIdentifier("documents.practice.tryAnswer")
             case .answer:
                 Button(t("Hoàn tất bài", "Complete lesson"), action: mark)
                     .buttonStyle(.borderedProminent).controlSize(.large)
                     .disabled(!idle || !(supplied || player?.hasTake == true))
+                    .accessibilityIdentifier("documents.practice.complete")
             case .dictation:
                 dictation
             }

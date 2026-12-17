@@ -87,6 +87,7 @@ struct ContrastPracticeView: View {
                 let right = chosen == session.target
                 Label((right ? (english ? "Correct: " : "Đúng: ") : (english ? "You heard: " : "Từ mẫu: "))
                       + round.words[session.target], systemImage: right ? "checkmark.circle" : "ear")
+                    .accessibilityIdentifier("ipa.result")
                 Text(english ? "\(correct)/\(attempts) correct this session" : "Nghe đúng \(correct)/\(attempts) lượt")
             }
             if player.error != nil { VoiceNotice(english: english, player: player) }
@@ -94,6 +95,7 @@ struct ContrastPracticeView: View {
                 let next = (roundIndex + 1) % pair.rounds.count
                 start(next == 0 ? (pairIndex + 1) % data.pairs.count : pairIndex, next)
             }
+            .accessibilityIdentifier("ipa.next")
             if let id = session.missed.first {
                 Button(english ? "Retry missed pairs (\(session.missed.count))" : "Ôn cặp còn nhầm (\(session.missed.count))") {
                     for (p, item) in data.pairs.enumerated() {
@@ -149,7 +151,7 @@ struct ContrastPracticeView: View {
         Section("/\(pair.phones[side])/ · \(coach.name)") {
             Label(voiced ? (english ? "Voiced" : "Hữu thanh") : (english ? "Voiceless" : "Vô thanh"),
                   systemImage: voiced ? "waveform" : "wind")
-            Text(coach.bridge)
+            Text(coach.bridge).accessibilityIdentifier("ipa.bridge")
             CoachingStep(title: english ? "Lips and jaw" : "Môi và hàm", text: coach.mouth)
             CoachingStep(title: english ? "Tongue" : "Lưỡi", text: coach.tongue)
             CoachingStep(title: english ? "Air and voice" : "Hơi và giọng", text: coach.air)

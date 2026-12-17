@@ -4,6 +4,19 @@ import SpeaklyCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+#if DEBUG && targetEnvironment(simulator)
+private nonisolated struct StudySimulatedPickerKey: EnvironmentKey {
+    static let defaultValue: URL? = nil
+}
+
+public extension EnvironmentValues {
+    var studySimulatedPickerURL: URL? {
+        get { self[StudySimulatedPickerKey.self] }
+        set { self[StudySimulatedPickerKey.self] = newValue }
+    }
+}
+#endif
+
 private struct StudyLaunch: Identifiable {
     let id = UUID()
     let items: [StudyLesson]
@@ -43,6 +56,9 @@ public struct StudyDocumentsScreen: View {
     @State private var preview: StudyPack?
     @State private var launch: StudyLaunch?
     @Environment(\.scenePhase) private var scenePhase
+    #if DEBUG && targetEnvironment(simulator)
+    @Environment(\.studySimulatedPickerURL) private var simulatedPicker
+    #endif
     @State private var action: StudyAction?
     @State private var matches: StudyMatches?
     @State private var cleanupPending = false
@@ -74,7 +90,7 @@ public struct StudyDocumentsScreen: View {
         let selectedQuery = query
         return List {
             Section {
-                Button { picker = true } label: {
+                Button(action: openPicker) {
                     Label(t("Nhập bài học từ tệp JSON", "Import lessons from JSON"),
                           systemImage: "square.and.arrow.down").frame(minHeight: 44)
                 }
@@ -133,6 +149,7 @@ public struct StudyDocumentsScreen: View {
                                        systemImage: "doc.text",
                                        description: Text(t("Chọn tệp rồi xem trước khi lưu.",
                                                            "Select a file and preview it before saving.")))
+                    .accessibilityIdentifier("documents.empty")
             }
         }
         .navigationTitle(t("Tài liệu của tôi", "My documents"))
@@ -210,6 +227,7 @@ public struct StudyDocumentsScreen: View {
                     temporaryDone = []
                     resetFilters()
                 }
+                .accessibilityIdentifier("documents.closeTemporary")
             } else {
                 Button(t("Xóa bản lưu trên máy", "Delete device copy"), role: .destructive) {
                     cancelPreview()
@@ -229,16 +247,20 @@ public struct StudyDocumentsScreen: View {
                 Text(t("Tất cả", "All")).tag("")
                 ForEach(pack.categories, id: \.self) { Text($0).tag($0) }
             }
+            .accessibilityIdentifier("documents.category")
             Picker(t("Nội dung", "Format"), selection: $filters.type) {
                 Text(t("Tất cả", "All")).tag(StudyFormat.all)
                 Text("MP3").tag(StudyFormat.audio)
                 Text(t("Văn bản", "Text")).tag(StudyFormat.text)
             }
+            .accessibilityIdentifier("documents.format")
             Picker(t("Trình độ", "Level"), selection: $filters.level) {
                 Text(t("Tất cả", "All")).tag("")
                 ForEach(["A1", "A2", "B1", "B2"], id: \.self) { Text($0).tag($0) }
             }
+            .accessibilityIdentifier("documents.level")
             Toggle(t("Chưa hoàn tất", "Unfinished only"), isOn: $filters.unfinished)
+                .accessibilityIdentifier("documents.unfinished")
         }
         Section(fresh ? t("Bài phù hợp", "Matches") + " · \(rows.count)" : t("Tìm bài", "Find lessons")) {
             if !fresh {
@@ -247,6 +269,7 @@ public struct StudyDocumentsScreen: View {
             }
             if rows.isEmpty && fresh {
                 Button(t("Bỏ bộ lọc", "Clear filters")) { resetFilters() }
+                    .accessibilityIdentifier("documents.clearFilters")
             } else if !rows.isEmpty {
                 Button {
                     let pending = rows.indices.filter { !done.contains(rows[$0].id) }
@@ -256,6 +279,7 @@ public struct StudyDocumentsScreen: View {
                     Label(t("Chọn ngẫu nhiên", "Choose at random"), systemImage: "shuffle").frame(minHeight: 44)
                 }
                 .disabled(!fresh)
+                .accessibilityIdentifier("documents.random")
                 ForEach(rows) { row in
                     Button {
                         if let index = rows.firstIndex(where: { $0.id == row.id }) {
@@ -364,6 +388,13 @@ public struct StudyDocumentsScreen: View {
             defer { if action?.id == id { action = nil } }
             await run(id)
         })
+    }
+
+    private func openPicker() {
+        #if DEBUG && targetEnvironment(simulator)
+        if let simulatedPicker { prepare(simulatedPicker); return }
+        #endif
+        picker = true
     }
 
     private func prepare(_ file: URL) {
@@ -480,6 +511,7 @@ private struct StudyPreview: View {
                     Text(t("Kiểm tra tiêu đề trước khi mở. Chưa xác nhận MP3 phát được.",
                            "Review the titles before opening. MP3 playback is not verified yet."))
                     Button(t("Chỉ dùng trong phiên này", "Use for this session")) { use(false) }
+                        .accessibilityIdentifier("documents.preview.temporary")
                     if !readOnly {
                         Button(replacing ? t("Thay gói đã lưu…", "Replace saved pack…")
                                          : t("Lưu gói trên thiết bị", "Save pack on this device")) {

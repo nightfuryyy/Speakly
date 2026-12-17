@@ -7,6 +7,7 @@ struct TrapPracticeView: View {
     let english: Bool
     let player: PronunciationPlayback
     @State private var query = ""
+    @FocusState private var searching: Bool
     @State private var group = ""
     @State private var selectedID = ""
     @State private var part = PhrasePart.word
@@ -21,6 +22,9 @@ struct TrapPracticeView: View {
                 ))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .focused($searching)
+                .submitLabel(.search)
+                .onSubmit { searching = false }
                 .accessibilityIdentifier("words.search")
                 Picker(english ? "Category" : "Nhóm", selection: Binding(
                     get: { group }, set: { group = $0; select("") }
@@ -34,10 +38,12 @@ struct TrapPracticeView: View {
                 }
                 if !query.isEmpty || !group.isEmpty {
                     Button(english ? "Reset filters" : "Xóa bộ lọc") {
+                        searching = false
                         query = ""
                         group = ""
                         select("")
                     }
+                    .accessibilityIdentifier("words.reset")
                 }
             }
             .disabled(player.busy)
@@ -71,6 +77,7 @@ struct TrapPracticeView: View {
                 references(word)
             } else {
                 ContentUnavailableView(english ? "No matching words" : "Không có từ phù hợp", systemImage: "magnifyingglass")
+                    .accessibilityIdentifier("words.empty")
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -89,7 +96,7 @@ struct TrapPracticeView: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 Text(word.word).font(.title.weight(.bold)).accessibilityIdentifier("words.word")
-                Text("/\(word.ipa)/").font(.title3)
+                Text("/\(word.ipa)/").font(.title3).accessibilityIdentifier("words.ipa")
                 Text(info.meaning).foregroundStyle(.secondary)
                 Text(english ? "Stress syllable \(word.stress + 1): /\(word.syllables[word.stress])/"
                              : "Nhấn âm tiết \(word.stress + 1): /\(word.syllables[word.stress])/")
@@ -129,6 +136,7 @@ struct TrapPracticeView: View {
                                  : "Chữ Việt chỉ gợi âm, không phải nhận xét bản thu của bạn.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
+                .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("words.reading")
                 DisclosureGroup(english ? "How to read the cues" : "Đọc ký hiệu thế nào?") {
                     ForEach(english ? data.reading.en : data.reading.vi, id: \.self) { Text($0) }
