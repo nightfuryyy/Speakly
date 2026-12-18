@@ -8,7 +8,7 @@ permissions:
 jobs:
   base-smoke-probe:
     if: github.repository == 'nightfuryyy/Speakly' && github.ref == 'refs/heads/ios/ci-base-boot-probe'
-    name: iOS 26.5 serial boot, build and smoke (no IPA)
+    name: iOS 26.5 iPhone 17 Pro boot, build and smoke (no IPA)
     runs-on: macos-26
     timeout-minutes: 30
     env:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -26,8 +26,9 @@ jobs:
       - name: Verify probe scope and coverage inventory
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 94a693f699ce1a79fcbb3f2062e57ab69ce1b171
-          test "$(git diff --name-only HEAD^ HEAD)" = "$(printf '%s\n' .github/workflows/ios-base-boot-probe.yml ios/scripts/probe-serial-simulator-boot.py)"
+          base=94a693f699ce1a79fcbb3f2062e57ab69ce1b171
+          git merge-base --is-ancestor "$base" HEAD
+          test "$(git diff --name-only "$base" HEAD)" = "$(printf '%s\n' .github/workflows/ios-base-boot-probe.yml ios/scripts/probe-serial-simulator-boot.py ios/scripts/select-simulator.py ios/scripts/test-build-contract.py)"
           python3 ios/scripts/check-functional-coverage.py
           python3 ios/scripts/test-functional-coverage.py
       - name: Verify Xcode and install the existing pinned XcodeGen
@@ -46,7 +47,7 @@ jobs:
           echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
       - name: Validate fixtures and run the same macOS Swift package suite
         run: bash ios/scripts/ci.sh prepare
-      - name: Complete the same device's cold boot before starting Xcode compilation
+      - name: Verify iPhone 17 Pro cold boot before starting Xcode compilation
         run: python3 ios/scripts/probe-serial-simulator-boot.py
       - name: Compile the app and tests for iOS Simulator
         run: bash ios/scripts/ci.sh compile

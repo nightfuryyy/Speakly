@@ -1,7 +1,6 @@
-"""Probe only: boot the existing selected iOS 26.5 device before building."""
+"""Probe only: verify serial iPhone 17 Pro boot on iOS 26.5 before building."""
 import json
 from pathlib import Path
-import re
 import subprocess
 import sys
 import time
@@ -12,6 +11,7 @@ RUNTIME = "26-5"
 RUNTIME_KEY = "com.apple.CoreSimulator.SimRuntime.iOS-" + RUNTIME
 SELECTOR = Path(__file__).with_name("select-simulator.py")
 BOOT_TIMEOUT = 360
+REQUIRED_MODEL = "iPhone 17 Pro"
 STATES = {"Shutdown", "Booting", "Booted", "Shutting Down", "Creating"}
 PHASES = (
     ("launchd", "launchd"),
@@ -23,11 +23,11 @@ PHASES = (
 )
 
 
-def inventory():
+def inventory(timeout):
     result = subprocess.run(
         ["xcrun", "simctl", "list", "devices", "available", "-j"],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        text=True, check=True, timeout=20,
+        text=True, check=True, timeout=timeout,
     )
     return result.stdout, json.loads(result.stdout)["devices"][RUNTIME_KEY]
 
@@ -41,13 +41,6 @@ def selected_entry(devices, identifier):
 
 def label(state):
     return state if state in STATES else "unknown"
-
-
-def observed_state(identifier):
-    try:
-        return label(selected_entry(inventory()[1], identifier).get("state"))
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
-        return "unavailable"
 
 
 def report_phases(raw):
@@ -68,38 +61,58 @@ def report_phases(raw):
 
 
 def probe():
-    raw, devices = inventory()
+    start = time.monotonic()
+    deadline = start + BOOT_TIMEOUT
+
+    def remaining():
+        left = deadline - time.monotonic()
+        if left <= 0:
+            sys.exit(f"::error::Simulator probe exhausted its {BOOT_TIMEOUT}s overall budget")
+        return left
+
+    raw, devices = inventory(timeout=min(20, remaining()))
     result = subprocess.run(
         [sys.executable, str(SELECTOR), RUNTIME], input=raw, text=True,
-        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=10,
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True,
+        timeout=min(10, remaining()),
     )
     identifier = result.stdout.strip()
     UUID(identifier)
     item = selected_entry(devices, identifier)
-    name = item.get("name", "")
-    if not re.fullmatch(r"iPhone (?:[0-9]{1,2}e?(?: Pro(?: Max)?| Plus)?|Air)", name):
-        name = "an unlisted iPhone"
+    if item.get("name") != REQUIRED_MODEL:
+        sys.exit("::error::Probe did not select the required iPhone 17 Pro on iOS 26.5")
     state = label(item.get("state"))
-    print(f"Selected {name}, iOS 26.5; initial state: {state}", flush=True)
+    print(f"Selected {REQUIRED_MODEL}, iOS 26.5; initial state: {state}", flush=True)
     if state != "Shutdown":
         sys.exit("::error::Probe did not start with a cold Simulator")
 
-    start = time.monotonic()
+    boot_started = time.monotonic()
     try:
         outcome = subprocess.run(
             ["xcrun", "simctl", "bootstatus", identifier, "-b"],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            check=False, timeout=BOOT_TIMEOUT,
+            check=False, timeout=remaining(),
         )
     except subprocess.TimeoutExpired as error:
         report_phases(error.stdout)
-        print(f"Simulator state after boot timeout: {observed_state(identifier)}", flush=True)
-        sys.exit(f"::error::Serial simulator boot timed out after {BOOT_TIMEOUT}s")
+        sys.exit(f"::error::Serial bootstatus did not return in the {BOOT_TIMEOUT}s overall budget")
 
     report_phases(outcome.stdout)
-    state = observed_state(identifier)
+    print(f"Serial bootstatus exit code: {outcome.returncode}; elapsed {time.monotonic() - boot_started:.1f}s", flush=True)
+    if outcome.returncode != 0:
+        sys.exit("::error::Serial bootstatus reported failure; readiness was not accepted")
+
+    # No additional deadline or second boot. A single inventory read uses
+    # only the remaining budget; do not accept a bootstatus message alone.
+    try:
+        state = label(selected_entry(inventory(timeout=remaining())[1], identifier).get("state"))
+    except subprocess.TimeoutExpired:
+        sys.exit(f"::error::Post-boot Simulator inventory did not respond in the {BOOT_TIMEOUT}s overall budget")
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        sys.exit("::error::Post-boot Simulator inventory could not be verified")
+
     print(f"Simulator state after bootstatus: {state}", flush=True)
-    if outcome.returncode != 0 or state != "Booted":
+    if state != "Booted":
         sys.exit("::error::Serial simulator boot did not reach a verified running state")
     print(f"Serial simulator cold boot verified in {time.monotonic() - start:.1f}s", flush=True)
 

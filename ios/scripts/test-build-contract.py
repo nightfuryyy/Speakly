@@ -81,7 +81,7 @@ class BuildContract(unittest.TestCase):
                   for name in ["16", "17 Pro", "Air"]]
         narrow = phones + [{"name": "iPhone 17e", "isAvailable": True, "udid": "17e"}]
         for version, available, expected in [("26-2", narrow, "17 Pro"),
-                                             ("26-5", narrow, "17e"),
+                                             ("26-5", narrow, "17 Pro"),
                                              ("26-5", phones, "17 Pro")]:
             for order in [available, available[::-1]]:
                 devices = {"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-" + version: order}}
