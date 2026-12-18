@@ -52,6 +52,7 @@ public struct StudyDocumentsScreen: View {
     @State private var memory: StudyPack?
     @State private var temporaryDone = Set<String>()
     @State private var filters = StudyFilters()
+    @State private var searchPresented = false
     @State private var picker = false
     @State private var preview: StudyPack?
     @State private var launch: StudyLaunch?
@@ -155,7 +156,7 @@ public struct StudyDocumentsScreen: View {
         .navigationTitle(t("Tài liệu của tôi", "My documents"))
         .searchable(text: Binding(get: { filters.query },
                                   set: { filters.query = StudyFilters.limitedQuery($0) }),
-                    prompt: t("Tìm bài hoặc cụm từ", "Find a lesson or phrase"))
+                    isPresented: $searchPresented, prompt: Text(verbatim: t("Tìm bài hoặc cụm từ", "Find a lesson or phrase")))
         .task(id: selectedQuery) {
             guard let selectedQuery, let pack = active, pack.id == selectedQuery.pack else { return }
             let delay: Duration = selectedQuery.filters.query.isEmpty ? .zero : .milliseconds(180)
@@ -368,6 +369,9 @@ public struct StudyDocumentsScreen: View {
     }
 
     private func resetFilters() {
+        // Clearing a search is explicit. Do not leave the search keyboard
+        // over the level picker, matching lessons or practice controls.
+        searchPresented = false
         if filters != StudyFilters() { filters = StudyFilters() }
     }
 

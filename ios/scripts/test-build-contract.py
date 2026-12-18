@@ -99,6 +99,8 @@ class BuildContract(unittest.TestCase):
             "◇ Test voiceFailuresAndCancellationNeverUnlockAnswers() started.",
             "✔ Test voiceFailuresAndCancellationNeverUnlockAnswers() passed after 0.013 seconds.",
             "✔ Test mySecret() passed after 0.013 seconds.",
+            "SPEAKLY_W16:temporary",
+            "SPEAKLY_W16:temporary secret",
             "debug ::warning::secret",
         ])
         result = subprocess.run([sys.executable, scripts / "report-simulator.py", "--stream"],
@@ -107,6 +109,7 @@ class BuildContract(unittest.TestCase):
         self.assertIn("testOfflineLoopAndResume: passed (3.098 seconds)", result.stdout)
         self.assertIn("voiceFailuresAndCancellationNeverUnlockAnswers: passed after 0.013 seconds", result.stdout)
         self.assertIn("StudyTests.swift:25: XCTAssertTrue", result.stdout)
+        self.assertEqual(result.stdout.count("SPEAKLY_W16:temporary"), 1)
         self.assertNotIn("secret", result.stdout.lower())
 
     def test_diagnostics_are_exact_and_cannot_satisfy_the_complete_gate(self):

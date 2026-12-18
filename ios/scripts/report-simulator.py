@@ -95,12 +95,21 @@ def focus_selectors():
         print("-only-testing:" + option)
 
 
+# Only fixed milestones from the synthetic multi-import case can be printed.
+# They diagnose a runner reset without exposing an accessibility tree or text;
+# none is ever counted as a completed test.
+DOCUMENT_STAGES = {"SPEAKLY_W16:" + name for name in
+                   ("cancelled", "denied", "temporary", "filtered", "completed", "empty")}
+
+
 def summarize(log, *, focused=False):
     methods, files = catalog()
     times = []
     finished = []
     for line in log:
-        if error := ERROR.search(line):
+        if line.strip() in DOCUMENT_STAGES:
+            print(line.strip())
+        elif error := ERROR.search(line):
             file, number = error.groups()
             if file in files:
                 issue = next((x for x in CATEGORIES if x in line[error.end():]), "test failed")
@@ -143,7 +152,11 @@ def verify(summary, *, focused=False):
         identifier = item.get("testIdentifierString") or item.get("testName") or ""
         for match in re.findall(r"\w+", identifier, re.ASCII):
             if match in methods:
-                print(f"::error::Failed simulator test: {match}")
+                detail = str(item.get("failureText") or item.get("message") or "").lower()
+                timeout = any(term in detail for term in ("execution time allowance", "maximum duration",
+                                                           "execution time limit", "execution timeout"))
+                reason = " (case time allowance)" if timeout else ""
+                print(f"::error::Failed simulator test: {match}{reason}")
                 break
     if focused:
         _, expected, _ = focus_plan()

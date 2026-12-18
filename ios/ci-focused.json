@@ -1,6 +1,6 @@
 {
-  "commit": "ddcee9f38cf54f5c324813b355742736afdb8fd8",
-  "run": 50052319151,
+  "commit": "382a3111ee43a2e15bc3e6945d0f02f8a93730a1",
+  "run": 50190560053,
   "passed": [
     "AdvancedNavigationTests/testAllAdvancedModesOpenWithoutPermission",
     "AdvancedNavigationTests/testInformationGapRetriesThenReversesRoles",
@@ -34,6 +34,7 @@
     "LearningLibraryTests/testVocabularyDoesNotLeakAnswerUntilReveal",
     "MediaFixtureTests/testC24CaptionsRenderContiguousScenesBeyondTwoMinutesAndGatedSeek",
     "MediaFixtureTests/testW31LocalImportValidThenBadReplacementKeepsLessonAndCanClose",
+    "PronunciationCoverageUITests/testEverySoundModeRevealsTheExactTargetAndClearsItOnAdvance",
     "PronunciationCoverageUITests/testSoundPairFailedListenKeepsQuizLockedThenNewPairResetsIt",
     "PronunciationCoverageUITests/testWordSearchUsesVietnameseCuesAndClearsTheTakeOnReset",
     "PublicCurriculumTests/testPublicCatalogStartsOnBundledLessonsUntilUserFetches",
@@ -58,7 +59,6 @@
     "SupportAndWatchTests/testW34WatchFiltersResetAndRejectedHandoffPreservesTheLesson"
   ],
   "failed": [
-    "PronunciationCoverageUITests/testEverySoundModeRevealsTheExactTargetAndClearsItOnAdvance",
     "StudyDocumentsTests/testCancelPreviewThenOpenTemporaryPack",
     "VoiceConsentUITests/testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop"
   ]

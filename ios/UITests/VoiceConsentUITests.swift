@@ -6,9 +6,9 @@ import XCTest
 /// No API keys, Keychain entries or network requests.
 @MainActor
 final class VoiceConsentUITests: XCTestCase {
-    private func tap(_ name: String, in app: XCUIApplication,
+    private func tap(_ name: String, in app: XCUIApplication, towardEnd: Bool? = nil,
                      file: StaticString = #filePath, line: UInt = #line) {
-        FixtureUI.tap(app.buttons[name].firstMatch, in: app, file: file, line: line)
+        FixtureUI.tap(app.buttons[name].firstMatch, in: app, towardEnd: towardEnd, file: file, line: line)
     }
 
     func testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop() {
@@ -23,19 +23,19 @@ final class VoiceConsentUITests: XCTestCase {
         let text = app.switches["ai.textFallback"].firstMatch
         let recording = app.switches["ai.recordingFallback"].firstMatch
         let voice = app.switches["ai.voice.consent"].firstMatch
-        FixtureUI.setSwitch("ai.textFallback", on: true, in: app)
-        FixtureUI.reach(recording, in: app)
+        FixtureUI.setSwitch("ai.textFallback", on: true, in: app, towardEnd: true)
+        FixtureUI.reach(recording, in: app, towardEnd: true)
         XCTAssertEqual(recording.value as? String, "0")
-        FixtureUI.setSwitch("ai.recordingFallback", on: true, in: app)
-        FixtureUI.setSwitch("ai.textFallback", on: false, in: app)
-        FixtureUI.reach(recording, in: app)
+        FixtureUI.setSwitch("ai.recordingFallback", on: true, in: app, towardEnd: true)
+        FixtureUI.setSwitch("ai.textFallback", on: false, in: app, towardEnd: false)
+        FixtureUI.reach(recording, in: app, towardEnd: true)
         XCTAssertEqual(recording.value as? String, "1")
-        FixtureUI.reach(voice, in: app)
+        FixtureUI.reach(voice, in: app, towardEnd: true)
         let play = app.buttons["ai.voice.play"].firstMatch
         let stop = app.buttons["ai.voice.stop"].firstMatch
         XCTAssertEqual(voice.value as? String, "0")
         XCTAssertFalse(play.exists)
-        FixtureUI.setSwitch("ai.voice.consent", on: true, in: app)
+        FixtureUI.setSwitch("ai.voice.consent", on: true, in: app, towardEnd: true)
         FixtureUI.reach(play, in: app)
         XCTAssertTrue(play.label.contains("Gemini"))
         XCTAssertFalse(stop.exists)
@@ -47,16 +47,18 @@ final class VoiceConsentUITests: XCTestCase {
         )).firstMatch
         FixtureUI.reach(restored, in: app)
         XCTAssertTrue(restored.isEnabled)
-        FixtureUI.setSwitch("ai.voice.consent", on: false, in: app)
+        FixtureUI.setSwitch("ai.voice.consent", on: false, in: app, towardEnd: false)
         FixtureUI.wait(play, until: NSPredicate(format: "exists == false"))
-        FixtureUI.reach(text, in: app)
+        // Revoking voice removes the input, playback and voice picker. The
+        // earlier text-permission switch is above us, outside the lazy Form.
+        FixtureUI.reach(text, in: app, towardEnd: false)
         XCTAssertEqual(text.value as? String, "0")
-        FixtureUI.setSwitch("ai.recordingFallback", on: false, in: app)
-        tap("ai.list", in: app)
+        FixtureUI.setSwitch("ai.recordingFallback", on: false, in: app, towardEnd: true)
+        tap("ai.list", in: app, towardEnd: true)
         let notice = app.staticTexts["ai.notice"].firstMatch
         FixtureUI.read(notice, in: app)
         XCTAssertEqual(notice.label, "2 compatible models.")
-        tap("ai.probe", in: app)
+        tap("ai.probe", in: app, towardEnd: false)
         FixtureUI.wait(notice, until: NSPredicate(format: "exists == true AND label CONTAINS 'Rate limit'"))
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }

@@ -112,10 +112,10 @@ enum FixtureUI {
 
     /// Both a learner and VoiceOver operate this named native switch. Make one
     /// activation only, and require the full 0→1 or 1→0 change on that control.
-    static func setSwitch(_ id: String, on: Bool, in app: XCUIApplication,
+    static func setSwitch(_ id: String, on: Bool, in app: XCUIApplication, towardEnd: Bool? = nil,
                           file: StaticString = #filePath, line: UInt = #line) {
         let control = app.switches[id].firstMatch
-        reach(control, in: app, file: file, line: line)
+        reach(control, in: app, towardEnd: towardEnd, file: file, line: line)
         if !control.isEnabled {
             wait(control, until: NSPredicate(format: "enabled == true"), file: file, line: line)
         }
