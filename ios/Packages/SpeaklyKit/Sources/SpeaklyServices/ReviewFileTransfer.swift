@@ -86,10 +86,14 @@ public struct ReviewExportPreview: Sendable {
     public let cardCount: Int
     public let scheduledCount: Int
     public let recoveredPrevious: Bool
+    private let store: ReviewSnapshotStore
+    private let revision: UUID?
     private let backup: WebStudyBackup
     private let deck: ReviewDeck?
 
-    init(kind: ReviewTransferKind, snapshot: ReviewSnapshot) throws {
+    init(kind: ReviewTransferKind, snapshot: ReviewSnapshot, store: ReviewSnapshotStore) throws {
+        self.store = store
+        revision = snapshot.revision
         self.kind = kind
         self.recoveredPrevious = snapshot.recoveredPrevious
         self.backup = try MediaDictationHistory.transferProjection(snapshot.study.selecting(activeStudyGroups))
@@ -117,6 +121,9 @@ public struct ReviewExportPreview: Sendable {
             guard groups.isSubset(of: availableGroups) else { throw ReviewDataError.invalidEntry }
             return try backup.selecting(groups).export(at: date, includeProfile: includeProfile)
         }
+        try Task.checkCancellation()
+        // A different tab may have edited or deleted the profile since preview.
+        guard try await store.read().revision == revision else { throw ReviewDataError.staleRevision }
         try Task.checkCancellation()
         return data
     }
@@ -149,7 +156,7 @@ public enum ReviewFileTransfer {
         -> ReviewExportPreview {
         let snapshot = try await store.read()
         try Task.checkCancellation()
-        return try await inBackground { try ReviewExportPreview(kind: kind, snapshot: snapshot) }
+        return try await inBackground { try ReviewExportPreview(kind: kind, snapshot: snapshot, store: store) }
     }
 
     // Files providers may block while fetching a selected file. Do not wait synchronously on SwiftUI

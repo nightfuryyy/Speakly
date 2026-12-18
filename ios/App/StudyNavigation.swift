@@ -166,12 +166,17 @@ struct StudyNavigation: View {
         }
     }
 
+    private var routineIsNext: Bool {
+        guard reminders.preference.dueOnly, let due = routineDue else { return false }
+        return due == nextReviewDate && due <= Date()
+    }
+
     private func openScheduledReview() {
         // An idle backup screen may still be on the tab's navigation stack.
         // The gate below protects an active Files dialog, preview or edit.
         reviewPath = []
         if reminders.preference.dueOnly, let due = nextReviewDate, due <= Date() {
-            if due == routineDue && libraryPath.isEmpty {
+            if routineIsNext {
                 selected = .library
                 libraryPath.append(LibraryRoute.routine)
                 return
@@ -188,7 +193,8 @@ struct StudyNavigation: View {
         if selected == .review, case .origin? = reviewPath.last { return false }
         // Child lessons may be recording. Defer navigation until they leave
         // their nested screen; never switch away from a document picker.
-        return selected != .library || libraryPath.isEmpty
+        // A retained Library path on another tab also blocks a routine reminder.
+        return libraryPath.isEmpty || (selected != .library && !routineIsNext)
     }
 
     private var assistantContext: StudioGuide.Context {

@@ -108,6 +108,7 @@ struct MediaDictationScreen: View {
             history
         }
         .navigationTitle(english ? "Dictation" : "Nghe chép")
+        .task { await session.loadHistory(library: library) }
         .onDisappear { session.stop() }
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
     }

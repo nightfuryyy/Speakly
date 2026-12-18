@@ -27,6 +27,17 @@ private final class PronunciationFakeAudio: PronunciationAudio, PracticeAudio {
 }
 
 @MainActor
+private final class ShadowFake: AdvancedShadow {
+    var text: String?
+    var available = true
+    func start(_ text: String) -> Bool {
+        if available { self.text = text }
+        return available
+    }
+    func stop() { text = nil }
+}
+
+@MainActor
 private func awaitPronunciation(_ player: PronunciationPlayback, _ target: PronunciationPlayback.State) async throws {
     let clock = ContinuousClock()
     let deadline = clock.now.advanced(by: .seconds(3))
@@ -81,4 +92,20 @@ private func awaitPronunciation(_ player: PronunciationPlayback, _ target: Pronu
     player.cancel(clear: true)
     #expect(!player.hasTake)
     #expect(!fake.hasTake)
+
+    let shadow = ShadowFake()
+    player.record(seconds: 6, shadow: shadow, track: "model")
+    try await awaitPronunciation(player, .recording)
+    #expect(shadow.text == "model")
+    player.finish()
+    #expect(shadow.text == nil)
+    try await awaitPronunciation(player, .idle)
+    player.record(seconds: 6, shadow: shadow, track: "model")
+    try await awaitPronunciation(player, .recording)
+    fake.onInterruption?()
+    #expect(shadow.text == nil)
+    shadow.available = false
+    player.record(seconds: 6, shadow: shadow, track: "model")
+    try await awaitPronunciation(player, .idle)
+    #expect(player.missingShadowVoice)
 }

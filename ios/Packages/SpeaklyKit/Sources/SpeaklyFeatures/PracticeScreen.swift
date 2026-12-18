@@ -82,6 +82,7 @@ public struct PracticeScreen: View {
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: session.index)
+        .id(session.current.id)
     }
 
     private func heading(_ session: Practice) -> some View {

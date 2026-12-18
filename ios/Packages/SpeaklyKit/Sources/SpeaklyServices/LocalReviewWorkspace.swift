@@ -5,6 +5,7 @@ public actor LocalReviewWorkspace: ReviewWorkspace {
     private let url: URL
     private let database: ReviewSnapshotStore
     private var cache: ReviewCatalog?
+    private var current: ReviewPage?
 
     public init(catalogURL: URL, store: ReviewSnapshotStore) {
         url = catalogURL
@@ -12,10 +13,15 @@ public actor LocalReviewWorkspace: ReviewWorkspace {
     }
 
     private func page(_ snapshot: ReviewSnapshot) throws -> ReviewPage {
+        if let current, current.revision == snapshot.revision, current.recovered == snapshot.recoveredPrevious {
+            return current
+        }
         if cache == nil { cache = try ReviewCatalog.decode(Data(contentsOf: url)) }
         guard let cache else { throw ReviewDataError.invalidDocument }
-        return try ReviewPage(snapshot.study, catalog: cache, revision: snapshot.revision,
-                              recovered: snapshot.recoveredPrevious)
+        let next = try ReviewPage(snapshot.study, catalog: cache, revision: snapshot.revision,
+                                  recovered: snapshot.recoveredPrevious)
+        current = next
+        return next
     }
 
     public func open() async throws -> ReviewPage { try page(await database.read()) }

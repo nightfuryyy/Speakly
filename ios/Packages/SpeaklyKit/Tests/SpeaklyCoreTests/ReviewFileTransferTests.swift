@@ -65,6 +65,14 @@ private func sampleImport(_ directory: URL) throws -> URL {
     let explicitlyIncluded = try await outgoing.export(selecting: requested, includeProfile: true)
     #expect(try WebStudyBackup.read(explicitlyIncluded, includeProfile: true).includedGroups == requested.sorted())
     #expect(try await store.read().revision == restored.revision)
+
+    let profiles = InterviewProfiles(store: store)
+    _ = try await profiles.replace(nil, expected: restored.revision)
+    await #expect(throws: ReviewDataError.staleRevision) {
+        _ = try await outgoing.export(selecting: requested, includeProfile: true)
+    }
+    let refreshed = try await ReviewFileTransfer.prepareExport(kind: .study, store: store)
+    #expect(!refreshed.availableGroups.contains(profile))
 }
 
 @Test func filesFlashcardImportShowsCountsAndMergesWithoutOverwriting() async throws {

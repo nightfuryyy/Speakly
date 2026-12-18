@@ -147,7 +147,7 @@ public struct ReviewPage: Sendable {
                 try result.gradeSentence(id: id, value, nowMS: milliseconds)
             case .flashcard:
                 try updated.grade(id: id, value, nowMS: milliseconds, starterIDs: starterIDs)
-                try result.updateDeck(updated)
+                try result.updateSchedule(updated)
             }
         }
         return result

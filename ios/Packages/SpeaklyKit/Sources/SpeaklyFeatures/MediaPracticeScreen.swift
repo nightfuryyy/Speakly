@@ -31,8 +31,6 @@ final class MediaSession {
         do {
             let result = try await service.load()
             try Task.checkCancellation()
-            await loadHistory(library: result)
-            try Task.checkCancellation()
             library = result
         } catch is CancellationError {
             return
