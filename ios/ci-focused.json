@@ -1,6 +1,6 @@
 {
-  "commit": "fd075fff5ea607578506f114e0c03195cef1db07",
-  "run": 50217103019,
+  "commit": "a5a0be96a04e9d6691d62475f0e6974e96b8e5fd",
+  "run": 50226078752,
   "passed": [
     "AdvancedNavigationTests/testAllAdvancedModesOpenWithoutPermission",
     "AdvancedNavigationTests/testInformationGapRetriesThenReversesRoles",
@@ -18,6 +18,7 @@
     "FeatureFixtureTests/testW06W07InvalidFileAndProfileOptInAreIndependent",
     "FeatureFixtureTests/testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending",
     "GeneratedAudioStudioTests/testC21GeneratedDictationValidatesThenChecksAndRevealsOneSentence",
+    "GeneratedAudioStudioTests/testC21GeneratedSongStopsBackerAndShowsRecoverablePlaybackError",
     "InterviewBankTests/testBankOpensBilinguallyWithoutSendingAnAnswer",
     "InterviewBankTests/testSoftwareInterviewCountsSkippedTurnsAndKeepsSummaryWhenExitIsCancelled",
     "LearningCoverageUITests/testCaptionsEntryIsSeparateFromStartingTheYouTubePlayer",
@@ -62,10 +63,6 @@
     "VoiceConsentUITests/testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop"
   ],
   "failed": [
-    "GeneratedAudioStudioTests/testC21GeneratedSongStopsBackerAndShowsRecoverablePlaybackError",
-    "PronunciationCoverageUITests/testWordSearchUsesVietnameseCuesAndClearsTheTakeOnReset"
-  ],
-  "deferred_failed": [
     "PronunciationCoverageUITests/testWordSearchUsesVietnameseCuesAndClearsTheTakeOnReset"
   ]
 }

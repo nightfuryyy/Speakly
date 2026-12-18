@@ -44,9 +44,7 @@ def focus_plan():
     if marker.is_symlink() or not marker.is_file() or marker.stat().st_size > 65536:
         sys.exit("Missing or invalid temporary diagnostic manifest")
     data = json.loads(marker.read_text(encoding="utf-8"))
-    required = {"commit", "run", "passed", "failed"}
-    if (not isinstance(data, dict) or not required <= data.keys()
-            or set(data) - required - {"deferred_failed"}
+    if (set(data) != {"commit", "run", "passed", "failed"}
             or not re.fullmatch("[a-f0-9]{40}", str(data["commit"]))
             or type(data["run"]) is not int or data["run"] <= 0):
         sys.exit("Invalid diagnostic source")
@@ -60,19 +58,16 @@ def focus_plan():
     if len(methods) < MIN_TESTS:
         sys.exit("The complete test catalog must be present")
     supported = {classes.get(name, "SpeaklyPlaybackTests") + "/" + name for name in methods}
-    for key in ("passed", "failed", "deferred_failed"):
-        items = data.get(key, [])
+    for key in ("passed", "failed"):
+        items = data[key]
         if (not isinstance(items, list) or not all(isinstance(x, str) and x in supported for x in items)
                 or len(set(items)) != len(items)):
             sys.exit("Unknown or duplicated diagnostic selector")
     passed, failed = (set(data[k]) for k in ("passed", "failed"))
     if passed & failed or len(passed | failed) < 29:
         sys.exit("Inconsistent reference run; provide a complete baseline")
-    deferred = set(data.get("deferred_failed", []))
-    if not deferred <= failed:
-        sys.exit("Only a known failing identity may be deferred; new cases must run")
     added = supported - (passed | failed)
-    selected = (failed - deferred) | added
+    selected = failed | added
     # Never expand an unverified playback test into a rerun of verified
     # ones: this temporary runner only supports the intact playback target.
     native = {name for name in supported if name.startswith("SpeaklyPlaybackTests/")}
@@ -85,13 +80,11 @@ def focus_plan():
 
 def focus_report():
     data, selected, added = focus_plan()
-    deferred = sorted(data.get("deferred_failed", []))
     report("### Focused diagnostics only, not the full Simulator gate\n"
            f"Cumulative history through run {data['run']} at {data['commit'][:12]}. "
            f"Selected {len(selected)}; previous failures {len(data['failed'])}; "
-           f"deferred failures {len(deferred)}; new {len(added)}. No packages.\n"
-           + "\n".join(f"- `{name}`" for name in sorted(selected))
-           + ("\nOutstanding, not run:\n" + "\n".join(f"- `{name}`" for name in deferred) if deferred else ""))
+           f"new {len(added)}. No packages.\n"
+           + "\n".join(f"- `{name}`" for name in sorted(selected)))
 
 
 def focus_selectors():

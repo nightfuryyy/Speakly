@@ -94,7 +94,7 @@ final class PronunciationCoverageUITests: XCTestCase {
         FixtureUI.read(reading, in: app)
         XCTAssertTrue(reading.label.contains("WED-nes-đêi"))
         XCTAssertTrue(reading.label.contains("WENZ-đêi"))
-        tap("words.reset", in: app)
+        FixtureUI.tap(item("words.reset", in: app), in: app, towardEnd: false)
         FixtureUI.wait(word, until: NSPredicate(format: "exists == true AND label == 'restaurant'"))
         FixtureUI.reach(app.buttons["pronunciation.record"].firstMatch, in: app)
         XCTAssertFalse(replay.exists)
