@@ -41,16 +41,21 @@ final class ReviewRegressionTests: XCTestCase {
             FixtureUI.tap(search, in: app, towardEnd: false)
             search.typeText(front + "\n")
         }
-        func revealCard() {
-            // The recall prompt shows the same text. Only the collection
-            // disclosure row can show the editing actions.
-            let row = app.descendants(matching: .any).matching(NSPredicate(
+        func revealCard(file: StaticString = #filePath, line: UInt = #line) {
+            // The recall prompt shows the same text. Only the actual
+            // collection header toggles expanded editing actions.
+            let row = app.buttons.matching(NSPredicate(
                 format: "identifier BEGINSWITH %@ AND label == %@", "review.collection.row.", front
             )).firstMatch
+            FixtureUI.reach(row, in: app, towardEnd: true, file: file, line: line)
+            if row.value as? String != "Expanded" {
+                XCTAssertEqual(row.value as? String, "Collapsed", file: file, line: line)
+                row.tap()
+            }
+            FixtureUI.wait(row, until: NSPredicate(format: "exists == true AND value == %@", "Expanded"),
+                           file: file, line: line)
             let edit = app.buttons["review.collection.edit"].firstMatch
-            FixtureUI.reach(row, in: app, towardEnd: true)
-            if !edit.exists { row.tap() }
-            FixtureUI.reach(edit, in: app, towardEnd: true)
+            FixtureUI.reach(edit, in: app, towardEnd: true, file: file, line: line)
         }
 
         tap("review.add", in: app)

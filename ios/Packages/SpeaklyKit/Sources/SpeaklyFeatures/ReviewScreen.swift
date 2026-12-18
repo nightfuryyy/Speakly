@@ -289,7 +289,37 @@ public struct ReviewScreen: View {
         } label: {
             Text(card.front)
         }
-        .accessibilityIdentifier("review.collection.row." + card.id)
+        .disclosureGroupStyle(ReviewCollectionDisclosure(id: "review.collection.row." + card.id, english: english))
+    }
+}
+
+/// The collection's entire heading opens the card. The disclosure arrow is
+/// decorative; VoiceOver and touch use the same explicit, 44-point button.
+private struct ReviewCollectionDisclosure: DisclosureGroupStyle {
+    let id: String
+    let english: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                configuration.isExpanded.toggle()
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    configuration.label
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: configuration.isExpanded ? "chevron.down" : "chevron.forward")
+                        .font(.caption.weight(.semibold)).accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(configuration.isExpanded
+                                ? (english ? "Expanded" : "Đã mở")
+                                : (english ? "Collapsed" : "Đã thu"))
+            .accessibilityIdentifier(id)
+            if configuration.isExpanded { configuration.content }
+        }
     }
 }
 

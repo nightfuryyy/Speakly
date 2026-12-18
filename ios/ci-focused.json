@@ -1,6 +1,6 @@
 {
-  "commit": "db7c0600661acffe189f092f8124b62bd23663f0",
-  "run": 50195149529,
+  "commit": "dde5f5bf2430561351d10646659af768156cba6a",
+  "run": 50199024704,
   "passed": [
     "AdvancedNavigationTests/testAllAdvancedModesOpenWithoutPermission",
     "AdvancedNavigationTests/testInformationGapRetriesThenReversesRoles",
@@ -20,11 +20,13 @@
     "GeneratedAudioStudioTests/testC21GeneratedDictationValidatesThenChecksAndRevealsOneSentence",
     "GeneratedAudioStudioTests/testC21GeneratedSongStopsBackerAndShowsRecoverablePlaybackError",
     "InterviewBankTests/testBankOpensBilinguallyWithoutSendingAnAnswer",
+    "InterviewBankTests/testSoftwareInterviewCountsSkippedTurnsAndKeepsSummaryWhenExitIsCancelled",
     "LearningCoverageUITests/testCaptionsEntryIsSeparateFromStartingTheYouTubePlayer",
     "LearningCoverageUITests/testDueOnlyChangesAfterARealLocalGradeWithoutAlert",
     "LearningCoverageUITests/testFilmChangesCueWithoutMixingItsTranscriptOrTranslation",
     "LearningCoverageUITests/testReadingDraftCannotReplaceTheBundledLineOrPersistAfterClosing",
     "LearningCoverageUITests/testSongClozeExplainsMistakesAndResetKeepsTheSameSong",
+    "LearningLibraryTests/testFiveMinutePracticeFinishesAndRestoresTheScheduledReview",
     "LearningLibraryTests/testQuickReplyRevealsModelWithoutStartingMic",
     "LearningLibraryTests/testReadingAllowsFullPassageAndReturnsToSentence",
     "LearningLibraryTests/testRoutineRequiresListeningBeforeAdvancing",
@@ -60,5 +62,7 @@
     "SupportAndWatchTests/testW34WatchFiltersResetAndRejectedHandoffPreservesTheLesson",
     "VoiceConsentUITests/testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop"
   ],
-  "failed": []
+  "failed": [
+    "ReviewRegressionTests/testManualFlashcardEditsCommitOnlyOnSaveAndDeletionSurvivesRelaunch"
+  ]
 }
