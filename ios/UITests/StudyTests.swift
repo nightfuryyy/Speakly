@@ -28,6 +28,7 @@ final class StudyTests: XCTestCase {
         tap("lesson.next", in: app)
         let prompt = app.staticTexts["lesson.prompt"]
         FixtureUI.wait(prompt, until: NSPredicate(format: "exists == true AND label != %@ AND value == 'committed'", first))
+        FixtureUI.wait(prompt, until: NSPredicate(format: "hittable == true"))
         let next = prompt.label
         XCTAssertNotEqual(next, first)
         XCTAssertFalse(app.buttons["audio.replay"].exists)

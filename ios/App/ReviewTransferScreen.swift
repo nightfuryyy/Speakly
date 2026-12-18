@@ -524,6 +524,11 @@ struct ReviewTransferScreen: View {
         switch error as? ReviewDataError {
         case .staleRevision:
             clearPreview()
+            if work == .preparing {
+                notice(copy("Dữ liệu đã thay đổi. Hãy tạo lại bản xem trước và chọn lại nhóm cần xuất.",
+                            "Data changed. Start a new export and select the groups again."))
+                return
+            }
             notice(copy("Dữ liệu đã đổi từ lúc xem trước. Hãy chọn và xem lại tệp trước khi áp dụng.",
                         "The data changed after previewing. Choose the file again to review it before applying."))
         case .fileTooLarge:

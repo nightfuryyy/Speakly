@@ -11,6 +11,8 @@ final class PronunciationPlayback {
     private(set) var state: State = .idle
     private(set) var hasTake = false
     private(set) var error: PracticeError?
+    private(set) var missingShadowVoice = false
+    @ObservationIgnored private var activeShadow: (any AdvancedShadow)?
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
 
@@ -26,7 +28,14 @@ final class PronunciationPlayback {
         error = .interrupted
     }
 
+    private func stopShadow() {
+        activeShadow?.stop()
+        activeShadow = nil
+    }
+
     func cancel(clear: Bool = false) {
+        stopShadow()
+        missingShadowVoice = false
         generation &+= 1
         work?.cancel()
         work = nil
@@ -74,15 +83,24 @@ final class PronunciationPlayback {
         start(.playback) { [audio] in try await audio.recorder.replay() }
     }
 
-    func record(seconds: Int) {
+    func record(seconds: Int, shadow: (any AdvancedShadow)? = nil, track: String? = nil) {
         guard !busy else { return }
         start(.requesting) { [weak self] in
             guard let self else { return }
             try await audio.recorder.begin()
             try Task.checkCancellation()
+            if let shadow, let track {
+                guard shadow.start(track) else {
+                    audio.recorder.cancel()
+                    missingShadowVoice = true
+                    return
+                }
+                activeShadow = shadow
+            }
             state = .recording
             try await Task.sleep(for: .seconds(seconds))
             try Task.checkCancellation()
+            stopShadow()
             state = .saving
             try await audio.recorder.finish()
         }
@@ -90,6 +108,7 @@ final class PronunciationPlayback {
 
     func finish() {
         guard state == .recording else { return }
+        stopShadow()
         generation &+= 1
         let key = generation
         work?.cancel()
