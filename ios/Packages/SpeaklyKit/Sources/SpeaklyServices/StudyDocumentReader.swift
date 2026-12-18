@@ -74,12 +74,16 @@ enum StudyDocumentBytes {
 /// lingers after a timeout/cancel, the caller recovers immediately while that
 /// one slot stays occupied until the provider actually returns.
 final class StudyDocumentReader: @unchecked Sendable {
-    static let shared = StudyDocumentReader(makeCoordinator: { StudyFileCoordinator() })
+    static let shared = StudyDocumentReader()
     private let worker = DispatchQueue(label: "speakly.study.files", qos: .userInitiated)
     private let lock = NSLock()
     private var occupied = false // protected by lock
     private let timeoutMS: Int
     private let makeCoordinator: @Sendable () -> any StudyDocumentCoordinating
+
+    convenience init() {
+        self.init(makeCoordinator: { StudyFileCoordinator() })
+    }
 
     init(timeoutMS: Int = 20_000, makeCoordinator: @escaping @Sendable () -> any StudyDocumentCoordinating) {
         self.timeoutMS = max(1, min(timeoutMS, 60_000))

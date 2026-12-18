@@ -1,6 +1,6 @@
 import Foundation
 import SpeaklyCore
-import SpeaklyServices
+@testable import SpeaklyServices
 import Testing
 
 private var studyRow: [String: String] {
@@ -83,7 +83,7 @@ private func wire(_ rows: [[String: String]]) throws -> Data {
     let original = folder.appendingPathComponent("demo.json")
     let data = try wire([studyRow])
     try data.write(to: original)
-    let store = LocalStudyDocuments(directory: folder)
+    let store = LocalStudyDocuments(directory: folder, reader: StudyDocumentReader())
     let pack = try await store.preview(file: original)
     let untouched = try await store.saved()
     #expect(untouched == nil)

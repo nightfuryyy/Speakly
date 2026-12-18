@@ -118,7 +118,7 @@ private final class DelayedStudyProvider: StudyDocumentCoordinating, @unchecked 
     let output = try FileHandle(forWritingTo: huge)
     try output.truncate(atOffset: UInt64(StudyPack.limit + 1))
     try output.close()
-    let store = LocalStudyDocuments(directory: folder)
+    let store = LocalStudyDocuments(directory: folder, reader: StudyDocumentReader())
     await #expect(throws: StudyDocumentIssue.unsupported) { _ = try await store.preview(file: alias) }
     await #expect(throws: StudyDocumentIssue.tooLarge) { _ = try await store.preview(file: huge) }
     #expect(try Data(contentsOf: original) == data)
