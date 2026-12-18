@@ -1,7 +1,8 @@
+import Foundation
 import XCTest
 
-// Simulator navigation checks only. These never invoke audio, the mic,
-// clipboard, an external provider or the user's real learning store.
+// Simulator navigation and learning checks. The routine test uses TestAudio
+// rather than the microphone or a real speaker, and no personal data.
 @MainActor
 final class LearningLibraryTests: XCTestCase {
     private func element(_ id: String, _ app: XCUIApplication) -> XCUIElement {
@@ -114,6 +115,110 @@ final class LearningLibraryTests: XCTestCase {
         XCTAssertTrue(element("library.hint", app).exists)
         XCTAssertTrue(element("library.next", app).waitForExistence(timeout: 5))
         XCTAssertFalse(element("library.next", app).isEnabled)
+    }
+
+    func testFiveMinutePracticeFinishesAndRestoresTheScheduledReview() throws {
+        continueAfterFailure = false
+        executionTimeAllowance = 240
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString,
+                               "-speakly.locale", "en", "-exerciseRoutineAudio"]
+        app.launch()
+
+        func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
+        func activate(_ id: String, towardEnd: Bool? = nil, file: StaticString = #filePath, line: UInt = #line) {
+            FixtureUI.tap(button(id), in: app, towardEnd: towardEnd, file: file, line: line)
+        }
+        func reminders() {
+            activate("settings.open")
+            FixtureUI.reach(app.switches["review.reminder.enabled"].firstMatch, in: app)
+        }
+        func enable(_ id: String) {
+            let item = app.switches[id].firstMatch
+            FixtureUI.reach(item, in: app)
+            XCTAssertEqual(item.value as? String, "0")
+            let child = item.switches.firstMatch
+            if child.exists && child.isHittable { child.tap() } else { item.tap() }
+            FixtureUI.wait(item, until: NSPredicate(format: "exists == true AND value == '1'"))
+        }
+        func openRoutines() {
+            FixtureUI.tap(app.tabBars.buttons.element(boundBy: 1), in: app)
+            tap("library.lessons", app)
+            tap("library.kind", app)
+            choose("Buổi 5 phút", "Five-minute practice", in: app)
+        }
+        func tomorrow() throws -> String {
+            let calendar = Calendar(identifier: .gregorian)
+            let next = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: Date()))
+            let parts = calendar.dateComponents([.year, .month, .day], from: next)
+            let year = try XCTUnwrap(parts.year)
+            let month = try XCTUnwrap(parts.month)
+            let day = try XCTUnwrap(parts.day)
+            return String(format: "%04d-%02d-%02d", year, month, day)
+        }
+
+        reminders()
+        enable("review.reminder.dueOnly")
+        XCTAssertEqual(app.switches["review.reminder.enabled"].firstMatch.value as? String, "0")
+        enable("review.reminder.enabled")
+        FixtureUI.read(app.staticTexts["review.reminder.waiting"].firstMatch, in: app)
+        FixtureUI.tap(app.navigationBars.buttons["Done"].firstMatch, in: app)
+
+        openRoutines()
+        let deck = element("library.deck.routine:work0#1", app)
+        FixtureUI.tap(deck, in: app, towardEnd: true)
+        let step = app.staticTexts["library.counter"].firstMatch
+        let next = button("library.next")
+        FixtureUI.read(step, in: app)
+        XCTAssertEqual(step.label, "Step 1 of 4")
+        FixtureUI.read(next, in: app, towardEnd: true)
+        XCTAssertFalse(next.isEnabled)
+        activate("library.audio.play", towardEnd: false)
+        FixtureUI.tap(next, in: app, towardEnd: true)
+        FixtureUI.wait(step, until: NSPredicate(format: "exists == true AND label == %@", "Step 2 of 4"))
+        FixtureUI.read(next, in: app, towardEnd: true)
+        XCTAssertFalse(next.isEnabled, "Advancing must not inherit an earlier take")
+        activate("library.audio.record", towardEnd: false)
+        activate("library.audio.stop", towardEnd: true)
+        activate("library.audio.replay", towardEnd: true)
+        FixtureUI.tap(next, in: app, towardEnd: true)
+        FixtureUI.wait(step, until: NSPredicate(format: "exists == true AND label == %@", "Step 3 of 4"))
+        FixtureUI.read(next, in: app, towardEnd: true)
+        XCTAssertFalse(next.isEnabled)
+        let reply = element("library.input", app)
+        FixtureUI.tap(reply, in: app, towardEnd: false)
+        reply.typeText("Yes, I can.")
+        let doneTyping = button("Done")
+        if doneTyping.exists && doneTyping.isHittable { doneTyping.tap() }
+        FixtureUI.tap(next, in: app, towardEnd: true)
+        FixtureUI.wait(step, until: NSPredicate(format: "exists == true AND label == %@", "Step 4 of 4"))
+        let preferredDay = try tomorrow()
+        let schedule = button("library.schedule")
+        FixtureUI.reach(schedule, in: app)
+        XCTAssertEqual(schedule.label, "Review tomorrow")
+        FixtureUI.tap(schedule, in: app)
+        FixtureUI.read(element("library.completed", app), in: app)
+        let latestDay = try tomorrow()
+        let nextDay = app.staticTexts.matching(NSPredicate(
+            format: "label == %@ OR label == %@", "Next review: " + preferredDay, "Next review: " + latestDay
+        )).firstMatch
+        FixtureUI.read(nextDay, in: app)
+        let savedDay = String(nextDay.label.suffix(10))
+
+        // The test notification adapter is in memory. 'Scheduled' only
+        // occurs after the real routine date is saved and observed.
+        FixtureUI.tap(app.tabBars.buttons.element(boundBy: 0), in: app)
+        reminders()
+        FixtureUI.read(app.staticTexts["review.reminder.scheduled"].firstMatch, in: app)
+        XCTAssertFalse(app.staticTexts["review.reminder.waiting"].exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+
+        app.terminate()
+        app.launch()
+        openRoutines()
+        FixtureUI.reach(deck, in: app, towardEnd: true)
+        XCTAssertTrue(deck.label.contains("Review on " + savedDay))
+        XCTAssertTrue(deck.label.contains("Completed"))
     }
 
     func testRoutineRequiresListeningBeforeAdvancing() {

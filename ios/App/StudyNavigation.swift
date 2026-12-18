@@ -337,9 +337,7 @@ struct StudyNavigation: View {
                 routineChanged: { day in routineDay = day; routineLoaded = true },
                 onPractice: { id in review.change(.practice(id, SpeakingStats.localDay(Date()))) },
                 session: ai,
-                makeAudio: { card in
-                    LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")))
-                })
+                makeAudio: { card in learningPracticeAudio(card) })
         case .documents:
             StudyDocumentsScreen(english: english, store: documentsStore,
                                  makeAudio: { card, sample in
@@ -375,6 +373,18 @@ struct StudyNavigation: View {
             StudioRoute(english: english, client: ai, shelf: studio, context: nil,
                         mediaRoot: root("Media"))
         }
+    }
+
+    private func learningPracticeAudio(_ card: LearningCard) -> any PracticeAudio {
+        #if DEBUG && targetEnvironment(simulator)
+        // Run the real lesson state machine and disk store. Only the audio
+        // is simulated in this isolated run. Never request mic permission.
+        if SimulatorReviewReminder.isolated,
+           ProcessInfo.processInfo.arguments.contains("-exerciseRoutineAudio") {
+            return TestAudio()
+        }
+        #endif
+        return LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")))
     }
 
     private func soundPracticeAudio() -> any PronunciationAudio {

@@ -135,6 +135,7 @@ public struct ReviewScreen: View {
                             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             presenting: deleting) { card in
             Button(t("Xóa", "Delete"), role: .destructive) { model.change(.delete(card.id)) }
+                .accessibilityIdentifier("review.collection.confirmDelete")
             Button(t("Hủy", "Cancel"), role: .cancel) {}
         }
         .onChange(of: phase) { _, state in
@@ -150,6 +151,7 @@ public struct ReviewScreen: View {
             if let displayed {
                 if displayed.total == 0 {
                     Text(t("Không có mục phù hợp.", "No matches."))
+                        .accessibilityIdentifier("review.collection.empty")
                 }
                 ForEach(displayed.cards) { card in
                     row(card, due: page.intervals(kind)[card.id])
@@ -275,7 +277,9 @@ public struct ReviewScreen: View {
                 } else if !card.id.hasPrefix("starter-") {
                     HStack {
                         Button(t("Sửa", "Edit")) { model.clearIssue(); editor = card }
+                            .accessibilityIdentifier("review.collection.edit")
                         Button(t("Xóa", "Delete"), role: .destructive) { deleting = card }
+                            .accessibilityIdentifier("review.collection.delete")
                     }
                 }
             }
@@ -285,6 +289,7 @@ public struct ReviewScreen: View {
         } label: {
             Text(card.front)
         }
+        .accessibilityIdentifier("review.collection.row." + card.id)
     }
 }
 
@@ -347,6 +352,7 @@ private struct ReviewEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(english ? "Cancel" : "Hủy") { dismiss() }.disabled(model.saving)
+                        .accessibilityIdentifier("card.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(english ? "Save" : "Lưu") {

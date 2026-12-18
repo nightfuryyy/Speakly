@@ -42,6 +42,17 @@ private func learningFixture() throws -> LearningCatalog {
     #expect(remote.webSentenceID == nil && remote.bundledClip == nil)
 }
 
+@Test func librarySearchIntersectsGoalLevelAndVietnameseText() throws {
+    let library = try learningFixture()
+    let keyword = "đề xuất ra mắt"
+    #expect(library.matching(.topic, goal: "work", level: "B2", query: keyword).map(\.id) == ["topic:topic-21"])
+    // A real globally matching phrase may not leak through an incompatible
+    // goal or level filter. Clearing only search must preserve other filters.
+    #expect(library.matching(.topic, goal: "travel", level: "B2", query: keyword).isEmpty)
+    #expect(library.matching(.topic, goal: "work", level: "A1", query: keyword).isEmpty)
+    #expect(library.matching(.topic, goal: "travel", level: "B2", query: "").map(\.id) == ["topic:topic-13"])
+}
+
 @Test func learningGapAnswersRespectWebNormalization() throws {
     let vocabulary = try learningFixture().matching(.vocabulary).flatMap(\.cards)
     #expect(vocabulary.count == 42)

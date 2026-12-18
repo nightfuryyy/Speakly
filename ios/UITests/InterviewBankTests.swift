@@ -3,6 +3,74 @@ import XCTest
 
 @MainActor
 final class InterviewBankTests: XCTestCase {
+    func testSoftwareInterviewCountsSkippedTurnsAndKeepsSummaryWhenExitIsCancelled() {
+        continueAfterFailure = false
+        executionTimeAllowance = 240
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-speakly.locale", "en"]
+        app.launch()
+        FixtureUI.tap(app.tabBars.buttons.element(boundBy: 1), in: app)
+        let library = app.descendants(matching: .any).matching(identifier: "library.interview").firstMatch
+        FixtureUI.tap(library, in: app, towardEnd: true)
+        let track = app.descendants(matching: .any).matching(identifier: "interview.track").firstMatch
+        FixtureUI.tap(track, in: app)
+        let software = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Software engineering")).firstMatch
+        FixtureUI.tap(software, in: app)
+        FixtureUI.tap(app.buttons["interview.start"].firstMatch, in: app)
+
+        let prompt = app.staticTexts["interview.question"].firstMatch
+        let counter = app.staticTexts["interview.counter"].firstMatch
+        let next = app.buttons["interview.next"].firstMatch
+        let expected = [
+            "Walk me through a software project you worked on. What did you own?",
+            "What technical trade-off did you make on a recent project?",
+            "How did you investigate a bug that was hard to reproduce?"
+        ]
+        for (i, question) in expected.enumerated() {
+            FixtureUI.wait(prompt, until: NSPredicate(format: "exists == true AND label == %@", question))
+            XCTAssertEqual(counter.label, "Question \(i + 1)/3")
+            if i == 1 {
+                let answer = app.descendants(matching: .any).matching(identifier: "interview.answer").firstMatch
+                FixtureUI.tap(answer, in: app, towardEnd: true)
+                answer.typeText("I chose caching.")
+                let done = app.buttons["Done"].firstMatch
+                if done.exists && done.isHittable { done.tap() }
+            }
+            FixtureUI.reach(next, in: app, towardEnd: true)
+            XCTAssertEqual(next.label, i == 1 ? "Next question" : "Skip this question")
+            FixtureUI.tap(next, in: app, towardEnd: true)
+        }
+        let summary = app.staticTexts["interview.summary"].firstMatch
+        FixtureUI.read(summary, in: app, towardEnd: false)
+        XCTAssertEqual(summary.label, "Interview summary")
+        XCTAssertTrue(app.staticTexts["Answered: 1/3"].exists)
+        XCTAssertTrue(app.staticTexts["AI reviews: 0"].exists)
+        let notes = app.buttons["interview.export"].firstMatch
+        FixtureUI.reach(notes, in: app, towardEnd: true)
+        XCTAssertTrue(notes.isEnabled, "Notes are available for an explicit export, not automatically shared")
+
+        FixtureUI.tap(app.buttons["interview.back"].firstMatch, in: app)
+        let confirm = app.alerts.firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 6))
+        let cancel = confirm.buttons.matching(NSPredicate(
+            format: "identifier == %@ OR label == %@ OR label == %@",
+            "interview.keep", "Keep practising", "Cancel"
+        )).firstMatch
+        FixtureUI.tap(cancel, in: app)
+        FixtureUI.wait(confirm, until: NSPredicate(format: "exists == false"))
+        FixtureUI.read(summary, in: app, towardEnd: false)
+        XCTAssertTrue(app.staticTexts["Answered: 1/3"].exists)
+        let written = app.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS %@", expected[1], "I chose caching."
+        )).firstMatch
+        FixtureUI.read(written, in: app, towardEnd: true)
+        let skipped = app.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS %@", expected[2], "Skipped"
+        )).firstMatch
+        FixtureUI.read(skipped, in: app, towardEnd: true)
+    }
+
     func testBankOpensBilinguallyWithoutSendingAnAnswer() {
         continueAfterFailure = false
         let app = XCUIApplication()

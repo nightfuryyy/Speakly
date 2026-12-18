@@ -1,6 +1,6 @@
 {
-  "commit": "382a3111ee43a2e15bc3e6945d0f02f8a93730a1",
-  "run": 50190560053,
+  "commit": "db7c0600661acffe189f092f8124b62bd23663f0",
+  "run": 50195149529,
   "passed": [
     "AdvancedNavigationTests/testAllAdvancedModesOpenWithoutPermission",
     "AdvancedNavigationTests/testInformationGapRetriesThenReversesRoles",
@@ -48,6 +48,7 @@
     "ReviewRegressionTests/testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer",
     "SpeaklyPlaybackTests/pronunciationRecordingIsOptInBoundedAndClearedOnChange",
     "SpeaklyPlaybackTests/voiceFailuresAndCancellationNeverUnlockAnswers",
+    "StudyDocumentsTests/testCancelPreviewThenOpenTemporaryPack",
     "StudyDocumentsTests/testMyDocumentsEntryDoesNotAutomaticallyOpenFiles",
     "StudyTests/testBookmarkReviewAndTransferEntry",
     "StudyTests/testDeniedMicLeavesStudyAvailable",
@@ -56,10 +57,8 @@
     "StudyTests/testPronunciationAndMediaOpenInTheLibrary",
     "StudyTests/testSettingsProvideOptInReminderButNoInitialPrompt",
     "SupportAndWatchTests/testG07LocalReportShowsOnlySafeDetailsAndCanBeClearedWithoutSharing",
-    "SupportAndWatchTests/testW34WatchFiltersResetAndRejectedHandoffPreservesTheLesson"
-  ],
-  "failed": [
-    "StudyDocumentsTests/testCancelPreviewThenOpenTemporaryPack",
+    "SupportAndWatchTests/testW34WatchFiltersResetAndRejectedHandoffPreservesTheLesson",
     "VoiceConsentUITests/testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop"
-  ]
+  ],
+  "failed": []
 }

@@ -24,6 +24,91 @@ final class ReviewRegressionTests: XCTestCase {
         item.tap()
     }
 
+    func testManualFlashcardEditsCommitOnlyOnSaveAndDeletionSurvivesRelaunch() {
+        let app = launch()
+        executionTimeAllowance = 240
+        tab(2, in: app)
+        let front = "Orbit"
+        let originalBack = "Quay"
+        let editedBack = "Quays"
+        let save = app.buttons["card.save"].firstMatch
+        let search = app.searchFields.firstMatch
+
+        func field(_ id: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: id).firstMatch
+        }
+        func searchForCard() {
+            FixtureUI.tap(search, in: app, towardEnd: false)
+            search.typeText(front + "\n")
+        }
+        func revealCard() {
+            // The recall prompt shows the same text. Only the collection
+            // disclosure row can show the editing actions.
+            let row = app.descendants(matching: .any).matching(NSPredicate(
+                format: "identifier BEGINSWITH %@ AND label == %@", "review.collection.row.", front
+            )).firstMatch
+            let edit = app.buttons["review.collection.edit"].firstMatch
+            FixtureUI.reach(row, in: app, towardEnd: true)
+            if !edit.exists { row.tap() }
+            FixtureUI.reach(edit, in: app, towardEnd: true)
+        }
+
+        tap("review.add", in: app)
+        XCTAssertFalse(save.isEnabled)
+        let forward = field("card.front")
+        let backward = field("card.back")
+        FixtureUI.tap(forward, in: app)
+        forward.typeText(front)
+        XCTAssertFalse(save.isEnabled, "One side is not a complete flashcard")
+        FixtureUI.tap(backward, in: app)
+        backward.typeText(originalBack)
+        FixtureUI.tap(save, in: app)
+        FixtureUI.wait(save, until: NSPredicate(format: "exists == false"))
+        searchForCard()
+        revealCard()
+
+        tap("review.collection.edit", in: app)
+        FixtureUI.reach(backward, in: app)
+        XCTAssertEqual(backward.value as? String, originalBack)
+        FixtureUI.tap(backward, in: app)
+        backward.typeText("x")
+        tap("card.cancel", in: app)
+        FixtureUI.wait(save, until: NSPredicate(format: "exists == false"))
+        revealCard()
+        tap("review.collection.edit", in: app)
+        FixtureUI.reach(backward, in: app)
+        XCTAssertEqual(backward.value as? String, originalBack)
+        FixtureUI.tap(backward, in: app)
+        backward.typeText("s")
+        XCTAssertEqual(backward.value as? String, editedBack)
+        FixtureUI.tap(save, in: app)
+        FixtureUI.wait(save, until: NSPredicate(format: "exists == false"))
+
+        app.terminate()
+        app.launch() // Same isolated directory, a fresh process.
+        tab(2, in: app)
+        searchForCard()
+        revealCard()
+        let savedBack = app.staticTexts[editedBack].firstMatch
+        FixtureUI.read(savedBack, in: app, towardEnd: true)
+        XCTAssertFalse(app.staticTexts[originalBack].exists)
+        tap("review.collection.delete", in: app)
+        let confirmation = app.buttons.matching(NSPredicate(
+            format: "identifier == %@ OR (label == %@ AND identifier != %@)",
+            "review.collection.confirmDelete", "Delete", "review.collection.delete"
+        )).firstMatch
+        FixtureUI.tap(confirmation, in: app)
+        FixtureUI.read(app.staticTexts["review.collection.empty"].firstMatch, in: app, towardEnd: true)
+        XCTAssertNotEqual(app.staticTexts["review.front"].firstMatch.label, front)
+
+        app.terminate()
+        app.launch()
+        tab(2, in: app)
+        searchForCard()
+        FixtureUI.read(app.staticTexts["review.collection.empty"].firstMatch, in: app, towardEnd: true)
+        XCTAssertNotEqual(app.staticTexts["review.front"].firstMatch.label, front)
+    }
+
     func testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer() {
         let app = launch()
         tab(2, in: app)

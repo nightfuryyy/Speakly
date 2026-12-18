@@ -32,6 +32,7 @@ MARKERS = (
     b"speakly-ready-",
     b"SimulatorPronunciationAudio",
     b"-exerciseSpeech",
+    b"-exerciseRoutineAudio",
     b"-exerciseVoiceControls",
     b"SimulatorRecordingFallback",
     b"-exerciseAudioRecovery",

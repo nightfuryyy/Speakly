@@ -136,9 +136,9 @@
 
 ### W09 · Bài nói theo chủ đề
 
-- PARTIAL: Kiểm chuyển thẻ, tốc độ mẫu, đánh dấu và quay lại. Chưa xác minh hết tổ hợp lọc và tốc độ khi phát thật.
+- PARTIAL: Kiểm chuyển thẻ, tốc độ mẫu, đánh dấu và quay lại. Chưa xác minh hết tổ hợp lọc và tốc độ khi phát thật. Có kiểm tra tổ hợp mục tiêu, cấp độ và truy vấn có dấu với dữ liệu gói.
 - Mã: `PracticeScreen`, `LearningControls`, `SamplePacePicker`, `LearningSession`
-- U: `paceChangesOnlyTheReferenceNotTheTake`, `learningCursorBookmarksAndTurnBounds`, `bookmarksAndGradesSurviveReopeningAcrossTabs`, `bookmarkPressedDuringDelayedPracticeIsCommittedOnTheNewRevision`
+- U: `paceChangesOnlyTheReferenceNotTheTake`, `learningCursorBookmarksAndTurnBounds`, `bookmarksAndGradesSurviveReopeningAcrossTabs`, `bookmarkPressedDuringDelayedPracticeIsCommittedOnTheNewRevision`, `librarySearchIntersectsGoalLevelAndVietnameseText`
 - S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testSpeakingStarterIsSeparateFromModelAnswer`, `testOfflineLoopAndResume`, `testBookmarkReviewAndTransferEntry`
 
 ### W10 · Mẫu nghe và kiểm soát phát
@@ -157,23 +157,23 @@
 
 ### W12 · Phỏng vấn
 
-- PARTIAL: Cấu hình, gợi ý, hồ sơ, câu phụ, ý định rời và ở lại. Chưa thử xuất vào Files, gửi hồ sơ thật hay sinh câu động.
+- PARTIAL: Cấu hình, gợi ý, hồ sơ, câu phụ, ý định rời và ở lại. Chưa thử xuất vào Files, gửi hồ sơ thật hay sinh câu động. Có ca bộ Kỹ sư phần mềm với câu bỏ qua, tổng kết cả buổi và hủy thao tác rời tổng kết.
 - Mã: `InterviewScreen`, `InterviewTurn`, `InterviewNotes`, `InterviewProfiles`, `InterviewBank`, `InterviewProfileStore`, `InterviewSession`, `InterviewTextReviewer`
 - U: `interviewProfilePinsQuestionOrderAcrossAllSettings`, `unavailableInterviewTrackPreservesTheSavedSelection`, `generatedInterviewQuestionsRequireCountVisibilityAndUniqueness`, `interviewReviewOnlyConsumesConfirmedTextAndOptionalOneLevelFollowUp`, `interviewPrivacyAndStaleProfileProtection`, `interviewTypedOnlyLeavesProfileAndPreviousAnswersOnDevice`, `interviewTypedReviewerRejectsChangedSettingsBeforeOrDuringRequest`, `interviewTypedReviewerEnforcesTheDisclosedFallbackAndTextResponse`
-- S: `testBankOpensBilinguallyWithoutSendingAnAnswer`
+- S: `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testSoftwareInterviewCountsSkippedTurnsAndKeepsSummaryWhenExitIsCancelled`
 
 ### W13 · Buổi năm phút
 
-- PARTIAL: Chặn bước kế trước khi nghe, hẹn ôn và nháp không được đồng bộ. Cần đủ bước qua ngày và khi mở lại trên máy.
+- PARTIAL: Chặn bước kế trước khi nghe, hẹn ôn và nháp không được đồng bộ. Cần đủ bước qua ngày và khi mở lại trên máy. Có ca nghe/thu giả, gõ câu, hoàn tất, chọn ôn ngày mai, lên lịch với trung tâm thông báo giả và mở lại vẫn thấy ngày đã lưu.
 - Mã: `LearningSession`, `LearningCatalog`, `ReviewReminder`
 - U: `fiveMinuteReviewsUseLocalDaysAndHints`, `aFiveMinuteShadowCopyIsNotOfferedAsLiveTrainingProgress`, `fiveMinuteCursorsAndDeadlineRemainIndependentAfterRoundTrip`
-- S: `testRoutineRequiresListeningBeforeAdvancing`
+- S: `testRoutineRequiresListeningBeforeAdvancing`, `testFiveMinutePracticeFinishesAndRestoresTheScheduledReview`
 
 ### W14 · Tìm và mở nội dung
 
-- PARTIAL: Nguồn có sẵn, kho công khai và điểm vào cá nhân. Chưa có tìm kiếm liên nguồn tương đương toàn web. Có ca tìm kiếm và mở bộ nhớ đệm sau lỗi làm mới bằng nhà cung cấp thử.
+- PARTIAL: Nguồn có sẵn, kho công khai và điểm vào cá nhân. Chưa có tìm kiếm liên nguồn tương đương toàn web. Có ca tìm kiếm và mở bộ nhớ đệm sau lỗi làm mới bằng nhà cung cấp thử. Có kiểm tra giao nhau giữa truy vấn tiếng Việt, cấp và mục tiêu trong kho cài sẵn.
 - Mã: `LearningLibrary`, `LearningServices`, `PublicCurriculumScreen`, `SimulatorLessonFixtures`
-- U: `nativeLearningProjectionAndWebBookmarkIDs`, `learningCatalogRejectsDuplicateIDsAndOversize`, `publicPagingSkipsDamagedRowsAndPreservesStableIDs`, `publicFailedRefreshNeverDiscardsTheLastGoodSnapshot`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `publicLateTransportCannotPublishAfterCancelAndUnsupportedKindsNeverFetch`
+- U: `nativeLearningProjectionAndWebBookmarkIDs`, `learningCatalogRejectsDuplicateIDsAndOversize`, `publicPagingSkipsDamagedRowsAndPreservesStableIDs`, `publicFailedRefreshNeverDiscardsTheLastGoodSnapshot`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `publicLateTransportCannotPublishAfterCancelAndUnsupportedKindsNeverFetch`, `librarySearchIntersectsGoalLevelAndVietnameseText`
 - S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testPublicCatalogStartsOnBundledLessonsUntilUserFetches`, `testMyDocumentsEntryDoesNotAutomaticallyOpenFiles`, `testRefreshFailureKeepsLastGoodLessonsOpenable`
 
 ### W15 · Đọc đoạn và từng câu
@@ -206,10 +206,10 @@
 
 ### W18 · Thẻ ghi nhớ
 
-- PARTIAL: Đảo chiều, gõ lại, chấm có chủ đích, tìm và nhập trùng. Chưa kiểm mọi luồng tạo/sửa/xóa thủ công.
+- PARTIAL: Đảo chiều, gõ lại, chấm có chủ đích, tìm và nhập trùng. Chưa kiểm mọi luồng tạo/sửa/xóa thủ công. Có ca tự tạo, hủy sửa, lưu sửa rồi mở lại, xóa và mở lại lần nữa.
 - Mã: `RecallCardView`, `ReviewScreen`, `ReviewSearch`, `ReviewWorkspace`
 - U: `recallMatchesWebInBothDirectionsWithoutAssumingTranslationEquivalence`, `editsDoNotOrphanOrClobberSchedules`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `realOverdueCardsPrecedeNewStartersAndNeverCountAsNew`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `largeBackupSearchUsesOneOffUIIndexAndReturnsAPageOfStableHits`
-- S: `testW06FlashcardsMergeNotReplaceAndReimportIsNoOp`, `testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer`
+- S: `testW06FlashcardsMergeNotReplaceAndReimportIsNoOp`, `testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer`, `testManualFlashcardEditsCommitOnlyOnSaveAndDeletionSurvivesRelaunch`
 
 ### W19 · Tiến độ và lịch sử
 
@@ -227,10 +227,10 @@
 
 ### N03 · Lên lịch lời nhắc
 
-- PARTIAL: Chọn một thời điểm sau hạn thật và không dùng thẻ mẫu chưa học. Không chứng minh iOS giao thông báo. Có thêm ca chấm thẻ và cập nhật hạn ôn trong ứng dụng, không xin quyền hệ thống.
+- PARTIAL: Chọn một thời điểm sau hạn thật và không dùng thẻ mẫu chưa học. Không chứng minh iOS giao thông báo. Có thêm ca chấm thẻ và cập nhật hạn ôn trong ứng dụng, không xin quyền hệ thống. Ca Buổi 5 phút kiểm tra hẹn ôn từ ngày đã ghi vào kho cục bộ, chỉ dùng trung tâm thông báo giả.
 - Mã: `ReviewReminder`, `DeviceReminderStore`, `ReviewReminderModel`
 - U: `reviewClockAndLanguageReplaceOneDailyRequest`, `reviewLatestTimeWinsOverEarlierSchedule`, `dueOnlySchedulesNoEarlierThanTheRealDeadline`, `onlyScheduledReviewsCreateAnOptInOneShot`, `legacyReminderKeepsItsDailyPreference`, `sameDueInstantAdoptsTheChosenLocalHourAfterATimeZoneChange`, `fiveMinuteCursorsAndDeadlineRemainIndependentAfterRoundTrip`
-- S: `testDueOnlyChangesAfterARealLocalGradeWithoutAlert`
+- S: `testDueOnlyChangesAfterARealLocalGradeWithoutAlert`, `testFiveMinutePracticeFinishesAndRestoresTheScheduledReview`
 
 ### N04 · Thay đổi lịch
 
@@ -416,10 +416,10 @@
 
 ### C19 · Tạo bài luyện
 
-- PARTIAL: Bộ mẫu mười loại, sinh, lưu và mở lại một dạng bằng nhà cung cấp mô phỏng. Chưa thao tác đủ mười dạng ở mọi mức.
+- PARTIAL: Bộ mẫu mười loại, sinh, lưu và mở lại một dạng bằng nhà cung cấp mô phỏng. Chưa thao tác đủ mười dạng ở mọi mức. Luồng nghe chép và bài hát tạo bằng fixture cũng có các ca giao diện riêng; không chứng minh toàn bộ mười luồng.
 - Mã: `NativeStudioScreen`, `StudioExerciseScreen`, `StudioExercise`, `StudioShelf`, `LocalStudioShelf`
 - U: `studioFixturesNormalizeAllTenV60Modes`, `studioRejectsPoisonedFieldsAndDropsUntrustedMetadata`, `studioFilePreviewAndLocalShelfStaySeparate`, `assistantPreservesExplicitTopicQuantityAndCEFRWithoutChangingTheRequestedMode`
-- S: `testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending`, `testC18C19AssistantDraftRequiresCorrectingAnOversizedTopicBeforeGeneration`, `testC18C19AssistantDraftExplicitlyGenerateThenSaveAndReopen`
+- S: `testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending`, `testC18C19AssistantDraftRequiresCorrectingAnOversizedTopicBeforeGeneration`, `testC18C19AssistantDraftExplicitlyGenerateThenSaveAndReopen`, `testC21GeneratedDictationValidatesThenChecksAndRevealsOneSentence`, `testC21GeneratedSongStopsBackerAndShowsRecoverablePlaybackError`
 
 ### C20 · Giới hạn chủ đề
 
