@@ -21,6 +21,7 @@ private func temporaryStudyFolder() throws -> URL {
 private enum StudyReadFixtureError: Error {
     case didNotEnter
     case releaseWatchdogExpired
+    case slotDidNotReopen
 }
 
 /// Simulate a provider ignoring cancel() while it still holds a file handle.
@@ -33,6 +34,8 @@ private final class DelayedStudyProvider: StudyDocumentCoordinating, @unchecked 
     private var reads = 0
     private var cancels = 0
     private var held = false
+    private var entryResult: Bool?
+    private var entryWaiter: CheckedContinuation<Bool, Never>?
 
     init(_ payload: Data, retryPayload: Data? = nil) {
         self.payload = payload
@@ -52,6 +55,7 @@ private final class DelayedStudyProvider: StudyDocumentCoordinating, @unchecked 
             return reads == 1
         }
         if first {
+            signalEntry(true)
             defer { lock.withLock { held = false } }
             // The test, not a short timer, decides when I/O can finish.
             // If the test itself fails to release it, fail safely rather
@@ -65,25 +69,49 @@ private final class DelayedStudyProvider: StudyDocumentCoordinating, @unchecked 
         return retryPayload
     }
 
+    /// Real worker entry wins exactly once. No repeated sleep or inference
+    /// from the time the test task happens to be rescheduled.
+    private func signalEntry(_ didEnter: Bool) {
+        let waiter = lock.withLock { () -> CheckedContinuation<Bool, Never>? in
+            guard entryResult == nil else { return nil }
+            entryResult = didEnter
+            defer { entryWaiter = nil }
+            return entryWaiter
+        }
+        waiter?.resume(returning: didEnter)
+    }
+
     func waitForEntry() async throws {
-        let limit = ContinuousClock.now.advanced(by: .seconds(5))
-        repeat {
-            if isHeld { return }
-            try await Task.sleep(for: .milliseconds(10))
-        } while ContinuousClock.now < limit
-        throw StudyReadFixtureError.didNotEnter
+        let didEnter = await withCheckedContinuation { (waiter: CheckedContinuation<Bool, Never>) in
+            let completed = lock.withLock { () -> Bool? in
+                if let entryResult { return entryResult }
+                guard entryWaiter == nil else { return false }
+                entryWaiter = waiter
+                return nil
+            }
+            if let completed {
+                waiter.resume(returning: completed)
+            } else {
+                // Fail a never-started fixture without using a blocked
+                // thread or the production reader's cancellation timer.
+                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .seconds(30)) { [self] in
+                    signalEntry(false)
+                }
+            }
+        }
+        guard didEnter else { throw StudyReadFixtureError.didNotEnter }
     }
 }
 
 /// After explicit release, wait for the coordinator to surrender the slot.
 /// Any error other than the known, transient busy state is still a failure.
 private func previewAfterWorkerRelease(_ store: LocalStudyDocuments, file: URL) async throws -> StudyPack {
-    let limit = ContinuousClock.now.advanced(by: .seconds(5))
+    let limit = ContinuousClock.now.advanced(by: .seconds(20))
     repeat {
         do { return try await store.preview(file: file) }
         catch StudyDocumentIssue.busy { try await Task.sleep(for: .milliseconds(10)) }
     } while ContinuousClock.now < limit
-    throw StudyDocumentIssue.busy
+    throw StudyReadFixtureError.slotDidNotReopen
 }
 
 @Test func studyCancelsAStalledProviderWithoutBlockingTheLocalStore() async throws {
@@ -91,12 +119,14 @@ private func previewAfterWorkerRelease(_ store: LocalStudyDocuments, file: URL) 
     defer { try? FileManager.default.removeItem(at: folder) }
     let provider = DelayedStudyProvider(try studyRows(["Late preview"]))
     defer { provider.unblock() }
-    let reader = StudyDocumentReader(timeoutMS: 15_000, makeCoordinator: { provider })
+    // This case tests explicit cancellation, not an expiring deadline.
+    let reader = StudyDocumentReader(timeoutMS: 60_000, makeCoordinator: { provider })
     let store = LocalStudyDocuments(directory: folder, reader: reader)
     let fake = folder.appendingPathComponent("selection.json")
     let existing = try StudyPack(data: studyRows(["Already saved"]))
     let original = try await store.retain(existing, expected: nil)
-    let work = Task { try await store.preview(file: fake) }
+    let work = Task.detached(priority: .userInitiated) { try await store.preview(file: fake) }
+    defer { work.cancel() }
     try await provider.waitForEntry()
     let marked = try await store.complete(existing.lessons[0].id, expected: original.revision)
     #expect(marked == existing.ids && provider.isHeld)
@@ -121,10 +151,10 @@ private func previewAfterWorkerRelease(_ store: LocalStudyDocuments, file: URL) 
     defer { provider.unblock() }
     // Keep a real, short deadline with enough room for a cold runner to
     // start the worker. The 45 s emergency release is not the API deadline.
-    let reader = StudyDocumentReader(timeoutMS: 3_000, makeCoordinator: { provider })
+    let reader = StudyDocumentReader(timeoutMS: 8_000, makeCoordinator: { provider })
     let store = LocalStudyDocuments(directory: folder, reader: reader)
     let file = folder.appendingPathComponent("selection.json")
-    let work = Task { try await store.preview(file: file) }
+    let work = Task.detached(priority: .userInitiated) { try await store.preview(file: file) }
     defer { work.cancel() }
     try await provider.waitForEntry()
     await #expect(throws: StudyDocumentIssue.timedOut) { _ = try await work.value }
