@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import XCTest
 
@@ -30,12 +31,25 @@ final class ReviewRegressionTests: XCTestCase {
         tab(2, in: app)
         let front = "Orbit"
         let originalBack = "Quay"
-        let editedBack = "Quays"
+        let cancelBack = "Bay"
+        let editedBack = "Dock"
         let save = app.buttons["card.save"].firstMatch
         let search = app.searchFields.firstMatch
 
         func field(_ id: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: id).firstMatch
+        }
+        func replace(_ entry: XCUIElement, from original: String, with word: String,
+                     file: StaticString = #filePath, line: UInt = #line) {
+            FixtureUI.reach(entry, in: app, file: file, line: line)
+            XCTAssertEqual(entry.value as? String, original, file: file, line: line)
+            // For a short, single-line word in this multiline control, tap
+            // after the word. A centered accessibility tap can insert inside it.
+            entry.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            entry.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: original.utf16.count))
+            entry.typeText(word)
+            FixtureUI.wait(entry, until: NSPredicate(format: "exists == true AND value == %@", word),
+                           file: file, line: line)
         }
         func searchForCard() {
             FixtureUI.tap(search, in: app, towardEnd: false)
@@ -73,19 +87,12 @@ final class ReviewRegressionTests: XCTestCase {
         revealCard()
 
         tap("review.collection.edit", in: app)
-        FixtureUI.reach(backward, in: app)
-        XCTAssertEqual(backward.value as? String, originalBack)
-        FixtureUI.tap(backward, in: app)
-        backward.typeText("x")
+        replace(backward, from: originalBack, with: cancelBack)
         tap("card.cancel", in: app)
         FixtureUI.wait(save, until: NSPredicate(format: "exists == false"))
         revealCard()
         tap("review.collection.edit", in: app)
-        FixtureUI.reach(backward, in: app)
-        XCTAssertEqual(backward.value as? String, originalBack)
-        FixtureUI.tap(backward, in: app)
-        backward.typeText("s")
-        XCTAssertEqual(backward.value as? String, editedBack)
+        replace(backward, from: originalBack, with: editedBack)
         FixtureUI.tap(save, in: app)
         FixtureUI.wait(save, until: NSPredicate(format: "exists == false"))
 
@@ -104,14 +111,15 @@ final class ReviewRegressionTests: XCTestCase {
         )).firstMatch
         FixtureUI.tap(confirmation, in: app)
         FixtureUI.read(app.staticTexts["review.collection.empty"].firstMatch, in: app, towardEnd: true)
-        XCTAssertNotEqual(app.staticTexts["review.front"].firstMatch.label, front)
 
         app.terminate()
         app.launch()
         tab(2, in: app)
         searchForCard()
         FixtureUI.read(app.staticTexts["review.collection.empty"].firstMatch, in: app, towardEnd: true)
-        XCTAssertNotEqual(app.staticTexts["review.front"].firstMatch.label, front)
+        let fallback = app.staticTexts["review.front"].firstMatch
+        FixtureUI.read(fallback, in: app, towardEnd: false)
+        XCTAssertEqual(fallback.label, "Could I get an iced latte, please?")
     }
 
     func testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer() {
