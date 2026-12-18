@@ -18,17 +18,26 @@ private func temporaryStudyFolder() throws -> URL {
     return dir
 }
 
+private enum StudyReadFixtureError: Error {
+    case didNotEnter
+    case releaseWatchdogExpired
+}
+
 /// Simulate a provider ignoring cancel() while it still holds a file handle.
 /// No network, permissions or iCloud session. First read can unblock manually.
 private final class DelayedStudyProvider: StudyDocumentCoordinating, @unchecked Sendable {
     private let lock = NSLock()
     private let release = DispatchSemaphore(value: 0)
     private let payload: Data
+    private let retryPayload: Data
     private var reads = 0
     private var cancels = 0
     private var held = false
 
-    init(_ payload: Data) { self.payload = payload }
+    init(_ payload: Data, retryPayload: Data? = nil) {
+        self.payload = payload
+        self.retryPayload = retryPayload ?? payload
+    }
 
     var isHeld: Bool { lock.withLock { held } }
     var cancelCount: Int { lock.withLock { cancels } }
@@ -43,21 +52,38 @@ private final class DelayedStudyProvider: StudyDocumentCoordinating, @unchecked 
             return reads == 1
         }
         if first {
-            _ = release.wait(timeout: .now() + .seconds(5))
-            lock.withLock { held = false }
+            defer { lock.withLock { held = false } }
+            // The test, not a short timer, decides when I/O can finish.
+            // If the test itself fails to release it, fail safely rather
+            // than silently returning successful bytes from the watchdog.
+            guard release.wait(timeout: .now() + .seconds(45)) == .success else {
+                throw StudyReadFixtureError.releaseWatchdogExpired
+            }
+            // Deliberately ignore cancellation to exercise the reader gate.
+            return payload
         }
-        // Intentionally don't call the cancellation check: verify the
-        // worker gate also rejects a late result from uncooperative providers.
-        return payload
+        return retryPayload
     }
 
     func waitForEntry() async throws {
-        for _ in 0..<200 {
+        let limit = ContinuousClock.now.advanced(by: .seconds(5))
+        repeat {
             if isHeld { return }
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        throw StudyDocumentIssue.timedOut
+            try await Task.sleep(for: .milliseconds(10))
+        } while ContinuousClock.now < limit
+        throw StudyReadFixtureError.didNotEnter
     }
+}
+
+/// After explicit release, wait for the coordinator to surrender the slot.
+/// Any error other than the known, transient busy state is still a failure.
+private func previewAfterWorkerRelease(_ store: LocalStudyDocuments, file: URL) async throws -> StudyPack {
+    let limit = ContinuousClock.now.advanced(by: .seconds(5))
+    repeat {
+        do { return try await store.preview(file: file) }
+        catch StudyDocumentIssue.busy { try await Task.sleep(for: .milliseconds(10)) }
+    } while ContinuousClock.now < limit
+    throw StudyDocumentIssue.busy
 }
 
 @Test func studyCancelsAStalledProviderWithoutBlockingTheLocalStore() async throws {
@@ -81,12 +107,8 @@ private final class DelayedStudyProvider: StudyDocumentCoordinating, @unchecked 
     await #expect(throws: StudyDocumentIssue.busy) { _ = try await store.preview(file: fake) }
     provider.unblock()
     // The slot is reusable only after the underlying work actually leaves.
-    var next: StudyPack?
-    for _ in 0..<200 {
-        do { next = try await store.preview(file: fake); break }
-        catch StudyDocumentIssue.busy { try await Task.sleep(for: .milliseconds(5)) }
-    }
-    #expect(next?.lessons.first?.title == "Late preview")
+    let next = try await previewAfterWorkerRelease(store, file: fake)
+    #expect(next.lessons.first?.title == "Late preview")
     let retained = try await store.saved()
     #expect(retained?.revision == original.revision && retained?.done == marked)
 }
@@ -94,15 +116,25 @@ private final class DelayedStudyProvider: StudyDocumentCoordinating, @unchecked 
 @Test func studyDeadlineCompletesWithoutWaitingForProviderAndDoesNotPublish() async throws {
     let folder = try temporaryStudyFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
-    let provider = DelayedStudyProvider(try studyRows(["Never publish"]))
+    let provider = DelayedStudyProvider(try studyRows(["Never publish"]),
+                                        retryPayload: try studyRows(["Fresh preview"]))
     defer { provider.unblock() }
-    let reader = StudyDocumentReader(timeoutMS: 800, makeCoordinator: { provider })
+    // Keep a real, short deadline with enough room for a cold runner to
+    // start the worker. The 45 s emergency release is not the API deadline.
+    let reader = StudyDocumentReader(timeoutMS: 3_000, makeCoordinator: { provider })
     let store = LocalStudyDocuments(directory: folder, reader: reader)
     let file = folder.appendingPathComponent("selection.json")
-    await #expect(throws: StudyDocumentIssue.timedOut) { _ = try await store.preview(file: file) }
+    let work = Task { try await store.preview(file: file) }
+    defer { work.cancel() }
+    try await provider.waitForEntry()
+    await #expect(throws: StudyDocumentIssue.timedOut) { _ = try await work.value }
     #expect(provider.cancelCount == 1 && provider.isHeld)
     #expect(try await store.saved() == nil)
     await #expect(throws: StudyDocumentIssue.busy) { _ = try await store.preview(file: file) }
+    provider.unblock()
+    let fresh = try await previewAfterWorkerRelease(store, file: file)
+    #expect(fresh.lessons.first?.title == "Fresh preview")
+    #expect(try await store.saved() == nil)
 }
 
 @Test func studyPreviewKeepsOriginalAndRejectsSymbolicOrOversizedInput() async throws {
