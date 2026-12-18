@@ -114,7 +114,7 @@ final class GeneratedAudioStudioTests: XCTestCase {
         XCTAssertFalse(error.exists)
 
         let lyric = app.buttons["studio.audio.song.lyric.0"].firstMatch
-        FixtureUI.tap(lyric, in: app)
+        FixtureUI.tap(lyric, in: app, towardEnd: false)
         FixtureUI.wait(error, until: NSPredicate(format: "exists == true AND label CONTAINS %@", "Could not play lyrics on line 1"))
         FixtureUI.reach(lyric, in: app)
         XCTAssertEqual(lyric.label, "Retry lyrics on line 1")
