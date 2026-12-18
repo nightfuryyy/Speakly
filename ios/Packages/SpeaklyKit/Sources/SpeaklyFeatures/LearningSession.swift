@@ -1,0 +1,385 @@
+#if os(iOS)
+import Foundation
+import SpeaklyCore
+import SwiftUI
+
+struct LearningSession: View {
+    let shelf: LearningShelf
+    let deck: LearningDeck
+    let english: Bool
+    let isSaved: (LearningCard) -> Bool
+    let bookmark: (LearningCard) -> Void
+    @State private var finished = false
+    @State private var opened = false
+
+    private var current: Int { shelf.progress.index(deck) }
+    private var total: Int { shelf.progress.count(deck) }
+    private func text(_ vi: String, _ en: String) -> String { english ? en : vi }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                LearningStorageNotice(shelf: shelf, english: english)
+                if finished {
+                    done
+                } else {
+                    header
+                    if deck.kind == .routine && current == 3 {
+                        schedule
+                    } else {
+                        let card = deck.cards[current]
+                        LearningExercise(shelf: shelf, deck: deck, index: current, english: english,
+                                         saved: isSaved(card), bookmark: { bookmark(card) },
+                                         previous: { move(-1) }, advance: { move(1) })
+                            .id(card.id)
+                    }
+                }
+            }
+            .padding(20)
+            .frame(maxWidth: 580, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .id(finished ? "complete" : deck.cards[current].id)
+        .scrollDismissesKeyboard(.interactively)
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(deck.title.title(english: english))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            guard !opened else { return }
+            opened = true
+            let position = current
+            shelf.change { $0.select(position, in: deck) }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let label = deck.levelLabel {
+                Text(label).font(.subheadline).foregroundStyle(.secondary)
+            }
+            if deck.isDraft && deck.kind == .reading && current == 0 {
+                Text(text("Đọc cả đoạn", "Read the full passage")).font(.callout)
+            }
+            if deck.kind == .roleplay && !deck.isDraft {
+                Text(text("Hội thoại có sẵn. Trả lời theo cách của bạn rồi so sánh với gợi ý.",
+                          "Scripted conversation. Give your own answer, then compare with an example."))
+                    .font(.callout)
+            }
+            Text(text("Bước \(current + 1)/\(total)", "Step \(current + 1) of \(total)"))
+                .font(.headline).accessibilityIdentifier("library.counter")
+            ProgressView(value: Double(current + 1), total: Double(total)).accessibilityHidden(true)
+        }
+    }
+
+    private func move(_ distance: Int) {
+        let next = current + distance
+        if next == total && deck.kind != .routine {
+            shelf.change { $0.finish(deck) }
+            finished = true
+        } else if (0..<total).contains(next) {
+            shelf.change { $0.select(next, in: deck) }
+        }
+    }
+
+    private func review(tomorrow: Bool) {
+        shelf.change { $0.schedule(deck, tomorrow: tomorrow) }
+        finished = shelf.progress.completed.contains(deck.id)
+    }
+
+    private var schedule: some View {
+        let days = shelf.progress.recommendedDays(deck)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(text("Khi nào bạn muốn ôn lại?", "When would you like to review?"))
+                .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(deck.cards[3].text)
+            Text(text("Lịch này chỉ sắp bài đến hạn lên đầu danh sách. Không tự bật thông báo.",
+                      "Due lessons appear first. Scheduling here does not turn on notifications."))
+                .font(.callout)
+            Button(days == 1 ? text("Ôn ngày mai", "Review tomorrow")
+                             : text("Ôn sau \(days) ngày", "Review in \(days) days")) {
+                review(tomorrow: false)
+            }
+            .buttonStyle(.borderedProminent).controlSize(.large)
+            .accessibilityIdentifier("library.schedule")
+            if days > 1 {
+                Button(text("Tôi muốn ôn ngày mai", "I'd prefer tomorrow")) { review(tomorrow: true) }
+                    .buttonStyle(.bordered).controlSize(.large)
+            }
+            Button(text("Quay lại", "Back")) { move(-1) }.frame(minHeight: 44)
+        }
+    }
+
+    private var done: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(text("Bạn đã hoàn thành bài này", "Lesson complete"), systemImage: "checkmark.circle.fill")
+                .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("library.completed")
+            if let date = shelf.progress.reviewDates[deck.id] {
+                Text(text("Lần ôn tiếp theo: ", "Next review: ") + date)
+            }
+            Button(text("Luyện lại", "Practice again")) {
+                shelf.change { $0.select(0, in: deck) }
+                finished = false
+            }
+            .buttonStyle(.borderedProminent).controlSize(.large)
+        }
+    }
+}
+
+private struct LearningExercise: View {
+    let shelf: LearningShelf
+    let deck: LearningDeck
+    let index: Int
+    let english: Bool
+    let saved: Bool
+    let bookmark: () -> Void
+    let previous: () -> Void
+    let advance: () -> Void
+    @State private var player: PracticeModel?
+    @State private var wholePassage: LearningDeck?
+    @State private var revealed = false
+    @State private var matched = false
+    @State private var wrong = false
+    @State private var draft = ""
+    @State private var hintsSeen = 0
+    @FocusState private var editing: Bool
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var card: LearningCard { deck.cards[index] }
+    private var idle: Bool { player?.mode == .idle }
+    private var isDue: Bool {
+        deck.kind == .routine && index == 0 && shelf.progress.due(deck, today: LearningProgress.day(Date()))
+    }
+    private var masked: Bool { (card.gap != nil || isDue) && !revealed && !matched }
+    private var responded: Bool {
+        player?.hasTake == true || !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var ready: Bool {
+        guard idle, !masked else { return false }
+        if deck.kind == .routine {
+            switch index {
+            case 0: return player?.practice?.step == .speak
+            case 1: return player?.hasTake == true
+            case 2: return responded
+            default: return false
+            }
+        }
+        if deck.kind == .roleplay && deck.isDraft { return responded }
+        return card.answer == nil || responded || revealed
+    }
+
+    private func text(_ vi: String, _ en: String) -> String { english ? en : vi }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if deck.kind == .roleplay && index == 0 { turns }
+            if deck.kind == .routine { instruction }
+            if deck.kind == .reading && !deck.isDraft { passage }
+            if let gap = card.gap, masked {
+                cloze(gap)
+            } else if masked, let recall = card.recall {
+                Text(recall).font(.title3.bold())
+                Button(text("Xem và nghe mẫu", "Reveal example")) { revealed = true }
+                    .buttonStyle(.bordered).controlSize(.large)
+            } else {
+                prompt
+                if card.answer != nil || deck.kind == .roleplay { answer }
+                if let player {
+                    LearningControls(model: player, english: english,
+                                     canRecord: !(deck.kind == .routine && index == 0),
+                                     deviceVoice: card.bundledClip == nil,
+                                     canReviewOnline: card.webSentenceID != nil && shelf.session != nil)
+                        .onChange(of: player.recordedCount) { old, count in
+                            if count > old, let id = card.webSentenceID { shelf.onPractice?(id) }
+                        }
+                    if card.webSentenceID != nil {
+                        OfflineFeedback(reference: card.text, model: player, english: english, session: shelf.session)
+                            .id(card.id + ":" + String(player.recordedCount))
+                    }
+                }
+            }
+            actions
+        }
+        .task {
+            if player == nil {
+                let created = PracticeModel(store: LearningPromptStore(card: card), audio: shelf.makeAudio(card),
+                                            window: deck.kind == .reading ? .longAnswer : .sentence)
+                player = created
+                await created.load()
+            }
+        }
+        .onChange(of: scenePhase) { _, state in
+            if state == .background || (state == .inactive && player?.mode != .requesting && player?.mode != .idle) {
+                player?.interrupt()
+            }
+        }
+        .onDisappear {
+            player?.interrupt()
+            player = nil
+            draft = ""
+        }
+        .sheet(item: $wholePassage) { draft in
+            LearningDraftSheet(kind: .reading, english: english, deck: draft, makeAudio: shelf.makeAudio)
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button(text("Xong", "Done")) { editing = false }
+            }
+        }
+    }
+
+    private var turns: some View {
+        Picker(text("Số lượt", "Turns"), selection: Binding(
+            get: { shelf.progress.count(deck) },
+            set: { count in shelf.change { $0.setTurns(count, in: deck) } }
+        )) {
+            ForEach(3...5, id: \.self) { n in Text(text("\(n) lượt", "\(n) turns")).tag(n) }
+        }
+        .pickerStyle(.segmented)
+        .disabled(!idle)
+    }
+
+    @ViewBuilder private var instruction: some View {
+        switch index {
+        case 0: Text(isDue ? text("Thử tự trả lời trước khi nghe mẫu.", "Recall your answer before listening.")
+                           : text("Nghe câu mẫu từ đầu đến cuối.", "Listen to the full example."))
+        case 1: Text(text("Nói theo, rồi nghe lại bản thu của bạn.", "Repeat the line and replay your recording."))
+        default: Text(text("Tự trả lời bằng cách gõ hoặc ghi âm.", "Type or record your own answer."))
+        }
+    }
+
+    private var passage: some View {
+        Button {
+            // A public passage only gets the bundled check when every sentence still matches.
+            let lines = deck.cards.last?.answer == nil ? deck.cards[...] : deck.cards.dropLast()
+            let text = lines.map(\.text).joined(separator: " ")
+            wholePassage = LearningDraft.reading(text, wholeOnly: true)
+        } label: {
+            Label(text("Nghe và đọc cả đoạn", "Listen and read the full passage"),
+                  systemImage: "text.book.closed").frame(minHeight: 44)
+        }
+        .disabled(!idle)
+        .accessibilityIdentifier("library.whole")
+    }
+
+    private var prompt: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let level = card.level { Text(level).font(.subheadline).foregroundStyle(.secondary) }
+            if matched { Label(text("Điền đúng!", "Correct!"), systemImage: "checkmark.circle") }
+            if let phrase = card.phrase, let meaning = card.meaning {
+                Text(phrase + " · " + meaning).font(.headline)
+            }
+            Text(card.text)
+                .font(.system(.title2, design: .rounded, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("library.prompt")
+            if let ipa = card.ipa { Text("/\(ipa)/").foregroundStyle(.secondary) }
+            if let vi = card.vi { Text(vi) }
+            if let tip = card.tip {
+                Label(tip.title(english: english), systemImage: "lightbulb").font(.callout)
+            }
+            if card.gap != nil {
+                Button(text("Điền lại", "Try the gap again")) {
+                    draft = ""
+                    matched = false
+                    revealed = false
+                    wrong = false
+                }
+                .frame(minHeight: 44).disabled(!idle)
+            }
+            if deck.kind != .routine && !deck.isDraft {
+                Button(action: bookmark) {
+                    Label(saved ? text("Bỏ lưu câu", "Remove bookmark") : text("Lưu câu", "Bookmark"),
+                          systemImage: saved ? "bookmark.fill" : "bookmark")
+                }
+                .frame(minHeight: 44).accessibilityIdentifier("library.bookmark")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func entry(_ label: String, limit: Int) -> some View {
+        TextField(label, text: $draft, axis: .vertical)
+            .focused($editing).textFieldStyle(.roundedBorder).lineLimit(1...6)
+            .autocorrectionDisabled().textInputAutocapitalization(.never)
+            .onChange(of: draft) { _, new in
+                if new.count > limit { draft = String(new.prefix(limit)) }
+                wrong = false
+            }
+            .accessibilityLabel(label).accessibilityIdentifier("library.input")
+    }
+
+    private func cloze(_ gap: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(gap).font(.title2.bold())
+            if let meaning = card.meaning { Text(meaning) }
+            entry(text("Điền cụm từ còn thiếu", "Fill in the missing phrase"), limit: 140)
+            if wrong {
+                Label(text("Chưa khớp. Thử lại hoặc xem đáp án.", "Not a match. Try again or reveal the answer."),
+                      systemImage: "arrow.counterclockwise").font(.callout)
+            }
+            Button(text("Kiểm tra", "Check")) {
+                editing = false
+                matched = card.accepts(draft)
+                wrong = !matched
+            }
+            .buttonStyle(.borderedProminent).controlSize(.large)
+            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button(text("Xem đáp án", "Reveal answer")) { editing = false; revealed = true }
+                .frame(minHeight: 44)
+        }
+    }
+
+    private var hints: [String] {
+        var hints = [String]()
+        if let goal = card.goal, !goal.isEmpty { hints.append(goal) }
+        if let start = card.starter, !start.isEmpty { hints.append(start + "…") }
+        if let answer = card.answer { hints.append(answer) }
+        return hints
+    }
+
+    private var answer: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            entry(text("Gõ câu trả lời hoặc dùng micrô", "Type your reply or use the microphone"), limit: 600)
+            ForEach(0..<min(hints.count, hintsSeen), id: \.self) { i in
+                Text(hints[i]).font(.callout)
+            }
+            if hintsSeen < hints.count {
+                Button(hintsSeen == hints.count - 1 ? text("Xem câu trả lời mẫu", "Show a model answer")
+                                                   : text("Gợi ý", "Give me a hint")) {
+                    hintsSeen += 1
+                    revealed = hintsSeen == hints.count
+                    if deck.kind == .routine { shelf.change { $0.usedHint(deck) } }
+                }
+                .frame(minHeight: 44).accessibilityIdentifier("library.hint")
+            }
+            if !deck.isDraft {
+                Text(text("Tự đối chiếu với gợi ý. Câu bạn viết không được lưu.",
+                          "Compare your reply yourself. Your draft is not saved."))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var actions: some View {
+        VStack(spacing: 8) {
+            Button(action: advance) {
+                let last = index + 1 == shelf.progress.count(deck)
+                Text(last ? text("Hoàn thành", "Finish") : text("Tiếp theo", "Next"))
+                    .font(.headline).frame(maxWidth: .infinity, minHeight: 36)
+            }
+            .buttonStyle(.borderedProminent).disabled(!ready)
+            .accessibilityIdentifier("library.next")
+            if index > 0 {
+                Button(text("Quay lại", "Back"), action: previous)
+                    .frame(minHeight: 44).disabled(!idle)
+                    .accessibilityIdentifier("library.previous")
+            }
+        }
+    }
+}
+#endif

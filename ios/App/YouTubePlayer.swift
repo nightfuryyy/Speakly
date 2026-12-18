@@ -1,0 +1,377 @@
+#if !INSTALL_A
+import Foundation
+import SpeaklyCore
+import SwiftUI
+import WebKit
+
+private struct EmbeddedLesson: Identifiable {
+    let id = UUID()
+    let clip: YouTubeClip
+    let origin: URL
+}
+
+private struct EmbeddedJump: Sendable {
+    let id = UUID()
+    let time: YouTubeCaptions.Seek
+}
+
+private enum JumpStatus: String {
+    case sent, range, unavailable
+}
+
+private enum YouTubeStatus: Equatable {
+    case idle, loading, ready, unavailable, noEmbed, identity, failed, timeout
+
+    static func event(_ code: String) -> Self? {
+        switch code {
+        case "ready": .ready
+        case "100": .unavailable
+        case "101", "150": .noEmbed
+        case "153": .identity
+        case "2", "5", "failed": .failed
+        default: nil
+        }
+    }
+}
+
+struct YouTubeScreen: View {
+    let english: Bool
+    @State private var address = ""
+    @State private var active: EmbeddedLesson?
+    @State private var status = YouTubeStatus.idle
+    @State private var captionEntry = false
+    @State private var requestedJump: EmbeddedJump?
+    @State private var jumpStatus: JumpStatus?
+    @FocusState private var editing: Bool
+    @Environment(\.scenePhase) private var phase
+
+    private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
+
+    private func clearPlayer() {
+        active = nil
+        requestedJump = nil
+        jumpStatus = nil
+        status = .idle
+    }
+
+    private func receive(_ state: YouTubeStatus, for id: UUID) {
+        guard active?.id == id else { return }
+        status = state
+        if state != .ready && state != .loading {
+            active = nil
+            requestedJump = nil
+            jumpStatus = nil
+        }
+    }
+
+    private func load(_ clip: YouTubeClip) {
+        editing = false
+        clearPlayer()
+        // SideStore may change the identifier. Never substitute the web app's domain.
+        guard let origin = YouTubeClip.origin(installedID: Bundle.main.bundleIdentifier) else {
+            status = .identity
+            return
+        }
+        status = .loading
+        active = EmbeddedLesson(clip: clip, origin: origin)
+    }
+
+    var body: some View {
+        ScrollViewReader { scroll in
+            ScrollView { contents(scroll: scroll) }
+        }
+        .navigationTitle("YouTube")
+        .onDisappear { clearPlayer(); captionEntry = false }
+        .onChange(of: phase) { _, state in if state == .background { clearPlayer() } }
+        .task(id: active?.id) {
+            guard let id = active?.id else { return }
+            do {
+                try await Task.sleep(for: .seconds(20))
+                if status == .loading { receive(.timeout, for: id) }
+            } catch { return }
+        }
+    }
+
+    @ViewBuilder
+    private func contents(scroll: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(t("Dán liên kết hoặc mã video. Có thể kèm mốc bắt đầu, ví dụ t=102s.",
+                   "Paste a video link or ID. A start time such as t=102s is supported."))
+            TextField(t("Liên kết hoặc mã video", "YouTube link or ID"), text: $address)
+                .textFieldStyle(.roundedBorder)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .focused($editing)
+                .privacySensitive()
+                .onChange(of: address) { before, after in
+                    clearPlayer()
+                    if YouTubeClip(before)?.id != YouTubeClip(after)?.id { captionEntry = false }
+                }
+                .accessibilityIdentifier("youtube.address")
+            Text(t("Khi tải trình phát, Speakly gửi YouTube mã video, mã ứng dụng và mốc phát. Bấm chuyển mốc sẽ gửi thời gian mới. Speakly không tải video hoặc lấy phụ đề.",
+                   "Loading the player shares the video ID, app ID and start time with YouTube. Seeking sends the new timestamp. Speakly does not download videos or fetch captions."))
+                .font(.callout).foregroundStyle(.secondary)
+            if let clip = YouTubeClip(address) {
+                if active == nil {
+                    Button(t("Tải trình phát YouTube", "Load YouTube player")) { load(clip) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("youtube.load")
+                }
+                if let active {
+                    player(active).id("youtube.player")
+                    if jumpStatus == .range {
+                        Text(t("Mốc nằm sau cuối video. Hãy kiểm tra tệp và độ lệch.",
+                               "That timestamp is beyond the video. Check the file and timing offset."))
+                            .font(.callout)
+                            .accessibilityIdentifier("youtube.captions.seekError")
+                    } else if jumpStatus == .unavailable {
+                        Text(t("Chưa chuyển được mốc. Dùng thanh thời gian của YouTube hoặc thử lại.",
+                               "Could not seek. Use the YouTube scrubber or try again."))
+                            .font(.callout)
+                            .accessibilityIdentifier("youtube.captions.seekError")
+                    }
+                    Button(t("Đóng trình phát", "Close player")) { clearPlayer() }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("youtube.close")
+                }
+                if let notice {
+                    Text(notice).font(.callout)
+                        .accessibilityIdentifier("youtube.status")
+                }
+                Link(destination: clip.original) {
+                    Label(t("Mở trên YouTube", "Open on YouTube"), systemImage: "arrow.up.right.square")
+                        .frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("youtube.external")
+                if captionEntry {
+                    YouTubeCaptionsView(
+                        clip: clip, english: english, playerReady: status == .ready && active != nil,
+                        showSelection: { scroll.scrollTo("youtube.captions.selected", anchor: .top) },
+                        jump: { target in
+                            guard status == .ready, active != nil else { return }
+                            jumpStatus = nil
+                            requestedJump = EmbeddedJump(time: target)
+                            scroll.scrollTo("youtube.player", anchor: .top)
+                        }
+                    )
+                    .id(clip.id)
+                    Button(t("Đóng phụ đề", "Close captions")) { captionEntry = false }
+                        .frame(minHeight: 44)
+                } else {
+                    Button(t("Luyện với tệp phụ đề", "Practice with a caption file")) {
+                        editing = false
+                        captionEntry = true
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("youtube.captions.open")
+                }
+            } else if !address.isEmpty {
+                Text(t("Kiểm tra lại liên kết HTTPS hoặc mã video 11 ký tự.",
+                       "Check the HTTPS link or 11-character video ID."))
+                    .accessibilityIdentifier("youtube.invalid")
+            }
+            Text(t("Khi xem, nhấn CC nếu video có phụ đề. Nghe một câu, tạm dừng, tự nhắc lại rồi nghe lại để so sánh.",
+                   "Turn on CC if available. Listen to a sentence, pause, repeat it and replay to compare."))
+                .font(.callout)
+        }
+        .padding()
+    }
+
+    private func player(_ item: EmbeddedLesson) -> some View {
+        GeometryReader { proxy in
+            if proxy.size.width >= 200 {
+                InlineYouTube(lesson: item, request: requestedJump) { update in
+                    receive(update, for: item.id)
+                } jumpResult: { command, result in
+                    guard active?.id == item.id, requestedJump?.id == command else { return }
+                    jumpStatus = result
+                }
+                    .id(item.id)
+                    .frame(width: proxy.size.width, height: 270)
+            } else {
+                Text(t("Mở rộng cửa sổ hoặc chọn mở trên YouTube.",
+                       "Widen the window or open on YouTube."))
+            }
+        }
+        .frame(height: 270)
+    }
+
+    private var notice: String? {
+        switch status {
+        case .idle: nil
+        case .loading: t("Đang mở trình phát…", "Opening player…")
+        case .ready: t("Dùng nút phát trên video để bắt đầu.", "Use the play button on the video to start.")
+        case .identity: t("YouTube chưa xác nhận được ứng dụng (153).", "YouTube could not verify the app (153).")
+        case .noEmbed: t("Chủ video không cho phép nhúng.", "The owner does not allow embedding.")
+        case .unavailable: t("Video riêng tư hoặc không còn khả dụng.", "The video is private or unavailable.")
+        case .failed: t("Không mở được trình phát. Hãy kiểm tra kết nối.", "Cannot open the player. Check your connection.")
+        case .timeout: t("Trình phát chưa phản hồi. Thử lại hoặc mở trên YouTube.", "Player timed out. Retry or open on YouTube.")
+        }
+    }
+}
+
+/// Local main document with no user-provided HTML or URL. Only an explicitly selected
+/// timestamp is passed to the player; subtitle text, paths and file bytes never are.
+private struct InlineYouTube: UIViewRepresentable {
+    let lesson: EmbeddedLesson
+    let request: EmbeddedJump?
+    let update: @MainActor (YouTubeStatus) -> Void
+    let jumpResult: @MainActor (UUID, JumpStatus) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(lesson: lesson, update: update) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        configuration.allowsInlineMediaPlayback = true
+        configuration.allowsPictureInPictureMediaPlayback = false
+        configuration.allowsAirPlayForMediaPlayback = false
+        configuration.mediaTypesRequiringUserActionForPlayback = .all
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        configuration.userContentController.add(context.coordinator, name: "playerStatus")
+        let web = WKWebView(frame: .zero, configuration: configuration)
+        web.navigationDelegate = context.coordinator
+        web.uiDelegate = context.coordinator
+        web.allowsLinkPreview = false
+        web.scrollView.isScrollEnabled = false
+        web.loadHTMLString(document, baseURL: lesson.origin)
+        return web
+    }
+
+    func updateUIView(_ uiView: WKWebView, context: Context) {
+        let coordinator = context.coordinator
+        guard let request, coordinator.ready, !coordinator.closed, coordinator.lastJump != request.id,
+              (0..<86_400_000).contains(request.time.milliseconds) else { return }
+        coordinator.lastJump = request.id
+        coordinator.jumpTask?.cancel()
+        coordinator.jumpTask = Task { @MainActor [weak uiView, weak coordinator] in
+            guard let uiView, let coordinator, !coordinator.closed, coordinator.ready, !Task.isCancelled else {
+                return
+            }
+            let result: JumpStatus
+            do {
+                let value = try await uiView.callAsyncJavaScript("return seekClip(seconds);",
+                    arguments: ["seconds": Double(request.time.milliseconds) / 1000], contentWorld: .page)
+                result = (value as? String).flatMap(JumpStatus.init(rawValue:)) ?? .unavailable
+            } catch {
+                result = .unavailable
+            }
+            guard !Task.isCancelled, !coordinator.closed, coordinator.lastJump == request.id else { return }
+            jumpResult(request.id, result)
+        }
+    }
+
+    static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) {
+        coordinator.closed = true
+        coordinator.jumpTask?.cancel()
+        coordinator.jumpTask = nil
+        web.navigationDelegate = nil
+        web.uiDelegate = nil
+        web.configuration.userContentController.removeScriptMessageHandler(forName: "playerStatus")
+        web.pauseAllMediaPlayback(completionHandler: nil)
+        web.stopLoading()
+        web.loadHTMLString("<!doctype html><title></title>", baseURL: nil)
+    }
+
+    // https://developers.google.com/youtube/terms/required-minimum-functionality
+    // Only validated ASCII ID, integer time, generated nonce and validated bundle-derived host.
+    private var document: String {
+        let nonce = lesson.id.uuidString
+        let host = lesson.origin.host ?? ""
+        return """
+        <!doctype html><html><head>
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta name="referrer" content="strict-origin-when-cross-origin">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'nonce-\(nonce)' https://www.youtube.com https://s.ytimg.com; style-src 'nonce-\(nonce)'; frame-src https://www.youtube-nocookie.com https://www.youtube.com; connect-src https://www.youtube.com https://www.youtube-nocookie.com">
+        <style nonce="\(nonce)">html,body,iframe{border:0;margin:0;width:100%;height:100%;display:block}</style></head>
+        <body>
+        <iframe id="clip" title="YouTube" allow="encrypted-media; fullscreen" allowfullscreen
+          referrerpolicy="strict-origin-when-cross-origin"
+          src="https://www.youtube-nocookie.com/embed/\(lesson.clip.id)?enablejsapi=1&amp;playsinline=1&amp;autoplay=0&amp;controls=1&amp;start=\(lesson.clip.start)&amp;origin=https%3A%2F%2F\(host)"></iframe>
+        <script nonce="\(nonce)">
+        function postStatus(code){window.webkit.messageHandlers.playerStatus.postMessage(String(code));}
+        function seekClip(seconds) {
+          const player = window.speaklyPlayer;
+          if (!player || !Number.isFinite(seconds) || seconds < 0 || seconds >= 86400) return 'unavailable';
+          let matching = false;
+          try { matching = new URL(player.getVideoUrl()).searchParams.get('v') === '\(lesson.clip.id)'; }
+          catch { /* use the configured clip, not a related video's timeline */ }
+          const duration = player.getDuration();
+          if (matching && Number.isFinite(duration) && duration > 0 && seconds >= duration) return 'range';
+          const state = player.getPlayerState();
+          // seekTo on an unstarted/cued player would start playback, so cue only in other states.
+          if (matching && (state === 1 || state === 2)) player.seekTo(seconds, true);
+          else player.cueVideoById({videoId: '\(lesson.clip.id)', startSeconds: seconds});
+          return 'sent';
+        }
+        function onYouTubeIframeAPIReady(){
+          window.speaklyPlayer = new YT.Player('clip',{events:{
+            onReady:function(){postStatus('ready');},
+            onError:function(event){postStatus(event.data);}
+          }});
+        }
+        </script>
+        <script src="https://www.youtube.com/iframe_api"></script>
+        </body></html>
+        """
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler, WKUIDelegate {
+        let lesson: EmbeddedLesson
+        let update: @MainActor (YouTubeStatus) -> Void
+        var closed = false
+        var ready = false
+        var lastJump: UUID?
+        var jumpTask: Task<Void, Never>?
+
+        init(lesson: EmbeddedLesson, update: @escaping @MainActor (YouTubeStatus) -> Void) {
+            self.lesson = lesson
+            self.update = update
+        }
+
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            let frame = message.frameInfo
+            guard !closed, message.name == "playerStatus", frame.isMainFrame,
+                  frame.securityOrigin.protocol == "https", frame.securityOrigin.host == lesson.origin.host,
+                  let code = message.body as? String, code.utf8.count < 10,
+                  let status = YouTubeStatus.event(code) else { return }
+            ready = status == .ready
+            update(status)
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async
+            -> WKNavigationActionPolicy {
+            guard !closed, let frame = navigationAction.targetFrame, !navigationAction.shouldPerformDownload,
+                  let url = navigationAction.request.url else { return .cancel }
+            if frame.isMainFrame {
+                // Only the locally loaded document, never an external top-level navigation.
+                return navigationAction.navigationType == .other &&
+                    (url == lesson.origin || url.absoluteString == "about:blank") ? .allow : .cancel
+            }
+            guard url.scheme == "https", url.user == nil, url.password == nil, url.port == nil,
+                  ["www.youtube.com", "www.youtube-nocookie.com"].contains(url.host ?? "") else { return .cancel }
+            return .allow
+        }
+
+        func webView(_ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin,
+                     initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision {
+            .deny
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            if !closed { update(.failed) }
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+                     withError error: Error) {
+            if !closed { update(.failed) }
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            if !closed { update(.failed) }
+        }
+    }
+}
+#endif

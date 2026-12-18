@@ -1,0 +1,451 @@
+#if os(iOS)
+import Foundation
+import Observation
+import SpeaklyCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+@MainActor @Observable
+private final class LocalMediaSession {
+    @ObservationIgnored private let service: any LocalMediaService
+    @ObservationIgnored private var revision: UInt64 = 0
+    @ObservationIgnored private var work: Task<Void, Never>?
+    var media: URL?
+    var captions: URL?
+    var join = false
+    var track: LocalTrack?
+    var index = 0
+    var offset = 0
+    var rate = 1.0
+    var show = false
+    var problem: LocalTrackError?
+    var opening = false
+    var playing = false
+    var answer = ""
+    var score: MediaDictation?
+    var marks: [Int] = []
+    var marking = false
+    var marksFailed = false
+    var supportsMarks: Bool { service is any LocalCueMarker }
+    #if DEBUG && targetEnvironment(simulator)
+    var fixtureFiles: (any SimulatorLocalMediaFiles)? {
+        guard let source = service as? any SimulatorLocalMediaFiles, source.fixtureAvailable else { return nil }
+        return source
+    }
+    #endif
+    @ObservationIgnored private var markingTask: Task<Void, Never>?
+    @ObservationIgnored private var markToken: UInt64 = 0
+
+    func refreshMarks(toggling line: Int? = nil, clearAll: Bool = false) {
+        guard let store = service as? any LocalCueMarker else { return }
+        let trackID = track?.id
+        markToken &+= 1
+        markingTask?.cancel()
+        let token = markToken
+        marking = true
+        marksFailed = false
+        markingTask = Task { [weak self] in
+            do {
+                try Task.checkCancellation()
+                let result: [Int]
+                if clearAll {
+                    try await store.clearCueMarks()
+                    result = []
+                } else if let trackID {
+                    result = try await store.marks(for: trackID, toggling: line)
+                } else {
+                    result = []
+                }
+                if self?.markToken == token { self?.marks = result }
+            } catch {
+                if self?.markToken == token { self?.marksFailed = true }
+            }
+            if self?.markToken == token {
+                self?.marking = false
+                self?.markingTask = nil
+            }
+        }
+    }
+
+    init(service: any LocalMediaService) { self.service = service }
+
+    func stop() {
+        revision &+= 1
+        work?.cancel()
+        work = nil
+        service.stop()
+        playing = false
+        opening = false
+        problem = nil
+    }
+
+    func clear() {
+        stop()
+        service.close()
+        markToken &+= 1
+        markingTask?.cancel()
+        markingTask = nil
+        marking = false
+        marks = []
+        marksFailed = false
+        media = nil
+        captions = nil
+        track = nil
+        answer = ""
+        score = nil
+        show = false
+        index = 0
+        offset = 0
+    }
+
+    func select(_ line: Int) {
+        stop()
+        index = line
+        answer = ""
+        score = nil
+        show = false
+    }
+
+    func open() {
+        guard let media, let captions else { return }
+        stop()
+        let ticket = revision
+        opening = true
+        work = Task { [weak self, service, join] in
+            do {
+                try Task.checkCancellation()
+                let track = try await service.open(media: media, subtitles: captions, join: join)
+                guard let self, self.revision == ticket else { return }
+                self.track = track
+                self.marks = []
+                self.refreshMarks()
+                self.index = 0
+                self.offset = 0
+                self.answer = ""
+                self.score = nil
+                self.show = false
+                self.media = nil
+                self.captions = nil
+            } catch {
+                if self?.revision == ticket && !(error is CancellationError) {
+                    self?.problem = error as? LocalTrackError ?? .invalidFile
+                }
+            }
+            if self?.revision == ticket {
+                self?.opening = false
+                self?.work = nil
+            }
+        }
+    }
+
+    func listen() {
+        guard let track else { return }
+        if playing { stop(); return }
+        stop()
+        playing = true
+        let ticket = revision
+        work = Task { [weak self, service, index, offset, rate] in
+            do {
+                try await service.play(id: track.id, index: index, offset: offset, rate: rate)
+            } catch {
+                if self?.revision == ticket && !(error is CancellationError) {
+                    self?.problem = error as? LocalTrackError ?? .unavailable
+                }
+            }
+            if self?.revision == ticket {
+                self?.playing = false
+                self?.work = nil
+            }
+        }
+    }
+}
+
+public struct LocalMediaScreen: View {
+    private let english: Bool
+    @Environment(\.scenePhase) private var phase
+    @State private var session: LocalMediaSession
+    @State private var choosingSubtitles = false
+    @State private var showingPicker = false
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var fixturePicker = false
+    @State private var fixturePickID: UUID?
+    #endif
+    @State private var confirmErase = false
+    @FocusState private var writing: Bool
+
+    public init(english: Bool, service: any LocalMediaService) {
+        self.english = english
+        _session = State(initialValue: LocalMediaSession(service: service))
+    }
+
+    private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
+
+    public var body: some View {
+        List {
+            if let track = session.track, track.cues.indices.contains(session.index) {
+                exercise(track, cue: track.cues[session.index])
+            }
+            importer
+            if session.supportsMarks {
+                Section {
+                    Button(t("Xóa mọi dấu trang tệp cá nhân", "Clear all local media bookmarks"), role: .destructive) {
+                        confirmErase = true
+                    }
+                    .disabled(session.marking || session.opening)
+                    .confirmationDialog(t("Xóa tất cả dấu trang tệp cá nhân?", "Clear all local media bookmarks?"),
+                                        isPresented: $confirmErase, titleVisibility: .visible) {
+                        Button(t("Xóa dấu trang", "Remove bookmarks"), role: .destructive) {
+                            session.refreshMarks(clearAll: true)
+                        }
+                        Button(t("Hủy", "Cancel"), role: .cancel) {}
+                    }
+                    if session.marksFailed {
+                        Text(t("Không thể cập nhật dấu trang. Hãy thử lại.", "Could not update bookmarks. Try again."))
+                    }
+                } footer: {
+                    Text(t("Chỉ khi bấm lưu, ứng dụng mới giữ mã băm tệp và mốc thời gian trên máy. Mở lại cùng tệp và phụ đề để tìm câu đã lưu.",
+                           "Only saved bookmarks keep a local file hash and timestamp. Reopen the same file and subtitles to find them."))
+                }
+            }
+        }
+        // Replacement errors must still be visible when the open lesson
+        // has populated a long scrolling list above the import controls.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let issue = session.problem {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .accessibilityHidden(true)
+                    Text(message(issue))
+                        .accessibilityIdentifier("media.local.problem")
+                }
+                .font(.callout)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.regularMaterial)
+            }
+        }
+        .navigationTitle(t("Tệp của tôi", "My media"))
+        .fileImporter(isPresented: $showingPicker,
+                      allowedContentTypes: choosingSubtitles ? [.data] : [.movie, .audio]) { result in
+            receiveSelection(result)
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        .sheet(isPresented: $fixturePicker) {
+            SimulatorMediaPicker(choices: choosingSubtitles ? [.localVTT, .oversized] : [.wave],
+                                 prefix: "media.local.fixture.choose.", pick: fixtureSelection)
+        }
+        #endif
+        .onChange(of: phase) { _, newValue in
+            if newValue != .active { session.stop() }
+        }
+        .onDisappear {
+            #if DEBUG && targetEnvironment(simulator)
+            fixturePickID = nil
+            #endif
+            session.clear()
+        }
+    }
+
+    private var importer: some View {
+        Section {
+            Text(t("Chọn hai tệp bạn có quyền sử dụng, từ cùng một bản phim. Chỉ phát âm thanh.",
+                   "Choose a matching pair of files you have the right to use. Only audio plays."))
+            Button {
+                choose(captions: false)
+            } label: {
+                Label(session.media == nil ? t("Chọn phim hoặc âm thanh", "Choose movie or audio")
+                                          : t("Đã chọn âm thanh. Đổi tệp", "Audio selected. Change file"),
+                      systemImage: session.media == nil ? "waveform" : "checkmark.circle")
+            }
+            .disabled(session.opening)
+            .accessibilityIdentifier("media.local.media")
+            if let name = session.media?.lastPathComponent {
+                Text(verbatim: name).font(.caption).foregroundStyle(.secondary).privacySensitive()
+            }
+            Button {
+                choose(captions: true)
+            } label: {
+                Label(session.captions == nil ? t("Chọn phụ đề", "Choose subtitles")
+                                             : t("Đã chọn phụ đề. Đổi tệp", "Subtitles selected. Change file"),
+                      systemImage: session.captions == nil ? "captions.bubble" : "checkmark.circle")
+            }
+            .disabled(session.opening)
+            .accessibilityIdentifier("media.local.subtitles")
+            if let name = session.captions?.lastPathComponent {
+                Text(verbatim: name).font(.caption).foregroundStyle(.secondary).privacySensitive()
+            }
+            Toggle(t("Ghép hai dòng khi câu còn dang dở", "Join nearby unfinished lines"), isOn: $session.join)
+                .disabled(session.opening)
+            if session.opening {
+                ProgressView(t("Đang kiểm tra tệp…", "Checking files…"))
+                Button(t("Hủy nhập", "Cancel import"), role: .cancel) { session.stop() }
+            } else {
+                Button(session.track == nil ? t("Mở bài", "Open lesson") : t("Thay bài đang mở", "Replace current lesson")) {
+                    session.open()
+                }
+                .disabled(session.media == nil || session.captions == nil)
+                .accessibilityIdentifier("media.local.open")
+            }
+        } header: {
+            Text(t("Phim hoặc âm thanh + phụ đề", "Media + subtitles"))
+        } footer: {
+            Text(t("MP4, MOV, M4A, MP3 hoặc WAV, tối đa 300 MB và 2 giờ. Phụ đề tiếng Anh SRT/VTT, UTF-8, tối đa 5 MB. Chỉ dùng bản sao tạm trên máy trong phiên này. Rời màn hình để đóng bài. Không gửi lên máy chủ.",
+                   "MP4, MOV, M4A, MP3 or WAV, up to 300 MB and 2 hours. English UTF-8 SRT/VTT subtitles up to 5 MB. A temporary on-device copy is used for this session. Leaving the screen closes it. Nothing is uploaded."))
+        }
+    }
+
+    private func choose(captions: Bool) {
+        session.stop()
+        choosingSubtitles = captions
+        #if DEBUG && targetEnvironment(simulator)
+        if session.fixtureFiles != nil {
+            fixturePickID = nil
+            fixturePicker = true
+            return
+        }
+        #endif
+        showingPicker = true
+    }
+
+    private func receiveSelection(_ result: Result<URL, any Error>) {
+        switch result {
+        case .success(let selected):
+            if choosingSubtitles { session.captions = selected }
+            else { session.media = selected }
+        case .failure:
+            session.problem = .invalidFile
+        }
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    private func fixtureSelection(_ option: SimulatorMediaChoice?) {
+        fixturePicker = false
+        guard let option, let fixtureFiles = session.fixtureFiles else { return }
+        let ticket = UUID()
+        fixturePickID = ticket
+        Task {
+            let result: Result<URL, any Error>
+            do { result = .success(try await fixtureFiles.fixtureURL(option)) }
+            catch { result = .failure(error) }
+            guard fixturePickID == ticket else { return }
+            receiveSelection(result)
+            fixturePickID = nil
+        }
+    }
+    #endif
+
+    private func message(_ issue: LocalTrackError) -> String {
+        switch issue {
+        case .size:
+            return t("Tệp quá lớn hoặc phụ đề có quá nhiều dòng.", "The file is too large or has too many cues.")
+        case .duration:
+            return t("Chọn tệp dài tối đa 2 giờ.", "Choose a file up to two hours long.")
+        case .subtitles:
+            return t("Không có lời thoại hợp lệ trong khoảng phát. Kiểm tra phụ đề UTF-8 và mốc giờ.",
+                     "No usable dialogue in range. Check UTF-8 subtitles and timestamps.")
+        case .codec:
+            return t("Không hỗ trợ định dạng hoặc tệp được bảo vệ. Thử MP3 hoặc WAV.",
+                     "Unsupported or protected media. Try MP3 or WAV.")
+        case .invalidFile:
+            return t("Không mở được tệp. Kiểm tra định dạng, dung lượng trống và quyền truy cập.",
+                     "Check file type, available space and permission to read the file.")
+        case .unavailable:
+            return t("Chưa phát được. Hãy thử lại.", "Playback failed. Try again.")
+        case .outOfRange:
+            return t("Mốc phát nằm ngoài tệp. Đặt lại độ lệch.", "This line is out of range. Reset the timing offset.")
+        }
+    }
+
+    @ViewBuilder
+    private var bookmarks: some View {
+        let saved = session.marks.contains(session.index)
+        Button {
+            session.refreshMarks(toggling: session.index)
+        } label: {
+            Label(saved ? t("Bỏ dấu trang câu này", "Remove this bookmark") : t("Lưu mốc câu này", "Bookmark this time"),
+                  systemImage: saved ? "bookmark.fill" : "bookmark")
+        }
+        .disabled(session.marking)
+        .accessibilityIdentifier("media.local.bookmark")
+        if !session.marks.isEmpty {
+            DisclosureGroup(t("Đã lưu trên máy: ", "Saved on device: ") + String(session.marks.count)) {
+                ForEach(session.marks, id: \.self) { line in
+                    Button(t("Câu ", "Line ") + String(line + 1)) { session.select(line) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func exercise(_ track: LocalTrack, cue: LocalTrack.Cue) -> some View {
+        Section {
+            Stepper(t("Câu ", "Line ") + "\(session.index + 1)/\(track.cues.count)",
+                    value: Binding(get: { session.index }, set: { session.select($0) }),
+                    in: 0...(track.cues.count - 1))
+                .accessibilityIdentifier("media.local.cue")
+            if track.cues.count > 1 {
+                Slider(value: Binding(get: { Double(session.index) }, set: { session.select(Int($0.rounded())) }),
+                       in: 0...Double(track.cues.count - 1), step: 1)
+                    .accessibilityLabel(t("Chọn câu", "Jump to line"))
+                    .accessibilityValue("\(session.index + 1)")
+                    .accessibilityIdentifier("media.local.cueSlider")
+            }
+            Picker(t("Tốc độ", "Speed"), selection: $session.rate) {
+                ForEach([0.5, 0.75, 1.0, 1.25], id: \.self) { rate in Text(rate.formatted() + "×").tag(rate) }
+            }
+            .onChange(of: session.rate) { _, _ in session.stop() }
+            let shift = Double(session.offset) / 10
+            Stepper(t("Độ lệch: ", "Offset: ") + shift.formatted(.number.precision(.fractionLength(1))) + " s",
+                    value: $session.offset, in: -100...100)
+                .onChange(of: session.offset) { _, _ in session.stop() }
+            if session.offset != 0 {
+                Button(t("Đặt lại mốc phát", "Reset timing")) { session.offset = 0 }
+            }
+            Button {
+                session.listen()
+            } label: {
+                Label(session.playing ? t("Dừng", "Stop") : t("Nghe câu", "Play line"),
+                      systemImage: session.playing ? "stop.fill" : "play.fill")
+                    .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("media.local.play")
+            TextField(t("Nhập lời bạn nghe", "Type what you hear"), text: $session.answer, axis: .vertical)
+                .lineLimit(2...6)
+                .focused($writing)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .privacySensitive()
+                .onChange(of: session.answer) { _, _ in session.score = nil }
+            Button(t("Kiểm tra", "Check")) {
+                writing = false
+                do {
+                    session.score = try MediaDictation.check([cue.text], answer: session.answer)
+                    session.show = true
+                } catch { session.problem = .size }
+            }
+            .disabled(session.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if let score = session.score {
+                Text(t("Độ khớp văn bản: ", "Text match: ") + "\(score.score)%").font(.headline)
+            }
+            if session.score != nil || session.show {
+                Text(verbatim: cue.text).textSelection(.enabled).privacySensitive()
+                    .accessibilityIdentifier("media.local.transcript")
+            }
+            Button(session.show ? t("Ẩn lời", "Hide line") : t("Xem lời", "Show line")) {
+                session.show.toggle()
+                if !session.show { session.score = nil }
+            }
+            .accessibilityIdentifier("media.local.reveal")
+            if session.supportsMarks { bookmarks }
+            Button(t("Đóng bài và xóa bản sao tạm", "Close lesson and remove temporary copy"), role: .destructive) {
+                session.clear()
+            }
+            .accessibilityIdentifier("media.local.close")
+        } header: {
+            Text(cue.start.formatted() + " – " + cue.end.formatted() + " s")
+        }
+        .disabled(session.opening)
+    }
+}
+#endif

@@ -1,0 +1,117 @@
+// CI runs without network, owner credentials or the site checkout. The
+// optional extra check reads tracked bytes from the approved Site commit.
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { readFileSync } from "node:fs"
+const fixture = JSON.parse(readFileSync(new URL("../Fixtures/config-contract.json", import.meta.url)))
+const swift = path => readFileSync(new URL("../Packages/SpeaklyKit/Sources/" + path + ".swift", import.meta.url), "utf8")
+const policy = swift("SpeaklyCore/AIClient")
+const recovery = swift("SpeaklyCore/AIRecovery")
+const wire = swift("SpeaklyServices/AIHTTP")
+const config = swift("SpeaklyFeatures/AISettingsScreen")
+const speech = swift("SpeaklyServices/AISpeechService")
+const voices = swift("SpeaklyCore/AIVoice")
+const store = swift("SpeaklyServices/AIKeyVault")
+assert.ok(store.includes("kSecAttrAccessibleWhenUnlockedThisDeviceOnly"))
+assert.ok(store.includes("kSecAttrSynchronizable as String: false"))
+assert.ok(!store.includes("kSecAttrAccessGroup"))
+assert.ok(store.indexOf("SecItemUpdate(") < store.indexOf("SecItemAdd("))
+assert.ok(speech.includes("https://api.groq.com/openai/v1/audio/speech"))
+assert.ok(speech.includes("https://generativelanguage.googleapis.com/v1beta/interactions"))
+assert.ok(!speech.includes("inlineData") && !speech.includes("audio/wav"))
+for (const item of Object.values(fixture.tts)) {
+  assert.ok(voices.includes(item.model))
+  for(const name of item.voices) assert.ok(voices.includes(name))
+}
+assert.equal(fixture.siteReference, "afe790a66aa61b02d1a8b12a451ece6d38711f66")
+assert.deepEqual(fixture.providers, ["gemini", "groq", "router", "compatible"])
+assert.deepEqual(fixture.recording.turns, ["gemini", "groq", "groq", "gemini"])
+assert.equal(fixture.gemini.length, 5)
+assert.equal(Object.keys(fixture.presets).length, 5)
+assert.equal(fixture.recording.connected, true)
+const cloud = swift("SpeaklyServices/CloudWire")
+const review = swift("SpeaklyCore/CloudReview")
+const view = swift("SpeaklyFeatures/AIRecordingReviewView")
+const requestState = swift("SpeaklyFeatures/RecordingRequestState")
+const client = swift("SpeaklyServices/PersonalAI")
+for (const name of fixture.recording.models) assert.ok(cloud.includes('"' + name + '"'))
+assert.ok(cloud.includes("https://api.groq.com/openai/v1/audio/transcriptions"))
+assert.ok(cloud.includes('"store": false') && cloud.includes('"type": "verbatim"'))
+assert.ok(cloud.includes('guard target.vendor == .gemini || !attach'))
+assert.ok(client.includes("AIRecordingRetry.run(recordingConsent: approval.allowGroq"))
+assert.ok(review.includes("state.canOfferBackup && state.recordingFallback"))
+assert.ok(review.includes("outputRate = 16_000") && review.includes("maximumDuration = 45"))
+assert.ok(view.includes("recording.confirm") && view.includes("model.shareableTakeID == takeID"))
+assert.ok(requestState.includes("grant.valid(in: current)") && requestState.includes("grant.valid(in: latest)"))
+assert.ok(requestState.indexOf("grant.valid(in: current)") < requestState.indexOf("takeForApprovedReview()"))
+assert.ok(requestState.match(/model\.shareableTakeID == takeID/g)?.length >= 3)
+assert.ok(config.includes("apply(.recordingFallback($0))"))
+for (const panel of [config, swift("SpeaklyFeatures/NativeStudioScreen"), swift("SpeaklyFeatures/NativeAssistantScreen")]) {
+  assert.ok(panel.includes('destination == "openrouter.ai"') && panel.includes("OpenRouterDisclosure(english:"))
+}
+assert.ok(config.includes("request.revision == state.revision") && config.includes("ai.confirmDelete"))
+assert.ok(!/apply\(\.(?:clearAll|discardLocked|remove)\b/.test(config))
+assert.ok(!/UserDefaults|@AppStorage|OSLog|print\(|__speakly|onrender/.test([cloud,review,view,requestState].join("\n")))
+for (const item of [...fixture.gemini, fixture.groq, fixture.router, ...Object.values(fixture.presets)]) {
+  assert.ok(policy.includes('"' + item + '"'))
+}
+for (const [name, url] of Object.entries(fixture.presets)) {
+  assert.equal(new URL(url).protocol, 'https:')
+  assert.match(new URL(url).hostname,/^(openrouter\.ai|api\.(groq\.com|deepseek\.com|mistral\.ai|together\.xyz))$/)
+  assert.ok(policy.includes('("' + name + '", "' + url + '")'))
+}
+assert.ok(recovery.includes("[.gemini, .groq, .groq, .gemini]"))
+assert.ok(recovery.includes("number == 2 ? 5 : 0") && recovery.includes("left <= 120"))
+assert.ok(wire.includes("completionHandler(nil)") && wire.includes("URLSessionConfiguration.ephemeral"))
+assert.ok(!/UserDefaults|@AppStorage|OSLog|print\(|__speakly/.test([wire,policy,config].join("\n")))
+assert.ok(!wire.includes("inlineData") && !wire.includes("audio/wav"))
+const live = swift("SpeaklyServices/LiveWire")
+const stream = swift("SpeaklyServices/LiveDriver")
+const socket = swift("SpeaklyServices/LiveSocket")
+const input = swift("SpeaklyCore/LiveInput")
+assert.equal(fixture.live.uiConnected, false)
+assert.ok(live.includes('"' + fixture.live.model + '"'))
+assert.ok(live.includes('https://generativelanguage.googleapis.com/v1beta/auth_tokens'))
+assert.ok(live.includes('BidiGenerateContentConstrained"'))
+assert.ok(live.includes('"Token " + ticket.raw, forHTTPHeaderField: "Authorization"'))
+assert.ok(!/access_token=|[?&]key=|onrender|UserDefaults|OSLog|print\(/.test([live,stream,socket,input].join("\n")))
+assert.ok(socket.includes("completionHandler(nil)") && socket.includes("maximumMessageSize = LiveWire.maxReply"))
+assert.equal(fixture.live.wireLimitBytes, 1024 * 1024)
+assert.ok(input.includes("maximumWireBytes = 1_048_576") && input.includes("maximumFrameBytes = 6_400"))
+assert.ok(stream.includes("wait(13_000, .setupLimit)") && stream.includes("wait(5_500, .finalLimit)"))
+const checkout = process.argv[2]
+if (checkout) {
+  const file = name => execFileSync("git",["-C",checkout,"show",fixture.siteReference+":src/"+name],{encoding:"utf8"})
+  const source = file("gemini.js")
+  const compatible = file("compatible.js")
+  const voice = file("voice.js")
+  const keySettings = file("KeySettings.jsx")
+  for (const item of Object.values(fixture.tts)) {
+    assert.ok(voice.includes(item.model))
+    for (const name of item.voices) assert.ok(keySettings.includes("'" + name + "'"))
+  }
+  assert.ok(voice.includes("settings.voice === 'groq' ? 200 : 1600"))
+  const retries = file("recordingRetry.js")
+  const coach = file("coach.js")
+  const errors = file("errorCodes.js")
+  const transcribe = file("transcription.js")
+  assert.ok(transcribe.includes("BidiGenerateContentConstrained"))
+  assert.ok(transcribe.includes("1024 * 1024") && transcribe.includes("13000") && transcribe.includes("5500"))
+  assert.ok(transcribe.includes("gemini-transcribe-live-1"))
+  for (const name of fixture.recording.models) assert.ok(transcribe.includes("'" + name + "'"))
+  assert.ok(transcribe.includes("https://api.groq.com/openai/v1/audio/transcriptions"))
+  const allow = source.match(/export const models = \[([^\]]+)\]/)[1]
+  const hydrogen = source.match(/export const hydrogen = '([^']+)'/)[1]
+  const models = allow.replace("hydrogen","'" + hydrogen + "'").match(/'[^']+'/g).map(x=>x.slice(1,-1))
+  assert.deepEqual(models, fixture.gemini)
+  assert.ok(source.includes("groqCoachModel = '" + fixture.groq + "'"))
+  assert.ok(coach.includes("model: '" + fixture.router + "'"))
+  for (const [name, url] of Object.entries(fixture.presets)) {
+    assert.ok(compatible.includes(name) && compatible.includes("'" + url + "'"))
+  }
+  assert.ok(retries.includes("['Gemini', 'Groq', 'Groq', 'Gemini']"))
+  assert.ok(retries.includes("120_000") && retries.includes("5000"))
+  for (const model of fixture.unconnectedModels) assert.ok(errors.includes("'" + model + "'"))
+  for (const op of fixture.operationCodes) assert.ok(errors.includes("['" + op + "'"))
+}
+console.log("AI config contract: 4 provider options; 5 Gemini models; 5 approved HTTPS presets; opt-in TTS, opt-in short recording review, Live protocol staged, no live capture UI")

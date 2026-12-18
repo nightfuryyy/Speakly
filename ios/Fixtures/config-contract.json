@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "siteReference": "afe790a66aa61b02d1a8b12a451ece6d38711f66",
+  "github": "7e14a487702e16faa30a490b0cdbb3ea3c8505f1",
+  "scope": "personal-text-opt-in-tts-and-recorded-review",
+  "providers": ["gemini", "groq", "router", "compatible"],
+  "gemini": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-4-hydrogen"
+  ],
+  "groq": "qwen/qwen3.8-27b",
+  "router": "openrouter/free",
+  "presets": {
+    "OpenRouter": "https://openrouter.ai/api/v1",
+    "Groq": "https://api.groq.com/openai/v1",
+    "DeepSeek": "https://api.deepseek.com",
+    "Mistral": "https://api.mistral.ai/v1",
+    "Together AI": "https://api.together.xyz/v1"
+  },
+  "operationCodes": ["gemini_models", "gemini_generate", "groq_chat", "openrouter_chat", "gemini_speech", "groq_speech", "gemini_transcribe", "groq_transcribe"],
+  "tts": {
+    "gemini": {"model":"gemini-3.8-flash-lite-tts","voices":["Kore","Puck","Aoede"],"limit":1600},
+    "groq": {"model":"canopylabs/orpheus-v1-english","voices":["hannah","troy","austin"],"limit":200}
+  },
+  "recording": {
+    "connected": true,
+    "models": ["gemini-transcribe-1", "whisper-large-v3-turbo"],
+    "maxSeconds": 45, "sampleRate": 16000,
+    "turns": ["gemini", "groq", "groq", "gemini"],
+    "maxAutoWaitSeconds": 120,
+    "minGroqGapSeconds": 5
+  },
+  "live": {
+    "model": "gemini-transcribe-live-1",
+    "uiConnected": false,
+    "wireLimitBytes": 1048576,
+    "maxFrameBytes": 6400,
+    "setupMs": 13000,
+    "finalMs": 5500
+  },
+  "unconnectedModels": ["gemini-transcribe-live-1"]
+}

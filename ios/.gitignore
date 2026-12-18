@@ -1,0 +1,14 @@
+*.xcodeproj/
+*.xcworkspace/
+.build/
+.swiftpm/
+DerivedData/
+Generated/
+out/
+*.ipa
+*.dSYM
+*.xcresult
+*.mobileprovision
+*.mobiledevicepairing
+*.p12
+*.p8

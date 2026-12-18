@@ -1,0 +1,31 @@
+{
+  "format": "speakly-backup-1",
+  "exportedAt": "2026-12-17T08:09:10.125Z",
+  "data": {
+    "speakly-stats": { "days": { "2026-2-9": 1, "2026-11-21": 7 }, "done": ["0-0", "21-7"] },
+    "speakly-stars": ["0-0", "21-7", "topic:remote-7:19"],
+    "speakly-rate": 0.75,
+    "speakly-dictation": [{ "score": 89, "dialogue": false }],
+    "speakly-dictation-mistakes": [{ "key": "listen#2", "wordIndexes": [0, 6] }],
+    "speakly-review": {
+      "0-0": { "days": 3, "dueAt": 1700000000000 },
+      "topic:remote-7:19": { "days": 180, "dueAt": 1700000000000.5 }
+    },
+    "speakly-five-minute": {
+      "active": { "id": "cafe#2", "step": 4, "heard": true, "hints": 1, "revealedFor": "2026-02-09" },
+      "paused": [{ "id": "intro", "step": 2 }],
+      "reviews": { "intro": "2026-12-17" },
+      "intervals": { "intro": 30 }
+    },
+    "speakly-drills": ["lesson-a", "lesson-b#41"],
+    "speakly-library-filters": { "type": "audio", "category": "work", "level": "B2", "query": "cà phê", "unfinished": true },
+    "speakly-flashcards": {
+      "cards": [{ "id": "owner-test", "front": "A coffee, please.", "back": "Một cà phê.", "example": "Coffee?", "source": "Demo" }],
+      "schedule": {
+        "starter-0-0": { "days": 120, "dueAt": 1700000000000 },
+        "owner-test": { "days": 3, "dueAt": 1700000000001 }
+      }
+    },
+    "speakly-interview-profile": { "trackId": "general", "level": "Mới đi làm", "size": 3 }
+  }
+}

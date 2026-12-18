@@ -1,0 +1,144 @@
+#if os(iOS)
+import AVFoundation
+import Foundation
+import SpeaklyCore
+
+/// Local playback only. The microphone is handled by the same bounded,
+/// in-memory capture service used for the first lesson.
+@MainActor
+public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
+    public let recorder: any PracticeAudio
+    private let root: URL
+    private let session = AVAudioSession.sharedInstance()
+    private let voice = AVSpeechSynthesizer()
+    private var player: AVAudioPlayer?
+    private var utterance: AVSpeechUtterance?
+    private var completed: Bool?
+    private var active = false
+    private var generation: UInt64 = 0
+
+    public init(root: URL) {
+        self.root = root.standardizedFileURL
+        recorder = DeviceAudio(content: root)
+        super.init()
+        voice.delegate = self
+        for name in [AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification,
+                     AVAudioSession.mediaServicesWereResetNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(routeChanged(_:)), name: name, object: nil)
+        }
+    }
+
+    @objc private nonisolated func routeChanged(_ notification: Notification) {
+        if notification.name == AVAudioSession.routeChangeNotification {
+            guard let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
+            switch reason {
+            case .newDeviceAvailable, .oldDeviceUnavailable, .noSuitableRouteForCategory, .routeConfigurationChange:
+                break
+            default: return
+            }
+        } else if notification.name == AVAudioSession.interruptionNotification {
+            guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  raw == AVAudioSession.InterruptionType.began.rawValue else { return }
+        }
+        Task { @MainActor [weak self] in
+            guard let self, active else { return }
+            stop()
+            recorder.onInterruption?()
+        }
+    }
+
+    public func stop() {
+        generation &+= 1
+        player?.stop()
+        player = nil
+        utterance = nil
+        completed = nil
+        voice.stopSpeaking(at: .immediate)
+        if active {
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            active = false
+        }
+    }
+
+    public func play(_ sample: PronunciationSample, slow: Bool) async throws {
+        try Task.checkCancellation()
+        stop()
+        let ticket = generation
+        defer { if ticket == generation { stop() } }
+        try session.setCategory(.playback, mode: .default)
+        try session.setActive(true)
+        active = true
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(20))
+        if let path = sample.clip, let file = audioFile(path) {
+            let next = try AVAudioPlayer(contentsOf: file)
+            player = next
+            next.delegate = self
+            next.enableRate = true
+            next.rate = slow ? 0.82 : 1
+            guard next.prepareToPlay(), next.play() else { throw PracticeError.unavailable }
+        } else {
+            guard let selected = AVSpeechSynthesisVoice.speechVoices()
+                .filter({ $0.language.lowercased() == "en-us" && !$0.voiceTraits.contains(.isPersonalVoice)
+                    && !$0.voiceTraits.contains(.isNoveltyVoice) })
+                .max(by: { $0.quality.rawValue < $1.quality.rawValue }) else {
+                throw PracticeError.unavailable
+            }
+            let next = AVSpeechUtterance(string: sample.text)
+            next.voice = selected
+            next.rate = AVSpeechUtteranceDefaultSpeechRate * (slow ? 0.82 : 1)
+            utterance = next
+            voice.speak(next)
+        }
+        // Neither cancellation nor a route change counts as hearing a word.
+        while completed == nil {
+            try await Task.sleep(for: .milliseconds(40))
+            guard ticket == generation else { throw CancellationError() }
+            guard clock.now < deadline else { throw PracticeError.unavailable }
+        }
+        try Task.checkCancellation()
+        guard ticket == generation else { throw CancellationError() }
+        guard completed == true else { throw PracticeError.interrupted }
+    }
+
+    private func audioFile(_ path: String) -> URL? {
+        guard path.hasPrefix("audio/"), path.hasSuffix(".mp3"),
+              !path.contains(".."), !path.contains("\\") else { return nil }
+        let file = root.appendingPathComponent(path).resolvingSymlinksInPath()
+        let directory = root.resolvingSymlinksInPath().appendingPathComponent("audio").path + "/"
+        guard file.path.hasPrefix(directory), FileManager.default.isReadableFile(atPath: file.path)
+        else { return nil }
+        return file
+    }
+
+    private func mark(_ identifier: ObjectIdentifier, success: Bool) {
+        if let utterance, identifier == ObjectIdentifier(utterance) { completed = success }
+        if let player, identifier == ObjectIdentifier(player) { completed = success }
+    }
+
+    public nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        let identifier = ObjectIdentifier(player)
+        Task { @MainActor [weak self] in self?.mark(identifier, success: flag) }
+    }
+
+    public nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        let identifier = ObjectIdentifier(player)
+        Task { @MainActor [weak self] in self?.mark(identifier, success: false) }
+    }
+
+    public nonisolated func speechSynthesizer(
+        _ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance
+    ) {
+        let identifier = ObjectIdentifier(utterance)
+        Task { @MainActor [weak self] in self?.mark(identifier, success: true) }
+    }
+
+    public nonisolated func speechSynthesizer(
+        _ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance
+    ) {
+        let identifier = ObjectIdentifier(utterance)
+        Task { @MainActor [weak self] in self?.mark(identifier, success: false) }
+    }
+}
+#endif

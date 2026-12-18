@@ -1,0 +1,231 @@
+#if os(iOS)
+import Foundation
+import SpeaklyCore
+import SwiftUI
+
+struct StudyDocumentPractice: View {
+    let items: [StudyLesson]
+    let initial: Int
+    let english: Bool
+    let makeAudio: @MainActor (LearningCard, Data?) -> any PracticeAudio
+    let complete: (String) async throws -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var position: Int?
+    @State private var finished = Set<String>()
+    @State private var mode = StudyMode.shadow
+    @State private var busy = false
+    @State private var failed = false
+    @State private var playing = false
+
+    private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if items.indices.contains(position ?? initial), finished.count < items.count {
+                    practice(items[position ?? initial])
+                } else {
+                    VStack(spacing: 12) {
+                        Image(systemName: "checkmark.circle")
+                            .font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
+                        Text(t("Đã xong lượt học", "Practice complete"))
+                            .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("documents.practice.completed")
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(20)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .navigationTitle(t("Tài liệu của tôi", "My documents"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(t("Đóng", "Close")) { dismiss() }.disabled(busy)
+                        .accessibilityIdentifier("documents.practice.close")
+                }
+            }
+        }
+        .interactiveDismissDisabled(busy)
+    }
+
+    private func practice(_ item: StudyLesson) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(item.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Text("\((position ?? initial) + 1)/\(items.count) · \(item.level) · \(item.category)")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("documents.practice.position")
+                Picker(t("Cách luyện", "Mode"), selection: $mode) {
+                    Text("Shadowing").tag(StudyMode.shadow)
+                    Text(t("Tự trả lời", "Your answer")).tag(StudyMode.answer)
+                    if item.mp3 != nil { Text(t("Nghe chép", "Dictation")).tag(StudyMode.dictation) }
+                }
+                .pickerStyle(.menu).disabled(playing)
+                .accessibilityIdentifier("documents.mode")
+                StudyDocumentTurn(item: item, mode: mode, english: english, makeAudio: makeAudio,
+                                  playing: $playing, switchMode: { mode = $0 }, mark: { finish(item) })
+                    .id(mode)
+                if failed {
+                    Label(t("Chưa thể lưu tiến độ. Hãy thử lại.", "Could not save progress. Try again."),
+                          systemImage: "exclamationmark.triangle")
+                        .accessibilityIdentifier("documents.practice.saveError")
+                }
+                if busy { ProgressView() }
+                if items.count > 1 {
+                    Button(t("Bỏ qua", "Skip")) { move() }.frame(minHeight: 44).disabled(playing)
+                }
+            }
+            .padding(18)
+            .frame(maxWidth: 600, alignment: .leading).frame(maxWidth: .infinity)
+            .disabled(busy)
+        }
+        .id(item.id)
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func move() {
+        let start = position ?? initial
+        guard !items.isEmpty else { return }
+        for step in 1...items.count {
+            let candidate = (start + step) % items.count
+            if !finished.contains(items[candidate].id) {
+                position = candidate
+                failed = false
+                mode = .shadow
+                break
+            }
+        }
+    }
+
+    private func finish(_ item: StudyLesson) {
+        guard !busy, !playing else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                try await complete(item.id)
+                finished.insert(item.id)
+                move()
+            } catch { failed = true }
+        }
+    }
+}
+
+private struct StudyDocumentTurn: View {
+    let item: StudyLesson
+    let mode: StudyMode
+    let english: Bool
+    let makeAudio: @MainActor (LearningCard, Data?) -> any PracticeAudio
+    @Binding var playing: Bool
+    let switchMode: (StudyMode) -> Void
+    let mark: () -> Void
+    @Environment(\.scenePhase) private var scenePhase
+    @FocusState private var focused: Bool
+    @State private var player: PracticeModel?
+    @State private var draft = ""
+    @State private var result: MediaDictation?
+    @State private var oversized = false
+
+    private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
+    private var idle: Bool { player?.mode == .idle }
+    private var supplied: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var sample: Data? { mode == .answer ? nil : item.mp3 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if mode != .dictation {
+                Text(mode == .answer ? item.question : item.text).font(.title3.bold())
+                    .accessibilityIdentifier("documents.prompt")
+                Label(item.tip, systemImage: "lightbulb").font(.callout)
+                Text(item.phrase + " · " + item.meaning)
+                if !item.source.isEmpty { Text(item.source).font(.caption).foregroundStyle(.secondary) }
+            }
+            if let player {
+                LearningControls(model: player, english: english, canRecord: mode != .dictation,
+                                 deviceVoice: sample == nil)
+            }
+            if mode != .shadow {
+                TextField(mode == .dictation ? t("Gõ những gì bạn nghe được", "Type what you hear")
+                                              : t("Gõ hoặc ghi âm câu trả lời", "Type or record your answer"),
+                          text: $draft, axis: .vertical)
+                    .focused($focused).autocorrectionDisabled().textInputAutocapitalization(.never)
+                    .textFieldStyle(.roundedBorder).lineLimit(2...8)
+                    .accessibilityIdentifier("documents.practice.input")
+                    .onChange(of: draft) { _, new in
+                        result = nil
+                        oversized = false
+                        if new.utf16.count > 2_200 { draft = InterviewProfile.clip(new, 2_200) }
+                    }
+            }
+            switch mode {
+            case .shadow:
+                Button(t("Luyện trả lời", "Try your own answer")) { switchMode(.answer) }
+                    .buttonStyle(.borderedProminent).controlSize(.large).disabled(!idle)
+                    .accessibilityIdentifier("documents.practice.tryAnswer")
+            case .answer:
+                Button(t("Hoàn tất bài", "Complete lesson")) {
+                    focused = false
+                    mark()
+                }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+                .disabled(!idle || !(supplied || player?.hasTake == true))
+                .accessibilityIdentifier("documents.practice.complete")
+            case .dictation:
+                dictation
+            }
+            Text(t("Bản ghi và câu đã gõ sẽ mất khi bạn chuyển bài hoặc đổi cách luyện.",
+                   "Changing lessons or modes discards this recording and typed reply."))
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .task {
+            guard player == nil else { return }
+            let card = item.card(mode)
+            let practice = PracticeModel(store: LearningPromptStore(card: card), audio: makeAudio(card, sample))
+            player = practice
+            await practice.load()
+        }
+        .onChange(of: player?.mode) { _, next in playing = next != nil && next != .idle }
+        .onChange(of: scenePhase) { _, state in
+            if state == .background || (state == .inactive && player?.mode != .requesting) { player?.interrupt() }
+        }
+        .onDisappear { player?.interrupt(); player = nil; playing = false; draft = "" }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button(t("Xong", "Done")) { focused = false }
+                    .accessibilityIdentifier("documents.practice.keyboardDone")
+            }
+        }
+    }
+
+    @ViewBuilder private var dictation: some View {
+        Button(t("Kiểm tra bản chép", "Check dictation")) {
+            focused = false
+            do { result = try MediaDictation.check([item.text], answer: draft) }
+            catch { oversized = true }
+        }
+        .buttonStyle(.borderedProminent).controlSize(.large).disabled(!idle || !supplied)
+        if oversized {
+            Text(t("Đoạn này vượt giới hạn so sánh tự động. Hãy tự đối chiếu với câu mẫu.",
+                   "This exceeds the automatic comparison limit. Compare with the reference instead."))
+        }
+        if let result {
+            Text(t("Bản chép khớp ", "Dictation match ") + "\(result.score)%")
+                .font(.headline).accessibilityIdentifier("documents.score")
+            ForEach(Array(result.corrections.prefix(25).enumerated()), id: \.offset) { pair in
+                let edit = pair.element
+                Text((edit.actual ?? t("Thiếu", "Missing")) + " → " + (edit.expected ?? t("Thừa", "Extra")))
+            }
+            if result.corrections.count > 25 {
+                Text(t("Hiển thị 25 chỗ đầu tiên cần sửa.", "Showing the first 25 corrections."))
+            }
+        }
+        if oversized || result != nil {
+            Text(item.text)
+            Button(t("Luyện nói đoạn này", "Shadow this passage")) { switchMode(.shadow) }
+                .controlSize(.large).buttonStyle(.bordered).disabled(!idle)
+        }
+    }
+}
+#endif

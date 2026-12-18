@@ -1,0 +1,92 @@
+name: Speakly
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+packages:
+  SpeaklyKit:
+    path: Packages/SpeaklyKit
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    CURRENT_PROJECT_VERSION: "1"
+    SPEAKLY_SHA: development
+targets:
+  Speakly:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Generated/Lesson
+        type: folder
+        buildPhase: resources
+      - path: Generated/Review
+        type: folder
+        buildPhase: resources
+      - path: Generated/Pronunciation
+        type: folder
+        buildPhase: resources
+      - path: Generated/Learning
+        type: folder
+        buildPhase: resources
+      - path: Generated/Media
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: SpeaklyKit
+        product: SpeaklyCore
+      - package: SpeaklyKit
+        product: SpeaklyFeatures
+      - package: SpeaklyKit
+        product: SpeaklyServices
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nightfuryyy.speakly
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_FILE: Support/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "0.2.0"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        SUPPORTS_MACCATALYST: NO
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
+  SpeaklyPlaybackTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: NativeTests
+    dependencies:
+      - package: SpeaklyKit
+        product: SpeaklyCore
+      - package: SpeaklyKit
+        product: SpeaklyFeatures
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nightfuryyy.speakly.playback-tests
+        GENERATE_INFOPLIST_FILE: YES
+  SpeaklyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Speakly
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nightfuryyy.speakly.ui-tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Speakly
+schemes:
+  Speakly:
+    build:
+      targets:
+        Speakly: all
+    test:
+      config: Debug
+      targets:
+        - SpeaklyPlaybackTests
+        - SpeaklyUITests

@@ -1,0 +1,80 @@
+"""Validate the unsigned pre-SideStore transport without logging user data."""
+import plistlib
+import json
+import hashlib
+import sys
+import stat
+from pathlib import Path, PurePosixPath
+from zipfile import ZipFile
+
+file, version, number, sha = sys.argv[1:]
+if not 0 < Path(file).stat().st_size <= 10_000_000:
+    raise ValueError("Unexpected package size")
+root = "Payload/Speakly.app/"
+with ZipFile(file) as ipa:
+    names = ipa.namelist()
+    if any(stat.S_ISLNK(info.external_attr >> 16) for info in ipa.infolist()):
+        raise ValueError("Unexpected symbolic link")
+    if sum(entry.file_size for entry in ipa.infolist()) > 32_000_000:
+        raise ValueError("Unexpected expanded size")
+    if len(names) != len(set(names)) or ipa.testzip():
+        raise ValueError("Duplicate or corrupt ZIP entry")
+    for name in names:
+        if name in ("Payload/", root):
+            continue
+        path = PurePosixPath(name)
+        if not name.startswith(root) or ".." in path.parts or any(
+            part.startswith(".") or part in {"_CodeSignature", "private-media"} for part in path.parts
+        ) or path.suffix.lower() in {
+            ".mobileprovision", ".p8", ".p12", ".jsonl", ".mobiledevicepairing", ".log", ".dsym"
+        }:
+            raise ValueError("Unexpected package entry")
+    info = plistlib.loads(ipa.read(root + "Info.plist"))
+    expected = {"CFBundleShortVersionString": version, "CFBundleVersion": number,
+                "SpeaklyCommit": sha, "CFBundleIdentifier": "com.nightfuryyy.speakly",
+                "MinimumOSVersion": "17.0", "CFBundleExecutable": "Speakly"}
+    if not all(info.get(k) == v for k, v in expected.items()):
+        raise ValueError("Unexpected build identity or deployment target")
+    if "iPhoneOS" not in info.get("CFBundleSupportedPlatforms", []):
+        raise ValueError("Need a device build, not a simulator build")
+    if ipa.getinfo(root + "Speakly").file_size < 10000 or not ipa.read(root + "PrivacyInfo.xcprivacy"):
+        raise ValueError("Missing binary or privacy manifest")
+    if not info.get("NSMicrophoneUsageDescription") or "NSAppTransportSecurity" in info:
+        raise ValueError("Review microphone permission or transport settings")
+    if not info.get("NSSpeechRecognitionUsageDescription"):
+        raise ValueError("Missing on-device Speech usage description")
+    lesson = root + "Lesson/"
+    source = Path(__file__).resolve().parents[1] / "Generated/Lesson"
+    encoded = ipa.read(lesson + "content-manifest.json")
+    if encoded != (source / "content-manifest.json").read_bytes():
+        raise ValueError("Packaged manifest differs from reviewed content")
+    manifest = json.loads(encoded)
+    if manifest["scope"] != "subset" or manifest["counts"] != {"topics": 1, "lines": 8, "mp3": 8}:
+        raise ValueError("Unexpected lesson scope")
+    expected_files = {lesson + entry["path"] for entry in manifest["files"]}
+    expected_files.add(lesson + "content-manifest.json")
+    actual_files = {name for name in names if name.startswith(lesson) and not name.endswith("/")}
+    allowed_app = {"Speakly", "Info.plist", "PkgInfo", "PrivacyInfo.xcprivacy",
+                   "en.lproj/InfoPlist.strings", "vi.lproj/InfoPlist.strings", "Assets.car"}
+    # Byte-for-byte copies of the reviewed, generated text projections only.
+    for path in ("Review/index.json", "Learning/library.json", "Learning/manifest.json",
+                 "Pronunciation/catalog.json", "Pronunciation/content-manifest.json",
+                 "Media/library.json", "Media/manifest.json"):
+        original = source.parent / path
+        if (original.is_symlink() or not original.is_file() or root + path not in names
+                or ipa.read(root + path) != original.read_bytes()):
+            raise ValueError("Missing or altered offline projection")
+        allowed_app.add(path)
+    for name in names:
+        if (not name.endswith("/") and name not in expected_files
+                and name.removeprefix(root) not in allowed_app):
+            raise ValueError("Unreviewed file outside the lesson")
+    if actual_files != expected_files or any(
+        name.endswith(".mp3") and name not in expected_files for name in names
+    ):
+        raise ValueError("Unexpected audio or lesson data")
+    for entry in manifest["files"]:
+        data = ipa.read(lesson + entry["path"])
+        if len(data) != entry["bytes"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
+            raise ValueError("Packaged lesson differs from the manifest")
+print("Validated unsigned device package", version, number)
