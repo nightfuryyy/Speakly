@@ -57,7 +57,7 @@ final class StudyDocumentsTests: XCTestCase {
         let search = app.searchFields.firstMatch
         if !search.exists || !search.isHittable { app.swipeDown() }
         FixtureUI.tap(search, in: app)
-        search.typeText("no-matching-string")
+        search.typeText("zxq")
         XCTAssertTrue(element("documents.clearFilters").waitForExistence(timeout: 6))
         tap("documents.clearFilters")
         tap("documents.level")
@@ -87,10 +87,18 @@ final class StudyDocumentsTests: XCTestCase {
                       "Expected the completion heading; save error visible: \(element("documents.practice.saveError").exists)")
         XCTAssertTrue(["Đã xong lượt học", "Practice complete"].contains(summary.label))
         tap("documents.practice.close")
-        tap("documents.unfinished")
-        XCTAssertTrue(element("documents.clearFilters").waitForExistence(timeout: 6))
-        tap("documents.closeTemporary")
-        FixtureUI.reach(original, in: app)
+        let tally = app.staticTexts["documents.packProgress"].firstMatch
+        FixtureUI.read(tally, in: app, towardEnd: false)
+        XCTAssertTrue(["Hoàn tất 1/2 bài · 0 MP3", "Completed 1/2 lessons · 0 MP3"].contains(tally.label))
+        FixtureUI.setSwitch("documents.unfinished", on: true, in: app)
+        // An off-screen lazy List row is not evidence of an empty result.
+        // Scroll to the real empty-state action and prove the completed B2 row is gone.
+        let clear = app.buttons["documents.clearFilters"].firstMatch
+        FixtureUI.reach(clear, in: app, towardEnd: true)
+        XCTAssertTrue(clear.isEnabled)
+        XCTAssertFalse(parser.exists)
+        FixtureUI.tap(app.buttons["documents.closeTemporary"].firstMatch, in: app, towardEnd: false)
+        FixtureUI.reach(original, in: app, towardEnd: true)
         XCTAssertFalse(parser.exists)
     }
 }

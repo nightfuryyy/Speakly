@@ -169,7 +169,7 @@ struct SoundPracticeView: View {
             if let answer = row.options.first(where: { $0.value == row.answer }) {
                 CoachingStep(title: english ? "Target" : "Đáp án", text: english ? answer.en : answer.vi)
             }
-            if let annotation = revealedAnnotation(row) {
+            if let annotation = row.revealedAnnotation(english: english) {
                 Text(verbatim: annotation)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("sounds.annotation")
@@ -184,21 +184,6 @@ struct SoundPracticeView: View {
                 .disabled(player.busy)
             }
             if let source = row.source { PracticeReference(raw: source, english: english) }
-        }
-    }
-
-    private func revealedAnnotation(_ row: Drill) -> String? {
-        if mode == .linking, let joint = row.join, joint > 0, row.tokens.indices.contains(joint) {
-            let left = row.tokens[joint - 1], right = row.tokens[joint]
-            return english ? "Link \(left) to \(right)." : "Nối \(left) với \(right)."
-        }
-        let highlighted = row.tokens.enumerated().filter { row.marked.contains($0.offset) }.map(\.element)
-        guard !highlighted.isEmpty else { return nil }
-        let words = highlighted.joined(separator: ", ")
-        switch mode {
-        case .stress, .rhythm: return english ? "Emphasis: \(words)." : "Nhấn vào: \(words)."
-        case .endings: return english ? "Listen for the endings in: \(words)." : "Chú ý âm cuối ở: \(words)."
-        case .linking: return english ? "Highlighted words: \(words)." : "Các từ cần nghe kỹ: \(words)."
         }
     }
 

@@ -90,6 +90,28 @@ public struct PronunciationCatalog: Decodable, Sendable {
         public let answer: Int
         public let options: [Option]
 
+        /// The sentence and its audio retain their punctuation. A cue quotes
+        /// just the target word, so "card?" does not become "card?.".
+        public func revealedAnnotation(english: Bool) -> String? {
+            let sentenceMarks = CharacterSet(charactersIn: ".,?!:;…“”\"()[]")
+            func word(_ index: Int) -> String? {
+                guard tokens.indices.contains(index) else { return nil }
+                let result = tokens[index].trimmingCharacters(in: sentenceMarks)
+                return result.isEmpty ? nil : result
+            }
+            if mode == "linking", let join, join > 0, let left = word(join - 1), let right = word(join) {
+                return english ? "Link \(left) to \(right)." : "Nối \(left) với \(right)."
+            }
+            let words = tokens.indices.filter { marked.contains($0) }.compactMap(word).joined(separator: ", ")
+            guard !words.isEmpty else { return nil }
+            switch mode {
+            case "stress", "rhythm": return english ? "Emphasis: \(words)." : "Nhấn vào: \(words)."
+            case "endings": return english ? "Listen for the endings in: \(words)." : "Chú ý âm cuối ở: \(words)."
+            case "linking": return english ? "Highlighted words: \(words)." : "Các từ cần nghe kỹ: \(words)."
+            default: return nil
+            }
+        }
+
         public struct PromptInfo: Decodable, Sendable {
             public let meaning, drill: String?
             public let focus, explanation: String

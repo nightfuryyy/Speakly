@@ -66,6 +66,25 @@ private func pronunciationBytes() throws -> Data {
     #expect(session.missed.isEmpty)
 }
 
+@Test func drillFeedbackNamesTheWordWithoutChangingSentencePunctuation() throws {
+    let rows = try PronunciationCatalog.decode(pronunciationBytes()).drills
+    // The last word of a question, a pause inside a sentence and an apostrophe
+    // inside the word are three different things to display and read aloud.
+    let cases = [
+        ("rhythm-0-7", "Can I pay by card?", "Emphasis: card.", "Nhấn vào: card."),
+        ("rhythm-21-6", "If that number drops, we can pause the rollout.", "Emphasis: drops.", "Nhấn vào: drops."),
+        ("rhythm-2-3", "I'll send you the details.", "Emphasis: I'll.", "Nhấn vào: I'll."),
+        ("ending-desk", "My keys are on the desk.", "Listen for the endings in: desk.", "Chú ý âm cuối ở: desk.")
+    ]
+    for (id, phrase, english, vietnamese) in cases {
+        let row = try #require(rows.first { $0.id == id })
+        #expect(row.phrase == phrase)
+        #expect(row.tokens.joined(separator: " ") == phrase)
+        #expect(row.revealedAnnotation(english: true) == english)
+        #expect(row.revealedAnnotation(english: false) == vietnamese)
+    }
+}
+
 @Test func drillOptionsKeepTokenIDsWhenFilteringAndRetrying() throws {
     let data = try PronunciationCatalog.decode(pronunciationBytes())
     var session = SentencePractice()

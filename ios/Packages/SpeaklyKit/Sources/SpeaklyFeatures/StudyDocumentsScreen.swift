@@ -219,6 +219,7 @@ public struct StudyDocumentsScreen: View {
                   systemImage: memory == nil ? "checkmark.circle" : "clock")
             Text(t("Hoàn tất \(done.count)/\(pack.lessons.count) bài · \(pack.audioCount) MP3",
                    "Completed \(done.count)/\(pack.lessons.count) lessons · \(pack.audioCount) MP3"))
+                .accessibilityIdentifier("documents.packProgress")
             if memory != nil {
                 Button(t("Đóng gói tạm", "Close temporary pack")) {
                     cancelPreview()
@@ -259,8 +260,8 @@ public struct StudyDocumentsScreen: View {
                 ForEach(["A1", "A2", "B1", "B2"], id: \.self) { Text($0).tag($0) }
             }
             .accessibilityIdentifier("documents.level")
-            Toggle(t("Chưa hoàn tất", "Unfinished only"), isOn: $filters.unfinished)
-                .accessibilityIdentifier("documents.unfinished")
+            LabeledSwitchRow(title: t("Chưa hoàn tất", "Unfinished only"), identifier: "documents.unfinished",
+                             isOn: $filters.unfinished)
         }
         Section(fresh ? t("Bài phù hợp", "Matches") + " · \(rows.count)" : t("Tìm bài", "Find lessons")) {
             if !fresh {

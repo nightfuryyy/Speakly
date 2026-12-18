@@ -186,7 +186,7 @@
 ### W16 · Tài liệu học cá nhân
 
 - PARTIAL: Kiểm kích thước, xem trước, xóa, phục hồi, chỉ mục hỏng và nguồn âm thanh. Chưa kiểm đủ Files, iCloud hoặc giao diện mọi bước. Có ca hủy xem trước, mở gói tạm và giữ tài liệu trước đó.
-- Mã: `StudyDocumentsScreen`, `StudyDocumentPractice`, `StudyDocuments`, `LocalStudyDocuments`, `StudyDocumentReader`, `StudyDocumentAudio`, `SimulatorLessonFixtures`
+- Mã: `StudyDocumentsScreen`, `LabeledSwitchRow`, `StudyDocumentPractice`, `StudyDocuments`, `LocalStudyDocuments`, `StudyDocumentReader`, `StudyDocumentAudio`, `SimulatorLessonFixtures`
 - U: `studyCancelsAStalledProviderWithoutBlockingTheLocalStore`, `studyDeadlineCompletesWithoutWaitingForProviderAndDoesNotPublish`, `studyPreviewKeepsOriginalAndRejectsSymbolicOrOversizedInput`, `studyStartupOnlyRemovesOwnedOrphansBeforeAndAfterIndexPublication`, `studyCleanupDoesNotGuessWhenIndexIsUnreadableOrFollowAnArchiveLink`, `studyPreindexSearchPreservesStableOrderingAndAllSixFieldsAtCapacity`, `studyConfirmedIsolationPreservesExactOldBytesAndLetsTheUserStartFresh`, `studyIsolationRechecksProofAndNeverOffersItForForeignFilesOrReadFailures`, `studyHashUsesWebUTF16AndJSONEscapes`, `studyBoundsAndWholeFileRejection`, `studyRestrictsOriginAndRejectsNonAudio`, `previewDoesNotSaveOrDeleteTheSourceAndStaleWritesFail`, `interruptedDeleteFinishesOnRelaunchAndKeepsUnrelatedFiles`, `studyPermissionDenialDoesNotTouchConfirmedPackOrMakeItRepairable`
 - S: `testMyDocumentsEntryDoesNotAutomaticallyOpenFiles`, `testSpeakingStarterIsSeparateFromModelAnswer`, `testCancelPreviewThenOpenTemporaryPack`
 
@@ -270,8 +270,8 @@
 ### W23 · Trọng âm, âm cuối và nối âm
 
 - PARTIAL: Kiểm dữ liệu, ID đáp án khi lọc và thử lại; cần nghe mẫu và kiểm khả năng khôi phục qua khởi động. Kiểm từng dạng hiển thị và xóa đáp án khi sang câu.
-- Mã: `SoundPracticeView`, `PronunciationSession`
-- U: `frozenPronunciationLessonsDecode`, `drillOptionsKeepTokenIDsWhenFilteringAndRetrying`
+- Mã: `SoundPracticeView`, `PronunciationSession`, `PronunciationCatalog`
+- U: `frozenPronunciationLessonsDecode`, `drillOptionsKeepTokenIDsWhenFilteringAndRetrying`, `drillFeedbackNamesTheWordWithoutChangingSentencePunctuation`
 - S: `testPronunciationAndMediaOpenInTheLibrary`, `testEverySoundModeRevealsTheExactTargetAndClearsItOnAdvance`
 
 ### W24 · Tiếng Anh công việc
@@ -340,7 +340,7 @@
 ### W28 · Cấu hình nhà cung cấp
 
 - PARTIAL: Kiểm nguồn, danh sách mô hình cố định, tắt và xóa khóa giả. Chưa có khóa máy chủ hoặc kiểm hạn mức thật. Có ca quyền chữ, bản thu và đọc mẫu riêng, dừng giọng giả lập.
-- Mã: `AISettingsScreen`, `AIClient`, `PersonalAI`, `AIKeyVault`
+- Mã: `AISettingsScreen`, `LabeledSwitchRow`, `AIClient`, `PersonalAI`, `AIKeyVault`
 - U: `saveKeysPerProviderWithoutSavingAIOrSharingPermissions`, `uncertainRemovalDisablesAndQuarantinesKeys`, `restoreRevalidatesOriginsAndLimits`, `personalAIRestrictsEndpointsAndBinding`, `personalAIHonorsGlobalAndProjectCooldownOnProbeAndReentry`, `personalAIListingOnlyAcceptsPinnedGenerateModels`
 - S: `testKeyRemovalRequiresConfirmationButDisablingDoesNot`, `testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop`
 
@@ -396,7 +396,7 @@
 ### C17 · Giọng đọc trực tuyến
 
 - PARTIAL: Kiểm cho phép từng lượt, WAV hữu hạn và không tự chuyển giọng khác. Cần thử dịch vụ và đường phát thật. Có ca quyền chữ, bản thu và đọc mẫu riêng, dừng giọng giả lập.
-- Mã: `AISpeechButton`, `AISpeechService`, `AIVoice`
+- Mã: `AISpeechButton`, `AISpeechService`, `AIVoice`, `LabeledSwitchRow`
 - U: `onlineVoiceRequiresFreshExplicitPermissionAndUsesOnlyText`, `refusingOversizeTextAndAvoidingVoiceFallback`, `voiceModelsOnlyPlayCompleteBoundedWAV`
 - S: `testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop`
 

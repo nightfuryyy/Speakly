@@ -1,6 +1,6 @@
 {
-  "commit": "9706eb71e0601ba28db419ed19f8a75869bbe97d",
-  "run": 50043709066,
+  "commit": "ddcee9f38cf54f5c324813b355742736afdb8fd8",
+  "run": 50052319151,
   "passed": [
     "AdvancedNavigationTests/testAllAdvancedModesOpenWithoutPermission",
     "AdvancedNavigationTests/testInformationGapRetriesThenReversesRoles",
@@ -10,6 +10,7 @@
     "FeatureFixtureTests/testC18C19AssistantDraftExplicitlyGenerateThenSaveAndReopen",
     "FeatureFixtureTests/testC18C19AssistantDraftRequiresCorrectingAnOversizedTopicBeforeGeneration",
     "FeatureFixtureTests/testG04W02LargeTextEnglishBackupPreviewRemainsReachable",
+    "FeatureFixtureTests/testG04W02LargeTextVietnameseBackupSurvivesRotation",
     "FeatureFixtureTests/testW02C18AssistantEnglishIPADoesNotInventPageContext",
     "FeatureFixtureTests/testW06FlashcardsMergeNotReplaceAndReimportIsNoOp",
     "FeatureFixtureTests/testW06W07BackupPreviewCancelThenSelectiveRestoreAndExport",
@@ -20,7 +21,10 @@
     "GeneratedAudioStudioTests/testC21GeneratedSongStopsBackerAndShowsRecoverablePlaybackError",
     "InterviewBankTests/testBankOpensBilinguallyWithoutSendingAnAnswer",
     "LearningCoverageUITests/testCaptionsEntryIsSeparateFromStartingTheYouTubePlayer",
+    "LearningCoverageUITests/testDueOnlyChangesAfterARealLocalGradeWithoutAlert",
     "LearningCoverageUITests/testFilmChangesCueWithoutMixingItsTranscriptOrTranslation",
+    "LearningCoverageUITests/testReadingDraftCannotReplaceTheBundledLineOrPersistAfterClosing",
+    "LearningCoverageUITests/testSongClozeExplainsMistakesAndResetKeepsTheSameSong",
     "LearningLibraryTests/testQuickReplyRevealsModelWithoutStartingMic",
     "LearningLibraryTests/testReadingAllowsFullPassageAndReturnsToSentence",
     "LearningLibraryTests/testRoutineRequiresListeningBeforeAdvancing",
@@ -29,6 +33,9 @@
     "LearningLibraryTests/testTopicMovesBetweenCardsAndBackWithoutAudio",
     "LearningLibraryTests/testVocabularyDoesNotLeakAnswerUntilReveal",
     "MediaFixtureTests/testC24CaptionsRenderContiguousScenesBeyondTwoMinutesAndGatedSeek",
+    "MediaFixtureTests/testW31LocalImportValidThenBadReplacementKeepsLessonAndCanClose",
+    "PronunciationCoverageUITests/testSoundPairFailedListenKeepsQuizLockedThenNewPairResetsIt",
+    "PronunciationCoverageUITests/testWordSearchUsesVietnameseCuesAndClearsTheTakeOnReset",
     "PublicCurriculumTests/testPublicCatalogStartsOnBundledLessonsUntilUserFetches",
     "PublicCurriculumTests/testRefreshFailureKeepsLastGoodLessonsOpenable",
     "RecordingRegressionTests/testC13C15FailedRetryKeepsOldTakeLocalAndFreshTakeNeedsConsent",
@@ -36,6 +43,8 @@
     "RecordingRegressionTests/testC14FullRecordingFallbackKeepsTheTranscriptAndStopsAfterAuthorizedTurns",
     "ReviewRegressionTests/testBookmarkOpensExactLineWithoutMovingLibrary",
     "ReviewRegressionTests/testKeyRemovalRequiresConfirmationButDisablingDoesNot",
+    "ReviewRegressionTests/testReminderWaitsForProtectedPreviewAndEntersReview",
+    "ReviewRegressionTests/testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer",
     "SpeaklyPlaybackTests/pronunciationRecordingIsOptInBoundedAndClearedOnChange",
     "SpeaklyPlaybackTests/voiceFailuresAndCancellationNeverUnlockAnswers",
     "StudyDocumentsTests/testMyDocumentsEntryDoesNotAutomaticallyOpenFiles",
@@ -49,16 +58,7 @@
     "SupportAndWatchTests/testW34WatchFiltersResetAndRejectedHandoffPreservesTheLesson"
   ],
   "failed": [
-    "FeatureFixtureTests/testG04W02LargeTextVietnameseBackupSurvivesRotation",
-    "LearningCoverageUITests/testDueOnlyChangesAfterARealLocalGradeWithoutAlert",
-    "LearningCoverageUITests/testReadingDraftCannotReplaceTheBundledLineOrPersistAfterClosing",
-    "LearningCoverageUITests/testSongClozeExplainsMistakesAndResetKeepsTheSameSong",
-    "MediaFixtureTests/testW31LocalImportValidThenBadReplacementKeepsLessonAndCanClose",
     "PronunciationCoverageUITests/testEverySoundModeRevealsTheExactTargetAndClearsItOnAdvance",
-    "PronunciationCoverageUITests/testSoundPairFailedListenKeepsQuizLockedThenNewPairResetsIt",
-    "PronunciationCoverageUITests/testWordSearchUsesVietnameseCuesAndClearsTheTakeOnReset",
-    "ReviewRegressionTests/testReminderWaitsForProtectedPreviewAndEntersReview",
-    "ReviewRegressionTests/testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer",
     "StudyDocumentsTests/testCancelPreviewThenOpenTemporaryPack",
     "VoiceConsentUITests/testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop"
   ]

@@ -110,6 +110,21 @@ enum FixtureUI {
     }
 
 
+    /// Both a learner and VoiceOver operate this named native switch. Make one
+    /// activation only, and require the full 0→1 or 1→0 change on that control.
+    static func setSwitch(_ id: String, on: Bool, in app: XCUIApplication,
+                          file: StaticString = #filePath, line: UInt = #line) {
+        let control = app.switches[id].firstMatch
+        reach(control, in: app, file: file, line: line)
+        if !control.isEnabled {
+            wait(control, until: NSPredicate(format: "enabled == true"), file: file, line: line)
+        }
+        XCTAssertEqual(control.value as? String, on ? "0" : "1", file: file, line: line)
+        control.tap()
+        wait(control, until: NSPredicate(format: "exists == true AND value == %@", on ? "1" : "0"),
+             file: file, line: line)
+    }
+
     static func bookmark(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons["sentence.save"].firstMatch
         tap(button, in: app, file: file, line: line)
