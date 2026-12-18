@@ -94,6 +94,7 @@ class BuildContract(unittest.TestCase):
             "Test Case '-[SpeaklyUITests.StudyTests testOfflineLoopAndResume]' started.",
             "Test Case '-[SpeaklyUITests.StudyTests testOfflineLoopAndResume]' passed (3.098 seconds).",
             "/ios/UITests/StudyTests.swift:25: error: XCTAssertTrue failed - secret-context",
+            "/ios/UITests/StudyTests.swift:26: error: Failed to launch: Timed out while waiting for accessibility: secret-context",
             "Test Case '-[SpeaklyUITests.StudyTests testLocalSecret]' failed (2.566 seconds).",
             "Test Case '-[SpeaklyUITests.SecretTests testOfflineLoopAndResume]' failed (2.566 seconds).",
             "◇ Test voiceFailuresAndCancellationNeverUnlockAnswers() started.",
@@ -109,6 +110,7 @@ class BuildContract(unittest.TestCase):
         self.assertIn("testOfflineLoopAndResume: passed (3.098 seconds)", result.stdout)
         self.assertIn("voiceFailuresAndCancellationNeverUnlockAnswers: passed after 0.013 seconds", result.stdout)
         self.assertIn("StudyTests.swift:25: XCTAssertTrue", result.stdout)
+        self.assertIn("StudyTests.swift:26: Timed out (accessibility handshake)", result.stdout)
         self.assertEqual(result.stdout.count("SPEAKLY_W16:temporary"), 1)
         self.assertNotIn("secret", result.stdout.lower())
 
@@ -187,7 +189,14 @@ case "$1:$2" in
         mkdir -p "$RUNNER_TEMP/tmp"
         printf ready > "$RUNNER_TEMP/tmp/speakly-ready-$8"
         exit "$BUILD_CODE";;
-    simctl:terminate) echo stopped > "$RUNNER_TEMP/stopped";;
+    simctl:terminate)
+        [[ "$4" == com.nightfuryyy.speakly ]] || exit 96
+        echo terminate >> "$RUNNER_TEMP/smoke-calls"
+        exit "$TERMINATE_CODE";;
+    simctl:uninstall)
+        [[ "$4" == com.nightfuryyy.speakly ]] || exit 96
+        echo uninstall >> "$RUNNER_TEMP/smoke-calls"
+        exit "$UNINSTALL_CODE";;
     xcresulttool:get) echo "$SUMMARY";;
     *) exit 99;;
 esac''',
@@ -205,11 +214,17 @@ exit "$BUILD_CODE"'''
             methods, _ = runpy.run_path(str(scripts / "report-simulator.py"))["catalog"]()
             self.assertGreaterEqual(len(methods), 30)
 
-            def run(*, phase="simulator", boot=0, build=0, bundle="yes", **summary):
+            calls = root / "smoke-calls"
+
+            def run(*, phase="simulator", boot=0, build=0, bundle="yes",
+                    hosted=False, terminate=0, uninstall=0, **summary):
+                calls.unlink(missing_ok=True)
                 encoded = json.dumps({"passedTests": len(methods), "failedTests": 0, **summary})
                 env = {"PATH": folder + os.pathsep + os.environ["PATH"], "RUNNER_TEMP": folder,
                        "GITHUB_SHA": "fixture", "GITHUB_RUN_NUMBER": "1", "SPEAKLY_SIM_RUNTIME": "26-2",
-                       "SUMMARY": encoded, "BUILD_CODE": str(build), "BOOT_CODE": str(boot), "BUNDLE": bundle}
+                       "SUMMARY": encoded, "BUILD_CODE": str(build), "BOOT_CODE": str(boot), "BUNDLE": bundle,
+                       "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted" if hosted else "self-hosted",
+                       "TERMINATE_CODE": str(terminate), "UNINSTALL_CODE": str(uninstall)}
                 result = subprocess.run(["bash", scripts / "ci.sh", phase], capture_output=True, text=True, env=env)
                 if phase == "simulator":
                     self.assertNotIn("secret", (result.stdout + result.stderr).lower())
@@ -223,8 +238,12 @@ exit "$BUILD_CODE"'''
                 return result.returncode
 
             self.assertEqual(run(phase="smoke"), 0)
-            self.assertTrue((root / "stopped").exists())
-            self.assertNotEqual(run(phase="smoke", build=1), 0)
+            self.assertEqual(calls.read_text().splitlines(), ["terminate"])
+            self.assertEqual(run(phase="smoke", hosted=True), 0)
+            self.assertEqual(calls.read_text().splitlines(), ["terminate", "uninstall"])
+            for failed_phase in ({"build": 1}, {"terminate": 65}, {"uninstall": 65}):
+                self.assertNotEqual(run(phase="smoke", hosted=True, **failed_phase), 0)
+                self.assertEqual(calls.read_text().splitlines()[-1], "uninstall")
             self.assertEqual(run(phase="compile"), 0)
             self.assertNotEqual(run(phase="compile", boot=1), 0)
             self.assertEqual(run(phase="compile", build=65), 65)

@@ -15,6 +15,13 @@ CATEGORIES = ("XCTAssertTrue", "XCTAssertFalse", "XCTAssertNotEqual", "XCTAssert
               "Failed to tap", "No matches found", "Multiple matching", "Timed out", "Target missing", "Target not hittable", "Target not visible",
               "not hittable",
               "Failed to synthesize", "Lost connection", "Failed to launch")
+# Fixed labels only: never print XCTest's raw failure details or paths.
+STARTUP_PHASES = (("automation session", "automation session"),
+                  ("accessibility", "accessibility handshake"),
+                  ("to idle", "application idle"),
+                  ("foreground", "foreground activation"),
+                  ("open application", "application launch"),
+                  ("failed to launch", "application launch"))
 
 
 def catalog():
@@ -112,7 +119,12 @@ def summarize(log, *, focused=False):
         elif error := ERROR.search(line):
             file, number = error.groups()
             if file in files:
-                issue = next((x for x in CATEGORIES if x in line[error.end():]), "test failed")
+                message = line[error.end():]
+                issue = next((x for x in CATEGORIES if x in message), "test failed")
+                if issue in ("Timed out", "Failed to launch"):
+                    stage = next((name for term, name in STARTUP_PHASES if term in message.lower()), "")
+                    if stage:
+                        issue += " (" + stage + ")"
                 print(f"::error::XCTest {file}:{number}: {issue}")
         elif case := CASE.search(line):
             cls, name, outcome, seconds = case.groups()

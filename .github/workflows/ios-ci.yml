@@ -101,8 +101,8 @@ jobs:
         run: bash ios/scripts/ci.sh prepare
       - name: Compile the app and tests for iOS Simulator
         run: bash ios/scripts/ci.sh compile
+      # A focused PR must exercise the same Simulator handoff as the full gate.
       - name: Smoke test the first offline launch before XCTest
-        if: needs.diagnostic-scope.outputs.focused != 'true'
         run: bash ios/scripts/ci.sh smoke
       - name: Exercise prior failures and new cases only (not full CI)
         if: needs.diagnostic-scope.outputs.focused == 'true'
