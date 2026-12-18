@@ -4,7 +4,9 @@ on:
     branches: [ios-main, "ios/**"]
   pull_request:
     branches: [ios-main]
-    types: [opened, reopened, synchronize, ready_for_review]
+    # Drafts already get the same required check on open and synchronize.
+    # Changing readiness must not start it again for an unchanged head.
+    types: [opened, reopened, synchronize]
 permissions:
   contents: read
 concurrency:
@@ -62,7 +64,7 @@ jobs:
     if: >-
       !cancelled() && (needs.diagnostic-scope.result == 'success' || needs.diagnostic-scope.result == 'skipped') &&
       (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios-main')
-    name: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 'Focused Simulator diagnostics (no IPA)' || github.event_name == 'push' && github.ref != 'refs/heads/ios-main' && 'Open an iOS PR for Simulator checks' || 'ios' }}
+    name: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 'Focused Simulator diagnostics (no IPA)' || github.event_name == 'push' && 'iOS base build and smoke (no IPA)' || 'ios' }}
     runs-on: ${{ github.ref == 'refs/heads/ios-main' && 'macos-26' || 'macos-15' }}
     timeout-minutes: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 55 || 90 }}
     env:
@@ -105,24 +107,16 @@ jobs:
       - name: Exercise prior failures and new cases only (not full CI)
         if: needs.diagnostic-scope.outputs.focused == 'true'
         run: bash ios/scripts/ci.sh focused
+      # The required full gate is on the PR merge ref. A base-branch push
+      # checks the later toolchain and smoke launch but does not repeat it.
       - name: Exercise the simulator with synthetic data only
-        if: needs.diagnostic-scope.outputs.focused != 'true'
+        if: github.event_name == 'pull_request' && needs.diagnostic-scope.outputs.focused != 'true'
         run: bash ios/scripts/ci.sh simulator
       - name: Require every mapped Swift and Simulator identity on this checkout
-        if: needs.diagnostic-scope.outputs.focused != 'true'
+        if: github.event_name == 'pull_request' && needs.diagnostic-scope.outputs.focused != 'true'
         run: python3 ios/scripts/check-functional-coverage.py --full
-      - name: Build and validate both unsigned iPhone packages
-        if: needs.diagnostic-scope.outputs.focused != 'true'
-        run: bash ios/scripts/ci.sh package
-      # A public repo cannot serve as a private distribution channel.
-      - name: Retain only in a private project on a trusted push
-        if: needs.diagnostic-scope.outputs.focused != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/ios-main' && github.event.repository.private == true
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        with:
-          name: Speakly-local-${{ github.sha }}
-          path: ios/out/*.ipa
-          if-no-files-found: error
-          retention-days: 3
+      # Device packages require a separately authorized, trusted invocation
+      # of scripts/ci.sh package; this workflow neither builds nor uploads IPA.
 
   # A passing diagnostic run must never satisfy the normal "ios" merge check.
   full-required:

@@ -5,12 +5,12 @@
 - **U:** tên hàm Swift chạy bằng Swift Package Manager. **S:** tên hàm XCUITest hoặc Swift Testing chạy trên Simulator. Dấu gạch ngang nghĩa là chưa có ca trực tiếp trong nhóm đó. Tìm bằng chính tên hàm trong thư mục kiểm thử.
 - **PARTIAL:** có kiểm tự động một phần. **CONTRACT:** mới có hợp đồng hoặc mô phỏng. **STATIC:** chỉ có kiểm tra cấu trúc hoặc gói. **NOT_BUILT:** chức năng chính chưa tích hợp. **DEVICE / SERVICE:** cần máy thật hoặc dịch vụ có quyền. Ngay cả mục chưa tích hợp có thể có kiểm tra hành vi khi thiếu điều kiện.
 - **Mã:** tên tệp không có đuôi trong App hoặc các nguồn SpeaklyKit, bao gồm cả dịch vụ, thành phần mô phỏng và bộ đệm C. Tên một tệp có mặt trong danh sách không chứng minh mọi nhánh mã đã chạy.
-- Chạy kiểm tra cấu trúc: `python3 ios/scripts/check-functional-coverage.py`. Lượt đầy đủ phải có đúng các tên U/S đã chạy thành công trên cùng bản dựng. Trong GitHub Actions, xem tóm tắt của đúng SHA và bước đóng gói sau đó. Kết quả lọc tạm thời, dữ liệu mẫu, nhà cung cấp giả và bộ phát thử không thay cho dịch vụ thật (E), iPhone (D), VoiceOver hay bản ký.
+- Chạy kiểm tra cấu trúc: `python3 ios/scripts/check-functional-coverage.py`. Lượt đầy đủ phải có đúng các tên U/S đã chạy thành công trên cùng bản dựng. Trong GitHub Actions, xem tóm tắt của đúng SHA ghép thử; kiểm gói thiết bị là bước riêng nếu được yêu cầu. Kết quả lọc tạm thời, dữ liệu mẫu, nhà cung cấp giả và bộ phát thử không thay cho dịch vụ thật (E), iPhone (D), VoiceOver hay bản ký.
 - **Khi viết ca Swift:** tính riêng các biểu thức số học dài vào hằng có kiểu rõ ràng trước khi so sánh trong lệnh `#require` hoặc `#expect`. Ví dụ, dùng `let expectedBytes: Int = 44 + 90 * 48_000 * MemoryLayout<Int16>.size` rồi `try #require(wave.count == expectedBytes)`. Giữ nguyên điều kiện và biên kiểm tra. Tách lời gọi có thể ném lỗi ra trước macro; chỉ một lượt xanh trên Linux chưa đủ để kết luận mã dùng framework Apple biên dịch được.
 
 ### G01 · Chuỗi dựng và kiểm gói
 
-- STATIC: CI kiểm gói thử A/B chưa ký, phiên bản, tài nguyên và quyền. Chỉ xem đạt bước này khi cả hai gói của đúng SHA đã qua, không dùng lượt chọn lọc.
+- STATIC: CI của PR kiểm build và Simulator; khi push nhánh iOS chính chỉ build và mở thử. Kiểm gói A/B chưa ký, phiên bản, tài nguyên và quyền cần lượt riêng có phép trên đúng SHA.
 - Mã: `InstallProbe`
 - U: —
 - S: —
