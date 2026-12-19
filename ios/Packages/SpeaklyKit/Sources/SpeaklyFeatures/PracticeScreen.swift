@@ -72,7 +72,7 @@ public struct PracticeScreen: View {
         let compact = lessonViewport.height <= 550 && !type.isAccessibilitySize
         let wide = lessonViewport.width > 420
         let width = min(704, lessonViewport.width * 0.932)
-        ScrollViewReader { scroll in
+        return ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: compact ? 8 : 12) {
                     PracticePageHeader(english: english, widePhone: wide, onShortcut: onShortcut)
