@@ -1,6 +1,8 @@
 # Cách luyện với Speakly
 
-Vào **Hôm nay → Luyện nói**, chọn một chủ đề, bấm **Nghe mẫu**, rồi **Ghi âm** và **Nghe lại**. Có thể chỉnh tốc độ hoặc bấm từng từ trong câu để nghe riêng. Số lượt thu và chuỗi ngày trong **Tiến độ** đo hoạt động luyện, không đo độ chính xác.
+Lần đầu mở Speakly, bạn vào ngay câu đầu của bài **Tại quán cà phê**. Bấm **Nghe mẫu**, **Ghi âm**, **Dừng ghi âm**, rồi **Nghe lại**. Bấm **Câu tiếp** để sang câu thứ hai. Chỉ khi bạn chọn ghi âm, trình duyệt mới có thể hỏi quyền dùng micrô.
+
+Muốn đổi bài, chọn **Chọn chủ đề** trong **Hôm nay → Luyện nói**. Trên điện thoại, **Công cụ** chứa mục tạo bài với AI, YouTube và câu đã lưu. Có thể chỉnh tốc độ hoặc bấm từng từ trong câu để nghe riêng. Số lượt thu và chuỗi ngày trong **Tiến độ** đo hoạt động luyện, không đo độ chính xác.
 
 ## Buổi 5 phút, IPA và bài nâng cao
 

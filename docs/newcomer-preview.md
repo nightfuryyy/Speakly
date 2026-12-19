@@ -21,22 +21,26 @@ No live credentials, learner data, or database settings are included in this bra
   scenarios are off in production. Use a fresh browser context for testing;
   opening the dev site without the query restores the previous local progress.
 - Check the top of Speakly at 1440×900 and 390×844, including both learner states.
-  At 375×667, check that the sample audio button is visible without scrolling.
+  At 375×667, check that the sentence, Vietnamese meaning, sample, and microphone
+  (including Stop while recording) fit fully above the bottom dock without scrolling.
+  On mobile, choose **Công cụ** to open Studio, YouTube or saved sentences.
 - Use a real iPhone/Safari and Android/Chrome to check permission granted and
   denied, start/stop, replay, and the 45-second limit. Fake-device tests do not
   establish real microphone behavior.
 
 ### Five-minute moderated trial
 
-Share a preview without exposing managed API keys. Let each tester try a scenario
+Share a preview without exposing managed API keys. Recruit five first-time learners. Let each tester try a scenario
 before explaining the interface:
 
-1. **New learner:** “Practice the first sentence, then listen to yourself.”
-   Record the first click, whether they reached a recording in 20 seconds, and
-   whether they played it back in 30 seconds without requesting an account or key.
+1. **New learner:** “Practice the first sentence, listen to yourself, then go to
+   sentence two.” Start from a clean session with the microphone available.
+   Time the complete task without offering help or asking for an account or key.
 2. **Returning learner:** ask them to resume a lesson, continue the five-minute
    routine, then review two due items and return to speaking. Record clicks
    and note whenever they need to use the main menu to recover context.
 
 Ask what told them when to press the mic and whether the instructions felt
-excessive. These are acceptance targets, not results from user testing.
+excessive. The proposed release target is at least four of five first-time learners
+completing listen → record → replay → next in two minutes without help.
+These are acceptance targets, not results from user testing.

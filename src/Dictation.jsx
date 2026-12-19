@@ -511,13 +511,19 @@ function missedWords(clip, wordIndexes) {
   return [...new Set(wordIndexes.map((index) => expected[index]).filter(Boolean))]
 }
 
-function MistakeReview({ mistakes, exercises, selected, onReview, mastered }) {
+function MistakeReview({ mistakes, exercises, selected, onReview, mastered, focusReviewList }) {
+  const heading = useRef(null)
+  useEffect(() => {
+    // Only a deliberate entry from the due queue (or its deep link) should
+    // move focus; ordinary Dictation always opens at the exercise.
+    if (focusReviewList) heading.current?.focus()
+  }, [focusReviewList])
   const ui = useUiText()
   const ready = mistakes.filter(({ key }) => exercises.has(key))
   const unavailable = mistakes.length - ready.length
   return (
     <section className="card dictMistakes" aria-labelledby="dictMistakesTitle">
-      <h2 id="dictMistakesTitle">
+      <h2 id="dictMistakesTitle" ref={heading} tabIndex={-1}>
         <RotateCcw />
         {ui("Ôn lỗi nghe chép")}
       </h2>
@@ -531,21 +537,21 @@ function MistakeReview({ mistakes, exercises, selected, onReview, mastered }) {
         <ul>
           {ready.map(({ key, wordIndexes }) => {
             const { clip, dialogue } = exercises.get(key)
-            const label = `${dialogue ? 'Hội thoại' : 'Một câu'} · ${clock(clip.start)}`
+            const label = `${ui(dialogue ? 'Hội thoại' : 'Một câu')} · ${clock(clip.start)}`
             const count = wordIndexes.length
             return (
               <li key={key}>
                 <button
                   aria-pressed={key === selected}
                   disabled={key === selected}
-                  aria-label={`Ôn lại ${clip.title}, ${label}`}
+                  aria-label={ui('Ôn lại {title}, {label}', { title: clip.title, label })}
                   onClick={() => onReview(key)}
                 >
                   <span>
                     <strong>{clip.title}</strong>
                     <small>
                       {label}
-                      {count ? ` · ${count} từ cần ôn` : ''}
+                      {count ? ' · ' + ui('{count} từ cần ôn', { count }) : ''}
                     </small>
                   </span>
                   <ArrowRight size={16} />
@@ -560,7 +566,7 @@ function MistakeReview({ mistakes, exercises, selected, onReview, mastered }) {
   )
 }
 
-export function Dictation({ localMovie, offset, results, settings, open, preferredSource, ...props }) {
+export function Dictation({ localMovie, offset, results, settings, open, preferredSource, focusReviewList, ...props }) {
   const ui = useUiText()
   const { film: films, dictation } = useContent()
   const { examples, singles } = dictation
@@ -838,7 +844,7 @@ export function Dictation({ localMovie, offset, results, settings, open, preferr
             <p><Shuffle size={16} />{ui('{count} đoạn · Thứ tự ngẫu nhiên', { count: pool.length })}</p>
           )}
         </section>
-        <MistakeReview {...{ mistakes, exercises, selected, onReview, mastered }} />
+        <MistakeReview {...{ mistakes, exercises, selected, onReview, mastered, focusReviewList }} />
         <section className="card dictHistory">
           <h2>
             <History />

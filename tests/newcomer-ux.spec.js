@@ -71,15 +71,13 @@ for (const [width, height] of [[1440, 900], [390, 844], [375, 667]]) {
       }
       await page.evaluate(() => document.fonts.ready)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-      const controls = [button(page, 'Nghe mẫu')]
-      if (width !== 375) {
-        controls.push(main(page).getByRole('heading', { level: 3 }), button(page, 'Ghi âm'))
-      }
+      const maxY = width <= 650 ? (await page.locator('.primaryNav').boundingBox()).y : height
+      const controls = [button(page, 'Nghe mẫu'), main(page).getByRole('heading', { level: 3 }), button(page, 'Ghi âm')]
       for (const control of controls) {
         await expect(control).toBeVisible()
         const box = await control.boundingBox()
         expect(box.y).toBeGreaterThanOrEqual(0)
-        expect(box.y + box.height).toBeLessThanOrEqual(height)
+        expect(box.y + box.height).toBeLessThanOrEqual(maxY + 1)
       }
     })
   }

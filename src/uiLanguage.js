@@ -29,6 +29,7 @@ const singular = {
   '{count} mục từ máy chủ Speakly': '{count} item from the Speakly server',
   'Xem {count} chủ đề mới': 'View {count} new topic',
   '{count} từ': '{count} word',
+  '{count} từ cần ôn': '{count} word to review',
   '{count} bài · Nghe từng dòng, tự nhớ và điền từ': '{count} song · Listen line by line, recall and fill in the blanks',
   'Khôi phục sẽ thay thế {count} nhóm dữ liệu học hiện có trên trình duyệt này. Tiếp tục?': 'Restoring this backup will replace {count} existing study data group in this browser. Continue?',
   'Đã tải bản sao lưu gồm {count} nhóm dữ liệu.': 'Downloaded a backup with {count} data group.',

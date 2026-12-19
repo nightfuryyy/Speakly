@@ -168,6 +168,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/')
     for (const name of ['Cài đặt AI', width < 900 ? 'Chọn chủ đề' : 'Tất cả', 'YouTube', 'Câu đã lưu']) {
+      if (width <= 900 && name === 'YouTube') await button(page, 'Công cụ').click()
       const opener = button(page, name)
       // Model browsers where a pointer click doesn't move keyboard focus.
       await opener.evaluate(el => el.addEventListener('mousedown', e => e.preventDefault(), { once: true }))

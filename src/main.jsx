@@ -32,7 +32,7 @@ import { speech, clearVoice } from './voice'
 import { transcribe, transcribeWhisper, liveSession } from './transcription'
 import { canRetryRecording, recordingBackupKey, recordingMessage, recordingPreference,
   reviewRecording, saveRecordingPreference } from './recordingRetry.js'
-import { ResumeBar, SpeakingSteps, useSpeakingShortcuts } from './SpeakingHome'
+import { ResumeBar, SpeakingActions, SpeakingSteps, useSpeakingShortcuts } from './SpeakingHome'
 import { tomorrowCount } from './reviewDates'
 import { OfflineFeedback } from './OfflineFeedback'
 import { Recognition } from './Recognition'
@@ -153,6 +153,7 @@ const routes = [
   '#nam-phut',
   '#nang-cao',
 ]
+const reviewDictationRoute = '#nghe-chep/on-loi'
 const fiveMinuteScreen = routes.indexOf('#nam-phut')
 const advancedScreen = routes.indexOf('#nang-cao')
 function scrollToStart() {
@@ -160,6 +161,7 @@ function scrollToStart() {
 }
 function screenFromHash() {
   const { hash } = location
+  if (hash === reviewDictationRoute) return 4
   if (hash.startsWith('#bai-hat/')) return 10
   return ['#tai-lieu', '#kho-bai-noi'].includes(hash)
     ? 8
@@ -787,6 +789,7 @@ function Training({
       ? topic.lines[question.hint][0]
       : question.hint
     : ''
+  const wordHint = !chat && <p className="wordHint">{ui('Chạm vào một từ để nghe riêng từ đó.')}</p>
   const orderLatte = chat && id === 0 && index === 0 && !question.custom
   const length = chat ? topic.questions.length : topic.lines.length
   const last = index === length - 1
@@ -911,7 +914,7 @@ function Training({
               </h3>
               {!chat && <div className="ipa">/{ipa}/</div>}
               <LessonTranslation key={'translation-' + en} value={chat ? question.vi : vi} />
-              {!chat && <p className="wordHint">{ui("Chạm vào một từ để nghe riêng từ đó.")}</p>}
+              {homeState !== 'returning' && wordHint}
               <div className="tools">
                 <button
                   className="sample"
@@ -947,6 +950,7 @@ function Training({
                 </div>
               )}
               {practice}
+              {homeState === 'returning' && wordHint}
               {!chat && <CardButton key={en} front={en} back={vi} source={topic.name} />}
               {chat && (
                 <button className="tryRole" disabled={blocked} onClick={() => startRole('preset')}>
@@ -2209,7 +2213,7 @@ function App() {
     cardsDue && [ui('{count} thẻ', { count: cardsDue }), () => go(9)],
     sentencesDue && [ui('{count} câu ôn', { count: sentencesDue }), () => go(7)],
     routineDue && [ui('Lộ trình 5 phút'), () => go(fiveMinuteScreen)],
-    dictationsDue && [ui('{count} đoạn nghe chép', { count: dictationsDue }), () => go(4)],
+    dictationsDue && [ui('{count} đoạn nghe chép', { count: dictationsDue }), () => go(4, undefined, undefined, reviewDictationRoute)],
   ].filter(Boolean)
   const sentencesTomorrow = tomorrowCount(saved, schedule, now)
   const tomorrow = routineTomorrow()
@@ -2300,6 +2304,15 @@ function App() {
       },
     }
   }
+  const youtubeButton = (
+    <button className="bordered" aria-haspopup="dialog" title={ui("Thêm video YouTube")} onClick={openDialog('youtube')}>
+      <svg width="20" height="15" viewBox="0 0 20 15" aria-hidden="true">
+        <rect x="0" y="0" width="20" height="15" rx="4" fill="#ed3542" />
+        <path d="M8 4l6 3.5L8 11Z" fill="white" />
+      </svg>
+      YouTube
+    </button>
+  )
   const studioButton = (
     <button className={'bordered aiStudioEntry' + (screen === 0 ? ' isFeatured' : '')}
       type="button" aria-haspopup="dialog" disabled={micInUse}
@@ -2415,28 +2428,17 @@ function App() {
               </>
             )}
           </div>
-          {[0, 3, 4, 6].includes(screen) && (
-            <div className={screen === 0 ? 'speakingActions' : 'addSource'}>
-              {screen === 0 && studioButton}
-              {screen === 0 && topicPicker}
-              <button className="bordered" aria-haspopup="dialog" title={ui("Thêm video YouTube")} onClick={openDialog('youtube')}>
-                <svg width="20" height="15" viewBox="0 0 20 15" aria-hidden="true">
-                  <rect x="0" y="0" width="20" height="15" rx="4" fill="#ed3542" />
-                  <path d="M8 4l6 3.5L8 11Z" fill="white" />
-                </svg>
-                YouTube
+          {screen === 0 ? (
+            <SpeakingActions topic={topicPicker} studio={studioButton} youtube={youtubeButton}
+              saved={<button className="bordered saved" aria-haspopup="dialog" onClick={openDialog('saved')}>
+                <Bookmark />{ui("Câu đã lưu")}{saved.length > 0 && <b>{saved.length}</b>}
+              </button>} />
+          ) : [3, 4, 6].includes(screen) && (
+            <div className="addSource">
+              {youtubeButton}
+              <button className="bordered importFilm" onClick={() => open('import')}>
+                <Clapperboard /> {ui("Thêm phim")}
               </button>
-              {screen === 0 ? (
-                <button className="bordered saved" aria-haspopup="dialog" onClick={openDialog('saved')}>
-                  <Bookmark />
-                  {ui("Câu đã lưu")}{saved.length > 0 && <b>{saved.length}</b>}
-                </button>
-              ) : (
-                <button className="bordered importFilm" onClick={() => open('import')}>
-                  <Clapperboard />
-                  {ui("Thêm phim")}
-                </button>
-              )}
             </div>
           )}
           {screen === 7 && (
@@ -2525,6 +2527,7 @@ function App() {
           <Dictation
             key={localMovie?.id ?? 'builtin'}
             {...{ localMovie, rate, setRate, results, saveResults, settings, open }}
+            focusReviewList={location.hash === reviewDictationRoute}
             preferredSource={dictationSource === 'local' && !localMovie ? null : dictationSource}
             onSpeak={(movie, index) => {
               setPosition({

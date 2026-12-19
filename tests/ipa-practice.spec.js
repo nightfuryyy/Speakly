@@ -34,7 +34,7 @@ test('IPA opens from Speaking without moving Studio, sample, or lesson; accessib
     await page.evaluate(() => document.fonts.ready)
     const entry = button(page, label)
     await expect(entry).toBeInViewport({ ratio: 1 })
-    await expect(page.locator('.speakingActions button').first()).toHaveAccessibleName('Tạo bài luyện với AI')
+    await expect(page.locator('.speakingActions').getByRole('button').first()).toHaveAccessibleName(width <= 900 ? 'Chọn chủ đề' : 'Tạo bài luyện với AI')
     if (width >= 375) await expect(button(page, 'Nghe mẫu')).toBeInViewport({ ratio: 1 })
     await button(page, 'Câu tiếp').click()
     const lesson = await page.getByRole('main').getByRole('heading', { level: 3 }).getAttribute('aria-label')

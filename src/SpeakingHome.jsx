@@ -1,11 +1,49 @@
-import React, { useEffect, useId, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Play } from 'lucide-react'
+import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { ChevronDown, ChevronUp, Play, SlidersHorizontal } from 'lucide-react'
 import { useUiText } from './UiLanguage.jsx'
 import './speakingHome.css'
 
 const hintsKey = 'speakly-ui-hints'
 function readHints() {
   try { return JSON.parse(localStorage.getItem(hintsKey)) || {} } catch { return {} }
+}
+
+// The desktop toolbar already fits in one line. On mobile the practice, not
+// lesson creation, is the first task. Use one mounted set of dialog openers so
+// the browser can restore focus to the button that launched a tool.
+const compactActions = () => window.matchMedia('(max-width: 900px)')
+const isCompact = () => compactActions().matches
+function watchCompact(notify) {
+  const query = compactActions()
+  query.addEventListener('change', notify)
+  return () => query.removeEventListener('change', notify)
+}
+
+export function SpeakingActions({ topic, studio, youtube, saved }) {
+  const ui = useUiText()
+  const compact = useSyncExternalStore(watchCompact, isCompact, () => false)
+  const [expanded, setExpanded] = useState(false)
+  const trigger = useRef(null)
+  const id = useId()
+  if (!compact) return <div className="speakingActions">{studio}{topic}{youtube}{saved}</div>
+  return (
+    <div className="speakingActions speakingActionsCompact" onKeyDown={event => {
+      if (event.key !== 'Escape' || !expanded) return
+      event.preventDefault()
+      setExpanded(false)
+      trigger.current?.focus()
+    }}>
+      {topic}
+      <button type="button" className="bordered" ref={trigger} aria-expanded={expanded}
+        aria-controls={id} onClick={() => setExpanded(value => !value)}>
+        <SlidersHorizontal size={16} aria-hidden="true" /> {ui('Công cụ')}
+      </button>
+      <div className="speakingToolChoices" id={id} hidden={!expanded}
+        role="group" aria-label={ui('Công cụ luyện nói')}>
+        {studio}{youtube}{saved}
+      </div>
+    </div>
+  )
 }
 
 export function SpeakingSteps({ step, completed }) {

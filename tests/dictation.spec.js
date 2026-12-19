@@ -387,7 +387,7 @@ for (const switchMode of [false, true]) {
   })
 }
 
-test('a cached scene mistake is due on Home until successfully reviewed', async ({ page }) => {
+test('Home and Review agree on the last dictation mistake before and after correction', async ({ page }) => {
   await startSceneScan(page)
   await expect(page.locator('.dictTrim')).toHaveCount(1)
   await page.locator('#dictText').fill('oops')
@@ -398,12 +398,18 @@ test('a cached scene mistake is due on Home until successfully reviewed', async 
   await expect(retry).toHaveCount(1)
   await click(page, 'Hôm nay')
   await click(page, '1 mục cần ôn')
+  await expect(button(page, '1 đoạn nghe chép')).toBeVisible()
+  await click(page, 'Ôn tập')
   await click(page, '1 đoạn nghe chép')
+  await expect(page).toHaveURL(/#nghe-chep\/on-loi$/)
+  await expect(page.getByRole('heading', { name: 'Ôn lỗi nghe chép' })).toBeFocused()
   await retry.click()
   await expect(page.locator('.dictTrim')).toHaveCount(1)
   await page.locator('#dictText').fill('Please tell me how you made it. Would you like to see my kitchen? I really would love to visit it.')
   await click(page, 'Chấm điểm')
   await expect(retry).toHaveCount(0)
+  await click(page, 'Ôn tập')
+  await expect(page.locator('.dueToday')).toHaveText('Không có bài đến hạn. Học bài mới nhé.')
   await click(page, 'Hôm nay')
   await expect(page.locator('[data-resume-bar]')).toHaveAttribute('data-kind', 'position')
 })

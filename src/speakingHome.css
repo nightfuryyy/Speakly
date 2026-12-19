@@ -253,4 +253,27 @@ main[data-user-state] aside .quickStart > :only-child {
   main[data-user-state] .recorder { margin-top: 9px; }
   main[data-user-state] .sound { height: 72px; }
   main[data-user-state] .mic { width: 56px; height: 56px; }
+  main[data-user-state="returning"] .recorder { margin-top: 4px; }
+  main[data-user-state="returning"] .sound { height: 64px; }
+}
+
+/* A disclosure in normal flow never sits over the sentence or the microphone.
+   Dialog openers remain mounted and focusable after the dialog closes. */
+.speakingActions.speakingActionsCompact {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.speakingActionsCompact .bordered { min-height: 44px; }
+.speakingActionsCompact .speakingToolChoices {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
+}
+.speakingActionsCompact .speakingToolChoices[hidden] { display: none; }
+/* A warning about a hidden Studio button must not move Stop under the dock.
+   Opening Tools reveals both the disabled button and its explanation. */
+main[data-user-state]:has(.speakingToolChoices[hidden]) > #studio-mic-notice {
+  display: none;
 }

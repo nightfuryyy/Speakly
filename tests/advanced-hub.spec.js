@@ -36,7 +36,7 @@ test('the six advanced drills live in their own navigation group and never becom
   }
   await nav.getByRole('button', { name: 'Hôm nay', exact: true }).click()
   await expect(main.locator('[data-advanced-drill]')).toHaveCount(0)
-  await expect(main.locator('.speakingActions button').first()).toHaveAccessibleName('Tạo bài luyện với AI')
+  await expect(main.locator('.speakingActions').getByRole('button').first()).toHaveAccessibleName('Chọn chủ đề')
   await expect(main.getByRole('button', { name: 'Luyện phát âm IPA' })).toBeVisible()
 })
 

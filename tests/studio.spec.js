@@ -21,6 +21,7 @@ test('small-screen Studio creates reading comprehension, grades and reopens save
   return route.fulfill({response:await page.request.get(pathname+search)})
  })
  await page.goto(origin)
+ await page.getByRole('button',{name:'Công cụ',exact:true}).click()
  await page.getByRole('button',{name:'Tạo bài luyện với AI'}).click()
  let dialog=page.getByRole('dialog',{name:'Tạo bài luyện với AI'})
  await expect(dialog).toBeVisible()
@@ -42,6 +43,7 @@ test('small-screen Studio creates reading comprehension, grades and reopens save
  await expect(dialog.getByText('Đã lưu trên trình duyệt này.')).toBeVisible()
  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy()
  await page.reload()
+ await page.getByRole('button',{name:'Công cụ',exact:true}).click()
  await page.getByRole('button',{name:'Tạo bài luyện với AI'}).click()
  dialog=page.getByRole('dialog',{name:'Tạo bài luyện với AI'})
  await dialog.getByRole('button',{name:'Mở bài'}).click()
@@ -95,6 +97,7 @@ test('topic practice is listen-first, one example per term, with replay and navi
   return route.fulfill({response:await page.request.get(pathname+search)})
  })
  await page.goto(origin)
+ await page.getByRole('button',{name:'Công cụ',exact:true}).click()
  await page.getByRole('button',{name:'Tạo bài luyện với AI'}).click()
  const dialog=page.getByRole('dialog',{name:'Tạo bài luyện với AI'})
  await dialog.getByLabel('Dạng bài').selectOption('topic')
@@ -158,14 +161,20 @@ test('denied storage getter never blanks Studio and temporary exercises reopen i
  expect(errors).toEqual([])
 })
 
-test('Speaking opens with the Studio action first without opening the dialog', async ({ page }) => {
+test('Studio stays reachable through mobile Tools and the desktop toolbar', async ({ page }) => {
  for (const width of [320, 375, 1440]) {
   await page.setViewportSize({ width, height: width > 400 ? 900 : 667 })
   await page.goto('/')
   await page.evaluate(() => document.fonts.ready)
   const actions = page.locator('.speakingActions')
   const studio = actions.getByRole('button', { name: 'Tạo bài luyện với AI', exact: true })
-  await expect(actions.getByRole('button').first()).toHaveAccessibleName('Tạo bài luyện với AI')
+  if (width <= 900) {
+    await expect(actions.getByRole('button').first()).toHaveAccessibleName('Chọn chủ đề')
+    await expect(studio).toHaveCount(0)
+    await actions.getByRole('button', { name: 'Công cụ', exact: true }).click()
+  } else {
+    await expect(actions.getByRole('button').first()).toHaveAccessibleName('Tạo bài luyện với AI')
+  }
   await expect(studio).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('dialog', { name: 'Tạo bài luyện với AI' })).toHaveCount(0)
   expect(await actions.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy()
