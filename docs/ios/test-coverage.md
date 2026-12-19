@@ -10,10 +10,10 @@
 
 ### G01 · Chuỗi dựng và kiểm gói
 
-- STATIC: CI của PR kiểm build và Simulator; khi push nhánh iOS chính chỉ build và mở thử. Kiểm gói A/B chưa ký, phiên bản, tài nguyên và quyền cần lượt riêng có phép trên đúng SHA.
-- Mã: `InstallProbe`
+- STATIC: CI của PR kiểm build và Simulator; lượt Release riêng trên iOS 27.0 mở lại app trực tiếp không dùng fixture. Kiểm gói A/B chưa ký, phiên bản, tài nguyên và quyền cần lượt riêng có phép trên đúng SHA. Mở trên Simulator không thay cho iPhone đã ký.
+- Mã: `InstallProbe`, `StudyNavigation`
 - U: —
-- S: —
+- S: `testProductionAppColdLaunchAndRelaunchShowBundledToday`
 
 ### G02 · Cài đè và gia hạn bằng SideStore
 
@@ -31,10 +31,10 @@
 
 ### N01 · Bài đầu tiên ngoại tuyến
 
-- PARTIAL: Mở bài, nghe mẫu, thu giả, nghe lại, sang câu mới và phục hồi sau khi đóng. Không đại diện cho chế độ máy bay hoặc âm thanh thật.
+- PARTIAL: Mở mới và mở lại vào bài cài sẵn không dùng fixture; ca riêng kiểm nghe mẫu, thu giả, nghe lại, sang câu mới và phục hồi. Không đại diện cho chế độ máy bay hoặc âm thanh thật.
 - Mã: `SpeaklyApp`, `StudyNavigation`, `PracticeModel`, `PracticeScreen`, `LocalStore`, `TestAudio`
 - U: `movesByIDAndRecoversWithoutMigratingUnknownIDs`, `savedCursorSurvivesNewRepository`, `previousTakeSurvivesInterruptionAndQuietRetry`
-- S: `testOfflineLoopAndResume`, `testCaptureBundledRootsAndAssistant`
+- S: `testOfflineLoopAndResume`, `testCaptureBundledRootsAndAssistant`, `testProductionAppColdLaunchAndRelaunchShowBundledToday`
 
 ### W01 · Điều hướng giữa các nhóm
 

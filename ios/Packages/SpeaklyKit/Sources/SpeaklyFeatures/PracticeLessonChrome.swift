@@ -202,18 +202,18 @@ struct PracticeLessonBanner: View {
         .frame(minHeight: compact ? 64 : 104)
         .background(alignment: .trailing) {
             if showArt {
-                GeometryReader { proxy in
-                    Image(decorative: "SpeaklyCafeHero", bundle: .main)
-                        .resizable().aspectRatio(contentMode: .fill)
-                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .trailing)
-                        .clipped()
-                        .mask(LinearGradient(stops: [.init(color: .clear, location: 0.04),
-                                                     .init(color: .black, location: 0.48),
-                                                     .init(color: .black, location: 1)],
-                                             startPoint: .leading, endPoint: .trailing))
-                        .opacity(0.76)
-                }
-                .frame(width: artWidth)
+                Color.clear
+                    .frame(width: artWidth)
+                    .overlay(alignment: .trailing) {
+                        Image(decorative: "SpeaklyCafeHero", bundle: .main)
+                            .resizable().scaledToFill()
+                    }
+                    .clipped()
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0.04),
+                                                 .init(color: .black, location: 0.48),
+                                                 .init(color: .black, location: 1)],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .opacity(0.76)
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
             }

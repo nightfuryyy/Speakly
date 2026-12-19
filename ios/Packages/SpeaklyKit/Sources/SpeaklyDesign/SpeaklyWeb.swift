@@ -128,6 +128,45 @@ public extension View {
     }
 }
 
+/// A layout-neutral leaf for a viewport-sized view's background. Report size
+/// on a subsequent main-actor turn; never invalidate SwiftUI in UIKit layout.
+public struct SpeaklyViewportSensor: UIViewRepresentable {
+    private let onResize: @MainActor (CGSize) -> Void
+
+    public init(onResize: @escaping @MainActor (CGSize) -> Void) {
+        self.onResize = onResize
+    }
+
+    public func makeUIView(context: Context) -> UIView {
+        let sensor = SensorView(frame: .zero)
+        sensor.onResize = onResize
+        sensor.isUserInteractionEnabled = false
+        sensor.accessibilityElementsHidden = true
+        return sensor
+    }
+
+    public func updateUIView(_ view: UIView, context: Context) {
+        (view as? SensorView)?.onResize = onResize
+    }
+
+    private final class SensorView: UIView {
+        var onResize: (@MainActor (CGSize) -> Void)?
+        private var lastSize: CGSize?
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            let size = CGSize(width: bounds.width.rounded(), height: bounds.height.rounded())
+            guard window != nil, size.width.isFinite, size.height.isFinite,
+                  size.width > 0, size.height > 0, size != lastSize else { return }
+            lastSize = size
+            Task { @MainActor [weak self] in
+                guard let self, self.window != nil, self.lastSize == size else { return }
+                self.onResize?(size)
+            }
+        }
+    }
+}
+
 /// The exact five strokes in the web's public/logo.svg, in a 42-unit artboard.
 /// Keep the mark decorative; the element containing it owns the localized name.
 public struct SpeaklyBrandMark: View {
