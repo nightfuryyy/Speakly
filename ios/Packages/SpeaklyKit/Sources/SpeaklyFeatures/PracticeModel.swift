@@ -22,11 +22,15 @@ public final class PracticeModel {
     public var wordPlaybackAvailable: Bool { wordAudio != nil }
     public private(set) var hasTake = false
     public private(set) var importedTake = false
+    /// Trying to replace a recording revokes its prior cloud eligibility, even
+    /// if decoding fails. Local listening, draft editing and export remain intact.
+    public private(set) var onlineReviewEligible = false
     public private(set) var importFailed = false
     public var supportsTakeFiles: Bool { audio is any LocalTakeFiles && !window.isRetell }
     public func importLocalTake(_ url: URL) {
         guard mode == .idle, practice != nil, let files = audio as? any LocalTakeFiles, !window.isRetell else { return }
         importFailed = false
+        onlineReviewEligible = false
         perform(.processing) { model in
             do { try await files.importTake(from: url, window: model.window) }
             catch is CancellationError { throw CancellationError() }
@@ -164,6 +168,7 @@ public final class PracticeModel {
         token &+= 1
         countedCurrentTurn = false
         importedTake = false
+        onlineReviewEligible = false
         importFailed = false
         audio.clear()
         hasTake = false
@@ -220,6 +225,7 @@ public final class PracticeModel {
     public func record() {
         guard mode == .idle, practice != nil else { return }
         localFeedback.newTake()
+        onlineReviewEligible = false
         shareableTakeID = nil
         perform(.requesting) { model in
             try await model.audio.begin(window: model.window)
@@ -256,6 +262,7 @@ public final class PracticeModel {
         hasTake = audio.hasTake
         guard hasTake else { return }
         importedTake = imported
+        onlineReviewEligible = !imported && !window.isRetell
         importFailed = false
         shareableTakeID = hasTake ? UUID() : nil
         practice?.recorded()

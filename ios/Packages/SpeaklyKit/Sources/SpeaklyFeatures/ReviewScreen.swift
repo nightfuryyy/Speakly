@@ -263,7 +263,7 @@ public struct ReviewScreen: View {
                 .accessibilityIdentifier("review.openDictation")
             }
             TimelineView(.periodic(from: Date(), by: 60)) { context in
-                let cards = page.queue(.flashcard).summary(now: context.date).dueCount
+                let cards = page.queue(.flashcard, deck: scope).summary(now: context.date).dueCount
                 let saved = page.queue(.sentence).summary(now: context.date).dueCount
                 let items: [String] = [
                     cards > 0 ? t("\(cards) thẻ", "\(cards) cards") : nil,

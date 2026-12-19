@@ -44,7 +44,7 @@ struct OfflineFeedback: View {
             if state.expanded {
                 panel
             } else if let reference = prompt.reference, model.hasTake, !model.importedTake, model.mode == .idle, let session {
-                if let takeID = model.shareableTakeID {
+                if model.onlineReviewEligible, let takeID = model.shareableTakeID {
                     AIRecordingReviewView(english: english, session: session, target: reference,
                                           model: model, takeID: takeID, state: cloud)
                         .id(takeID)
@@ -63,6 +63,9 @@ struct OfflineFeedback: View {
             if !enabled { state.setAutomatic(false) }
         }
         .onDisappear { state.leave(); cloud.stop() }
+        .onChange(of: model.onlineReviewEligible) { _, allowed in
+            if !allowed { cloud.stop(clearResult: true) }
+        }
         .onChange(of: model.shareableTakeID) { _, _ in cloud.stop(clearResult: true); allEdits = false }
         .onChange(of: prompt) { _, _ in state.resetPrompt(); cloud.stop(clearResult: true) }
         .onChange(of: freshIdleTake) { _, take in

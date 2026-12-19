@@ -31,7 +31,7 @@ final class RecordingRequestState {
 
     func start(client: any CloudReviewClient, target: String,
                english: Bool, grant: CloudApproval, model: PracticeModel, takeID: UUID) {
-        guard !busy, model.mode == .idle, model.shareableTakeID == takeID,
+        guard !busy, model.mode == .idle, model.onlineReviewEligible, model.shareableTakeID == takeID,
               let source = model.recordingSource as? any ReviewTakeSource else { return }
         stop(clearResult: true)
         let id = token
@@ -49,13 +49,13 @@ final class RecordingRequestState {
                 guard token == id, !Task.isCancelled else { return }
                 config = current
                 guard grant.valid(in: current), model.mode == .idle,
-                      model.shareableTakeID == takeID else { throw AIFailure(.cancelled) }
+                      model.onlineReviewEligible, model.shareableTakeID == takeID else { throw AIFailure(.cancelled) }
                 let data = try source.takeForApprovedReview()
                 let response = try await client.reviewRecording(audio: data, target: target, english: english,
                                                                  approval: grant, update: update)
                 let latest = await client.snapshot()
                 guard id == token, !Task.isCancelled, grant.valid(in: latest),
-                      model.shareableTakeID == takeID else { return }
+                      model.onlineReviewEligible, model.shareableTakeID == takeID else { return }
                 result = response
             } catch {
                 let snapshot = await client.snapshot()

@@ -32,8 +32,12 @@ struct YouTubeCaptionsView: View {
     @State private var sourceID = UUID()
     @State private var title = ""
     @State private var savedNotice = false
+    @State private var isSaved = false
+    @State private var retryWrite: Task<Void, Never>?
+    @State private var retryFailed = false
     @State private var looping = false
     @State private var dictating = false
+    @FocusState private var writing: Bool
     @State private var answer = ""
     @State private var result: MediaDictation?
     #if DEBUG && targetEnvironment(simulator)
@@ -100,10 +104,16 @@ struct YouTubeCaptionsView: View {
             do {
                 let decoded = try await importer.restore(restored.source)
                 try Task.checkCancellation()
-                guard decoded.cues.indices.contains(restored.line) else { throw LocalTrackError.subtitles }
+                let location = try decoded.restoredLocation(restored.position, source: restored.source)
                 resetDetail()
-                captions = decoded; sourceID = restored.source.id; title = restored.source.title; mode = .lines
-                selected = restored.line; page = selected / perPage; offset = restored.source.offset
+                captions = decoded; sourceID = restored.source.id; title = restored.source.title
+                switch location {
+                case .scene(let index): mode = .scenes; selected = index
+                case .line(let index): mode = .lines; selected = index
+                }
+                page = selected / perPage; offset = restored.position.retryOffset ?? restored.position.cardOffset ?? restored.source.offset
+                isSaved = true; dictating = restored.position.retryOffset != nil
+
             } catch is CancellationError {} catch { issue = .invalidFile }
         }
         .task(id: pasteID) {
@@ -113,7 +123,7 @@ struct YouTubeCaptionsView: View {
                 try Task.checkCancellation()
                 guard pasteID == id else { return }
                 resetDetail()
-                captions = decoded; sourceID = UUID(); title = ""; savedNotice = false
+                captions = decoded; sourceID = UUID(); title = ""; isSaved = false; savedNotice = false
                 choose(decoded.scenes.isEmpty ? .lines : .scenes, decoded)
                 offset = 0; pasted = ""; issue = nil
             } catch is CancellationError {} catch { issue = (error as? LocalTrackError) ?? .subtitles }
@@ -135,7 +145,7 @@ struct YouTubeCaptionsView: View {
                 try Task.checkCancellation()
                 guard job?.id == request.id else { return }
                 resetDetail()
-                captions = decoded; sourceID = UUID(); title = ""; savedNotice = false
+                captions = decoded; sourceID = UUID(); title = ""; isSaved = false; savedNotice = false
                 choose(decoded.scenes.isEmpty ? .lines : .scenes, decoded)
                 offset = 0
             } catch is CancellationError {
@@ -146,15 +156,25 @@ struct YouTubeCaptionsView: View {
             }
             if job?.id == request.id { job = nil }
         }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                if writing, let track = captions, let interval = selection(track, index: selected) {
+                    let reference = interval.cueIndices.map { track.cues[$0].text }
+                    Button(t("Chấm", "Check")) { grade(reference, interval) }
+                        .disabled(!MediaDictation.supports(reference) || !MediaDictation.containsWords(answer))
+                        .accessibilityIdentifier("youtube.captions.keyboardCheck")
+                    Spacer()
+                    Button(t("Xong", "Done")) { writing = false }
+                        .accessibilityIdentifier("youtube.captions.keyboardDone")
+                }
+            }
+        }
         .onDisappear {
             #if DEBUG && targetEnvironment(simulator)
             fixturePickID = nil
             #endif
             job = nil; pasteID = nil; resetDetail()
         }
-        .onChange(of: selected) { _, _ in resetDetail() }
-        .onChange(of: offset) { _, _ in resetDetail() }
-        .onChange(of: mode) { _, _ in resetDetail() }
         .onChange(of: loopFailed) { _, failed in if failed { looping = false } }
         .onChange(of: playerReady) { _, ready in if !ready { looping = false } }
         .onChange(of: phase) { _, value in if value == .background { job = nil; pasteID = nil; stopLoop(); looping = false } }
@@ -230,7 +250,7 @@ struct YouTubeCaptionsView: View {
                         let title = (mode == .scenes ? t("Cảnh ", "Scene ") : t("Dòng ", "Line "))
                             + String(index + 1) + " · " + time(info.start) + "–" + time(info.end)
                         Button {
-                            selected = index
+                            resetDetail(); selected = index
                             showSelection()
                         } label: {
                             Label {
@@ -291,10 +311,10 @@ struct YouTubeCaptionsView: View {
         }
         .accessibilityIdentifier("youtube.captions.transcript")
         let shift = (Double(offset) / 10).formatted(.number.precision(.fractionLength(1)))
-        Stepper(t("Độ lệch: ", "Offset: ") + shift + " s", value: $offset, in: -100...100)
+        Stepper(t("Độ lệch: ", "Offset: ") + shift + " s", value: Binding(get: { offset }, set: { next in resetDetail(); offset = next }), in: -100...100)
             .accessibilityIdentifier("youtube.captions.offset")
         if offset != 0 {
-            Button(t("Đặt lại mốc", "Reset timing")) { offset = 0 }.frame(minHeight: 44)
+            Button(t("Đặt lại mốc", "Reset timing")) { resetDetail(); offset = 0 }.frame(minHeight: 44)
         }
         TextField(t("Tên nguồn đã lưu (tùy chọn)", "Saved title (optional)"), text: Binding(
             get: { title }, set: { title = String($0.prefix(120)) })).privacySensitive()
@@ -302,20 +322,25 @@ struct YouTubeCaptionsView: View {
             do {
                 let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
                 let source = try MediaShelfSource(id: sourceID, title: name.isEmpty ? "YouTube · " + clip.id : name, videoID: clip.id,
-                    cues: track.cues, selection: interval.cueIndices.lowerBound, offset: offset)
+                    cues: track.cues, selection: interval.cueIndices.lowerBound, offset: offset,
+                    sceneEnd: mode == .scenes ? interval.cueIndices.upperBound : nil)
                 Task {
-                    do { try await MediaShelf.shared.save(source); savedNotice = true; saved() }
+                    do {
+                        try await MediaShelf.shared.save(source)
+                        guard sourceID == source.id else { return }
+                        isSaved = true; savedNotice = true; saved()
+                    }
                     catch { issue = .size }
                 }
             } catch { issue = .size }
-        }
+        }.accessibilityIdentifier("youtube.captions.save")
         Text(savedNotice ? t("Đã lưu trên máy.", "Saved on this device.") :
              t("Chỉ khi bấm lưu, Speakly mới giữ phụ đề và mốc trên máy. Không tải video.",
                "Saving keeps the captions and timing locally, not the video."))
             .font(.caption).foregroundStyle(.secondary)
         Button(dictating ? t("Trở lại đoạn đang luyện", "Back to this passage") : t("Nghe chép đoạn này", "Dictate this passage")) {
             answer = ""; result = nil; dictating.toggle()
-        }
+        }.accessibilityIdentifier("youtube.captions.dictate")
         if dictating {
             let reference = interval.cueIndices.map { track.cues[$0].text }
             let usable = MediaDictation.supports(reference)
@@ -329,13 +354,20 @@ struct YouTubeCaptionsView: View {
                     if next.utf8.count <= MediaDictation.maximumAnswerBytes { answer = next }
                     else { answer = ""; issue = .size }
                 }), axis: .vertical).privacySensitive().autocorrectionDisabled()
+                .focused($writing)
+                .accessibilityIdentifier("youtube.captions.dictation.answer")
             DisclosureGroup(t("Gợi ý lần đầu", "Show fill-in hint")) {
                 Text(MediaDictation.hint(reference, focusing: []).joined(separator: " ")).privacySensitive()
             }
             Button(t("Đối chiếu chữ", "Check typed words")) {
-                do { result = try MediaDictation.check(reference, answer: answer) }
-                catch { issue = .size }
+                grade(reference, interval)
             }.disabled(!usable || !MediaDictation.containsWords(answer))
+            .accessibilityIdentifier("youtube.captions.dictation.check")
+            if retryFailed {
+                Text(t("Chưa cập nhật được danh sách cần ôn.", "The saved review queue could not be updated."))
+            } else if !isSaved {
+                Text(t("Lưu nguồn nếu muốn giữ lỗi để ôn lại trên máy.", "Save this source to keep its mistakes in Review on this device."))
+            }
             if let result { Text(t("Độ khớp văn bản: ", "Text match: ") + "\(result.score)%") }
         }
         if playerReady {
@@ -369,12 +401,30 @@ struct YouTubeCaptionsView: View {
         }
     }
 
+    private func grade(_ reference: [String], _ interval: Segment) {
+        guard MediaDictation.supports(reference), MediaDictation.containsWords(answer) else { return }
+        do {
+            let checked = try MediaDictation.check(reference, answer: answer)
+            result = checked; writing = false
+            if isSaved {
+                let position = MediaShelfPosition(sourceID: sourceID, line: interval.cueIndices.lowerBound,
+                    youtube: true, retryEnd: mode == .scenes ? interval.cueIndices.upperBound : nil)
+                let previous = retryWrite, shift = offset
+                retryWrite = Task {
+                    await previous?.value
+                    do { try await MediaShelf.shared.record(position, exact: checked.corrections.isEmpty, offset: shift) }
+                    catch { retryFailed = true }
+                }
+            }
+        } catch { issue = .size }
+    }
+
     private func resetDetail() {
-        stopLoop(); looping = false; answer = ""; result = nil; dictating = false; savedNotice = false
+        stopLoop(); looping = false; writing = false; answer = ""; result = nil; dictating = false; savedNotice = false; retryFailed = false
     }
 
     private func choose(_ newMode: Mode, _ track: YouTubeCaptions) {
-        mode = newMode
+        resetDetail(); mode = newMode
         let start = Double(clip.start)
         switch mode {
         case .scenes:

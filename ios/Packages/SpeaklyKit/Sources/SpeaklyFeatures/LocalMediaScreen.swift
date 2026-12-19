@@ -38,10 +38,32 @@ private final class LocalMediaSession {
 
     var speakingSource: (any MediaSpeakingSource)? { service as? any MediaSpeakingSource }
     private var pickedPair: (media: URL, subtitles: URL, join: Bool)?
-    private var savedSourceID: UUID?
+    private var savedDocument: MediaShelfSource?
+    private var savedSourceID: UUID? { savedDocument?.id }
     var savedRevision = 0
     var shelfNotice: String?
-    private var savedTarget: (MediaShelfSource, Int)?
+    private var savedTarget: (MediaShelfSource, Int, Int?)?
+    @ObservationIgnored private var retryWrite: Task<Void, Never>?
+    private var savedLine: Int? {
+        guard let track, let savedDocument else { return nil }
+        return savedDocument.savedIndex(for: index, in: track)
+    }
+    var canTrackMistakes: Bool { savedLine != nil }
+
+    func record(_ result: MediaDictation, english: Bool) {
+        guard let key = savedSourceID, let savedLine, let track, track.cues.indices.contains(index),
+              let digest = (service as? any MediaFileIdentitySource)?.openedMediaDigest else { return }
+        let cue = track.cues[index], previous = retryWrite, shift = offset
+        retryWrite = Task { [weak self] in
+            await previous?.value
+            do {
+                try await MediaShelf.shared.recordLocal(sourceID: key, digest: digest, cue: cue,
+                    preferredIndex: savedLine, exact: result.corrections.isEmpty, offset: shift)
+            }
+            catch { self?.shelfNotice = english ? "The score was checked, but the saved review queue could not be updated."
+                                                : "Đã chấm bài nhưng chưa cập nhật được danh sách cần ôn." }
+        }
+    }
 
     var restoring: Bool { savedTarget != nil }
     func cancelRestore() {
@@ -53,7 +75,7 @@ private final class LocalMediaSession {
         guard let track, let pair = pickedPair,
               let digest = (service as? any MediaFileIdentitySource)?.openedMediaDigest else { return nil }
         let (movie, captions, joined) = pair
-        let key = savedSourceID ?? UUID()
+        let key = savedDocument?.reusableID(for: track, digest: digest) ?? UUID()
         do {
             func bookmark(_ url: URL) throws -> Data {
                 let accessible = url.startAccessingSecurityScopedResource()
@@ -66,10 +88,10 @@ private final class LocalMediaSession {
                 selection: index, offset: offset, join: joined)
             try await MediaShelf.shared.save(source)
             guard self.track?.id == track.id else { return nil }
-            savedSourceID = key
+            savedDocument = source
             savedRevision += 1
             shelfNotice = english ? "Saved on this device." : "Đã lưu trên thiết bị."
-            return MediaShelfPosition(sourceID: key, line: source.selection, youtube: false)
+            return MediaShelfPosition(sourceID: key, line: source.selection, youtube: false, cardOffset: source.offset)
         } catch {
             shelfNotice = english ? "Could not save. Check file access or remove an older source."
                                   : "Chưa lưu được. Kiểm tra quyền đọc hoặc xóa nguồn cũ nếu kho đã đầy."
@@ -77,11 +99,11 @@ private final class LocalMediaSession {
         }
     }
 
-    func reopen(_ source: MediaShelfSource, line: Int, english: Bool) {
+    func reopen(_ source: MediaShelfSource, line: Int, english: Bool, offset: Int? = nil) {
         guard source.lines.indices.contains(line), let mediaBookmark = source.mediaBookmark,
               let subBookmark = source.subtitlesBookmark else { return }
         stop()
-        savedTarget = (source, line)
+        savedTarget = (source, line, offset)
         do {
             func resolve(_ data: Data) throws -> URL {
                 var stale = false
@@ -154,7 +176,7 @@ private final class LocalMediaSession {
         media = nil
         captions = nil
         track = nil
-        shelfNotice = nil; savedTarget = nil; pickedPair = nil; savedSourceID = nil
+        shelfNotice = nil; savedTarget = nil; pickedPair = nil; savedDocument = nil
         answer = ""
         score = nil
         show = false
@@ -179,26 +201,21 @@ private final class LocalMediaSession {
         work = Task { [weak self, service, join] in
             do {
                 try Task.checkCancellation()
-                let track = try await service.open(media: media, subtitles: captions, join: join)
+                let track: LocalTrack, line: Int
+                if let (source, savedLine, _) = target {
+                    guard let restoring = service as? any LocalMediaRestoring else { throw LocalTrackError.unavailable }
+                    (track, line) = try await restoring.reopen(media: media, subtitles: captions, source: source, line: savedLine)
+                } else {
+                    track = try await service.open(media: media, subtitles: captions, join: join)
+                    line = 0
+                }
                 guard let self, self.revision == ticket else { return }
                 self.track = track
                 self.marks = []
                 self.pickedPair = (media, captions, join)
-                self.savedSourceID = nil
+                self.savedDocument = target?.0
                 self.shelfNotice = nil
-                self.index = 0; self.offset = 0
-                if let (source, line) = target {
-                    let digest = (service as? any MediaFileIdentitySource)?.openedMediaDigest
-                    guard let match = source.restoredLine(line, in: track, mediaDigest: digest) else {
-                        // A different file with identical captions must not look like a successful restore.
-                        self.clear()
-                        self.savedTarget = target; self.join = source.join
-                        self.problem = .invalidFile
-                        return
-                    }
-                    self.savedSourceID = source.id
-                    self.index = match; self.offset = source.offset
-                }
+                self.index = line; self.offset = target?.2 ?? target?.0.offset ?? 0
                 self.savedTarget = nil
                 self.refreshMarks()
                 self.answer = ""
@@ -278,8 +295,8 @@ public struct LocalMediaScreen: View {
                 exercise(track, cue: track.cues[session.index])
             }
             Section {
-                MediaShelfBrowser(english: english, youtube: false, revision: session.savedRevision) { source, line in
-                    session.reopen(source, line: line, english: english)
+                MediaShelfBrowser(english: english, youtube: false, revision: session.savedRevision) { source, position in
+                    session.reopen(source, line: position.line, english: english, offset: position.retryOffset ?? position.cardOffset)
                 }
                 if let notice = session.shelfNotice { Text(notice).font(.callout) }
             }
@@ -343,7 +360,7 @@ public struct LocalMediaScreen: View {
             do {
                 let source = try await MediaShelf.shared.resolve(position)
                 try Task.checkCancellation()
-                session.reopen(source, line: position.line, english: english)
+                session.reopen(source, line: position.line, english: english, offset: position.retryOffset ?? position.cardOffset)
             } catch is CancellationError {} catch {
                 session.shelfNotice = t("Nguồn đã bị xóa hoặc không còn đọc được.", "This saved source is missing or unavailable.")
             }
@@ -568,6 +585,7 @@ public struct LocalMediaScreen: View {
             }
             TextField(t("Nhập lời bạn nghe", "Type what you hear"), text: $session.answer, axis: .vertical)
                 .lineLimit(2...6)
+                .accessibilityIdentifier("media.local.dictation.answer")
                 .focused($writing)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -576,11 +594,18 @@ public struct LocalMediaScreen: View {
             Button(t("Kiểm tra", "Check")) {
                 writing = false
                 do {
-                    session.score = try MediaDictation.check([cue.text], answer: session.answer)
-                    session.show = true
+                    let checked = try MediaDictation.check([cue.text], answer: session.answer)
+                    session.score = checked; session.show = true
+                    session.record(checked, english: english)
                 } catch { session.problem = .size }
             }
-            .disabled(session.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(!MediaDictation.containsWords(session.answer))
+            .accessibilityIdentifier("media.local.dictation.check")
+            if !session.canTrackMistakes {
+                Text(t("Chỉ nguồn đã bấm lưu mới thêm lỗi vào Ôn tập trên máy.",
+                       "Only explicitly saved sources add mistakes to Review on this device."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if let score = session.score {
                 Text(t("Độ khớp văn bản: ", "Text match: ") + "\(score.score)%").font(.headline)
             }

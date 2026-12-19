@@ -73,6 +73,8 @@ targets:
         product: SpeaklyCore
       - package: SpeaklyKit
         product: SpeaklyFeatures
+      - package: SpeaklyKit
+        product: SpeaklyServices
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nightfuryyy.speakly.playback-tests

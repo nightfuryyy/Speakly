@@ -120,11 +120,14 @@ public struct LearningLibraryScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     private let english: Bool
     private let initialSentence: String?
+    private let curriculum: PublicSourceSelection?
     private let initialDeck: String?
     private let entryTopicID: String?
     private let quickEntry: Bool
     private let preferDue: Bool
     private let studioShelf: (any StudioShelf)?
+    private let documents: (@MainActor () -> AnyView)?
+    @State private var openingDocuments = false
     @State private var savedConversations = false
     @State private var showingCatalog = false
     @State private var openedInitialSentence = false
@@ -152,7 +155,8 @@ public struct LearningLibraryScreen: View {
     public init(shelf: LearningShelf, english: Bool,
                 savedIDs: Set<String> = [], onBookmark: (@MainActor (String) -> Void)? = nil,
                 initialKind: LearningKind = .topic, initialSentence: String? = nil, initialDeck: String? = nil,
-                entryTopicID: String? = nil, quickEntry: Bool = false, preferDue: Bool = false, studioShelf: (any StudioShelf)? = nil) {
+                entryTopicID: String? = nil, quickEntry: Bool = false, preferDue: Bool = false, studioShelf: (any StudioShelf)? = nil,
+                documents: (@MainActor () -> AnyView)? = nil, curriculum: PublicSourceSelection? = nil) {
         self.english = english
         _kind = State(initialValue: initialKind)
         self.initialSentence = initialSentence
@@ -161,6 +165,8 @@ public struct LearningLibraryScreen: View {
         self.quickEntry = quickEntry
         self.preferDue = preferDue
         self.studioShelf = studioShelf
+        self.documents = documents
+        self.curriculum = curriculum
         self.savedIDs = savedIDs
         self.onBookmark = onBookmark
         _shelf = State(initialValue: shelf)
@@ -168,9 +174,23 @@ public struct LearningLibraryScreen: View {
 
     private func text(_ vi: String, _ en: String) -> String { english ? en : vi }
 
+    private var sharedCatalog: LearningCatalog? {
+        guard let local = shelf.catalog else { return nil }
+        // Exact links, bookmarks and notification-driven scheduled practice
+        // always resolve on their original bundled identity.
+        guard initialSentence == nil, initialDeck == nil, !preferDue, let curriculum else { return local }
+        return local.preferringPublic(curriculum.downloads)
+    }
+
+    private var publicDeckIDs: Set<String> {
+        guard let local = shelf.catalog, let curriculum, initialSentence == nil, initialDeck == nil, !preferDue
+        else { return [] }
+        return Set(curriculum.downloads.flatMap { $0.compatibleDecks(with: local).map(\.id) })
+    }
+
     public var body: some View {
         Group {
-            if let library = shelf.catalog {
+            if let library = sharedCatalog {
                 if !showingCatalog && (initialSentence != nil || initialDeck != nil || quickEntry) {
                     if let entryDeckID, let deck = library.decks.first(where: { $0.id == entryDeckID }) {
                         practice(deck)
@@ -180,6 +200,10 @@ public struct LearningLibraryScreen: View {
                                         Menu {
                                             Button(text("Đổi bài", "Change lesson")) { showingCatalog = true }
                                                 .accessibilityIdentifier("library.quick.change")
+                                            if deck.kind == .reading, documents != nil {
+                                                Button(text("Tài liệu của tôi", "My documents")) { openingDocuments = true }
+                                                    .accessibilityIdentifier("library.quick.documents")
+                                            }
                                             if deck.kind == .reply {
                                                 Button(text("Nhập vai", "Roleplay")) { kind = .roleplay; showingCatalog = true }
                                                     .accessibilityIdentifier("library.quick.roleplay")
@@ -211,22 +235,32 @@ public struct LearningLibraryScreen: View {
                 ProgressView(text("Đang mở kho bài…", "Opening your library…"))
             }
         }
-        .navigationTitle(text("Kho bài ngoại tuyến", "Offline library"))
+        .navigationTitle(text("Kho bài học", "Lesson library"))
         .navigationDestination(item: $selected) { id in
-            if let deck = shelf.catalog?.decks.first(where: { $0.id == id }) {
+            if let deck = sharedCatalog?.decks.first(where: { $0.id == id }) {
                 practice(deck)
             }
         }
+        .sheet(isPresented: $openingDocuments) {
+            NavigationStack {
+                documents?()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(text("Đóng", "Close")) { openingDocuments = false }
+                        }
+                    }
+            }
+        }
         .sheet(isPresented: $savedConversations) {
-            if let studioShelf { SavedConversationShelf(studio: studioShelf, english: english, makeAudio: shelf.makeAudio) }
+            if let studioShelf { SavedConversationShelf(studio: studioShelf, english: english, onPractice: shelf.onPractice, makeAudio: shelf.makeAudio) }
         }
         .sheet(isPresented: $composing) {
-            LearningDraftSheet(kind: kind, english: english, makeAudio: shelf.makeAudio)
+            LearningDraftSheet(kind: kind, english: english, onPractice: shelf.onPractice, makeAudio: shelf.makeAudio)
         }
         .task { await shelf.load() }
         .onChange(of: shelf.catalog != nil, initial: true) { _, loaded in
             guard loaded, !openedInitialSentence else { return }
-            if quickEntry, let catalog = shelf.catalog {
+            if quickEntry, let catalog = sharedCatalog {
                 openedInitialSentence = true
                 let deck: LearningDeck?
                 if let entryTopicID { deck = catalog.replyDeck(for: entryTopicID) }
@@ -256,7 +290,7 @@ public struct LearningLibraryScreen: View {
     }
 
     private func practice(_ deck: LearningDeck) -> some View {
-        LearningSession(shelf: shelf, deck: deck, english: english, isSaved: isSaved) { card in
+        LearningSession(shelf: shelf, deck: deck, english: english, isSaved: isSaved, online: curriculum?.preferred == .online ? publicDeckIDs.contains(deck.id) : nil) { card in
             if let onBookmark, let webID = card.webSentenceID { onBookmark(webID) }
             else { shelf.change { $0.toggleBookmark(card) } }
         }.id(deck.id)
@@ -314,7 +348,7 @@ public struct LearningLibraryScreen: View {
                 .accessibilityIdentifier("library.level")
             }
             if kind == .speaking {
-                let available = shelf.catalog?.decks.filter { $0.kind == .speaking } ?? []
+                let available = sharedCatalog?.decks.filter { $0.kind == .speaking } ?? []
                 let categories = Set(available.map { $0.studyCategory ?? "Công việc" }).sorted()
                 Picker(text("Danh mục", "Category"), selection: preference(\.category, "")) {
                     Text(text("Tất cả", "All")).tag("")
@@ -341,6 +375,9 @@ public struct LearningLibraryScreen: View {
         let matches = list.filter { deck in !savedOnly || deck.cards.contains { isSaved($0) } }
         let due = matches.filter { shelf.progress.due($0, today: today) }
         let remaining = due.isEmpty ? matches : matches.filter { !shelf.progress.due($0, today: today) }
+        let online = publicDeckIDs
+        let downloaded = remaining.filter { online.contains($0.id) }
+        let bundled = remaining.filter { !online.contains($0.id) }
         return List {
             LearningStorageNotice(shelf: shelf, english: english)
             if let last = library.decks.first(where: { $0.id == shelf.progress.lastDeck }) {
@@ -392,19 +429,24 @@ public struct LearningLibraryScreen: View {
             }
             if !due.isEmpty {
                 Section(text("Đến lượt ôn", "Due for review") + " · \(due.count)") {
-                    ForEach(due) { row($0) }
+                    ForEach(due) { row($0, online: online.contains($0.id)) }
                 }
             }
-            if !remaining.isEmpty {
-                Section(kind.label(english) + " · \(remaining.count)") {
-                    ForEach(remaining) { row($0) }
+            if !downloaded.isEmpty {
+                Section(text("Bài công khai đã tải", "Downloaded public lessons") + " · \(downloaded.count)") {
+                    ForEach(downloaded) { row($0, online: true) }
+                }
+            }
+            if !bundled.isEmpty {
+                Section(kind.label(english) + " · \(bundled.count)") {
+                    ForEach(bundled) { row($0, online: false) }
                 }
             }
         }
         .searchable(text: filterQuery, prompt: text("Tìm bài, cụm từ…", "Search lessons or phrases…"))
     }
 
-    private func row(_ deck: LearningDeck) -> some View {
+    private func row(_ deck: LearningDeck, online: Bool) -> some View {
         let progress = shelf.progress
         let due = progress.due(deck, today: today)
         return Button {
@@ -420,6 +462,7 @@ public struct LearningLibraryScreen: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(deck.title.title(english: english)).font(.headline)
                 if let label = deck.levelLabel { Text(label).font(.subheadline).foregroundStyle(.secondary) }
+                if curriculum?.preferred == .online { PublicLessonSourceLabel(online: online, english: english) }
                 if deck.kind == .routine {
                     Text(due ? (deck.cards[0].recall ?? "") : deck.cards[1].text)
                         .font(.callout).lineLimit(3)

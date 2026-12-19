@@ -28,6 +28,7 @@ public final class DeviceAudio: PracticeAudio {
     // Retell audio is replay-only, even when the user stops early.
     private var completedTake: CompletedPracticeTake?
     private var lastGood: Data? { completedTake?.ordinaryBytes }
+    private var freshRecordingForReview = false
     private var generation: UInt64 = 0
     private var activated = false
 
@@ -96,6 +97,7 @@ public final class DeviceAudio: PracticeAudio {
     public func clear() {
         cancel()
         completedTake = nil
+        freshRecordingForReview = false
     }
 
     public func playSample(_ path: String) async throws {
@@ -153,6 +155,7 @@ public final class DeviceAudio: PracticeAudio {
     public func begin() async throws { try await begin(window: .sentence) }
 
     public func begin(window: RecordingWindow) async throws {
+        freshRecordingForReview = false
         cancel()
         let ticket = generation
         let allowed = await AVAudioApplication.requestRecordPermission()
@@ -195,11 +198,13 @@ public final class DeviceAudio: PracticeAudio {
         guard ticket == generation else { throw CancellationError() }
         // A denied/silent/cancelled replacement never discards the prior take.
         completedTake = CompletedPracticeTake(bytes, replayOnly: take.replayOnly)
+        freshRecordingForReview = !take.replayOnly
     }
 }
 
 extension DeviceAudio: LocalTakeFiles {
     public func importTake(from url: URL, window: RecordingWindow) async throws {
+        freshRecordingForReview = false
         cancel()
         let ticket = generation
         let validated = try await LocalTakeImport.read(url, window: window)
@@ -215,7 +220,7 @@ extension DeviceAudio: LocalTakeFiles {
 
 extension DeviceAudio: ReviewTakeSource {
     public func takeForApprovedReview() throws -> Data {
-        guard capture == nil, player == nil, let lastGood else { throw AIFailure(.audio) }
+        guard freshRecordingForReview, capture == nil, player == nil, let lastGood else { throw AIFailure(.audio) }
         return lastGood
     }
 }

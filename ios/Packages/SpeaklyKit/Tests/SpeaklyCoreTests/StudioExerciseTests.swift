@@ -278,3 +278,22 @@ private actor StudioMockProvider {
         #expect(throws: StudioIssue.badCount) { _ = try StudioGuide.local(invalid, english: true) }
     }
 }
+
+@Test func savedStudioScenarioStartsWithItsValidatedPromptAndNeverBecomesAnotherMode() throws {
+    var counts = 0
+    for row in try studioFixture() {
+        let exercise = try StudioExercise.read(bytes(row))
+        if exercise.mode == .speaking {
+            let deck = try #require(LearningDraft.savedConversation(exercise))
+            guard case .drill(let original) = exercise.activity else { throw StudioIssue.invalidExercise }
+            #expect(deck.isDraft && deck.kind == .roleplay)
+            #expect(deck.cards.first?.text == original.instruction.english)
+            #expect(deck.cards.allSatisfy { $0.webSentenceID == nil })
+            #expect(deck.feedbackPrompt(at: 0) == .freeResponse)
+            counts += 1
+        } else {
+            #expect(LearningDraft.savedConversation(exercise) == nil)
+        }
+    }
+    #expect(counts == 1)
+}

@@ -121,6 +121,7 @@ private struct StudyDocumentTurn: View {
     let switchMode: (StudyMode) -> Void
     let mark: () -> Void
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(ReviewModel.self) private var studyDays: ReviewModel?
     @FocusState private var focused: Bool
     @State private var player: PracticeModel?
     @State private var draft = ""
@@ -182,7 +183,9 @@ private struct StudyDocumentTurn: View {
         .task {
             guard player == nil else { return }
             let card = item.card(mode)
-            let practice = PracticeModel(store: LearningPromptStore(card: card), audio: makeAudio(card, sample))
+            let days = studyDays
+            let practice = PracticeModel(store: LearningPromptStore(card: card), audio: makeAudio(card, sample),
+                                         onCompletedTurn: { _ in days?.change(.practice(nil, SpeakingStats.localDay(Date()))) })
             player = practice
             await practice.load()
         }

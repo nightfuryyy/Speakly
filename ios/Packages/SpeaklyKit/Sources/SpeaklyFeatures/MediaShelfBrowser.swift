@@ -6,14 +6,14 @@ public struct MediaShelfBrowser: View {
     public let english: Bool
     public let youtube: Bool
     public let revision: Int
-    public let open: (MediaShelfSource, Int) -> Void
+    public let open: (MediaShelfSource, MediaShelfPosition) -> Void
     @State private var rows: [MediaShelfSource] = []
     @State private var query = ""
     @State private var failed = false
     @State private var pendingDelete: UUID?
     @State private var confirmDelete = false
 
-    public init(english: Bool, youtube: Bool, revision: Int, open: @escaping (MediaShelfSource, Int) -> Void) {
+    public init(english: Bool, youtube: Bool, revision: Int, open: @escaping (MediaShelfSource, MediaShelfPosition) -> Void) {
         self.english = english; self.youtube = youtube; self.revision = revision; self.open = open
     }
 
@@ -37,14 +37,19 @@ public struct MediaShelfBrowser: View {
                     TextField(english ? "Find a title or line" : "Tìm tên hoặc lời thoại", text: $query)
                         .privacySensitive().accessibilityIdentifier("media.shelf.query")
                     ForEach(rows) { source in
-                        let hits = source.matches(query)
+                        let hits = source.positions(query)
                         if !hits.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(verbatim: source.title).font(.headline).privacySensitive()
-                                ForEach(hits, id: \.self) { index in
-                                    Button { open(source, index) } label: {
+                                ForEach(hits, id: \.self) { position in
+                                    let index = position.line
+                                    Button { open(source, position) } label: {
                                         Text("\(index + 1) · \(source.lines[index].text)")
                                             .lineLimit(2).privacySensitive()
+                                        if position.resumeSelection, let end = source.sceneEnd {
+                                            Text((english ? "Resume scene · Lines " : "Mở lại cảnh · Câu ") + String(index + 1) + "–" + String(end))
+                                                .font(.caption)
+                                        }
                                     }.buttonStyle(.borderless)
                                 }
                                 Button(english ? "Remove saved source" : "Xóa nguồn đã lưu", role: .destructive) {

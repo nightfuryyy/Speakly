@@ -8,9 +8,13 @@ enum CurriculumAdapter {
         case decks([LearningDeck])
         case track(InterviewTrack)
         case vocabulary(group: LearningDeck, item: LearningCard)
+        case film(MediaLibrary.Film)
+        case dialogue(PublicDialogue)
+        case song(MediaLibrary.Song)
+        case watch(MediaLibrary.Watch)
     }
 
-    private static func text(_ any: Any?, limit: Int = 1_300) throws -> String {
+    static func text(_ any: Any?, limit: Int = 1_300) throws -> String {
         guard let value = any as? String, value.utf16.count <= limit,
               !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !value.unicodeScalars.contains(where: { $0.properties.generalCategory == .control ||
@@ -21,7 +25,7 @@ enum CurriculumAdapter {
         return value
     }
 
-    private static func list<T>(_ raw: Any?, min: Int = 1, max: Int = 96) throws -> [T] {
+    static func list<T>(_ raw: Any?, min: Int = 1, max: Int = 96) throws -> [T] {
         guard let values = raw as? [T], values.count >= min, values.count <= max
         else { throw PublicCurriculumError.invalidPage }
         return values
@@ -97,7 +101,9 @@ enum CurriculumAdapter {
                                            goals: [], cards: cards)])
 
         case .lesson:
-            if let category = item["category"], !(category is NSNull) { _ = try text(category) }
+            let category: String?
+            if let value = item["category"], !(value is NSNull) { category = try text(value, limit: 100) }
+            else { category = bundled?.studyCategory }
             var difficulty: String?
             if let raw = item["level"], !(raw is NSNull) { difficulty = try level() }
             let q = try value("question")
@@ -108,8 +114,8 @@ enum CurriculumAdapter {
                 card(id + ":model", model, vi: old?.last?.vi, tip: label(value("tip"), old?.last?.tip),
                      phrase: value("phrase"), meaning: value("meaning"))
             ]
-            return try .decks([LearningDeck(id: id, kind: .speaking, title: title(), level: difficulty,
-                                           goals: [], cards: cards)])
+            return try .decks([LearningDeck(id: id, kind: .speaking, title: title(), level: difficulty ?? "B1",
+                                           goals: [], cards: cards, studyCategory: category)])
 
         case .situation:
             _ = try value("role")
@@ -162,8 +168,10 @@ enum CurriculumAdapter {
             let entry = try card(id, example, vi: value("exampleVi"), tip: note, level: band, phrase: term,
                                 meaning: value("meaningVi"), gap: gap)
             return .vocabulary(group: deck, item: entry)
+        case .film, .dialogue, .song, .watch:
+            return try PublicMediaAdapter.project(kind, id: id, item: item)
         default:
-            // Media and reviewed sound guides use their separately audited bundles.
+            // These pronunciation guides still use their separately audited bundle.
             throw PublicCurriculumError.unsupported
         }
     }

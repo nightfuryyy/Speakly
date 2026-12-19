@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
@@ -64,4 +64,32 @@ if (load('src/contentContract.js').includes('practiceKinds')) {
     .split(',').map(s=>s.trim().replaceAll("'","")).filter(v=>!v.startsWith('...'))
   assert.deepEqual([...read('src/contentContract.js','kinds'), ...read('src/practiceCatalog.js','practiceKinds')],kinds)
 }
-console.log('Pinned web GET and cursor checks passed for all 15 v60 kind names; native renderers cover six. No real requests.')
+// Recipe for the native fixture: use only the same shipped public rows that
+// feed the versioned seed, then the Worker's existing exercise adapter.
+const { buildManifest } = await import('../../scripts/seed/manifest.js')
+const { toExercise } = await import('../../src/contentAdapter.js')
+const { validExercise } = await import('../../src/contentContract.js')
+const manifest = buildManifest()
+const fixture = {}
+for (const [kind, expected] of Object.entries({film: 8, dialogue: 24, song: 6, watch: 24})) {
+  const items = manifest.content_items.filter(item => item.kind === kind).map(item => {
+    const id = item.id
+    const segments = manifest.content_segments.filter(v => v.content_id === id)
+    const exercises = manifest.content_exercises.filter(v => v.content_id === id)
+    const media = manifest.content_media.filter(v => v.content_id === id).map(ref => ({
+      ...manifest.media_assets.find(asset => asset.id === ref.asset_id), ...ref,
+    }))
+    assert.ok([segments, exercises].every(list => list.every((v, i) => v.position === i)))
+    const exercise = toExercise({...item, segments, exercises, media})
+    assert.ok(validExercise(kind, exercise))
+    return {id, exercise}
+  })
+  assert.equal(items.length, expected)
+  fixture[kind] = {kind, items, skipped: 0, next: null}
+}
+assert.equal(fixture.dialogue.items[0].exercise.filmId, fixture.film.items[0].id)
+const output = fileURLToPath(new URL('../Generated/PublicCurriculum/', import.meta.url))
+mkdirSync(output, {recursive:true})
+assert.equal(realpathSync(output), resolve(output))
+writeFileSync(resolve(output, 'worker-media.json'), JSON.stringify(fixture) + '\n')
+console.log('Pinned public GET/cursor contract: 15 kind names, 10 native renderers; 62 media rows projected by the Worker adapter. No real requests.')

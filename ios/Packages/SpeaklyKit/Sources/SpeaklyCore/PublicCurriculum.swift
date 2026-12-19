@@ -8,6 +8,9 @@ public enum CurriculumKind: String, CaseIterable, Sendable {
     case ipa, word, vocabulary, stress, endings, linking
 
     public static let readable: [Self] = [.topic, .passage, .lesson, .situation, .interview, .vocabulary]
+    public static let media: [Self] = [.film, .dialogue, .song, .watch]
+    /// Audited native renderers only; the wire has additional pronunciation kinds.
+    public static let loadable = readable + media
     public func validID(_ id: String) -> Bool {
         id.hasPrefix(rawValue + ":") && InterviewTrack.validSlug(String(id.dropFirst(rawValue.count + 1)))
     }
@@ -17,6 +20,15 @@ public enum CurriculumKind: String, CaseIterable, Sendable {
               let number = UInt32(cursor[..<colon]), String(number) == String(cursor[..<colon]) else { return false }
         return validID(String(cursor[cursor.index(after: colon)...]))
     }
+}
+
+public enum PublicLessonSource: String, Sendable {
+    case bundled, online
+}
+
+@MainActor public protocol PublicSourcePreferenceStore {
+    func read() -> PublicLessonSource
+    func write(_ source: PublicLessonSource)
 }
 
 public protocol PublicCurriculumTransport: Sendable {
@@ -66,6 +78,12 @@ public struct PublicCurriculum: Sendable {
     public let kind: CurriculumKind
     public private(set) var decks: [LearningDeck]
     public private(set) var tracks: [InterviewTrack]
+    public private(set) var publicTrackIDs = Set<String>()
+    public private(set) var publicDeckIDs = Set<String>()
+    public private(set) var films: [MediaLibrary.Film] = []
+    public private(set) var dialogues: [PublicDialogue] = []
+    public private(set) var songs: [MediaLibrary.Song] = []
+    public private(set) var watch: [MediaLibrary.Watch] = []
     public private(set) var accepted = Set<String>()
     public private(set) var skipped = 0
     public private(set) var pages = 0
@@ -85,6 +103,21 @@ public struct PublicCurriculum: Sendable {
         }
     }
 
+    /// Do not retarget progress for a bundled ID if a remote row changes
+    /// any existing step's identity or prompt. The separate public preview
+    /// may show it with independent progress; normal routes keep this fallback.
+    public func compatibleDecks(with offline: LearningCatalog) -> [LearningDeck] {
+        let bundled = Dictionary(uniqueKeysWithValues: offline.decks.map { ($0.id, $0) })
+        return decks.filter { candidate in
+            guard publicDeckIDs.contains(candidate.id) else { return false }
+            guard let prior = bundled[candidate.id] else { return true }
+            guard prior.kind == candidate.kind, candidate.cards.count >= prior.cards.count else { return false }
+            return zip(prior.cards, candidate.cards).allSatisfy {
+                $0.0.id == $0.1.id && $0.0.text == $0.1.text
+            }
+        }
+    }
+
     /// Returns an entire validated set or throws. A partial or cancelled fetch
     /// never replaces the last good set and cannot redirect a running exercise.
     public static func read(_ kind: CurriculumKind, offline: LearningCatalog,
@@ -98,7 +131,7 @@ public struct PublicCurriculum: Sendable {
             guard duration > 0 else { throw PublicCurriculumError.unavailable }
             return duration
         }
-        guard CurriculumKind.readable.contains(kind) else { throw PublicCurriculumError.unsupported }
+        guard CurriculumKind.loadable.contains(kind) else { throw PublicCurriculumError.unsupported }
         var next: String?
         var previous = Set<String>()
         var result = Self(offline: offline, kind: kind)
@@ -134,16 +167,23 @@ public struct PublicCurriculum: Sendable {
 
     private mutating func add(_ item: CurriculumAdapter.Projection) {
         switch item {
+        case let .film(value): films.append(value)
+        case let .dialogue(value): dialogues.append(value)
+        case let .song(value): songs.append(value)
+        case let .watch(value): watch.append(value)
         case let .track(value):
+            publicTrackIDs.insert(value.id)
             if let index = tracks.firstIndex(where: { $0.id == value.id }) { tracks[index] = value }
             else { tracks.append(value) }
         case let .decks(rows):
             for row in rows {
+                publicDeckIDs.insert(row.id)
                 if let index = decks.firstIndex(where: { $0.id == row.id }) { decks[index] = row }
                 else { decks.append(row) }
             }
         case let .vocabulary(group, item):
             if let index = decks.firstIndex(where: { $0.id == group.id }) {
+                publicDeckIDs.insert(group.id)
                 let deck = decks[index]
                 var cards = deck.cards
                 if let slot = cards.firstIndex(where: { $0.id == item.id }) { cards[slot] = item }
@@ -172,4 +212,17 @@ public struct PublicCurriculumCache: Sendable {
     }
 
     public mutating func clear() { sets.removeAll() }
+}
+
+public extension LearningCatalog {
+    func preferringPublic(_ downloads: [PublicCurriculum]) -> LearningCatalog {
+        guard !downloads.isEmpty else { return self }
+        let publicDecks = downloads.flatMap { $0.compatibleDecks(with: self) }
+        let additions = Dictionary(publicDecks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let existing = Set(decks.map(\.id))
+        var added = Set<String>()
+        let new = publicDecks.filter { !existing.contains($0.id) && added.insert($0.id).inserted }
+        return LearningCatalog(schema: schema, siteSHA: siteSHA,
+                               decks: decks.map { additions[$0.id] ?? $0 } + new)
+    }
 }

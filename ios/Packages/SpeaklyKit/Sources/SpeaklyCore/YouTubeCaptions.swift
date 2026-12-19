@@ -42,6 +42,24 @@ public struct YouTubeCaptions: Sendable {
         scenes = try Self.group(cues)
     }
 
+    public enum Location: Equatable, Sendable { case scene(Int), line(Int) }
+
+    public func restoredLocation(_ position: MediaShelfPosition, source: MediaShelfSource) throws -> Location {
+        guard position.sourceID == source.id, position.youtube, source.videoID != nil,
+              cues.indices.contains(position.line) else { throw LocalTrackError.invalidFile }
+        let end: Int?
+        if let retryEnd = position.retryEnd { end = retryEnd }
+        else if position.resumeSelection {
+            guard position.line == source.selection, let savedEnd = source.sceneEnd else { throw LocalTrackError.subtitles }
+            end = savedEnd
+        } else { end = nil }
+        guard let end else { return .line(position.line) }
+        guard end > position.line, end <= cues.count,
+              let scene = scenes.firstIndex(where: { $0.cueIndices == (position.line..<end) })
+        else { throw LocalTrackError.subtitles }
+        return .scene(scene)
+    }
+
     /// Positive offset moves subtitles later. No edits, retiming of words, or out-of-range seek.
     public static func seek(start: Double, offsetTenths: Int) -> Seek? {
         guard start.isFinite, (0..<ceiling).contains(start), (-100...100).contains(offsetTenths) else { return nil }

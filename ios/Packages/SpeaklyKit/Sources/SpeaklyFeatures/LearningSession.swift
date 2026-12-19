@@ -8,6 +8,7 @@ struct LearningSession: View {
     let deck: LearningDeck
     let english: Bool
     let isSaved: (LearningCard) -> Bool
+    var online: Bool? = nil
     let bookmark: (LearningCard) -> Void
     @State private var finished = false
     @State private var opened = false
@@ -79,6 +80,7 @@ struct LearningSession: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if let online { PublicLessonSourceLabel(online: online, english: english) }
             if let label = deck.levelLabel {
                 Text(label).font(.subheadline).foregroundStyle(.secondary)
             }
@@ -245,7 +247,7 @@ private struct LearningExercise: View {
             draft = ""
         }
         .sheet(item: $wholePassage) { draft in
-            LearningDraftSheet(kind: .reading, english: english, deck: draft, makeAudio: shelf.makeAudio)
+            LearningDraftSheet(kind: .reading, english: english, deck: draft, onPractice: shelf.onPractice, makeAudio: shelf.makeAudio)
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {

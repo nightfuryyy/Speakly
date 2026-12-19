@@ -64,7 +64,7 @@ struct AIRecordingReviewView: View {
                         .accessibilityIdentifier("recording.review")
                         .alert(label("Gửi bản ghi này?", "Send this recording?"), isPresented: $confirming) {
                             Button(label("Gửi bản ghi", "Send recording")) {
-                                guard phase == .active, model.mode == .idle, model.shareableTakeID == takeID,
+                                guard phase == .active, model.mode == .idle, model.onlineReviewEligible, model.shareableTakeID == takeID,
                                       let grant = CloudApproval(state: config, confirmed: true)
                                 else { return }
                                 state.start(client: client, target: target, english: english,
@@ -88,7 +88,7 @@ struct AIRecordingReviewView: View {
         }
         .task(id: settingsEpoch) {
             let snapshot = await session.snapshot()
-            guard !Task.isCancelled, model.shareableTakeID == takeID else { return }
+            guard !Task.isCancelled, model.onlineReviewEligible, model.shareableTakeID == takeID else { return }
             if state.config?.revision != snapshot.revision { confirming = false }
             state.refresh(snapshot)
         }

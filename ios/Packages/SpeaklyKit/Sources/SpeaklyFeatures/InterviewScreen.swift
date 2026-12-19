@@ -26,13 +26,16 @@ public struct InterviewScreen: View {
     @State private var confirmClear = false
     @State private var autoRead = true
     @State private var active: InterviewRun?
+    @State private var fromQuickEntry = false
+    @Environment(\.dismiss) private var dismiss
     private let tracks: [InterviewTrack]
+    private let publicTrackIDs: Set<String>
 
     public init(english: Bool, quickEntry: Bool = false, profiles: (any InterviewProfileStore)? = nil,
                 onProfileChange: @escaping @MainActor () -> Void = {},
                 reviewer: (any InterviewReviewer)? = nil,
                 client: (any AIClient)? = nil,
-                tracks: [InterviewTrack] = InterviewTrack.bundled,
+                tracks: [InterviewTrack] = InterviewTrack.bundled, publicTrackIDs: Set<String> = [],
                 makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
         self.english = english
         self.profiles = profiles
@@ -41,6 +44,7 @@ public struct InterviewScreen: View {
         self.reviewer = reviewer
         self.client = client
         self.tracks = tracks.contains(where: { $0.id == "general" }) ? tracks : InterviewTrack.bundled
+        self.publicTrackIDs = publicTrackIDs
         self.makeAudio = makeAudio
     }
 
@@ -51,7 +55,15 @@ public struct InterviewScreen: View {
             if let active {
                 InterviewRound(initial: active, english: english, autoRead: autoRead,
                                reviewer: reviewer ?? configuredReviewer,
-                               makeAudio: makeAudio, reset: { self.active = nil }).id(active.id)
+                               makeAudio: makeAudio, reset: { self.active = nil; fromQuickEntry = false },
+                               exit: fromQuickEntry ? { dismiss() } : nil).id(active.id)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if !publicTrackIDs.isEmpty && !active.isGenerated {
+                            PublicLessonSourceLabel(online: publicTrackIDs.contains(active.track.id), english: english)
+                                .frame(maxWidth: .infinity).padding(.vertical, 4)
+                                .background(Color(uiColor: .systemGroupedBackground))
+                        }
+                    }
             } else if loaded {
                 setup
             } else {
@@ -78,6 +90,7 @@ public struct InterviewScreen: View {
             if quickEntry && active == nil {
                 // Existing optional profile stays available in setup; entry never needs a key.
                 active = try? InterviewRun(profile: profile, tracks: tracks)
+                fromQuickEntry = active != nil
             }
         }
     }
@@ -193,6 +206,8 @@ private struct InterviewRound: View {
     let reviewer: (any InterviewReviewer)?
     let makeAudio: @MainActor (LearningCard) -> any PracticeAudio
     let reset: () -> Void
+    let exit: (() -> Void)?
+    @State private var leavingScreen = false
     @State private var current: InterviewRun?
     @State private var confirmReset = false
     @State private var invalid = false
@@ -220,7 +235,7 @@ private struct InterviewRound: View {
                     Text(t("Chưa thể chuyển câu. Kiểm tra lại câu trả lời.",
                            "Cannot continue. Check your answer."))
                 }
-                Button(t("Tùy chỉnh buổi phỏng vấn", "Customize interview")) { confirmReset = true }
+                Button(t("Tùy chỉnh buổi phỏng vấn", "Customize interview")) { leavingScreen = false; confirmReset = true }
                     .accessibilityIdentifier("interview.customize")
                     .frame(minHeight: 44)
             }
@@ -232,14 +247,16 @@ private struct InterviewRound: View {
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button { confirmReset = true } label: {
+                Button { leavingScreen = exit != nil; confirmReset = true } label: {
                     Label(t("Trở lại", "Back"), systemImage: "chevron.backward")
                 }.accessibilityIdentifier("interview.back")
             }
         }
         .alert(t("Rời buổi phỏng vấn và bỏ các câu trả lời?",
                  "Leave this interview and discard your answers?"), isPresented: $confirmReset) {
-            Button(t("Rời buổi phỏng vấn", "Leave interview"), role: .destructive, action: reset)
+            Button(t("Rời buổi phỏng vấn", "Leave interview"), role: .destructive) {
+                if leavingScreen, let exit { exit() } else { reset() }
+            }
                 .accessibilityIdentifier("interview.discard")
             Button(t("Tiếp tục phỏng vấn", "Keep practising"), role: .cancel) {}
                 .accessibilityIdentifier("interview.keep")

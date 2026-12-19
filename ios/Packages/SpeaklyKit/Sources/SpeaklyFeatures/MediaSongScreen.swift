@@ -44,7 +44,7 @@ struct MediaSongScreen: View {
                 }
         }
         .navigationTitle(song.level + (english ? " · Songs" : " · Bài hát"))
-        .onAppear { if recentSong != song.id { recentSong = song.id } }
+        .onAppear { if !MediaLibrary.isPublic(song.id), recentSong != song.id { recentSong = song.id } }
         .onDisappear { session.stop() }
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
         .sheet(item: $cardDraft) { draft in
@@ -56,6 +56,7 @@ struct MediaSongScreen: View {
         List {
             Section {
                 Text(song.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                PublicLessonSourceLabel(online: MediaLibrary.isPublic(song.id), english: english)
                 Picker(english ? "Practice" : "Cách học", selection: $mode) {
                     Text(english ? "Lyrics" : "Xem lời").tag(0)
                     Text(english ? "Recall" : "Tự nhớ").tag(1)

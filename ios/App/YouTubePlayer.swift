@@ -14,7 +14,7 @@ private struct EmbeddedLesson: Identifiable {
 struct SavedVideoSelection: Identifiable {
     let id = UUID()
     let source: MediaShelfSource
-    let line: Int
+    let position: MediaShelfPosition
 }
 
 private struct EmbeddedJump: Sendable {
@@ -99,7 +99,7 @@ struct YouTubeScreen: View {
                 let source = try await MediaShelf.shared.resolve(position)
                 try Task.checkCancellation()
                 guard let video = source.videoID else { throw LocalTrackError.invalidFile }
-                clearPlayer(); restoration = SavedVideoSelection(source: source, line: position.line)
+                clearPlayer(); restoration = SavedVideoSelection(source: source, position: position)
                 address = video; captionEntry = true; restoreFailed = false
             } catch is CancellationError {} catch { restoreFailed = true }
         }
@@ -137,10 +137,10 @@ struct YouTubeScreen: View {
             if restoreFailed {
                 Text(t("Nguồn phụ đề đã bị xóa hoặc không còn đọc được.", "This saved caption source is missing or unavailable."))
             }
-            MediaShelfBrowser(english: english, youtube: true, revision: shelfRevision) { source, line in
+            MediaShelfBrowser(english: english, youtube: true, revision: shelfRevision) { source, position in
                 guard let video = source.videoID else { return }
                 editing = false; clearPlayer(); restoreFailed = false
-                restoration = SavedVideoSelection(source: source, line: line)
+                restoration = SavedVideoSelection(source: source, position: position)
                 address = video; captionEntry = true
             }
             Text(t("Khi tải trình phát, Speakly gửi YouTube mã video, mã ứng dụng và mốc phát. Bấm chuyển mốc sẽ gửi thời gian mới. Speakly không tải video hoặc lấy phụ đề.",

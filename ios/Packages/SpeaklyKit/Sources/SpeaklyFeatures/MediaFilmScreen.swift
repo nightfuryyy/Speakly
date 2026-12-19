@@ -29,6 +29,7 @@ struct MediaFilmScreen: View {
         List {
             Section {
                 Text(film.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                PublicLessonSourceLabel(online: MediaLibrary.isPublic(film.id), english: english)
                 Picker(english ? "Line" : "Chọn câu", selection: $selected) {
                     ForEach(film.cues.indices, id: \.self) { index in
                         Text("\(index + 1) · " + clock(film.cues[index].start)).tag(index)
@@ -74,7 +75,7 @@ struct MediaFilmScreen: View {
                         } label: { Label(english ? "Dictate this line" : "Nghe chép câu này", systemImage: "text.cursor") }
                         .accessibilityIdentifier("media.film.dictate")
                     }
-                    if review != nil {
+                    if review != nil && !MediaLibrary.isPublic(film.id) {
                         Button(english ? "Make a flashcard" : "Tạo thẻ từ câu này") {
                             session.stop()
                             card = ReviewCard(id: UUID().uuidString.lowercased(), front: unit.isEmpty ? cue.text : unit,
@@ -101,13 +102,16 @@ struct MediaFilmScreen: View {
             Section(english ? "Film source" : "Nguồn phim") {
                 Text(film.credit).font(.callout).textSelection(.enabled)
                 Link(english ? "Open source website" : "Mở trang nguồn", destination: film.source)
+                if let license = film.license, let name = film.licenseName {
+                    Link((english ? "License: " : "Giấy phép: ") + name, destination: license)
+                }
             }
         }
         .navigationTitle(english ? "Film lines" : "Theo phim")
         .sheet(item: $card) { draft in
             if let review { ReviewEditor(model: review, card: draft, english: english) }
         }
-        .onAppear { if recentFilm != film.id { recentFilm = film.id } }
+        .onAppear { if !MediaLibrary.isPublic(film.id), recentFilm != film.id { recentFilm = film.id } }
         .onDisappear { session.stop() }
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
     }

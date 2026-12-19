@@ -34,14 +34,14 @@
 - PARTIAL: Mở mới và mở lại vào bài cài sẵn không dùng fixture; ca riêng kiểm nghe mẫu, thu giả, nghe lại, sang câu mới và phục hồi. Không đại diện cho chế độ máy bay hoặc âm thanh thật.
 - Mã: `SpeaklyApp`, `StudyNavigation`, `PracticeModel`, `PracticeScreen`, `LocalStore`, `TestAudio`, `LocalTakeFilesControls`, `LocalTakeImport`
 - U: `movesByIDAndRecoversWithoutMigratingUnknownIDs`, `savedCursorSurvivesNewRepository`, `previousTakeSurvivesInterruptionAndQuietRetry`, `fileTakeUsesLocalPathKeepsLastGoodOnFailureAndCountsOnlyOnce`
-- S: `testOfflineLoopAndResume`, `testCaptureBundledRootsAndAssistant`, `testProductionAppColdLaunchAndRelaunchShowBundledToday`
+- S: `pickerAudioValidatesBeforeReplacingAndNeverEntersApprovedReview`, `testOfflineLoopAndResume`, `testCaptureBundledRootsAndAssistant`, `testProductionAppColdLaunchAndRelaunchShowBundledToday`
 
 ### W01 · Điều hướng giữa các nhóm
 
 - PARTIAL: Các lối vào đang có; còn phải đối chiếu toàn bộ 14 đường dẫn, trạng thái quay lại và ID cũ.
 - Mã: `StudyNavigation`, `LearningLibrary`, `LearningSession`, `SavedConversationShelf`, `MediaPracticeScreen`, `SpeaklyWeb`, `SpeaklyLibraryHome`, `PracticeLessonChrome`, `TodayTopics`
 - U: `nativeLearningProjectionAndWebBookmarkIDs`, `learningCursorBookmarksAndTurnBounds`, `directEntryKeepsContextAndResumesTheActualRoutine`
-- S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testReadingAllowsFullPassageAndReturnsToSentence`, `testScriptedRoleplayAndEmptyDraftGuard`, `testRoutineRequiresListeningBeforeAdvancing`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testBookmarkReviewAndTransferEntry`, `testPronunciationAndMediaOpenInTheLibrary`, `testAllAdvancedModesOpenWithoutPermission`, `testCaptureBundledRootsAndAssistant`, `testFiveVisibleTabTargetsAndWebSectionHeadings`, `testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine`
+- S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testReadingAllowsFullPassageAndReturnsToSentence`, `testScriptedRoleplayAndEmptyDraftGuard`, `testRoutineRequiresListeningBeforeAdvancing`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testQuickInterviewBackReturnsToLibraryWithoutOpeningSetup`, `testBookmarkReviewAndTransferEntry`, `testPronunciationAndMediaOpenInTheLibrary`, `testAllAdvancedModesOpenWithoutPermission`, `testCaptureBundledRootsAndAssistant`, `testFiveVisibleTabTargetsAndWebSectionHeadings`, `testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine`
 
 ### W02 · Tiếng Việt, tiếng Anh và trợ năng
 
@@ -66,10 +66,10 @@
 
 ### C01 · Kho công khai
 
-- PARTIAL: Duyệt trang, bộ nhớ đệm, timeout và hủy với dữ liệu giả; có 6 bộ hiển thị. Chưa kiểm máy chủ thật hoặc đủ 15 loại trên giao diện. Có ca tìm kiếm và mở bộ nhớ đệm sau lỗi làm mới bằng nhà cung cấp thử.
-- Mã: `PublicCurriculum`, `PublicCurriculumScreen`, `DevicePublicCurriculum`, `CurriculumAdapter`, `SimulatorLessonFixtures`
-- U: `publicWireEnvelopesAreTypedAndBoundedForAllKindNames`, `publicTransportOnlyFormsAnonymousGETsToTheFixedEndpoint`, `publicPagingSkipsDamagedRowsAndPreservesStableIDs`, `publicFailedRefreshNeverDiscardsTheLastGoodSnapshot`, `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `publicAdaptersDoNotCarryStaleChecksOrProviderMetadata`, `publicCancellationDoesNotPublishLateResults`, `publicRefreshSharesOneDeadlineAndLeavesUsableEarlierResults`, `publicLateTransportCannotPublishAfterCancelAndUnsupportedKindsNeverFetch`
-- S: `testPublicCatalogStartsOnBundledLessonsUntilUserFetches`, `testRefreshFailureKeepsLastGoodLessonsOpenable`
+- PARTIAL: Lưu lựa chọn nguồn, tải thủ công, có 10 loại nội dung và kho đi kèm khi mất mạng. Kiểm định dạng từ bộ xuất Worker, hủy và giữ bộ đệm qua lỗi; chưa thử máy chủ thật hoặc tải âm thanh gốc.
+- Mã: `PublicCurriculum`, `PublicCurriculumScreen`, `DevicePublicCurriculum`, `CurriculumAdapter`, `SimulatorLessonFixtures`, `PublicMediaCurriculum`, `PublicSourceSelection`
+- U: `publicWireEnvelopesAreTypedAndBoundedForAllKindNames`, `publicTransportOnlyFormsAnonymousGETsToTheFixedEndpoint`, `publicPagingSkipsDamagedRowsAndPreservesStableIDs`, `publicFailedRefreshNeverDiscardsTheLastGoodSnapshot`, `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `publicAdaptersDoNotCarryStaleChecksOrProviderMetadata`, `publicCancellationDoesNotPublishLateResults`, `publicRefreshSharesOneDeadlineAndLeavesUsableEarlierResults`, `publicLateTransportCannotPublishAfterCancelAndUnsupportedKindsNeverFetch`, `publicWorkerMediaRendersAllFourKindsAndKeepsBundledFallbackStable`, `publicMediaRejectsUnusableRowsAndNeverBuildsPlaybackURLs`, `publicSourcePersistsOnlyPreferenceAndRejectsLateOverwrites`, `publicSharedLearningKeepsExactBookmarksAndIncludesDownloadedReplies`
+- S: `testPublicCatalogStartsOnBundledLessonsUntilUserFetches`, `testRefreshFailureKeepsLastGoodLessonsOpenable`, `testDownloadedPublicTopicAppearsInMainLibraryAndBundleSwitchClearsIt`
 
 ### W05 · Giữ ID và vị trí
 
@@ -304,7 +304,7 @@
 
 ### C08 · Đánh giá âm vị
 
-- NOT_BUILT: Chưa có Pronunciada native. So chữ hoặc nhận dạng giọng nói không thay thế điểm âm vị.
+- NOT_BUILT: Chưa có bộ phân tích âm vị native. Chỉ hiện âm đích từ điển cho câu đọc có sẵn; so chữ hay nhận dạng giọng nói không thay thế điểm âm vị.
 - Mã: —
 - U: —
 - S: —
@@ -418,7 +418,7 @@
 
 - PARTIAL: Bộ mẫu mười loại, sinh, lưu và mở lại một dạng bằng nhà cung cấp mô phỏng. Chưa thao tác đủ mười dạng ở mọi mức. Ca nghe trước kiểm ẩn/hiện từ, đổi mục, giọng thiết bị mô phỏng và mở lại bài. Luồng nghe chép và bài hát tạo bằng fixture cũng có các ca giao diện riêng; không chứng minh toàn bộ mười luồng.
 - Mã: `NativeStudioScreen`, `StudioExerciseScreen`, `StudioExercise`, `StudioShelf`, `LocalStudioShelf`
-- U: `studioFixturesNormalizeAllTenV60Modes`, `studioRejectsPoisonedFieldsAndDropsUntrustedMetadata`, `studioFilePreviewAndLocalShelfStaySeparate`, `assistantPreservesExplicitTopicQuantityAndCEFRWithoutChangingTheRequestedMode`
+- U: `savedStudioScenarioStartsWithItsValidatedPromptAndNeverBecomesAnotherMode`, `studioFixturesNormalizeAllTenV60Modes`, `studioRejectsPoisonedFieldsAndDropsUntrustedMetadata`, `studioFilePreviewAndLocalShelfStaySeparate`, `assistantPreservesExplicitTopicQuantityAndCEFRWithoutChangingTheRequestedMode`
 - S: `testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending`, `testC18C19AssistantDraftRequiresCorrectingAnOversizedTopicBeforeGeneration`, `testC18C19AssistantDraftExplicitlyGenerateThenSaveAndReopen`, `testC21GeneratedDictationValidatesThenChecksAndRevealsOneSentence`, `testC21GeneratedSongStopsBackerAndShowsRecoverablePlaybackError`, `testC19TopicListHidesAnswersUntilRevealedAndResetsOnSelection`
 
 ### C20 · Giới hạn chủ đề
@@ -440,14 +440,14 @@
 - PARTIAL: Kiểm dữ liệu, ID và cửa vào. Chưa xác minh âm thanh gốc, xuất WAV hay điều chỉnh mốc qua mọi màn hình. Kiểm nhãn, thay câu và thao tác thông thường; không chứng minh phát thật hoặc VoiceOver.
 - Mã: `MediaFilmScreen`, `MediaLibrary`, `MediaPracticeScreen`, `DeviceMediaService`, `MediaSpeakingTurn`
 - U: `mediaExportDecodesAndCoversPublicExercises`, `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `mediaCardOriginsRoundTripWithoutPathsOrExternalLinks`
-- S: `testPronunciationAndMediaOpenInTheLibrary`, `testFilmChangesCueWithoutMixingItsTranscriptOrTranslation`, `testLibraryFilmMatchOpensSpecificNonfirstCue`, `testFilmDictationOpensSelectedCueAndReturnsToSameFilmLine`
+- S: `testPronunciationAndMediaOpenInTheLibrary`, `testFilmChangesCueWithoutMixingItsTranscriptOrTranslation`, `testLibraryFilmMatchOpensSpecificNonfirstCue`, `testFilmDictationOpensSelectedCueAndReturnsToSameFilmLine`, `testContextualFilmErrorClearsTheReviewDueCountWhenRetriedExactly`
 
 ### W31 · Video và phụ đề cục bộ
 
 - PARTIAL: Kiểm chữ ký tệp, SRT/VTT, mốc và dọn dẹp. Cần nhập thật với Files, codec, thiếu dung lượng và nhiều tệp trùng tên. Bộ chọn giả kiểm hủy, mở WAV/VTT rồi giữ bài khi tệp thay thế quá lớn.
 - Mã: `LocalMediaScreen`, `LocalCueMarks`, `LocalTrack`, `DeviceLocalMediaService`, `LocalMediaCleanup`, `SimulatorMediaChoice`, `SimulatorMediaFiles`, `SimulatorMediaPicker`, `MediaShelf`, `MediaShelfBrowser`
 - U: `localCueMarksAreExplicitAndAudioScoped`, `localCueMarksRejectBadIndicesNamesVersionsAndDuplicateTimes`, `mediaSweepChecksExactLayoutAndDoesNotFollowSymlinks`, `explicitlyClearingUnreadableBookmarkIndexCannotDeleteUserFiles`, `localTrackRejectsInvalidInputBeforeUse`, `localTrackPreservesSpeakerChangesAndStopsAtSentenceEnd`, `localTrackVTTAllowsSettingsAndBoundsOffsets`, `localTrackSniffsContainerSignaturesRatherThanExtensionOnly`, `savedMediaSearchOpensTheRightSourceAndLineAfterRestart`
-- S: `testW31LocalImportValidThenBadReplacementKeepsLessonAndCanClose`, `testSavedLocalLineCanBeFoundInLibraryAfterRelaunch`
+- S: `testW31LocalImportValidThenBadReplacementKeepsLessonAndCanClose`, `testSavedLocalLineCanBeFoundInLibraryAfterRelaunch`, `rejectedSavedMediaCandidateKeepsOriginalOpenAndPlayableByID`, `testLibrarySameCaptionInTwoVideosRestoresOnlyTheChosenSourceWithoutAPlayer`
 
 ### C22 · Trình phát YouTube
 
@@ -460,14 +460,14 @@
 
 - PARTIAL: Nhận tệp/dán SRT/VTT và lưu khi người học chọn; không lấy phụ đề hay sinh từ dịch vụ. Tách việc mở phụ đề khỏi khởi chạy trình phát.
 - Mã: `YouTubeCaptionsView`, `YouTubeCaptions`
-- U: `youTubeCaptionGroupsKeepContiguousCuesAndCoverLaterTimestamps`, `youTubeCaptionsDropVTTNotesMarkupAndExactDuplicateOnly`, `youTubeCaptionAlignmentDoesNotSeekBeforeZeroOrBeyondCeiling`, `youTubeCaptionInputIsBoundedAndMalformedDataFailsClosed`, `savedVideoRestoresOnlySanctionedVideoIdentityAndExactCues`
-- S: `testCaptionsEntryIsSeparateFromStartingTheYouTubePlayer`
+- U: `youTubeCaptionGroupsKeepContiguousCuesAndCoverLaterTimestamps`, `youTubeCaptionsDropVTTNotesMarkupAndExactDuplicateOnly`, `youTubeCaptionAlignmentDoesNotSeekBeforeZeroOrBeyondCeiling`, `youTubeCaptionInputIsBoundedAndMalformedDataFailsClosed`, `savedVideoRestoresOnlySanctionedVideoIdentityAndExactCues`, `privateMediaRetryCountAndQueueStayInSyncForFileAndSpecificVideoScene`
+- S: `testCaptionsEntryIsSeparateFromStartingTheYouTubePlayer`, `testSavedVideoMistakeReopensInReviewAndClearsWithoutLoadingYouTube`
 
 ### C24 · Chia cảnh
 
 - PARTIAL: Kiểm ranh giới và không ghép cảnh rời. Không phải phân đoạn AI hoặc kiểm nhạc/tạp âm. Mẫu VTT có cảnh sau phút thứ hai; không tua khi thiếu trình phát.
 - Mã: `YouTubeCaptions`, `SimulatorMediaChoice`, `SimulatorMediaFiles`, `SimulatorMediaPicker`
-- U: `youTubeCaptionGroupsKeepContiguousCuesAndCoverLaterTimestamps`, `youTubeCaptionShortFragmentsAreStillAvailableWithoutFalseScene`, `youTubeCaptionsStayWithinThirtySecondsAndDoNotOverlap`, `youTubeCaptionAlignmentDoesNotSeekBeforeZeroOrBeyondCeiling`, `youTubeCaptionInputIsBoundedAndMalformedDataFailsClosed`, `localCaptionSceneBoundsAreInclusiveWithoutBorrowingAdjacentSpeech`
+- U: `youTubeCaptionGroupsKeepContiguousCuesAndCoverLaterTimestamps`, `youTubeCaptionShortFragmentsAreStillAvailableWithoutFalseScene`, `youTubeCaptionsStayWithinThirtySecondsAndDoNotOverlap`, `youTubeCaptionAlignmentDoesNotSeekBeforeZeroOrBeyondCeiling`, `youTubeCaptionInputIsBoundedAndMalformedDataFailsClosed`, `localCaptionSceneBoundsAreInclusiveWithoutBorrowingAdjacentSpeech`, `savedTimedSceneResumesItsExactBoundsButACaptionHitOpensOnlyThatLine`
 - S: `testC24CaptionsRenderContiguousScenesBeyondTwoMinutesAndGatedSeek`
 
 ### W32 · Nghe chép và ôn lỗi

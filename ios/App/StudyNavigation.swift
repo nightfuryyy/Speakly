@@ -18,6 +18,13 @@ struct StudyNavigation: View {
     let learningShelf: LearningShelf
     let loadBundledSearchRows: @Sendable () async throws -> [ReviewCard]
     let english: Bool
+    // Optional read-only source overlay. No network request on first render or as a fallback.
+    @State private var publicCurriculum: PublicSourceSelection = {
+        #if DEBUG && targetEnvironment(simulator)
+        if SimulatorReviewReminder.isolated { return PublicSourceSelection() }
+        #endif
+        return PublicSourceSelection(preferences: DevicePublicSourcePreference())
+    }()
 
     private enum Tab: Int, CaseIterable { case today, library, review, progress, advanced }
     private nonisolated enum LibraryRoute: Hashable {
@@ -68,6 +75,8 @@ struct StudyNavigation: View {
     @State private var assistant = false
     @State private var assistantHandoff: AssistantHandoff?
     @State private var sampleGuideToken = 0
+    private struct DictationRevision: Equatable { let bundled: UUID?; let saved: UInt64 }
+    @State private var savedMediaRevision: UInt64 = 0
     @State private var dictationRetryCount: Int?
     @State private var mediaCatalogForDue: MediaLibrary?
     @State private var keyboardVisible = false
@@ -274,9 +283,13 @@ struct StudyNavigation: View {
             if review.page == nil { review.refresh() }
             await learningShelf.load()
         }
-        .task(id: review.page?.revision) {
+        .onReceive(NotificationCenter.default.publisher(for: MediaShelf.didChange).receive(on: RunLoop.main)) { _ in
+            savedMediaRevision &+= 1
+        }
+        .task(id: DictationRevision(bundled: review.page?.revision, saved: savedMediaRevision)) {
             // Same bank and exact validated retry keys used by the dictation screen;
             // an arbitrary imported row is not an actionable reminder.
+            var bundled: Int?
             do {
                 let media: MediaLibrary
                 if let cached = mediaCatalogForDue { media = cached }
@@ -287,8 +300,12 @@ struct StudyNavigation: View {
                 }
                 let history = try await store.dictationHistory(library: media)
                 try Task.checkCancellation()
-                dictationRetryCount = history.retries.count
-            } catch { if !Task.isCancelled { dictationRetryCount = nil } }
+                bundled = history.retries.count
+            } catch { if Task.isCancelled { return } }
+            let privateRetries = try? await MediaShelf.shared.retryCount()
+            guard !Task.isCancelled else { return }
+            if bundled == nil && privateRetries == nil { dictationRetryCount = nil }
+            else { dictationRetryCount = (bundled ?? 0) + (privateRetries ?? 0) }
         }
         .task {
             guard bundledSearchRows.isEmpty, let rows = try? await loadBundledSearchRows(),
@@ -335,8 +352,9 @@ struct StudyNavigation: View {
             switch mediaOrigin {
             case .film(let cue):
                 MediaPracticeScreen(english: english, service: DeviceMediaService(content: root("Media"), history: store,
-                                    onHistoryChange: { review.refresh() }), review: review, initialFilmCueID: cue)
-            case .saved(let position): destination(.savedMedia(position))
+                                    onHistoryChange: { review.refresh() }), review: review, initialFilmCueID: cue,
+                                    savedRetryDestination: { AnyView(savedMediaDestination($0)) })
+            case .saved(let position): savedMediaDestination(position)
             }
         case .origin(let origin):
             ReviewOriginScreen(origin: origin, english: english, review: review,
@@ -852,11 +870,16 @@ struct StudyNavigation: View {
             let words = page.queue(.flashcard).summary(now: context.date).dueCount
             let sentences = page.queue(.sentence).summary(now: context.date).dueCount
             let retry = dictationRetryCount ?? 0
-            let routineReady = (routineDue.map { $0 <= context.date } ?? false) || learningShelf.hasRoutineInProgress
+            let scheduled = routineDue.map { $0 <= context.date } ?? false
+            let ongoing = learningShelf.hasRoutineInProgress
+            let routineReady = scheduled || ongoing
             if retry + words + sentences > 0 || routineReady {
                 Menu {
-                    if routineReady {
+                    if ongoing {
                         Button(t("Tiếp tục buổi 5 phút", "Continue five-minute practice")) { openRoutine() }
+                    }
+                    if scheduled {
+                        Button(t("Ôn buổi 5 phút đến hạn", "Review the due five-minute lesson")) { openRoutine(preferDue: true) }
                     }
                     if retry > 0 { Button(t("Ôn lỗi nghe chép", "Review dictation mistakes") + " · " + String(retry)) { openDictationDue() } }
                     if words > 0 || sentences > 0 {
@@ -887,23 +910,12 @@ struct StudyNavigation: View {
                            makeMedia: {
                                DeviceMediaService(content: root("Media"), history: store,
                                                   onHistoryChange: { review.refresh() })
-                           }, railAccessory: railGuide(width: width), review: review)
+                           }, railAccessory: railGuide(width: width), review: review, curriculum: publicCurriculum)
             .navigationTitle(t("Kho bài", "Library"))
     }
 
-    @ViewBuilder
-    private func destination(_ route: LibraryRoute) -> some View {
-        switch route {
-        case .lessons, .reading, .conversation, .routine, .routineDue, .sentence, .vocabulary:
-            LearningLibraryScreen(
-                shelf: learningShelf, english: english, savedIDs: review.savedIDs,
-                onBookmark: { id in review.change(.toggle(id)) },
-                initialKind: route.learningKind, initialSentence: route.sentenceID, initialDeck: route.vocabularyDeckID,
-                entryTopicID: route == .conversation ? (model.practice?.lesson.id ?? "topic:topic-0") : nil,
-                quickEntry: [.conversation, .routine, .routineDue, .reading].contains(route),
-                preferDue: route == .routineDue, studioShelf: studio)
-        case .documents:
-            StudyDocumentsScreen(english: english, store: documentsStore,
+    private var documentsDestination: some View {
+        StudyDocumentsScreen(english: english, store: documentsStore,
                                  makeAudio: { card, sample in
                                      #if DEBUG && targetEnvironment(simulator)
                                      if SimulatorReviewReminder.isolated, ProcessInfo.processInfo.arguments.contains("-localSpeechFixture") {
@@ -917,9 +929,30 @@ struct StudyNavigation: View {
             #if DEBUG && targetEnvironment(simulator)
             .environment(\.studySimulatedPickerURL, lessonFixtures?.selection)
             #endif
+    }
+
+    @ViewBuilder private func savedMediaDestination(_ position: MediaShelfPosition) -> some View {
+        if position.youtube { YouTubeScreen(english: english, initialPosition: position) }
+        else { LocalMediaScreen(english: english, service: DeviceLocalMediaService(), initialPosition: position, review: review) }
+    }
+
+    @ViewBuilder
+    private func destination(_ route: LibraryRoute) -> some View {
+        switch route {
+        case .lessons, .reading, .conversation, .routine, .routineDue, .sentence, .vocabulary:
+            LearningLibraryScreen(
+                shelf: learningShelf, english: english, savedIDs: review.savedIDs,
+                onBookmark: { id in review.change(.toggle(id)) },
+                initialKind: route.learningKind, initialSentence: route.sentenceID, initialDeck: route.vocabularyDeckID,
+                entryTopicID: route == .conversation ? (model.practice?.lesson.id ?? "topic:topic-0") : nil,
+                quickEntry: [.conversation, .routine, .routineDue, .reading].contains(route),
+                preferDue: route == .routineDue, studioShelf: studio, documents: { AnyView(documentsDestination) }, curriculum: publicCurriculum)
+        case .documents: documentsDestination
         case .interview:
             InterviewScreen(english: english, quickEntry: true, profiles: InterviewProfiles(store: store),
                             onProfileChange: { review.refresh() }, client: ai,
+                            tracks: publicCurriculum.snapshot(.interview)?.tracks ?? InterviewTrack.bundled,
+                            publicTrackIDs: publicCurriculum.snapshot(.interview)?.publicTrackIDs ?? [],
                             makeAudio: { card in
                                 LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")))
                             })
@@ -935,10 +968,10 @@ struct StudyNavigation: View {
         case .media, .dictationDue:
             MediaPracticeScreen(english: english, service: DeviceMediaService(
                 content: root("Media"), history: store, onHistoryChange: { review.refresh() }), review: review,
-                                initialDictationMistakes: route == .dictationDue)
-        case .savedMedia(let position):
-            if position.youtube { YouTubeScreen(english: english, initialPosition: position) }
-            else { LocalMediaScreen(english: english, service: DeviceLocalMediaService(), initialPosition: position, review: review) }
+                                initialDictationMistakes: route == .dictationDue,
+                                savedRetryDestination: { AnyView(savedMediaDestination($0)) },
+                                curriculum: route == .media ? publicCurriculum : nil)
+        case .savedMedia(let position): savedMediaDestination(position)
         case .track:
             LocalMediaScreen(english: english, service: DeviceLocalMediaService(), review: review)
         case .online:
@@ -946,6 +979,7 @@ struct StudyNavigation: View {
                 english: english,
                 source: publicLessonSource,
                 store: publicLessonStore,
+                curriculum: publicCurriculum, makeMedia: { DeviceMediaService(content: root("Media")) },
                 makeAudio: { card in LearningAudio(card: card, device: DeviceAudio(content: root("Lesson"))) }
             )
         case .youtube: YouTubeScreen(english: english)

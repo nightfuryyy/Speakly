@@ -33,7 +33,7 @@ public actor DevicePublicCurriculum: PublicCurriculumTransport {
     public init() {}
 
     static func request(kind: CurriculumKind, after: String?) throws -> URLRequest {
-        guard CurriculumKind.readable.contains(kind) else { throw PublicCurriculumError.unsupported }
+        guard CurriculumKind.loadable.contains(kind) else { throw PublicCurriculumError.unsupported }
         var parts = URLComponents()
         parts.scheme = "https"
         parts.host = "speakly-redesign.vigilanthibiscus32.chatgpt.site"
@@ -123,4 +123,22 @@ public actor DevicePublicCurriculum: PublicCurriculumTransport {
         return data
     }
 #endif
+}
+
+
+// Only the preference is durable. No downloaded rows or network state are stored.
+@MainActor
+public struct DevicePublicSourcePreference: PublicSourcePreferenceStore {
+    private let defaults: UserDefaults?
+    private static let key = "speakly.publicLessonSource.v1"
+
+    public init(defaults: UserDefaults? = .standard) { self.defaults = defaults }
+
+    public func read() -> PublicLessonSource {
+        PublicLessonSource(rawValue: defaults?.string(forKey: Self.key) ?? "") ?? .bundled
+    }
+
+    public func write(_ source: PublicLessonSource) {
+        defaults?.set(source.rawValue, forKey: Self.key)
+    }
 }

@@ -9,12 +9,15 @@ public struct PublicCurriculumScreen: View {
     private let english: Bool
     private let source: any PublicCurriculumTransport
     @State private var shelf: LearningShelf
-    @State private var cache = PublicCurriculumCache()
+    private let curriculum: PublicSourceSelection
+    @State private var media: MediaSession?
     @State private var kind = CurriculumKind.topic
     private nonisolated struct Selection: Hashable, Sendable {
         let id = UUID()
         let deck: LearningDeck?
         let tracks: [InterviewTrack]
+        var online = false
+        var publicTrackIDs = Set<String>()
         static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
         func hash(into hasher: inout Hasher) { hasher.combine(id) }
     }
@@ -25,9 +28,12 @@ public struct PublicCurriculumScreen: View {
     @Environment(\.scenePhase) private var scenePhase
 
     public init(english: Bool, source: any PublicCurriculumTransport, store: any LearningStore,
+                curriculum: PublicSourceSelection? = nil, makeMedia: (@MainActor () -> any MediaPracticeService)? = nil,
                 makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
         self.english = english
         self.source = source
+        self.curriculum = curriculum ?? PublicSourceSelection()
+        _media = State(initialValue: makeMedia.map { MediaSession(service: $0()) })
         _shelf = State(initialValue: LearningShelf(store: store, makeAudio: makeAudio))
     }
 
@@ -40,6 +46,10 @@ public struct PublicCurriculumScreen: View {
         case .passage: return t("Đọc hiểu", "Reading")
         case .interview: return t("Phỏng vấn", "Interviews")
         case .vocabulary: return t("Từ vựng công việc", "Work vocabulary")
+        case .film: return t("Câu theo phim", "Film lines")
+        case .dialogue: return t("Hội thoại nghe chép", "Dictation dialogues")
+        case .song: return t("Bài hát", "Songs")
+        case .watch: return t("Nguồn xem thêm", "Watch sources")
         default: return type.rawValue
         }
     }
@@ -50,7 +60,8 @@ public struct PublicCurriculumScreen: View {
                 List {
                     sourcePicker
                     LearningStorageNotice(shelf: shelf, english: english)
-                    lessons(cache[kind] ?? PublicCurriculum(offline: offline, kind: kind))
+                    if CurriculumKind.media.contains(kind) { mediaLessons }
+                    else { lessons(curriculum.snapshot(kind) ?? PublicCurriculum(offline: offline, kind: kind)) }
                 }
             } else if shelf.invalidCatalog {
                 ContentUnavailableView {
@@ -64,16 +75,17 @@ public struct PublicCurriculumScreen: View {
         }
         .navigationTitle(t("Bài học công khai", "Public lessons"))
         .navigationBarTitleDisplayMode(.inline)
-        .task { await shelf.load() }
+        .task { await shelf.load(); await media?.load() }
         .task(id: request) {
             guard let id = request, let offline = shelf.catalog else { return }
             let selected = kind
             do {
                 let updated = try await PublicCurriculum.read(selected, offline: offline, using: source)
                 guard !Task.isCancelled, request == id, selected == kind else { return }
-                try cache.install(updated)
+                try curriculum.install(updated, ticket: id)
             } catch {
                 guard !Task.isCancelled, request == id, selected == kind else { return }
+                curriculum.cancel(selected, ticket: id)
                 failed = true
             }
             if request == id { request = nil }
@@ -81,65 +93,77 @@ public struct PublicCurriculumScreen: View {
         .navigationDestination(item: $selection) { choice in
             if let deck = choice.deck {
                 LearningSession(shelf: shelf, deck: deck, english: english,
-                                isSaved: { shelf.progress.bookmarks.contains($0.id) },
+                                isSaved: { shelf.progress.bookmarks.contains($0.id) }, online: choice.online,
                                 bookmark: { card in shelf.change { $0.toggleBookmark(card) } })
                     .id(deck.id)
             } else {
-                InterviewScreen(english: english, tracks: choice.tracks, makeAudio: shelf.makeAudio)
+                InterviewScreen(english: english, tracks: choice.tracks, publicTrackIDs: choice.publicTrackIDs,
+                                makeAudio: shelf.makeAudio)
             }
         }
-        .onDisappear { request = nil }
+        .onDisappear { cancel(kind); media?.stop() }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { request = nil }
+            if phase != .active { cancel(kind); media?.stop() }
         }
+        .onChange(of: curriculum.preferred) { _, choice in
+            if choice == .bundled { cancel(kind); failed = false }
+        }
+    }
+
+    private func cancel(_ category: CurriculumKind) {
+        if let request { curriculum.cancel(category, ticket: request) }
+        request = nil
     }
 
     private var sourcePicker: some View {
         Section {
             Picker(t("Dạng bài", "Category"), selection: $kind) {
-                ForEach(CurriculumKind.readable, id: \.self) { type in
+                ForEach(media == nil ? CurriculumKind.readable : CurriculumKind.loadable, id: \.self) { type in
                     Text(title(type)).tag(type)
                 }
             }
             .accessibilityIdentifier("public.kind")
-            .onChange(of: kind) { _, _ in request = nil; failed = false; query = "" }
+            .onChange(of: kind) { previous, _ in cancel(previous); failed = false; query = "" }
             Text(t("Tải nhóm đã chọn từ speakly-redesign.vigilanthibiscus32.chatgpt.site. Máy chủ thấy địa chỉ IP và nhóm bài, không nhận hồ sơ, khóa API hay bản ghi.",
                    "Fetch this category from speakly-redesign.vigilanthibiscus32.chatgpt.site. The site sees your IP and category, not your profile, API keys or recordings."))
                 .font(.callout).foregroundStyle(.secondary)
             if request != nil {
                 ProgressView(t("Đang tải (tối đa 30 giây). Bạn vẫn có thể mở bài bên dưới.",
                                "Updating (up to 30 seconds). You can still start a lesson below."))
-                Button(t("Hủy tải", "Cancel download"), role: .cancel) { request = nil }
+                Button(t("Hủy tải", "Cancel download"), role: .cancel) { cancel(kind) }
                     .accessibilityIdentifier("public.cancel")
             } else {
                 Button {
                     failed = false
-                    request = UUID()
+                    request = curriculum.beginFetch(kind)
                 } label: {
-                    Label(cache[kind] == nil ? t("Tải nhóm này", "Fetch this category")
+                    Label(curriculum.snapshot(kind) == nil ? t("Tải nhóm này", "Fetch this category")
                                              : t("Kiểm tra bản mới", "Check for updates"),
                           systemImage: "arrow.down.circle")
                         .frame(minHeight: 44)
                 }.accessibilityIdentifier("public.fetch")
             }
-            if let current = cache[kind] {
+            if let current = curriculum.snapshot(kind) {
                 Label(t("Đã nhận \(current.accepted.count) mục qua \(current.pages) trang. Bỏ qua \(current.skipped) mục.",
                         "Received \(current.accepted.count) items in \(current.pages) pages. Skipped \(current.skipped)."),
                       systemImage: "checkmark.circle").accessibilityIdentifier("public.received")
-                Text(t("Danh sách kết hợp với bài có sẵn. Bài tải về chỉ được giữ trong bộ nhớ của màn hình này.",
-                       "Combined with bundled lessons. Downloads only stay in memory while this screen is open."))
+                Text(t("Các màn tương ứng dùng bài tải tương thích, cùng bài có sẵn. Nội dung tải chỉ giữ đến khi thoát ứng dụng.",
+                       "Supported screens use compatible downloads alongside bundled lessons. Downloads stay in memory only until the app closes."))
                     .font(.caption)
-                Button(t("Bỏ dữ liệu tải tạm, dùng kho có sẵn", "Clear temporary lessons and use bundled content")) {
-                    request = nil
-                    cache.clear()
-                    failed = false
-                }.accessibilityIdentifier("public.offline")
+
             } else {
                 Label(t("Đang dùng kho có sẵn", "Using bundled content"), systemImage: "book.closed")
                     .accessibilityIdentifier("public.bundled")
             }
+            if curriculum.preferred == .online {
+                Button(t("Dùng kho có sẵn và xóa bài tải tạm", "Use bundled lessons and clear downloads")) {
+                    cancel(kind)
+                    curriculum.select(.bundled)
+                    failed = false
+                }.accessibilityIdentifier("public.offline")
+            }
             if failed {
-                Text(cache[kind] == nil
+                Text(curriculum.snapshot(kind) == nil
                      ? t("Chưa nhận được bài hợp lệ. Bạn vẫn có thể học với kho có sẵn.",
                          "No usable public lessons. Your bundled lessons are still available.")
                      : t("Không cập nhật được. Giữ nguyên bản tải tốt gần nhất.",
@@ -147,8 +171,8 @@ public struct PublicCurriculumScreen: View {
                     .accessibilityIdentifier("public.failed")
             }
         } footer: {
-            Text(t("Kho công khai chỉ gồm các nhóm trên. Phim, video, hội thoại và nhạc không tải tại đây. Tiến độ ở đây lưu riêng trên máy.",
-                   "Only the listed categories are available here, not films, videos, media dialogues or songs. Progress here stays separate and local."))
+            Text(t("Kho công khai tải văn bản, mốc thời gian và thông tin nguồn, không tải âm thanh hay video gốc. Bài nghe dùng giọng trên máy. Mở nguồn ngoài chỉ khi bạn bấm.",
+                   "Public downloads contain text, time markers and source information, not original audio or video. Listening uses the device voice. External sources only open when tapped."))
         }
     }
 
@@ -157,8 +181,8 @@ public struct PublicCurriculumScreen: View {
         if kind == .interview {
             Section(title(kind)) {
                 Button {
-                    request = nil
-                    selection = Selection(deck: nil, tracks: snapshot.tracks)
+                    cancel(kind)
+                    selection = Selection(deck: nil, tracks: snapshot.tracks, publicTrackIDs: snapshot.publicTrackIDs)
                 } label: {
                     Label(t("Chọn trong \(snapshot.tracks.count) nhóm phỏng vấn",
                             "Choose from \(snapshot.tracks.count) interview tracks"),
@@ -211,12 +235,13 @@ public struct PublicCurriculumScreen: View {
         Button {
             // Invalidate this refresh before navigating. Never exchange a lesson
             // the learner has already chosen for a newer page with the same ID.
-            request = nil
-            selection = Selection(deck: deck, tracks: [])
+            cancel(kind)
+            selection = Selection(deck: deck, tracks: [], online: curriculum.snapshot(kind)?.publicDeckIDs.contains(deck.id) == true)
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 if deck.kind == .reply { Text(t("Hỏi đáp", "Quick replies")).font(.caption) }
                 Text(deck.title.title(english: english)).font(.headline)
+                PublicLessonSourceLabel(online: curriculum.snapshot(kind)?.publicDeckIDs.contains(deck.id) == true, english: english)
                 if let label = deck.levelLabel { Text(label).font(.caption) }
                 if shelf.progress.lastDeck == deck.id {
                     Text(t("Tiếp tục", "Continue")).font(.caption)
@@ -227,5 +252,57 @@ public struct PublicCurriculumScreen: View {
         }
         .accessibilityIdentifier("public.lesson." + deck.id)
     }
+    @ViewBuilder private var mediaLessons: some View {
+        if let media, let bundled = media.library {
+            let library = bundled.preferringPublic(curriculum.downloads)
+            switch kind {
+            case .film:
+                Section(title(kind)) {
+                    ForEach(library.films) { film in
+                        NavigationLink {
+                            MediaFilmScreen(film: film, session: media, english: english, library: library)
+                        } label: { mediaRow(film.title, id: film.id) }
+                    }
+                }
+            case .dialogue:
+                Section(title(kind)) {
+                    ForEach(library.dialogues) { dialogue in
+                        NavigationLink {
+                            MediaDictationScreen(library: library, session: media, english: english, review: nil,
+                                                 initialDialogueID: dialogue.id)
+                        } label: {
+                            mediaRow(dialogue.title == "Public dialogue" ? t("Hội thoại công khai", "Public dialogue")
+                                     : dialogue.title, id: dialogue.id)
+                        }
+                    }
+                }
+            case .song:
+                Section(title(kind)) {
+                    ForEach(library.songs) { song in
+                        NavigationLink { MediaSongScreen(song: song, session: media, english: english) }
+                        label: { mediaRow(song.title, id: song.id) }
+                    }
+                }
+            case .watch:
+                NavigationLink {
+                    MediaWatchScreen(library: library, english: english)
+                } label: { Label(title(kind), systemImage: "arrow.up.forward.app") }
+            default: EmptyView()
+            }
+        } else if media?.loadFailed == true {
+            Button(t("Mở lại kho nghe có sẵn", "Retry bundled media")) { Task { await media?.load() } }
+        } else {
+            ProgressView(t("Đang mở kho nghe…", "Opening media library…"))
+        }
+    }
+
+    private func mediaRow(_ title: String, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: title).font(.headline)
+            PublicLessonSourceLabel(online: MediaLibrary.isPublic(id), english: english)
+        }
+        .accessibilityIdentifier("public.lesson." + id)
+    }
+
 }
 #endif

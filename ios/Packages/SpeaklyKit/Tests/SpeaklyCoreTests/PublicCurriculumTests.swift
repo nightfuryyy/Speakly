@@ -3,6 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 @testable import SpeaklyCore
+@testable import SpeaklyFeatures
 @testable import SpeaklyServices
 import Testing
 
@@ -39,6 +40,7 @@ private func publicLesson(_ name: String) -> [String: Any] {
 @Test func publicWireEnvelopesAreTypedAndBoundedForAllKindNames() throws {
     #expect(CurriculumKind.allCases.count == 15)
     #expect(CurriculumKind.readable.count == 6)
+    #expect(CurriculumKind.loadable.count == 10)
     for kind in CurriculumKind.allCases {
         let id = kind.rawValue + ":abc-0_1"
         #expect(kind.validID(id))
@@ -79,7 +81,12 @@ private func publicLesson(_ name: String) -> [String: Any] {
         _ = try DevicePublicCurriculum.request(kind: .topic, after: "1:topic:x&token=secret")
     }
     #expect(throws: PublicCurriculumError.unsupported) {
-        _ = try DevicePublicCurriculum.request(kind: .film, after: nil)
+        _ = try DevicePublicCurriculum.request(kind: .ipa, after: nil)
+    }
+    for kind in CurriculumKind.media {
+        let request = try DevicePublicCurriculum.request(kind: kind, after: nil)
+        #expect(request.httpMethod == "GET" && request.url?.query == "kind=" + kind.rawValue)
+        #expect(request.httpBody == nil && request.value(forHTTPHeaderField: "Authorization") == nil)
     }
     let other = url.appendingPathComponent("another")
     for (origin, code, mime, length) in [(url, 302, "application/json", "4"), (other, 200, "application/json", "4"),
@@ -247,4 +254,125 @@ private actor SlowPages: PublicCurriculumTransport {
     #expect(limits == [12, 12, 8])
     #expect(cache[.lesson]?.accepted == good.accepted)
     #expect(!good.decks.isEmpty)
+}
+
+
+private let publicTestRoot = (0..<5).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+
+private func workerMediaFixture() throws -> [String: Any] {
+    let url = publicTestRoot.appendingPathComponent("Generated/PublicCurriculum/worker-media.json")
+    return try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+}
+
+@Test func publicWorkerMediaRendersAllFourKindsAndKeepsBundledFallbackStable() async throws {
+    let offline = try publicOffline()
+    let original = try MediaLibrary.decode(Data(contentsOf: publicTestRoot.appendingPathComponent("Generated/Media/library.json")))
+    let wire = try workerMediaFixture()
+    let counts: [CurriculumKind: Int] = [.film: 8, .dialogue: 24, .song: 6, .watch: 24]
+    var loaded: [PublicCurriculum] = []
+    for kind in CurriculumKind.media {
+        let page = try #require(wire[kind.rawValue])
+        let bytes = try JSONSerialization.data(withJSONObject: page)
+        let snapshot = try await PublicCurriculum.read(kind, offline: offline, using: PublicFixtures([bytes]))
+        #expect(snapshot.accepted.count == counts[kind])
+        #expect(snapshot.skipped == 0)
+        loaded.append(snapshot)
+    }
+    let dialogueOnly = original.preferringPublic(loaded.filter { $0.kind == .dialogue })
+    #expect(dialogueOnly.dialogues.first?.title == "Public dialogue")
+    #expect(dialogueOnly.dialogues.first?.filmID == "public:film:film-0")
+    #expect(dialogueOnly.films.first?.id == original.films.first?.id)
+    let catalog = original.preferringPublic(loaded)
+    let film = try #require(catalog.films.first)
+    let dialogue = try #require(catalog.dialogues.first)
+    #expect(film.id == "public:film:film-0")
+    #expect(film.cues.first?.id == "public:film:film-0:cue:0")
+    #expect(film.source.host == "archive.org")
+    #expect(dialogue.filmID == film.id && dialogue.title == film.title)
+    #expect(try MediaDictation.check(dialogue.lines, answer: dialogue.lines.joined(separator: " ")).score == 100)
+    #expect(catalog.songs.prefix(6).filter { $0.melody != nil }.count == 4)
+    #expect(catalog.watch.first?.url.host == "learnenglish.britishcouncil.org")
+    #expect(Set(catalog.films.map(\.id)).count == 16)
+    #expect(Array(catalog.dialogues.suffix(24)).map(\.id) == original.dialogues.map(\.id))
+    #expect(original.preferringPublic([]).films.first?.id == original.films.first?.id)
+}
+
+@Test func publicMediaRejectsUnusableRowsAndNeverBuildsPlaybackURLs() async throws {
+    let offline = try publicOffline()
+    let wire = try workerMediaFixture()
+    for kind in CurriculumKind.media {
+        let page = try #require(wire[kind.rawValue] as? [String: Any])
+        let rows = try #require(page["items"] as? [[String: Any]])
+        var row = try #require(rows.first)
+        var exercise = try #require(row["exercise"] as? [String: Any])
+        switch kind {
+        case .film: exercise["source"] = "https://example.invalid/source"
+        case .watch: exercise["url"] = "https://archive.org/details/film?token=SYNTHETIC"
+        case .dialogue:
+            exercise["filmId"] = "film:../unknown"
+            exercise["film"] = 0
+        case .song:
+            exercise["audio"] = ["source": "https://commons.wikimedia.org/wiki/Example",
+                                 "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+                                 "credit": "Example", "file": "../private.mp3", "starts": [0, 1]]
+        default: break
+        }
+        row["exercise"] = exercise
+        let response = try publicPage(kind, rows: [row])
+        await #expect(throws: PublicCurriculumError.noLessons) {
+            _ = try await PublicCurriculum.read(kind, offline: offline, using: PublicFixtures([response]))
+        }
+    }
+}
+
+@Test @MainActor func publicSourcePersistsOnlyPreferenceAndRejectsLateOverwrites() async throws {
+    let name = "speakly-curriculum-test-" + UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let preferences = DevicePublicSourcePreference(defaults: defaults)
+    let selection = PublicSourceSelection(preferences: preferences)
+    #expect(selection.preferred == .bundled)
+    #expect(selection.snapshot(.lesson) == nil)
+    #expect(selection.beginFetch(.ipa) == nil)
+    let first = try #require(selection.beginFetch(.lesson))
+    let next = try #require(selection.beginFetch(.lesson))
+    let offline = try publicOffline()
+    let bytes = try publicPage(.lesson, rows: [publicLesson("fixture-repair")])
+    let pages = PublicFixtures([bytes])
+    let result = try await PublicCurriculum.read(.lesson, offline: offline, using: pages)
+    #expect(throws: CancellationError.self) { try selection.install(result, ticket: first) }
+    try selection.install(result, ticket: next)
+    #expect(selection.snapshot(.lesson)?.accepted.contains("lesson:fixture-repair") == true)
+    let restarted = PublicSourceSelection(preferences: preferences)
+    #expect(restarted.preferred == .online)
+    #expect(restarted.downloads.isEmpty)
+    #expect(defaults.persistentDomain(forName: name)?.count == 1)
+    #expect(offline.preferringPublic(restarted.downloads).matching(.speaking).first?.id == offline.matching(.speaking).first?.id)
+    let pending = try #require(selection.beginFetch(.lesson))
+    selection.select(.bundled)
+    #expect(throws: CancellationError.self) { try selection.install(result, ticket: pending) }
+    #expect(selection.downloads.isEmpty && preferences.read() == .bundled)
+}
+
+@Test func publicSharedLearningKeepsExactBookmarksAndIncludesDownloadedReplies() async throws {
+    let offline = try publicOffline()
+    let reading = try #require(offline.matching(.reading).first)
+    let bytes = try publicPage(.passage, rows: [
+        ["id": reading.id, "exercise": ["title": "Different prompt", "lines": ["Changed."], "level": "B1", "tip": "Chậm"]]
+    ])
+    let incompatible = try await PublicCurriculum.read(.passage, offline: offline, using: PublicFixtures([bytes]))
+    #expect(incompatible.publicDeckIDs.contains(reading.id))
+    #expect(incompatible.compatibleDecks(with: offline).isEmpty)
+    let topic: [String: Any] = [
+        "id": "topic:fixture-reply",
+        "exercise": ["name": "Responding", "level": "A2", "role": "Peer",
+                     "lines": [["May I help?", "meɪ", "Tôi giúp nhé?", "Nói nhẹ"]],
+                     "questions": [["en": "What can you offer?", "vi": "Bạn đề nghị gì?", "hint": 0]]] as [String: Any]
+    ]
+    let response = try publicPage(.topic, rows: [topic])
+    let group = try await PublicCurriculum.read(.topic, offline: offline, using: PublicFixtures([response]))
+    let merged = offline.preferringPublic([incompatible, group])
+    #expect(merged.matching(.reading).first?.cards.map(\.id) == reading.cards.map(\.id))
+    #expect(merged.matching(.topic).first?.cards.first?.webSentenceID == "0-0")
+    #expect(merged.replyDeck(for: "topic:fixture-reply")?.cards.first?.answer == "May I help?")
 }

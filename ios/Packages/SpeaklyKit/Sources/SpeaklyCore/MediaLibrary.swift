@@ -11,6 +11,8 @@ public struct MediaLibrary: Decodable, Sendable {
         public let year: Int
         public let source: URL
         public let cues: [Cue]
+        public var license: URL? = nil
+        public var licenseName: String? = nil
     }
     public struct Dialogue: Decodable, Identifiable, Sendable {
         public let id, filmID, title: String
@@ -118,6 +120,12 @@ public protocol MediaPracticeService: AnyObject {
     func load() async throws -> MediaLibrary
     func play(_ sound: MediaSound, speed: Double) async throws
     func stop()
+}
+
+/// A saved-source restore must inspect a candidate before the previous private copy is replaced.
+@MainActor
+public protocol LocalMediaRestoring: AnyObject {
+    func reopen(media: URL, subtitles: URL, source: MediaShelfSource, line: Int) async throws -> (LocalTrack, Int)
 }
 
 /// File identity already checked during local import, never sent to a service.

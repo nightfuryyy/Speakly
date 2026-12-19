@@ -63,4 +63,32 @@ final class PublicCurriculumTests: XCTestCase {
         XCTAssertTrue(element("public.empty").waitForExistence(timeout: 6))
         XCTAssertFalse(element(beta).exists)
     }
+    func testDownloadedPublicTopicAppearsInMainLibraryAndBundleSwitchClearsIt() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-curriculumLessonFixture", "-fixtureRun", UUID().uuidString, "-speakly.locale", "vi"]
+        app.launch()
+        let library = app.tabBars.buttons.element(boundBy: 1)
+        XCTAssertTrue(library.waitForExistence(timeout: 8))
+        library.tap()
+        func element(_ id: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: id).firstMatch
+        }
+        FixtureUI.tap(element("library.public"), in: app)
+        FixtureUI.tap(element("public.fetch"), in: app)
+        XCTAssertTrue(element("public.received").waitForExistence(timeout: 8))
+        FixtureUI.tap(app.navigationBars.buttons.firstMatch, in: app)
+        FixtureUI.tap(element("library.lessons"), in: app)
+        let beta = element("library.deck.topic:qa-remote-beta")
+        FixtureUI.tap(beta, in: app)
+        XCTAssertEqual(element("library.prompt").label, "The blue folder is ready.")
+        XCTAssertTrue(element("curriculum.actualSource").exists)
+        FixtureUI.tap(app.navigationBars.buttons.firstMatch, in: app)
+        FixtureUI.tap(app.navigationBars.buttons.firstMatch, in: app)
+        FixtureUI.tap(element("library.home.bundled"), in: app, towardEnd: false)
+        FixtureUI.tap(element("library.lessons"), in: app)
+        XCTAssertFalse(beta.exists)
+        XCTAssertTrue(element("library.kind").waitForExistence(timeout: 5))
+    }
+
 }

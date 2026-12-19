@@ -5,8 +5,12 @@ public struct MediaShelfPosition: Hashable, Sendable {
     public let sourceID: UUID
     public let line: Int
     public let youtube: Bool
-    public init(sourceID: UUID, line: Int, youtube: Bool) {
-        self.sourceID = sourceID; self.line = line; self.youtube = youtube
+    public let resumeSelection: Bool
+    public let retryEnd, retryOffset, cardOffset: Int?
+    public init(sourceID: UUID, line: Int, youtube: Bool, resumeSelection: Bool = false,
+                retryEnd: Int? = nil, retryOffset: Int? = nil, cardOffset: Int? = nil) {
+        self.sourceID = sourceID; self.line = line; self.youtube = youtube; self.resumeSelection = resumeSelection
+        self.retryEnd = retryEnd; self.retryOffset = retryOffset; self.cardOffset = cardOffset
     }
 }
 
@@ -23,7 +27,8 @@ public enum MediaCardOrigin: Hashable, Sendable {
         switch self {
         case .film(let cue): return "speakly-film/" + cue
         case .saved(let item):
-            return "speakly-media/" + (item.youtube ? "v/" : "f/") + item.sourceID.uuidString + "/" + String(item.line)
+            let base = "speakly-media/" + (item.youtube ? "v/" : "f/") + item.sourceID.uuidString + "/" + String(item.line)
+            return base + (item.cardOffset.map { "/" + String($0) } ?? "")
         }
     }
 
@@ -36,10 +41,15 @@ public enum MediaCardOrigin: Hashable, Sendable {
             guard digits.count == 2, digits.allSatisfy({ !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) } })
             else { return nil }
             self = .film(parts[1])
-        } else if parts.count == 4, parts[0] == "speakly-media", ["v", "f"].contains(parts[1]),
+        } else if (4...5).contains(parts.count), parts[0] == "speakly-media", ["v", "f"].contains(parts[1]),
                   let id = UUID(uuidString: parts[2]), let line = Int(parts[3]), String(line) == parts[3],
                   (0..<10_000).contains(line) {
-            self = .saved(MediaShelfPosition(sourceID: id, line: line, youtube: parts[1] == "v"))
+            var offset: Int?
+            if parts.count == 5 {
+                guard let value = Int(parts[4]), String(value) == parts[4], (-100...100).contains(value) else { return nil }
+                offset = value
+            }
+            self = .saved(MediaShelfPosition(sourceID: id, line: line, youtube: parts[1] == "v", cardOffset: offset))
         } else { return nil }
     }
 }
@@ -57,20 +67,39 @@ public struct MediaShelfSource: Identifiable, Codable, Sendable {
     public let mediaBookmark, subtitlesBookmark: Data?
     public let lines: [Line]
     public let selection, offset: Int
+    /// Exclusive upper cue index of an explicitly saved scene, never inferred for a search result.
+    public let sceneEnd: Int?
     public let join: Bool
+    fileprivate struct Retry: Codable, Equatable, Sendable {
+        let line, offset: Int
+        let end: Int?
+    }
+    // Nil for pre-retry shelf documents. Stores no answer, transcript, score or speech.
+    fileprivate var retries: [Retry]?
 
     public init(id: UUID, title: String, videoID: String? = nil, media: Data? = nil, subtitles: Data? = nil,
-                mediaDigest: String? = nil, cues: [LocalTrack.Cue], selection: Int, offset: Int, join: Bool = false) throws {
+                mediaDigest: String? = nil, cues: [LocalTrack.Cue], selection: Int, offset: Int, join: Bool = false, sceneEnd: Int? = nil) throws {
         self.id = id; self.title = String(title.prefix(120)); self.videoID = videoID
         self.mediaDigest = mediaDigest
         mediaBookmark = media; subtitlesBookmark = subtitles; lines = cues.map(Line.init)
-        self.selection = selection; self.offset = offset; self.join = join
+        self.selection = selection; self.offset = offset; self.join = join; self.sceneEnd = sceneEnd
         try validate()
     }
 
     func validate() throws {
         guard !title.isEmpty, title.utf8.count <= 1024, !lines.isEmpty, lines.count <= 10_000,
               lines.indices.contains(selection), (-100...100).contains(offset) else { throw LocalTrackError.invalidFile }
+        if let retries {
+            guard retries.count <= 64,
+                  Set(retries.map { String($0.line) + ":" + String($0.end ?? -1) }).count == retries.count,
+                  retries.allSatisfy({ entry in
+                      lines.indices.contains(entry.line) && (-100...100).contains(entry.offset)
+                        && (entry.end.map { videoID != nil && entry.line < $0 && $0 <= lines.count } ?? true)
+                  }) else { throw LocalTrackError.invalidFile }
+        }
+        if let sceneEnd {
+            guard videoID != nil, selection < sceneEnd, sceneEnd <= lines.count else { throw LocalTrackError.invalidFile }
+        }
         if let videoID {
             guard YouTubeClip(videoID)?.id == videoID, mediaBookmark == nil, subtitlesBookmark == nil, mediaDigest == nil else {
                 throw LocalTrackError.invalidFile
@@ -91,11 +120,32 @@ public struct MediaShelfSource: Identifiable, Codable, Sendable {
         }
     }
 
+    /// Existing cards/retries point into this immutable sequence. A changed source revision must get a fresh UUID.
+    public func reusableID(for track: LocalTrack, digest: String) -> UUID? {
+        guard videoID == nil, mediaDigest == digest, lines.count == track.cues.count,
+              zip(lines, track.cues).allSatisfy({ line, cue in line == Line(cue) }) else { return nil }
+        return id
+    }
+
     /// Refuse to open an unrelated subtitle revision at the same numerical position.
     public func match(_ index: Int, in cues: [LocalTrack.Cue]) -> Int? {
         guard lines.indices.contains(index) else { return nil }
         let line = lines[index]
-        return cues.firstIndex { $0.start == line.start && $0.end == line.end && $0.text == line.text }
+        if cues.indices.contains(index), Line(cues[index]) == line { return index }
+        let matches = cues.indices.lazy.filter { Line(cues[$0]) == line }.prefix(2)
+        return matches.count == 1 ? matches.first : nil
+    }
+
+    /// A revised subtitle file can shift cue indices. A private retry belongs to the saved line, not a row number.
+    public func savedIndex(for currentIndex: Int, in track: LocalTrack) -> Int? {
+        guard track.cues.indices.contains(currentIndex) else { return nil }
+        return index(of: Line(track.cues[currentIndex]), preferring: currentIndex)
+    }
+
+    fileprivate func index(of cue: Line, preferring original: Int) -> Int? {
+        if lines.indices.contains(original), lines[original] == cue { return original }
+        let matches = lines.indices.lazy.filter { self.lines[$0] == cue }.prefix(2)
+        return matches.count == 1 ? matches.first : nil
     }
 
     public func restoredLine(_ index: Int, in track: LocalTrack, mediaDigest: String?) -> Int? {
@@ -104,14 +154,30 @@ public struct MediaShelfSource: Identifiable, Codable, Sendable {
     }
 
     public func matches(_ search: String, limit: Int = 15) -> [Int] {
+        positions(search, limit: limit).map(\.line)
+    }
+
+    public func positions(_ search: String, limit: Int = 15) -> [MediaShelfPosition] {
         guard limit > 0 else { return [] }
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        if query.isEmpty || title.localizedCaseInsensitiveContains(query) { return [selection] }
-        return Array(lines.indices.lazy.filter { self.lines[$0].text.localizedCaseInsensitiveContains(query) }.prefix(limit))
+        var result: [MediaShelfPosition] = []
+        if query.isEmpty || title.localizedCaseInsensitiveContains(query) {
+            result.append(.init(sourceID: id, line: selection, youtube: videoID != nil, resumeSelection: sceneEnd != nil))
+        }
+        guard !query.isEmpty, result.count < limit else { return result }
+        for line in lines.indices where lines[line].text.localizedCaseInsensitiveContains(query) {
+            let hit = MediaShelfPosition(sourceID: id, line: line, youtube: videoID != nil)
+            if result.first != hit { result.append(hit) }
+            if result.count == limit { break }
+        }
+        return result
     }
+
 }
 
 public actor MediaShelf {
+    /// Only an invalidation signal. Never publish a card, file URL, learner answer or caption.
+    public static let didChange = Notification.Name("SpeaklyDeviceMediaShelfDidChange")
     public static let shared: MediaShelf = {
         var root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         #if DEBUG && os(iOS) && targetEnvironment(simulator)
@@ -129,6 +195,10 @@ public actor MediaShelf {
     private var file: URL { directory.appendingPathComponent("sources.json", isDirectory: false) }
 
     public func all() throws -> [MediaShelfSource] {
+        if FileManager.default.fileExists(atPath: directory.path) {
+            let folder = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard folder.isDirectory == true, folder.isSymbolicLink != true else { throw LocalTrackError.invalidFile }
+        }
         guard FileManager.default.fileExists(atPath: file.path) else { return [] }
         let properties = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
         guard properties.isRegularFile == true, properties.isSymbolicLink != true, let size = properties.fileSize,
@@ -154,9 +224,8 @@ public actor MediaShelf {
         var hits: [MediaShelfHit] = []
         for source in try all() {
             try Task.checkCancellation()
-            for line in source.matches(query, limit: min(1000, limit) - hits.count) {
-                hits.append(MediaShelfHit(id: .init(sourceID: source.id, line: line, youtube: source.videoID != nil),
-                    title: source.title, text: source.lines[line].text))
+            for position in source.positions(query, limit: min(1000, limit) - hits.count) {
+                hits.append(MediaShelfHit(id: position, title: source.title, text: source.lines[position.line].text))
             }
             if hits.count >= min(1000, limit) { break }
         }
@@ -165,9 +234,67 @@ public actor MediaShelf {
 
     public func save(_ source: MediaShelfSource) throws {
         try source.validate()
-        var values = try all().filter { $0.id != source.id }
+        let old = try all()
+        var values = old.filter { $0.id != source.id }
         guard values.count < 30 else { throw LocalTrackError.size }
-        values.insert(source, at: 0)
+        var next = source
+        if let prior = old.first(where: { $0.id == source.id }) {
+            guard prior.videoID == source.videoID, prior.mediaDigest == source.mediaDigest, prior.lines == source.lines
+                else { throw LocalTrackError.invalidFile }
+            next.retries = prior.retries
+        }
+        values.insert(next, at: 0)
+        try write(values)
+    }
+
+    public func retryCount() throws -> Int { try all().reduce(0) { $0 + ($1.retries?.count ?? 0) } }
+
+    public func due() throws -> [MediaShelfHit] {
+        try all().flatMap { source in
+            (source.retries ?? []).map { item in
+                let position = MediaShelfPosition(sourceID: source.id, line: item.line, youtube: source.videoID != nil,
+                                                  retryEnd: item.end, retryOffset: item.offset)
+                return MediaShelfHit(id: position, title: source.title, text: source.lines[item.line].text)
+            }
+        }
+    }
+
+    /// Resolve against the currently persisted document, not a parser index or an earlier view's snapshot.
+    public func recordLocal(sourceID: UUID, digest: String, cue: LocalTrack.Cue, preferredIndex: Int,
+                            exact: Bool, offset: Int) throws {
+        var values = try all()
+        guard (-100...100).contains(offset), let idx = values.firstIndex(where: { $0.id == sourceID }),
+              values[idx].videoID == nil, values[idx].mediaDigest == digest,
+              let line = values[idx].index(of: .init(cue), preferring: preferredIndex) else {
+            throw LocalTrackError.invalidFile
+        }
+        try updateRetry(&values, sourceIndex: idx, position: .init(sourceID: sourceID, line: line, youtube: false),
+                        exact: exact, offset: offset)
+    }
+
+    /// Only a validated, explicitly saved source can enter the private queue. Web backup is not involved.
+    public func record(_ position: MediaShelfPosition, exact: Bool, offset: Int) throws {
+        var values = try all()
+        guard (-100...100).contains(offset), let idx = values.firstIndex(where: { $0.id == position.sourceID }),
+              (values[idx].videoID != nil) == position.youtube, values[idx].lines.indices.contains(position.line)
+        else { throw LocalTrackError.invalidFile }
+        if position.retryEnd != nil {
+            _ = try YouTubeCaptions(saved: values[idx]).restoredLocation(position, source: values[idx])
+        }
+        try updateRetry(&values, sourceIndex: idx, position: position, exact: exact, offset: offset)
+    }
+
+    private func updateRetry(_ values: inout [MediaShelfSource], sourceIndex idx: Int,
+                             position: MediaShelfPosition, exact: Bool, offset: Int) throws {
+        let source = values[idx]
+        var retries = source.retries ?? []
+        retries.removeAll { $0.line == position.line && $0.end == position.retryEnd }
+        if !exact {
+            retries.insert(.init(line: position.line, offset: offset, end: position.retryEnd), at: 0)
+            retries = Array(retries.prefix(64))
+        }
+        guard retries != (source.retries ?? []) else { return }
+        values[idx].retries = retries.isEmpty ? nil : retries
         try write(values)
     }
 
@@ -191,5 +318,6 @@ public actor MediaShelf {
         #else
         try bytes.write(to: file, options: .atomic)
         #endif
+        NotificationCenter.default.post(name: Self.didChange, object: nil)
     }
 }

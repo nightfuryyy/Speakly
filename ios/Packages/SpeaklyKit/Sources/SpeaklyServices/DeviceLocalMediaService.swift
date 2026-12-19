@@ -203,7 +203,7 @@ private func inspectedDuration(_ file: URL) async throws -> Double {
 
 /// Only play audio from the inspected private copy, never a URL passed by the UI.
 @MainActor
-public final class DeviceLocalMediaService: NSObject, LocalMediaService, LocalCueMarker {
+public final class DeviceLocalMediaService: NSObject, LocalMediaService, LocalCueMarker, LocalMediaRestoring {
     private var current: (file: URL, lesson: LocalTrack, digest: String)?
     private var revision: UInt64 = 0
     private var playback: UInt64 = 0
@@ -227,10 +227,19 @@ public final class DeviceLocalMediaService: NSObject, LocalMediaService, LocalCu
     }
 
     public func open(media: URL, subtitles: URL, join: Bool) async throws -> LocalTrack {
+        let candidate = try await adopt(media: media, subtitles: subtitles, join: join, expected: nil)
+        return candidate.0
+    }
+
+    public func reopen(media: URL, subtitles: URL, source: MediaShelfSource, line: Int) async throws -> (LocalTrack, Int) {
+        try await adopt(media: media, subtitles: subtitles, join: source.join, expected: (source, line))
+    }
+
+    private func adopt(media: URL, subtitles: URL, join: Bool,
+                       expected: (MediaShelfSource, Int)?) async throws -> (LocalTrack, Int) {
         stop()
         revision &+= 1
-        let ticket = revision
-        let id = UUID()
+        let ticket = revision, id = UUID()
         let (url, proposed, digest) = try await LocalCopies.shared.prepare(
             id: id, media: media, captions: subtitles, join: join
         )
@@ -238,11 +247,20 @@ public final class DeviceLocalMediaService: NSObject, LocalMediaService, LocalCu
             await LocalCopies.shared.remove(id)
             throw CancellationError()
         }
+        let selected: Int
+        if let (source, line) = expected {
+            guard let matched = source.restoredLine(line, in: proposed, mediaDigest: digest) else {
+                // Remove only the rejected candidate. Keep the former lesson, file, bookmarks and cue available.
+                await LocalCopies.shared.remove(id)
+                throw LocalTrackError.invalidFile
+            }
+            selected = matched
+        } else { selected = 0 }
         let previous = current?.lesson.id
         stop()
         current = (url, proposed, digest)
         if let previous { Task { await LocalCopies.shared.remove(previous) } }
-        return proposed
+        return (proposed, selected)
     }
 
     public func marks(for id: UUID, toggling index: Int?) async throws -> [Int] {

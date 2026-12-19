@@ -15,10 +15,13 @@ struct LearningDraftSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     init(kind: LearningKind, english: Bool, deck: LearningDeck? = nil,
+         onPractice: (@MainActor (String?) -> Void)? = nil,
          makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
         self.kind = kind
         self.english = english
-        _shelf = State(initialValue: LearningShelf(store: LearningDraftStore(), makeAudio: makeAudio))
+        let studyDay: (@MainActor (String?) -> Void)?
+        if let onPractice { studyDay = { _ in onPractice(nil) } } else { studyDay = nil }
+        _shelf = State(initialValue: LearningShelf(store: LearningDraftStore(), onPractice: studyDay, makeAudio: makeAudio))
         _active = State(initialValue: deck)
     }
 

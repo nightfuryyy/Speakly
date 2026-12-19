@@ -88,7 +88,7 @@ final class SecondaryWebHierarchyUITests: XCTestCase {
         FixtureUI.reach(server, in: app)
         XCTAssertLessThan(builtIn.frame.midY, server.frame.midY)
         XCTAssertEqual(item("library.home.sourceStatus", in: app).label,
-                       "Kho chính luôn dùng bài có sẵn, kể cả khi mất mạng. Kho công khai mở riêng; chỉ tải khi bạn chọn.")
+                       "Đang dùng bài có sẵn. Chỉ tải bài công khai khi bạn chọn.")
 
         tab(3, in: app)
         let metrics = [

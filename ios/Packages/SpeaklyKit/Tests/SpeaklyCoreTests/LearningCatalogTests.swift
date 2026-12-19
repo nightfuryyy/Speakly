@@ -217,6 +217,13 @@ private func learningFixture() throws -> LearningCatalog {
     let reading = try #require(library.decks.first(where: { $0.kind == .reading }))
     #expect(reading.cards[0].targetSounds?.first?.sounds.isEmpty == false)
     #expect(reading.cards.last?.targetSounds == nil)
+    let otherReading = try #require(library.decks.last(where: { $0.kind == .reading }))
+    progress.select(1, in: reading)
+    progress.select(2, in: otherReading)
+    progress.select(0, in: routine)
+    let restored = try JSONDecoder().decode(LearningProgress.self, from: JSONEncoder().encode(progress))
+    #expect(library.entryDeck(for: .reading, progress: restored, today: "2026-12-20")?.id == otherReading.id)
+    #expect(restored.index(otherReading) == 2)
 }
 
 @Test func randomSpeakingPromptRespectsResultsAndPrefersUnfinishedLessons() throws {

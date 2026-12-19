@@ -6,6 +6,7 @@ import SwiftUI
 struct SavedConversationShelf: View {
     let studio: any StudioShelf
     let english: Bool
+    let onPractice: (@MainActor (String?) -> Void)?
     let makeAudio: @MainActor (LearningCard) -> any PracticeAudio
     @State private var rows: [StudioSavedExercise] = []
     @State private var loaded = false
@@ -31,7 +32,7 @@ struct SavedConversationShelf: View {
             }.navigationTitle(t("Tình huống đã tạo", "Saved speaking scenarios"))
                 .toolbar { Button(t("Đóng", "Close")) { dismiss() } }
                 .sheet(item: $active) { deck in
-                    LearningDraftSheet(kind: .roleplay, english: english, deck: deck, makeAudio: makeAudio)
+                    LearningDraftSheet(kind: .roleplay, english: english, deck: deck, onPractice: onPractice, makeAudio: makeAudio)
                 }
         }.task { await load() }
     }

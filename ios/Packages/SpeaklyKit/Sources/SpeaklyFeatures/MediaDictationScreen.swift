@@ -1,4 +1,5 @@
 #if os(iOS)
+import Combine
 import Foundation
 import SpeaklyCore
 import SwiftUI
@@ -10,6 +11,13 @@ struct MediaDictationScreen: View {
     let review: ReviewModel?
 
     let mistakesOnly: Bool
+    let savedRetryDestination: (@MainActor (MediaShelfPosition) -> AnyView)?
+    let openSavedRetry: (@MainActor (MediaShelfPosition) -> Void)?
+    @State private var privateDue: [MediaShelfHit] = []
+    @State private var privateLoadFailed = false
+    @State private var privateLoaded = false
+    @State private var queuesLoaded = false
+    @State private var privateLoadVersion = UUID()
     @State private var expanded = false
     @State private var filter = "all"
     @State private var selectedID: String?
@@ -26,13 +34,18 @@ struct MediaDictationScreen: View {
     @Environment(\.scenePhase) private var phase
 
     init(library: MediaLibrary, session: MediaSession, english: Bool, review: ReviewModel?,
-         initialCueID: String? = nil, mistakesOnly: Bool = false) {
+         initialCueID: String? = nil, initialDialogueID: String? = nil, mistakesOnly: Bool = false,
+         savedRetryDestination: (@MainActor (MediaShelfPosition) -> AnyView)? = nil,
+         openSavedRetry: (@MainActor (MediaShelfPosition) -> Void)? = nil) {
+        self.savedRetryDestination = savedRetryDestination; self.openSavedRetry = openSavedRetry
         self.mistakesOnly = mistakesOnly
         _expanded = State(initialValue: mistakesOnly)
         self.library = library; self.session = session; self.english = english; self.review = review
         if let cue = initialCueID, library.films.contains(where: { $0.cues.contains(where: { $0.id == cue }) }) {
             _filter = State(initialValue: "single")
             _selectedID = State(initialValue: cue)
+        } else if let dialogue = initialDialogueID, library.dialogues.contains(where: { $0.id == dialogue }) {
+            _selectedID = State(initialValue: dialogue)
         }
     }
 
@@ -108,12 +121,19 @@ struct MediaDictationScreen: View {
                         ForEach(library.films) { film in Text(film.title).tag(film.id) }
                     }
                 }
-                if mistakesOnly && session.dictation.retries.isEmpty && !session.historyFailed {
+                let combined = session.dictation.retries.count + privateDue.count
+                if mistakesOnly && queuesLoaded && (privateLoaded || (openSavedRetry == nil && savedRetryDestination == nil))
+                    && combined == 0 && !session.historyFailed && !privateLoadFailed {
                     Text(english ? "No dictation mistakes are due." : "Không có lỗi nghe chép cần ôn.")
                 }
-                if !session.dictation.retries.isEmpty {
+                if privateLoadFailed {
+                    Button(english ? "Could not read saved media mistakes. Retry" : "Chưa đọc được lỗi nguồn đã lưu. Thử lại") {
+                        privateLoadVersion = UUID()
+                    }
+                }
+                if combined > 0 {
                     DisclosureGroup((english ? "Review mistakes: " : "Ôn lỗi nghe chép: ")
-                                    + String(session.dictation.retries.count), isExpanded: $expanded) {
+                                    + String(combined), isExpanded: $expanded) {
                         ForEach(session.dictation.retries) { entry in
                             Button {
                                 filter = entry.id.hasPrefix("dictation:") ? "all" : "single"
@@ -123,6 +143,24 @@ struct MediaDictationScreen: View {
                                 Label(retryLabel(entry.id), systemImage: "arrow.counterclockwise")
                             }
                             .accessibilityIdentifier("media.dictation.retry." + entry.id)
+                        }
+                        ForEach(privateDue) { entry in
+                            let interval = entry.id.retryEnd.map { (english ? " · Scene, lines " : " · Cảnh, câu ")
+                                + String(entry.id.line + 1) + "–" + String($0) }
+                            let name = entry.title + (interval ?? ((english ? " · Line " : " · Câu ") + String(entry.id.line + 1)))
+                            let identity = "media.dictation.retry.saved." + entry.id.sourceID.uuidString + "."
+                                + String(entry.id.line) + "." + String(entry.id.retryEnd ?? -1)
+                            if let savedRetryDestination {
+                                NavigationLink {
+                                    savedRetryDestination(entry.id)
+                                } label: { Label(name, systemImage: "arrow.counterclockwise").privacySensitive() }
+                                    .accessibilityIdentifier(identity)
+                            } else if let openSavedRetry {
+                                Button { openSavedRetry(entry.id) } label: {
+                                    Label(name, systemImage: "arrow.counterclockwise").privacySensitive()
+                                }
+                                .accessibilityIdentifier(identity)
+                            }
                         }
                     }
                     .accessibilityIdentifier("media.dictation.retry")
@@ -163,7 +201,21 @@ struct MediaDictationScreen: View {
         }
         .navigationTitle(english ? "Dictation" : "Nghe chép")
         // Both Library routes can survive a backup restore in another tab.
-        .task { await session.loadHistory(library: library) }
+        .task {
+            await session.loadHistory(library: library)
+            queuesLoaded = true
+        }
+        .task(id: privateLoadVersion) {
+            guard savedRetryDestination != nil || openSavedRetry != nil else { return }
+            do {
+                let latest = try await MediaShelf.shared.due()
+                try Task.checkCancellation()
+                privateDue = latest; privateLoadFailed = false; privateLoaded = true
+            } catch is CancellationError {} catch { privateLoadFailed = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: MediaShelf.didChange).receive(on: RunLoop.main)) { _ in
+            privateLoadVersion = UUID()
+        }
         .onDisappear { session.stop(); session.repeatSample = false }
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
         .sheet(item: $cardDraft) { draft in
@@ -203,7 +255,13 @@ struct MediaDictationScreen: View {
     @ViewBuilder
     private func exercise(_ item: MediaLibrary.Dialogue, index: Int, count: Int) -> some View {
         Section {
-            Text(item.title).font(.title3.bold())
+            Text(item.title == "Public dialogue" && !english ? "Hội thoại công khai" : item.title).font(.title3.bold())
+            PublicLessonSourceLabel(online: MediaLibrary.isPublic(item.id), english: english)
+            if MediaLibrary.isPublic(item.id) {
+                Text(english ? "This downloaded exercise is scored now. Its results are not added to saved review."
+                             : "Bài đã tải được chấm trong lượt này, không thêm vào lịch ôn đã lưu.")
+                    .font(.caption)
+            }
             if reviewFocus != nil {
                 Text(english ? "Reviewing a previous mistake" : "Đang ôn lại lỗi").font(.callout)
                 if mastered {

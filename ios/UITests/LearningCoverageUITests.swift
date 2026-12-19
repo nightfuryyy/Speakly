@@ -157,6 +157,30 @@ final class LearningCoverageUITests: XCTestCase {
         FixtureUI.read(second, in: app)
     }
 
+    func testContextualFilmErrorClearsTheReviewDueCountWhenRetriedExactly() {
+        let app = launch()
+        tab(1, in: app); tap("library.nav.films", in: app)
+        tap("media.film.choose", in: app)
+        FixtureUI.tap(app.buttons["His Girl Friday"].firstMatch, in: app)
+        tap("media.film.next", in: app); tap("media.film.dictate", in: app)
+        let answer = element("media.dictation.answer", in: app)
+        FixtureUI.tap(answer, in: app); answer.typeText("different")
+        tap("media.dictation.check", in: app)
+        FixtureUI.read(element("media.dictation.history", in: app), in: app)
+        tab(2, in: app)
+        let due = element("review.openDictation", in: app)
+        FixtureUI.reach(due, in: app)
+        XCTAssertTrue(due.label.hasSuffix("1"))
+        FixtureUI.tap(due, in: app)
+        tap("media.dictation.retry.films:0-1", in: app)
+        FixtureUI.tap(answer, in: app); answer.typeText("I heard you the first time.")
+        tap("media.dictation.check", in: app)
+        FixtureUI.read(element("media.dictation.mastered", in: app), in: app)
+        XCTAssertFalse(element("media.dictation.retry.films:0-1", in: app).exists)
+        FixtureUI.tap(app.navigationBars.buttons["Done"].firstMatch, in: app)
+        FixtureUI.wait(due, until: NSPredicate(format: "exists == false"))
+    }
+
     func testSongClozeExplainsMistakesAndResetKeepsTheSameSong() {
         let app = launch()
         tab(1, in: app)

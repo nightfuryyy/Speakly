@@ -492,7 +492,11 @@ func practiceFixtureForReview(_ audioBytes: Data) async throws -> PracticeModel 
     try await settle(model, .idle)
     #expect(!model.importedTake && model.recordedCount == 2 && model.completedTurnCount == 1)
     let expected = try #require(model.practice?.current.id)
-    #expect(turns == [expected])
+    #expect(turns == [expected] && model.onlineReviewEligible)
+    let captured = model.shareableTakeID
+    model.importLocalTake(picked)
+    try await settle(model, .idle)
+    #expect(model.shareableTakeID == captured && model.hasTake && !model.onlineReviewEligible)
     model.navigate(back: false)
     #expect(!model.hasTake && model.shareableTakeID == nil)
 }

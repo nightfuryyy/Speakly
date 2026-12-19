@@ -67,7 +67,9 @@ final class MediaSession {
     }
 
     func mark(_ id: String, result: MediaDictation) {
-        guard let library, let storage = service as? any MediaDictationPersistence else { return }
+        // The web backup whitelist only contains stable bundled media IDs.
+        // An anonymous public download has session-local scoring, not SRS.
+        guard !MediaLibrary.isPublic(id), let library, let storage = service as? any MediaDictationPersistence else { return }
         let submission = MediaDictationHistory.Submission(id: id, result: result)
         let previous = historyWork
         historyToken &+= 1
@@ -172,15 +174,21 @@ public struct MediaPracticeScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     private let english: Bool
     private let review: ReviewModel?
+    private let savedRetryDestination: (@MainActor (MediaShelfPosition) -> AnyView)?
     private let initialFilmCueID: String?
     private let initialDictationMistakes: Bool
+    private let curriculum: PublicSourceSelection?
 
     public init(english: Bool, service: any MediaPracticeService, review: ReviewModel? = nil,
-                initialDictationMistakes: Bool = false, initialFilmCueID: String? = nil) {
+                initialDictationMistakes: Bool = false, initialFilmCueID: String? = nil,
+                savedRetryDestination: (@MainActor (MediaShelfPosition) -> AnyView)? = nil,
+                curriculum: PublicSourceSelection? = nil) {
+        self.savedRetryDestination = savedRetryDestination
         self.initialFilmCueID = initialFilmCueID
         self.initialDictationMistakes = initialDictationMistakes
         self.english = english
         self.review = review
+        self.curriculum = curriculum
         _session = State(initialValue: MediaSession(service: service))
     }
 
@@ -195,8 +203,8 @@ public struct MediaPracticeScreen: View {
                     } else { Text(english ? "This original film line is unavailable." : "Câu phim gốc không còn trong kho.") }
                 } else if initialDictationMistakes {
                     MediaDictationScreen(library: library, session: session, english: english,
-                                         review: review, mistakesOnly: true)
-                } else { menu(library) }
+                                         review: review, mistakesOnly: true, savedRetryDestination: savedRetryDestination)
+                } else { menu(library.preferringPublic(curriculum?.downloads ?? [])) }
             } else if session.loadFailed {
                 ContentUnavailableView {
                     Label(english ? "Lessons unavailable" : "Chưa mở được bài học", systemImage: "books.vertical")
@@ -219,7 +227,8 @@ public struct MediaPracticeScreen: View {
         List {
             Section {
                 NavigationLink {
-                    MediaDictationScreen(library: library, session: session, english: english, review: review)
+                    MediaDictationScreen(library: library, session: session, english: english, review: review,
+                                         savedRetryDestination: savedRetryDestination)
                 } label: {
                     Label(english ? "Dictation" : "Nghe chép", systemImage: "text.cursor")
                     Text("\(library.dialogues.count)").foregroundStyle(.secondary)
@@ -238,6 +247,20 @@ public struct MediaPracticeScreen: View {
                 }
                 .accessibilityIdentifier("media.songs")
             } footer: {
+                if curriculum?.preferred == .online {
+                    let tags = [
+                        library.films.contains { MediaLibrary.isPublic($0.id) },
+                        library.dialogues.contains { MediaLibrary.isPublic($0.id) },
+                        library.songs.contains { MediaLibrary.isPublic($0.id) },
+                        library.watch.contains { MediaLibrary.isPublic($0.id) }
+                    ]
+                    Text(tags.contains(true)
+                         ? (english ? "Some titles use downloaded public lessons. Others are bundled."
+                                    : "Một số bài dùng kho công khai đã tải. Các bài khác dùng kho có sẵn.")
+                         : (english ? "No public media downloaded. Using bundled lessons."
+                                    : "Chưa tải nhóm nghe công khai. Đang dùng bài có sẵn."))
+                        .accessibilityIdentifier("media.curriculum.source")
+                }
                 Text(english ? "An installed English (US) voice reads the lines. Original film and vocal recordings are not included."
                              : "Bài dùng giọng Anh–Mỹ trên máy để đọc câu. Không kèm giọng hát hoặc âm thanh phim gốc.")
             }
@@ -267,16 +290,23 @@ struct MediaFilmChooser: View {
     let english: Bool
     let review: ReviewModel?
     @AppStorage("speakly.media.lastBundledFilm") private var selection = ""
+    @State private var publicChoice: String?
 
     var body: some View {
-        if let film = library.films.first(where: { $0.id == selection }) ?? library.films.first {
+        let films = library.films
+        let initial = films.first(where: { MediaLibrary.isPublic($0.id) })?.id ?? selection
+        if let film = films.first(where: { $0.id == (publicChoice ?? initial) }) ?? films.first {
             MediaFilmScreen(film: film, session: session, english: english, library: library, review: review)
                 .id(film.id)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu(english ? "Change film" : "Đổi phim") {
                             ForEach(library.films) { item in
-                                Button(item.title) { session.stop(); selection = item.id }
+                                Button(item.title) {
+                                    session.stop()
+                                    publicChoice = item.id
+                                    if !MediaLibrary.isPublic(item.id) { selection = item.id }
+                                }
                             }
                         }
                         .accessibilityIdentifier("media.film.choose")
@@ -292,16 +322,23 @@ struct MediaSongChooser: View {
     let english: Bool
     let review: ReviewModel?
     @AppStorage("speakly.media.lastBundledSong") private var selection = ""
+    @State private var publicChoice: String?
 
     var body: some View {
-        if let song = library.songs.first(where: { $0.id == selection }) ?? library.songs.first {
+        let songs = library.songs
+        let initial = songs.first(where: { MediaLibrary.isPublic($0.id) })?.id ?? selection
+        if let song = songs.first(where: { $0.id == (publicChoice ?? initial) }) ?? songs.first {
             MediaSongScreen(song: song, session: session, english: english, review: review)
                 .id(song.id)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu(english ? "Change song" : "Đổi bài hát") {
                             ForEach(library.songs) { item in
-                                Button(item.title) { session.stop(); selection = item.id }
+                                Button(item.title) {
+                                    session.stop()
+                                    publicChoice = item.id
+                                    if !MediaLibrary.isPublic(item.id) { selection = item.id }
+                                }
                             }
                         }
                         .accessibilityIdentifier("media.song.choose")
@@ -311,7 +348,7 @@ struct MediaSongChooser: View {
     }
 }
 
-private struct MediaWatchScreen: View {
+struct MediaWatchScreen: View {
     let library: MediaLibrary
     let english: Bool
     @State private var filter = "all"
@@ -382,6 +419,7 @@ private struct MediaWatchScreen: View {
             ForEach(results) { item in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(label(item)).font(.headline)
+                    PublicLessonSourceLabel(online: MediaLibrary.isPublic(item.id), english: english)
                     Text(item.level + " · " + (english ? (item.url.host ?? "") : item.source))
                         .font(.subheadline).foregroundStyle(.secondary)
                     if !english { Text(item.situation) }

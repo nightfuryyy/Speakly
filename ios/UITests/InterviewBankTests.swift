@@ -9,6 +9,27 @@ final class InterviewBankTests: XCTestCase {
         FixtureUI.tap(app.buttons["interview.discard"].firstMatch, in: app)
     }
 
+    func testQuickInterviewBackReturnsToLibraryWithoutOpeningSetup() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-speakly.locale", "en"]
+        app.launch()
+        FixtureUI.tap(app.tabBars.buttons.element(boundBy: 1), in: app)
+        let library = app.descendants(matching: .any).matching(identifier: "library.interview").firstMatch
+        FixtureUI.tap(library, in: app, towardEnd: true)
+        let question = app.staticTexts["interview.question"].firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 8))
+        let initial = question.label
+        FixtureUI.tap(app.buttons["interview.back"].firstMatch, in: app)
+        FixtureUI.tap(app.buttons["interview.keep"].firstMatch, in: app)
+        XCTAssertEqual(question.label, initial)
+        FixtureUI.tap(app.buttons["interview.back"].firstMatch, in: app)
+        FixtureUI.tap(app.buttons["interview.discard"].firstMatch, in: app)
+        XCTAssertTrue(library.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.tabBars.buttons.element(boundBy: 1).isSelected)
+        XCTAssertFalse(app.buttons["interview.start"].exists)
+    }
+
     func testSoftwareInterviewCountsSkippedTurnsAndKeepsSummaryWhenExitIsCancelled() {
         continueAfterFailure = false
         executionTimeAllowance = 240

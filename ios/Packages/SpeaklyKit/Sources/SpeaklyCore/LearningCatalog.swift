@@ -141,6 +141,7 @@ public struct LearningCatalog: Decodable, Sendable {
         if kind == .routine, let active = matches.first(where: {
             $0.id == progress.activeRoutine && progress.cursor[$0.id] != nil
         }) { return active }
+        if kind == .reading, let recent = matches.first(where: { $0.id == progress.lastReading }) { return recent }
         if let last = matches.first(where: { $0.id == progress.lastDeck && progress.cursor[$0.id] != nil }) {
             return last
         }
@@ -181,6 +182,8 @@ public struct LearningProgress: Codable, Sendable, Equatable {
     public internal(set) var turnCounts: [String: Int] = [:]
 
     public internal(set) var activeRoutine: String?
+    /// Bounded local ID only. Visiting a different tab/kind must not lose the last reading passage.
+    public private(set) var lastReading: String?
     public var speakingFilters: SpeakingLibraryFilters?
 
     public init() { version = 1 }
@@ -205,6 +208,7 @@ public struct LearningProgress: Codable, Sendable, Equatable {
         guard index >= 0, index < count(deck) else { return }
         lastDeck = deck.id
         if deck.kind == .routine { activeRoutine = deck.id }
+        if deck.kind == .reading && !deck.isDraft { lastReading = deck.id }
         cursor[deck.id] = deck.cards[index].id
         if deck.kind != .speaking { completed.remove(deck.id) }
     }

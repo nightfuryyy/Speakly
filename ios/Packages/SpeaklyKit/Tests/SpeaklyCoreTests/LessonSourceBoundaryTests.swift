@@ -39,7 +39,9 @@ private actor LateLessonPage: PublicCurriculumTransport {
     """#.utf8)
     let unsupported = LateLessonPage(validPage)
     await unsupported.release()
-    for kind in CurriculumKind.allCases where !CurriculumKind.readable.contains(kind) {
+    let nonRendered: Set<CurriculumKind> = [.ipa, .word, .stress, .endings, .linking]
+    #expect(Set(CurriculumKind.allCases).subtracting(CurriculumKind.loadable) == nonRendered)
+    for kind in nonRendered {
         await #expect(throws: PublicCurriculumError.unsupported) {
             _ = try await PublicCurriculum.read(kind, offline: offline, using: unsupported)
         }
