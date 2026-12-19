@@ -2,6 +2,7 @@
 import Foundation
 import SpeaklyCore
 import SpeaklyFeatures
+import SpeaklyServices
 import SwiftUI
 import WebKit
 
@@ -11,9 +12,13 @@ private struct EmbeddedLesson: Identifiable {
     let origin: URL
 }
 
-struct SavedVideoSelection: Identifiable {
+private struct CaptionPractice: Identifiable {
     let id = UUID()
-    let source: MediaShelfSource
+    let saved: YouTubeCaptions.RestoredPassage?
+}
+
+private struct CaptionRestoreRequest: Identifiable {
+    let id = UUID()
     let position: MediaShelfPosition
 }
 
@@ -47,15 +52,55 @@ struct YouTubeScreen: View {
     var initialPosition: MediaShelfPosition? = nil
     @State private var restoreFailed = false
     @State private var address = ""
+    @State private var addressRevision = UUID()
     @State private var active: EmbeddedLesson?
     @State private var status = YouTubeStatus.idle
-    @State private var captionEntry = false
-    @State private var restoration: SavedVideoSelection?
+    @State private var captionPractice: CaptionPractice?
+    @State private var requestedRestore: CaptionRestoreRequest?
+    @State private var restoreTicket: UUID?
+    @State private var openedInitial: MediaShelfPosition?
     @State private var shelfRevision = 0
     @State private var requestedJump: EmbeddedJump?
     @State private var jumpStatus: JumpStatus?
     @FocusState private var editing: Bool
     @Environment(\.scenePhase) private var phase
+
+    private let captionImport = DeviceCaptionImport()
+
+    private var addressEditing: Binding<String> {
+        let revision = addressRevision
+        return Binding(get: { address }, set: { next in
+            guard revision == addressRevision, next != address else { return }
+            if YouTubeClip(next)?.id != YouTubeClip(address)?.id { captionPractice = nil }
+            restoreTicket = nil
+            requestedRestore = nil
+            restoreFailed = false
+            clearPlayer()
+            address = next
+        })
+    }
+
+    private func openSaved(_ position: MediaShelfPosition) async {
+        let ticket = UUID()
+        clearPlayer()
+        addressRevision = UUID()
+        editing = false
+        restoreFailed = false
+        restoreTicket = ticket
+        defer { if restoreTicket == ticket { restoreTicket = nil } }
+        do {
+            let source = try await MediaShelf.shared.resolve(position)
+            let selected = try await captionImport.restore(source, at: position)
+            try Task.checkCancellation()
+            guard restoreTicket == ticket else { return }
+            // Publish the verified address and selected timed passage in a single MainActor turn.
+            // Programmatic updates never run the text field's edit/clear handler.
+            address = selected.clip.id
+            captionPractice = CaptionPractice(saved: selected)
+        } catch is CancellationError {} catch {
+            if restoreTicket == ticket { restoreFailed = true }
+        }
+    }
 
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
 
@@ -94,16 +139,18 @@ struct YouTubeScreen: View {
         }
         .navigationTitle("YouTube")
         .task(id: initialPosition) {
-            guard let position = initialPosition, position.youtube else { return }
-            do {
-                let source = try await MediaShelf.shared.resolve(position)
-                try Task.checkCancellation()
-                guard let video = source.videoID else { throw LocalTrackError.invalidFile }
-                clearPlayer(); restoration = SavedVideoSelection(source: source, position: position)
-                address = video; captionEntry = true; restoreFailed = false
-            } catch is CancellationError {} catch { restoreFailed = true }
+            guard let position = initialPosition, position.youtube, openedInitial != position else { return }
+            openedInitial = position
+            await openSaved(position)
         }
-        .onDisappear { clearPlayer(); captionEntry = false }
+        .task(id: requestedRestore?.id) {
+            guard let request = requestedRestore else { return }
+            await openSaved(request.position)
+        }
+        .onDisappear {
+            restoreTicket = nil; requestedRestore = nil; openedInitial = nil
+            clearPlayer(); captionPractice = nil
+        }
         .onChange(of: phase) { _, state in if state == .background { clearPlayer() } }
         .task(id: active?.id) {
             guard let id = active?.id else { return }
@@ -119,29 +166,24 @@ struct YouTubeScreen: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(t("Dán liên kết hoặc mã video. Có thể kèm mốc bắt đầu, ví dụ t=102s.",
                    "Paste a video link or ID. A start time such as t=102s is supported."))
-            TextField(t("Liên kết hoặc mã video", "YouTube link or ID"), text: $address)
+            TextField(t("Liên kết hoặc mã video", "YouTube link or ID"), text: addressEditing)
                 .textFieldStyle(.roundedBorder)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
                 .focused($editing)
+                .id(addressRevision)
                 .privacySensitive()
-                .onChange(of: address) { before, after in
-                    clearPlayer()
-                    if YouTubeClip(before)?.id != YouTubeClip(after)?.id,
-                       restoration?.source.videoID != YouTubeClip(after)?.id {
-                        captionEntry = false; restoration = nil
-                    }
-                }
                 .accessibilityIdentifier("youtube.address")
+            if restoreTicket != nil {
+                ProgressView(t("Đang mở đoạn đã lưu…", "Opening saved passage…"))
+            }
             if restoreFailed {
                 Text(t("Nguồn phụ đề đã bị xóa hoặc không còn đọc được.", "This saved caption source is missing or unavailable."))
+                    .accessibilityIdentifier("youtube.captions.restoreError")
             }
-            MediaShelfBrowser(english: english, youtube: true, revision: shelfRevision) { source, position in
-                guard let video = source.videoID else { return }
-                editing = false; clearPlayer(); restoreFailed = false
-                restoration = SavedVideoSelection(source: source, position: position)
-                address = video; captionEntry = true
+            MediaShelfBrowser(english: english, youtube: true, revision: shelfRevision) { _, position in
+                requestedRestore = CaptionRestoreRequest(position: position)
             }
             Text(t("Khi tải trình phát, Speakly gửi YouTube mã video, mã ứng dụng và mốc phát. Bấm chuyển mốc sẽ gửi thời gian mới. Speakly không tải video hoặc lấy phụ đề.",
                    "Loading the player shares the video ID, app ID and start time with YouTube. Seeking sends the new timestamp. Speakly does not download videos or fetch captions."))
@@ -178,10 +220,10 @@ struct YouTubeScreen: View {
                         .frame(minHeight: 44)
                 }
                 .accessibilityIdentifier("youtube.external")
-                if captionEntry {
+                if let captionPractice {
                     YouTubeCaptionsView(
                         clip: clip, english: english, playerReady: status == .ready && active != nil,
-                        restored: restoration, loopFailed: jumpStatus == .range || jumpStatus == .unavailable, saved: { shelfRevision += 1 },
+                        restored: captionPractice.saved, loopFailed: jumpStatus == .range || jumpStatus == .unavailable, saved: { shelfRevision += 1 },
                         stopLoop: { requestedJump = nil },
                         loop: { begin, end in
                             guard status == .ready, active != nil else { return }
@@ -196,13 +238,13 @@ struct YouTubeScreen: View {
                             scroll.scrollTo("youtube.player", anchor: .top)
                         }
                     )
-                    .id(clip.id + (restoration?.id.uuidString ?? ""))
-                    Button(t("Đóng phụ đề", "Close captions")) { requestedJump = nil; restoration = nil; captionEntry = false }
+                    .id(captionPractice.id)
+                    Button(t("Đóng phụ đề", "Close captions")) { requestedJump = nil; captionPractice = nil }
                         .frame(minHeight: 44)
                 } else {
                     Button(t("Luyện với tệp phụ đề", "Practice with a caption file")) {
                         editing = false
-                        captionEntry = true
+                        captionPractice = CaptionPractice(saved: nil)
                     }
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("youtube.captions.open")

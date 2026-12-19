@@ -43,14 +43,18 @@ final class MediaFixtureTests: XCTestCase {
         tap(source + ".open", in: app)
         tap(source + ".reveal", in: app)
         let transcript = element(source + ".transcript", in: app)
-        FixtureUI.reach(transcript, in: app)
+        FixtureUI.read(transcript, in: app)
         XCTAssertEqual(transcript.label, "The blue parcel arrived this morning.")
 
-        let slider = app.sliders[source + ".cueSlider"].firstMatch
-        FixtureUI.reach(slider, in: app)
-        slider.adjust(toNormalizedSliderPosition: 1)
+        let previous = element(source + ".previousCue", in: app)
+        FixtureUI.reach(previous, in: app)
+        XCTAssertFalse(previous.isEnabled)
+        let next = element(source + ".nextCue", in: app)
+        FixtureUI.tap(next, in: app)
+        FixtureUI.wait(next, until: NSPredicate(format: "exists == true AND enabled == false"))
         tap(source + ".reveal", in: app)
-        FixtureUI.wait(transcript, until: NSPredicate(format: "label == %@", "Please leave it beside the green notebook."))
+        FixtureUI.read(transcript, in: app)
+        XCTAssertEqual(transcript.label, "Please leave it beside the green notebook.")
 
         tap(source + ".media", in: app)
         tap(picker + "wave", in: app)
@@ -61,7 +65,7 @@ final class MediaFixtureTests: XCTestCase {
         let error = app.staticTexts[source + ".problem"]
         FixtureUI.wait(error, until: NSPredicate(format: "exists == true AND label CONTAINS %@", "too large"))
         XCTAssertTrue(error.label.contains("too large"), error.label)
-        FixtureUI.reach(transcript, in: app)
+        FixtureUI.read(transcript, in: app)
         XCTAssertEqual(transcript.label, "Please leave it beside the green notebook.")
 
         tap(source + ".close", in: app)
@@ -119,9 +123,15 @@ final class MediaFixtureTests: XCTestCase {
             let hit = app.buttons.matching(NSPredicate(
                 format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "library.match.saved.", id)).firstMatch
             FixtureUI.tap(hit, in: app)
-            XCTAssertEqual(element("youtube.address", in: app).value as? String, id)
             let current = element("youtube.captions.selected", in: app)
-            FixtureUI.wait(current, until: NSPredicate(format: "exists AND label CONTAINS %@", "02:11–02:14"))
+            FixtureUI.read(current, in: app)
+            XCTAssertTrue(current.label.contains("02:11–02:14"), current.label)
+            let source = element("youtube.captions.savedVideo", in: app)
+            FixtureUI.read(source, in: app, towardEnd: false)
+            XCTAssertEqual(source.label, "Saved video: " + id)
+            let transcript = element("youtube.captions.transcript", in: app)
+            FixtureUI.tap(transcript, in: app)
+            FixtureUI.read(app.staticTexts["This line is nearby in time but not contiguous."].firstMatch, in: app)
             XCTAssertFalse(app.webViews.firstMatch.exists)
             FixtureUI.tap(app.navigationBars.buttons.element(boundBy: 0), in: app)
         }
@@ -152,17 +162,26 @@ final class MediaFixtureTests: XCTestCase {
         XCTAssertEqual(today.label, "Continue and review · 1")
         FixtureUI.tap(today, in: app)
         FixtureUI.tap(app.buttons["Review dictation mistakes · 1"].firstMatch, in: app)
-        let retry = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "media.dictation.retry.saved.")).firstMatch
+        let heading = app.staticTexts["media.dictation.retry"].firstMatch
+        FixtureUI.read(heading, in: app)
+        XCTAssertEqual(heading.label, "Review mistakes: 1")
+        let retry = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+            "media.dictation.retry.saved.", "QATest01234 · Line 2")).firstMatch
         FixtureUI.tap(retry, in: app)
         let selected = element("youtube.captions.selected", in: app)
-        FixtureUI.wait(selected, until: NSPredicate(format: "exists AND label CONTAINS %@", "02:11–02:14"))
+        FixtureUI.read(selected, in: app)
+        XCTAssertTrue(selected.label.contains("02:11–02:14"), selected.label)
         FixtureUI.tap(answer, in: app); answer.typeText("This line is nearby in time but not contiguous.")
         tap("youtube.captions.keyboardCheck", in: app)
         FixtureUI.wait(app.keyboards.firstMatch, until: NSPredicate(format: "exists == false"))
-        FixtureUI.read(app.staticTexts["Text match: 100%"].firstMatch, in: app)
+        let score = app.staticTexts["youtube.captions.dictation.score"].firstMatch
+        FixtureUI.read(score, in: app)
+        XCTAssertEqual(score.label, "Text match: 100%")
         XCTAssertFalse(app.webViews.firstMatch.exists)
         FixtureUI.tap(app.navigationBars.buttons.element(boundBy: 0), in: app)
-        FixtureUI.read(app.staticTexts["No dictation mistakes are due."].firstMatch, in: app)
+        let empty = app.staticTexts["media.dictation.emptyDue"].firstMatch
+        FixtureUI.read(empty, in: app)
+        XCTAssertEqual(empty.label, "No dictation mistakes are due.")
         FixtureUI.tap(app.navigationBars.buttons["Done"].firstMatch, in: app)
         FixtureUI.wait(today, until: NSPredicate(format: "exists == false"))
         FixtureUI.tap(app.tabBars.buttons.element(boundBy: 2), in: app)
@@ -183,7 +202,7 @@ final class MediaFixtureTests: XCTestCase {
         tap(captions + ".choose", in: app)
         tap(picker + "late-vtt", in: app)
         let selected = element(captions + ".selected", in: app)
-        FixtureUI.reach(selected, in: app)
+        FixtureUI.read(selected, in: app)
         XCTAssertTrue(selected.label.contains("00:05–00:17"))
 
         tap(captions + ".choice.1", in: app)
@@ -196,7 +215,7 @@ final class MediaFixtureTests: XCTestCase {
         tap(captions + ".choose", in: app)
         tap(picker + "short-vtt", in: app)
         let fallback = element(captions + ".noScenes", in: app)
-        FixtureUI.reach(fallback, in: app)
+        FixtureUI.read(fallback, in: app)
         FixtureUI.wait(selected, until: NSPredicate(format: "label CONTAINS %@", "02:03–02:05"))
         FixtureUI.tap(element(captions + ".choice.1", in: app), in: app)
         FixtureUI.wait(selected, until: NSPredicate(format: "label CONTAINS %@", "02:11–02:14"))

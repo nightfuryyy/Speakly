@@ -11,7 +11,36 @@ cases=(
   InterviewBankTests/testQuickInterviewBackReturnsToLibraryWithoutOpeningSetup
   LearningCoverageUITests/testContextualFilmErrorClearsTheReviewDueCountWhenRetriedExactly
 )
+native=()
+case "${SPEAKLY_PARITY_SCOPE:-initial}" in
+  initial) ;;
+  extended)
+    cases+=(
+      InterviewBankTests/testTypedCriteriaRequirePreviewBeforeGeneratedRoundAndAdaptiveFollowUp
+      LearningCoverageUITests/testFilmDictationOpensSelectedCueAndReturnsToSameFilmLine
+      MediaFixtureTests/testLibrarySameCaptionInTwoVideosRestoresOnlyTheChosenSourceWithoutAPlayer
+      MediaFixtureTests/testSavedVideoMistakeReopensInReviewAndClearsWithoutLoadingYouTube
+      MediaFixtureTests/testW31LocalImportValidThenBadReplacementKeepsLessonAndCanClose
+      PublicCurriculumTests/testRefreshFailureKeepsLastGoodLessonsOpenable
+      StudioTopicListenFirstTests/testC19TopicListHidesAnswersUntilRevealedAndResetsOnSelection
+      TodayTopicUITests/testLearningRoutesKeepBothCursorsWhenReturningToAnotherTab
+      VisualParityUITests/testLibraryFilmMatchOpensSpecificNonfirstCue
+    )
+    native=(
+      voiceFailuresAndCancellationNeverUnlockAnswers
+      pronunciationRecordingIsOptInBoundedAndClearedOnChange
+      retellRecorderStartsOnlyAfterPermissionAndStopsBeforeReplay
+      pickerAudioValidatesBeforeReplacingAndNeverEntersApprovedReview
+      pickerDecodesStereoTailWithoutReadingBeyondEnd
+      rejectedSavedMediaCandidateKeepsOriginalOpenAndPlayableByID
+    )
+    ;;
+  *) echo "::error::Unknown Simulator regression scope"; exit 1 ;;
+esac
 options=()
+if [[ "${SPEAKLY_PARITY_SCOPE:-initial}" == extended ]]; then
+  options+=("-only-testing:SpeaklyPlaybackTests")
+fi
 for method in "${cases[@]}"; do options+=("-only-testing:SpeaklyUITests/$method"); done
 log="$RUNNER_TEMP/speakly-parity-regressions.log"
 xcodebuild -project Speakly.xcodeproj -scheme Speakly -configuration Debug \
@@ -21,7 +50,10 @@ xcodebuild -project Speakly.xcodeproj -scheme Speakly -configuration Debug \
   -resultBundlePath "$RUNNER_TEMP/SpeaklyParityRegressions.xcresult" "${options[@]}" \
   test-without-building 2>&1 | python3 -u scripts/report-simulator.py --stream | tee "$log"
 # A pass after a failure, an extra identity, or a duplicate does not satisfy the lane.
-python3 - "$log" "${cases[@]}" <<'PYREPORT'
+# bash 3 on macOS treats expansion of an empty array under nounset as an error.
+expectations=("${cases[@]}")
+if [[ "${SPEAKLY_PARITY_SCOPE:-initial}" == extended ]]; then expectations+=("${native[@]}"); fi
+python3 - "$log" "${expectations[@]}" <<'PYREPORT'
 from pathlib import Path
 import re
 import sys
@@ -29,6 +61,8 @@ expected = sorted(name.replace("/", ".") for name in sys.argv[2:])
 observed = []
 for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
     match = re.fullmatch(r"XCTest (\w+\.\w+): (passed|failed) \([0-9.]+ seconds\)", line)
+    if not match:
+        match = re.fullmatch(r"Swift Testing (\w+): (passed|failed) after [0-9.]+ seconds", line)
     if match:
         observed.append(match.groups())
 if sorted(observed) != [(name, "passed") for name in expected]:

@@ -25,6 +25,7 @@ public struct PublicCurriculumScreen: View {
     @State private var request: UUID?
     @State private var failed = false
     @State private var query = ""
+    @FocusState private var searching: Bool
     @Environment(\.scenePhase) private var scenePhase
 
     public init(english: Bool, source: any PublicCurriculumTransport, store: any LearningStore,
@@ -63,6 +64,7 @@ public struct PublicCurriculumScreen: View {
                     if CurriculumKind.media.contains(kind) { mediaLessons }
                     else { lessons(curriculum.snapshot(kind) ?? PublicCurriculum(offline: offline, kind: kind)) }
                 }
+                .scrollDismissesKeyboard(.interactively)
             } else if shelf.invalidCatalog {
                 ContentUnavailableView {
                     Label(t("Không mở được kho có sẵn", "Bundled library unavailable"), systemImage: "book.closed")
@@ -75,6 +77,13 @@ public struct PublicCurriculumScreen: View {
         }
         .navigationTitle(t("Bài học công khai", "Public lessons"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Source actions must remain accessible while a filtered result is
+            // on screen. A List recycles the offscreen section above search.
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if shelf.catalog != nil { sourceActions }
+            }
+        }
         .task { await shelf.load(); await media?.load() }
         .task(id: request) {
             guard let id = request, let offline = shelf.catalog else { return }
@@ -101,7 +110,7 @@ public struct PublicCurriculumScreen: View {
                                 makeAudio: shelf.makeAudio)
             }
         }
-        .onDisappear { cancel(kind); media?.stop() }
+        .onDisappear { searching = false; cancel(kind); media?.stop() }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { cancel(kind); media?.stop() }
         }
@@ -115,6 +124,41 @@ public struct PublicCurriculumScreen: View {
         request = nil
     }
 
+    @ViewBuilder private var sourceActions: some View {
+        if curriculum.preferred == .online {
+            Button {
+                searching = false
+                cancel(kind)
+                curriculum.select(.bundled)
+                failed = false
+            } label: {
+                Image(systemName: "book.closed").frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel(t("Dùng kho có sẵn và xóa bài tải tạm", "Use bundled lessons and clear downloads"))
+            .accessibilityIdentifier("public.offline")
+        }
+        if request != nil {
+            Button {
+                cancel(kind)
+            } label: {
+                Image(systemName: "xmark.circle").frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel(t("Hủy tải", "Cancel download"))
+            .accessibilityIdentifier("public.cancel")
+        } else {
+            Button {
+                searching = false
+                failed = false
+                request = curriculum.beginFetch(kind)
+            } label: {
+                Image(systemName: "arrow.down.circle").frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel(curriculum.snapshot(kind) == nil ? t("Tải nhóm này", "Fetch this category")
+                                                                : t("Kiểm tra bản mới", "Check for updates"))
+            .accessibilityIdentifier("public.fetch")
+        }
+    }
+
     private var sourcePicker: some View {
         Section {
             Picker(t("Dạng bài", "Category"), selection: $kind) {
@@ -123,25 +167,15 @@ public struct PublicCurriculumScreen: View {
                 }
             }
             .accessibilityIdentifier("public.kind")
-            .onChange(of: kind) { previous, _ in cancel(previous); failed = false; query = "" }
+            .onChange(of: kind) { previous, _ in
+                searching = false; cancel(previous); failed = false; query = ""
+            }
             Text(t("Tải nhóm đã chọn từ speakly-redesign.vigilanthibiscus32.chatgpt.site. Máy chủ thấy địa chỉ IP và nhóm bài, không nhận hồ sơ, khóa API hay bản ghi.",
                    "Fetch this category from speakly-redesign.vigilanthibiscus32.chatgpt.site. The site sees your IP and category, not your profile, API keys or recordings."))
                 .font(.callout).foregroundStyle(.secondary)
             if request != nil {
                 ProgressView(t("Đang tải (tối đa 30 giây). Bạn vẫn có thể mở bài bên dưới.",
                                "Updating (up to 30 seconds). You can still start a lesson below."))
-                Button(t("Hủy tải", "Cancel download"), role: .cancel) { cancel(kind) }
-                    .accessibilityIdentifier("public.cancel")
-            } else {
-                Button {
-                    failed = false
-                    request = curriculum.beginFetch(kind)
-                } label: {
-                    Label(curriculum.snapshot(kind) == nil ? t("Tải nhóm này", "Fetch this category")
-                                             : t("Kiểm tra bản mới", "Check for updates"),
-                          systemImage: "arrow.down.circle")
-                        .frame(minHeight: 44)
-                }.accessibilityIdentifier("public.fetch")
             }
             if let current = curriculum.snapshot(kind) {
                 Label(t("Đã nhận \(current.accepted.count) mục qua \(current.pages) trang. Bỏ qua \(current.skipped) mục.",
@@ -150,17 +184,9 @@ public struct PublicCurriculumScreen: View {
                 Text(t("Các màn tương ứng dùng bài tải tương thích, cùng bài có sẵn. Nội dung tải chỉ giữ đến khi thoát ứng dụng.",
                        "Supported screens use compatible downloads alongside bundled lessons. Downloads stay in memory only until the app closes."))
                     .font(.caption)
-
             } else {
                 Label(t("Đang dùng kho có sẵn", "Using bundled content"), systemImage: "book.closed")
                     .accessibilityIdentifier("public.bundled")
-            }
-            if curriculum.preferred == .online {
-                Button(t("Dùng kho có sẵn và xóa bài tải tạm", "Use bundled lessons and clear downloads")) {
-                    cancel(kind)
-                    curriculum.select(.bundled)
-                    failed = false
-                }.accessibilityIdentifier("public.offline")
             }
             if failed {
                 Text(curriculum.snapshot(kind) == nil
@@ -201,6 +227,8 @@ public struct PublicCurriculumScreen: View {
             let rest = due.isEmpty ? rows : rows.filter { !shelf.progress.due($0, today: today) }
             Section {
                 TextField(t("Tìm tiêu đề hoặc câu", "Find a title or sentence"), text: $query)
+                    .focused($searching).submitLabel(.done)
+                    .onSubmit { searching = false }
                     .accessibilityIdentifier("public.search")
                 if rows.isEmpty {
                     Text(t("Chưa có bài phù hợp", "No matching lessons"))
@@ -235,6 +263,7 @@ public struct PublicCurriculumScreen: View {
         Button {
             // Invalidate this refresh before navigating. Never exchange a lesson
             // the learner has already chosen for a newer page with the same ID.
+            searching = false
             cancel(kind)
             selection = Selection(deck: deck, tracks: [], online: curriculum.snapshot(kind)?.publicDeckIDs.contains(deck.id) == true)
         } label: {

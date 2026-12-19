@@ -50,6 +50,20 @@ struct LearningSession: View {
             .frame(maxWidth: .infinity)
         }
         .id(finished ? "complete" : deck.cards[current].id)
+        // When the keyboard, a sheet or a different tab changes the retained scroll offset,
+        // the learner can still see which step resumed without scrolling back to the top.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if !finished {
+                HStack {
+                    Text(text("Bước \(current + 1)/\(total)", "Step \(current + 1) of \(total)"))
+                        .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).layoutPriority(1)
+                        .accessibilityIdentifier("library.counter")
+                    ProgressView(value: Double(current + 1), total: Double(total)).accessibilityHidden(true)
+                }
+                .padding(.horizontal, 20).padding(.vertical, 6)
+                .background(.bar)
+            }
+        }
         .scrollDismissesKeyboard(.interactively)
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(deck.title.title(english: english))
@@ -92,9 +106,6 @@ struct LearningSession: View {
                           "Scripted conversation. Give your own answer, then compare with an example."))
                     .font(.callout)
             }
-            Text(text("Bước \(current + 1)/\(total)", "Step \(current + 1) of \(total)"))
-                .font(.headline).accessibilityIdentifier("library.counter")
-            ProgressView(value: Double(current + 1), total: Double(total)).accessibilityHidden(true)
         }
     }
 
@@ -252,7 +263,8 @@ private struct LearningExercise: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button(text("Xong", "Done")) { editing = false }
+                Button(text("Nhập xong", "Done typing")) { editing = false }
+                    .accessibilityIdentifier("library.input.done")
             }
         }
     }

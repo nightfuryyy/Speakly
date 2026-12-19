@@ -33,8 +33,8 @@
 
 - PARTIAL: Mở mới và mở lại vào bài cài sẵn không dùng fixture; ca riêng kiểm nghe mẫu, thu giả, nghe lại, sang câu mới và phục hồi. Không đại diện cho chế độ máy bay hoặc âm thanh thật.
 - Mã: `SpeaklyApp`, `StudyNavigation`, `PracticeModel`, `PracticeScreen`, `LocalStore`, `TestAudio`, `LocalTakeFilesControls`, `LocalTakeImport`
-- U: `movesByIDAndRecoversWithoutMigratingUnknownIDs`, `savedCursorSurvivesNewRepository`, `previousTakeSurvivesInterruptionAndQuietRetry`, `fileTakeUsesLocalPathKeepsLastGoodOnFailureAndCountsOnlyOnce`
-- S: `pickerAudioValidatesBeforeReplacingAndNeverEntersApprovedReview`, `testOfflineLoopAndResume`, `testCaptureBundledRootsAndAssistant`, `testProductionAppColdLaunchAndRelaunchShowBundledToday`
+- U: `movesByIDAndRecoversWithoutMigratingUnknownIDs`, `savedCursorSurvivesNewRepository`, `previousTakeSurvivesInterruptionAndQuietRetry`, `fileTakeUsesLocalPathKeepsLastGoodOnFailureAndCountsOnlyOnce`, `exportedPCMFilesKeepExactSamplesAndRejectPartialQuietOrOverlongInput`
+- S: `pickerAudioValidatesBeforeReplacingAndNeverEntersApprovedReview`, `pickerDecodesStereoTailWithoutReadingBeyondEnd`, `testOfflineLoopAndResume`, `testCaptureBundledRootsAndAssistant`, `testProductionAppColdLaunchAndRelaunchShowBundledToday`
 
 ### W01 · Điều hướng giữa các nhóm
 

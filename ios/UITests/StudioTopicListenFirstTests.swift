@@ -23,25 +23,17 @@ final class StudioTopicListenFirstTests: XCTestCase {
             let match = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", text))
             XCTAssertFalse(match.firstMatch.exists, "Hidden text leaked into the accessibility tree", file: file, line: line)
         }
-        func choose(_ number: Int, label: String, concealed: String? = nil,
-                    file: StaticString = #filePath, line: UInt = #line) {
-            tap("studio.topic.picker", file: file, line: line)
-            if let concealed { noSpoiler(concealed, file: file, line: line) }
-            // Target the actionable row in the native picker, not a duplicated
-            // accessibility label on its internal text or a background element.
-            let key = "studio.topic.option.\(number - 1)"
-            let exact = NSPredicate(format: "identifier == %@ OR label == %@", key, label)
-            let button = app.buttons.matching(exact).firstMatch
-            let option = button.waitForExistence(timeout: 3) ? button : app.menuItems.matching(exact).firstMatch
-            guard option.waitForExistence(timeout: 6) else {
-                XCTFail("Expected picker action for item \(number)", file: file, line: line)
-                return
-            }
-            XCTAssertEqual(option.label, label, file: file, line: line)
-            XCTAssertTrue(option.isEnabled, file: file, line: line)
-            // Let XCTest bring the native menu item into view; don't drag the
-            // exercise behind the menu (which closes the menu).
+        let picker = app.navigationBars["Choose an item"].firstMatch
+        func choose(_ number: Int, label: String, concealed: String? = nil, towardEnd: Bool = true) {
+            FixtureUI.tap(app.buttons["studio.topic.picker"].firstMatch, in: app, towardEnd: false)
+            XCTAssertTrue(picker.waitForExistence(timeout: 8), "The item list did not open")
+            let option = app.buttons["studio.topic.option.\(number - 1)"].firstMatch
+            FixtureUI.reach(option, in: app, towardEnd: towardEnd)
+            XCTAssertEqual(option.label, label)
+            XCTAssertTrue(option.isEnabled)
+            if let concealed { noSpoiler(concealed) }
             option.tap()
+            FixtureUI.wait(picker, until: NSPredicate(format: "exists == false"))
         }
         func at(_ number: Int, file: StaticString = #filePath, line: UInt = #line) {
             let position = app.staticTexts["studio.topic.position"].firstMatch
@@ -91,6 +83,14 @@ final class StudioTopicListenFirstTests: XCTestCase {
         FixtureUI.wait(word, until: NSPredicate(format: "label == %@", "Play word or phrase for item 2"))
         XCTAssertFalse(app.staticTexts["studio.audio.error"].exists)
 
+        // Opening and cancelling the full picker does not jump or reveal anything.
+        FixtureUI.tap(app.buttons["studio.topic.picker"].firstMatch, in: app, towardEnd: false)
+        XCTAssertTrue(picker.waitForExistence(timeout: 8))
+        noSpoiler("a piece of cake")
+        tap("studio.topic.cancelPicker")
+        FixtureUI.wait(picker, until: NSPredicate(format: "exists == false"))
+        at(2)
+        read("on the same page")
         choose(8, label: "Item 8", concealed: "a piece of cake") // still anonymized after revealing item two
         at(8)
         let next = app.buttons["studio.topic.next"].firstMatch
@@ -100,7 +100,7 @@ final class StudioTopicListenFirstTests: XCTestCase {
         FixtureUI.setSwitch("studio.topic.listenFirst", on: false, in: app)
         read("a piece of cake")
         XCTAssertFalse(app.buttons["studio.topic.reveal"].exists)
-        choose(2, label: "2. on the same page")
+        choose(2, label: "2. on the same page", towardEnd: false)
         at(2)
         read("We are on the same page now.") // text mode follows the selected item
         // The answer is below the picker. After reading it, the List may

@@ -8,6 +8,7 @@ struct MediaFilmScreen: View {
     let session: MediaSession
     let english: Bool
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("speakly.media.lastBundledFilm") private var recentFilm = ""
     @State private var selected = 0
     let library: MediaLibrary?
@@ -37,6 +38,7 @@ struct MediaFilmScreen: View {
                 }
                 .accessibilityIdentifier("media.film.cue")
                 .onChange(of: selected) { _, _ in session.stop(); unit = "" }
+                cueActions
                 Toggle(english ? "English transcript" : "Hiện phụ đề", isOn: $showText)
                 Toggle(english ? "Vietnamese translation" : "Hiện bản dịch", isOn: $showMeaning)
                 MediaControls(session: session, english: english)
@@ -83,15 +85,6 @@ struct MediaFilmScreen: View {
                                               source: MediaCardOrigin.film(cue.id).encoded)
                         }
                     }
-                    Button(english ? "Previous line" : "Câu trước") {
-                        if selected > 0 { selected -= 1 }
-                    }
-                    .disabled(selected == 0)
-                    Button(english ? "Next line" : "Câu tiếp theo") {
-                        if selected + 1 < film.cues.count { selected += 1 }
-                    }
-                    .disabled(selected + 1 >= film.cues.count)
-                    .accessibilityIdentifier("media.film.next")
                 } header: {
                     Text(clock(cue.start) + " – " + clock(cue.end))
                 } footer: {
@@ -114,6 +107,31 @@ struct MediaFilmScreen: View {
         .onAppear { if !MediaLibrary.isPublic(film.id), recentFilm != film.id { recentFilm = film.id } }
         .onDisappear { session.stop() }
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
+    }
+
+    private var cueActions: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                                                   : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            Button {
+                if selected > 0 { selected -= 1 }
+            } label: {
+                Label(english ? "Previous line" : "Câu trước", systemImage: "chevron.backward")
+                    .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("media.film.previous")
+            .disabled(selected == 0)
+            Button {
+                if selected + 1 < film.cues.count { selected += 1 }
+            } label: {
+                Label(english ? "Next line" : "Câu tiếp theo", systemImage: "chevron.forward")
+                    .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("media.film.next")
+            .disabled(selected + 1 >= film.cues.count)
+        }
+        // Separate buttons inside a List row must not inherit row-wide activation.
+        .buttonStyle(.bordered)
     }
 
     private func clock(_ value: Double) -> String {

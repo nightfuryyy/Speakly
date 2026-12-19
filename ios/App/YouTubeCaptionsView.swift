@@ -13,7 +13,7 @@ struct YouTubeCaptionsView: View {
     let clip: YouTubeClip
     let english: Bool
     let playerReady: Bool
-    let restored: SavedVideoSelection?
+    let resumed: Bool
     let loopFailed: Bool
     let saved: () -> Void
     let stopLoop: () -> Void
@@ -39,6 +39,7 @@ struct YouTubeCaptionsView: View {
     @State private var dictating = false
     @FocusState private var writing: Bool
     @State private var answer = ""
+    @State private var answerRevision = UUID()
     @State private var result: MediaDictation?
     #if DEBUG && targetEnvironment(simulator)
     @State private var fixturePicker = false
@@ -53,16 +54,55 @@ struct YouTubeCaptionsView: View {
     @State private var offset = 0
     @Environment(\.scenePhase) private var phase
 
-    private let perPage = 20
+    private static let perPage = 20
     private let importer = DeviceCaptionImport()
     private static let captionTypes = ["srt", "vtt"].compactMap { UTType(filenameExtension: $0) } + [.plainText]
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
+
+    private var dictationInput: Binding<String> {
+        let revision = answerRevision
+        return Binding(get: { answer }, set: { next in
+            guard revision == answerRevision, result == nil, next != answer else { return }
+            if next.utf8.count <= MediaDictation.maximumAnswerBytes { answer = next }
+            else { answer = ""; issue = .size }
+        })
+    }
+
+    init(clip: YouTubeClip, english: Bool, playerReady: Bool, restored: YouTubeCaptions.RestoredPassage?,
+         loopFailed: Bool, saved: @escaping () -> Void, stopLoop: @escaping () -> Void,
+         loop: @escaping (YouTubeCaptions.Seek, YouTubeCaptions.Seek) -> Void,
+         showSelection: @escaping () -> Void, jump: @escaping (YouTubeCaptions.Seek) -> Void) {
+        self.clip = clip; self.english = english; self.playerReady = playerReady
+        resumed = restored != nil
+        self.loopFailed = loopFailed; self.saved = saved; self.stopLoop = stopLoop
+        self.loop = loop; self.showSelection = showSelection; self.jump = jump
+        if let restored {
+            let index: Int
+            switch restored.location {
+            case .scene(let scene):
+                _mode = State(initialValue: .scenes)
+                index = scene
+            case .line(let line):
+                _mode = State(initialValue: .lines)
+                index = line
+            }
+            _sourceID = State(initialValue: restored.sourceID)
+            _title = State(initialValue: restored.title)
+            _captions = State(initialValue: restored.captions)
+            _selected = State(initialValue: index)
+            _page = State(initialValue: index / Self.perPage)
+            _offset = State(initialValue: restored.offset)
+            _isSaved = State(initialValue: true)
+            _dictating = State(initialValue: restored.opensDictation)
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Divider()
             Text(t("Luyện với phụ đề có sẵn", "Practice with local captions"))
                 .font(.headline).accessibilityAddTraits(.isHeader)
+            if resumed, let captions { exercise(captions).disabled(job != nil) }
             Text(t("Chọn phụ đề từ đúng bản video mà bạn có quyền dùng. Speakly đọc tệp UTF-8 SRT/VTT (tối đa 5 MB) trong phiên này và không gửi phụ đề lên mạng.",
                    "Choose a caption file for this exact video that you have permission to use. Speakly reads UTF-8 SRT/VTT (up to 5 MB) on this device and does not upload captions."))
                 .font(.callout).foregroundStyle(.secondary)
@@ -97,24 +137,13 @@ struct YouTubeCaptionsView: View {
                 Label(message(issue), systemImage: "exclamationmark.triangle").font(.callout)
                     .accessibilityIdentifier("youtube.captions.issue")
             }
-            if let captions { exercise(captions).disabled(job != nil) }
+            if !resumed, let captions { exercise(captions).disabled(job != nil) }
         }
-        .task(id: restored?.id) {
-            guard let restored, restored.source.videoID == clip.id else { return }
-            do {
-                let decoded = try await importer.restore(restored.source)
-                try Task.checkCancellation()
-                let location = try decoded.restoredLocation(restored.position, source: restored.source)
-                resetDetail()
-                captions = decoded; sourceID = restored.source.id; title = restored.source.title
-                switch location {
-                case .scene(let index): mode = .scenes; selected = index
-                case .line(let index): mode = .lines; selected = index
-                }
-                page = selected / perPage; offset = restored.position.retryOffset ?? restored.position.cardOffset ?? restored.source.offset
-                isSaved = true; dictating = restored.position.retryOffset != nil
-
-            } catch is CancellationError {} catch { issue = .invalidFile }
+        .task {
+            // After layout, put the requested saved cue in view instead of landing at the importer.
+            guard resumed else { return }
+            await Task.yield()
+            if !Task.isCancelled { showSelection() }
         }
         .task(id: pasteID) {
             guard let id = pasteID else { return }
@@ -239,8 +268,8 @@ struct YouTubeCaptionsView: View {
             if let interval = selection(track, index: selected) {
                 detail(track, interval)
             }
-            let first = page * perPage
-            let stop = min(first + perPage, count)
+            let first = page * Self.perPage
+            let stop = min(first + Self.perPage, count)
             if first < stop {
                 Divider()
                 Text(t("Chọn đoạn", "Choose a passage"))
@@ -271,9 +300,9 @@ struct YouTubeCaptionsView: View {
                     }
                 }
             }
-            if count > perPage {
-                Stepper(t("Trang ", "Page ") + "\(page + 1)/\((count + perPage - 1) / perPage)",
-                        value: $page, in: 0...((count - 1) / perPage))
+            if count > Self.perPage {
+                Stepper(t("Trang ", "Page ") + "\(page + 1)/\((count + Self.perPage - 1) / Self.perPage)",
+                        value: $page, in: 0...((count - 1) / Self.perPage))
             }
         }
     }
@@ -298,6 +327,11 @@ struct YouTubeCaptionsView: View {
     private func detail(_ track: YouTubeCaptions, _ interval: Segment) -> some View {
         let begin = YouTubeCaptions.seek(start: interval.start, offsetTenths: offset)
         Divider()
+        if resumed {
+            Text(t("Video đã lưu: ", "Saved video: ") + clip.id)
+                .font(.caption).privacySensitive()
+                .accessibilityIdentifier("youtube.captions.savedVideo")
+        }
         Text(t("Đoạn đang chọn · ", "Selected passage · ") + time(interval.start) + "–" + time(interval.end))
             .id("youtube.captions.selected")
             .font(.headline).accessibilityAddTraits(.isHeader)
@@ -339,7 +373,7 @@ struct YouTubeCaptionsView: View {
                "Saving keeps the captions and timing locally, not the video."))
             .font(.caption).foregroundStyle(.secondary)
         Button(dictating ? t("Trở lại đoạn đang luyện", "Back to this passage") : t("Nghe chép đoạn này", "Dictate this passage")) {
-            answer = ""; result = nil; dictating.toggle()
+            answerRevision = UUID(); answer = ""; result = nil; writing = false; dictating.toggle()
         }.accessibilityIdentifier("youtube.captions.dictate")
         if dictating {
             let reference = interval.cueIndices.map { track.cues[$0].text }
@@ -348,27 +382,33 @@ struct YouTubeCaptionsView: View {
                 Text(t("Đoạn dài quá để chấm cùng lúc. Chuyển sang Dòng và chọn một câu.",
                        "This passage is too long to check in one turn. Switch to Lines and choose one cue."))
             }
-            TextField(t("Nhập lời nghe được", "Type what you hear"), text: Binding(
-                get: { answer }, set: { next in
-                    result = nil
-                    if next.utf8.count <= MediaDictation.maximumAnswerBytes { answer = next }
-                    else { answer = ""; issue = .size }
-                }), axis: .vertical).privacySensitive().autocorrectionDisabled()
-                .focused($writing)
-                .accessibilityIdentifier("youtube.captions.dictation.answer")
+            if result == nil {
+                TextField(t("Nhập lời nghe được", "Type what you hear"), text: dictationInput, axis: .vertical)
+                    .id(answerRevision)
+                    .privacySensitive().autocorrectionDisabled()
+                    .focused($writing)
+                    .accessibilityIdentifier("youtube.captions.dictation.answer")
+            } else {
+                Text(verbatim: answer).lineLimit(3).privacySensitive()
+            }
             DisclosureGroup(t("Gợi ý lần đầu", "Show fill-in hint")) {
                 Text(MediaDictation.hint(reference, focusing: []).joined(separator: " ")).privacySensitive()
             }
-            Button(t("Đối chiếu chữ", "Check typed words")) {
-                grade(reference, interval)
-            }.disabled(!usable || !MediaDictation.containsWords(answer))
-            .accessibilityIdentifier("youtube.captions.dictation.check")
+            if result == nil {
+                Button(t("Đối chiếu chữ", "Check typed words")) { grade(reference, interval) }
+                    .disabled(!usable || !MediaDictation.containsWords(answer))
+                    .accessibilityIdentifier("youtube.captions.dictation.check")
+            }
             if retryFailed {
                 Text(t("Chưa cập nhật được danh sách cần ôn.", "The saved review queue could not be updated."))
             } else if !isSaved {
                 Text(t("Lưu nguồn nếu muốn giữ lỗi để ôn lại trên máy.", "Save this source to keep its mistakes in Review on this device."))
             }
-            if let result { Text(t("Độ khớp văn bản: ", "Text match: ") + "\(result.score)%") }
+            if let result {
+                Text(t("Độ khớp văn bản: ", "Text match: ") + "\(result.score)%")
+                    .accessibilityIdentifier("youtube.captions.dictation.score")
+                Button(t("Sửa câu trả lời", "Edit answer")) { answerRevision = UUID(); result = nil }
+            }
         }
         if playerReady {
             if let begin {
@@ -402,7 +442,7 @@ struct YouTubeCaptionsView: View {
     }
 
     private func grade(_ reference: [String], _ interval: Segment) {
-        guard MediaDictation.supports(reference), MediaDictation.containsWords(answer) else { return }
+        guard result == nil, MediaDictation.supports(reference), MediaDictation.containsWords(answer) else { return }
         do {
             let checked = try MediaDictation.check(reference, answer: answer)
             result = checked; writing = false
@@ -420,7 +460,8 @@ struct YouTubeCaptionsView: View {
     }
 
     private func resetDetail() {
-        stopLoop(); looping = false; writing = false; answer = ""; result = nil; dictating = false; savedNotice = false; retryFailed = false
+        stopLoop(); looping = false; answerRevision = UUID(); writing = false; answer = ""
+        result = nil; dictating = false; savedNotice = false; retryFailed = false
     }
 
     private func choose(_ newMode: Mode, _ track: YouTubeCaptions) {
@@ -432,7 +473,7 @@ struct YouTubeCaptionsView: View {
         case .lines:
             selected = track.cues.firstIndex { $0.end > start } ?? max(0, track.cues.count - 1)
         }
-        page = selected / perPage
+        page = selected / Self.perPage
     }
 
     private func message(_ issue: LocalTrackError) -> String {

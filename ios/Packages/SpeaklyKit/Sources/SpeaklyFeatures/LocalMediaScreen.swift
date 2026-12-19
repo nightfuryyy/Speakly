@@ -531,6 +531,24 @@ public struct LocalMediaScreen: View {
             .filter { !$0.isEmpty && $0 != text && seen.insert($0).inserted }
     }
 
+    private func cueStep(_ delta: Int, total: Int) -> some View {
+        let forward = delta > 0
+        let next = session.index + delta
+        return Button {
+            guard (0..<total).contains(next) else { return }
+            writing = false
+            session.select(next)
+        } label: {
+            Label(forward ? t("Câu tiếp", "Next line") : t("Câu trước", "Previous line"),
+                  systemImage: forward ? "chevron.forward" : "chevron.backward")
+                .frame(minHeight: 44)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .buttonStyle(.borderless)
+        .disabled(!(0..<total).contains(next))
+        .accessibilityIdentifier(forward ? "media.local.nextCue" : "media.local.previousCue")
+    }
+
     @ViewBuilder
     private func exercise(_ track: LocalTrack, cue: LocalTrack.Cue) -> some View {
         Section {
@@ -612,6 +630,24 @@ public struct LocalMediaScreen: View {
             if session.score != nil || session.show {
                 Text(verbatim: cue.text).textSelection(.enabled).privacySensitive()
                     .accessibilityIdentifier("media.local.transcript")
+            }
+            // Keep accessible step controls beside the passage as well as a quick-jump slider above.
+            if track.cues.count > 1 {
+                let progress = t("Câu ", "Line ") + String(session.index + 1) + "/" + String(track.cues.count)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        cueStep(-1, total: track.cues.count)
+                        Spacer(minLength: 0)
+                        Text(progress).font(.subheadline)
+                        Spacer(minLength: 0)
+                        cueStep(1, total: track.cues.count)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(progress).font(.subheadline)
+                        cueStep(-1, total: track.cues.count)
+                        cueStep(1, total: track.cues.count)
+                    }
+                }
             }
             Button(session.show ? t("Ẩn lời", "Hide line") : t("Xem lời", "Show line")) {
                 session.show.toggle()

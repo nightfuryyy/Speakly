@@ -49,9 +49,14 @@ final class PublicCurriculumTests: XCTestCase {
         FixtureUI.reach(element(beta), in: app)
         XCTAssertFalse(element("public.lesson.topic:qa-remote-alpha").exists)
 
-        // Start a slow retry but open an existing lesson before it returns.
-        tap("public.fetch")
-        XCTAssertTrue(element("public.cancel").waitForExistence(timeout: 6))
+        // Update remains reachable while results are filtered. It dismisses
+        // the keyboard without clearing the search; opening a cached result
+        // invalidates the slow in-flight request.
+        let update = app.navigationBars.buttons["public.fetch"].firstMatch
+        XCTAssertTrue(update.waitForExistence(timeout: 6))
+        FixtureUI.tap(update, in: app)
+        XCTAssertTrue(app.navigationBars.buttons["public.cancel"].firstMatch.waitForExistence(timeout: 6))
+        FixtureUI.wait(app.keyboards.firstMatch, until: NSPredicate(format: "exists == false"))
         tap(beta)
         let prompt = element("library.prompt")
         XCTAssertTrue(prompt.waitForExistence(timeout: 6))
@@ -59,6 +64,8 @@ final class PublicCurriculumTests: XCTestCase {
         FixtureUI.tap(app.navigationBars.buttons.firstMatch, in: app)
         XCTAssertTrue(element("public.fetch").waitForExistence(timeout: 6))
         XCTAssertFalse(element("public.cancel").exists)
+        FixtureUI.reach(search, in: app, towardEnd: false)
+        XCTAssertEqual(search.value as? String, "Synthetic study Beta")
         tap("public.offline")
         XCTAssertTrue(element("public.empty").waitForExistence(timeout: 6))
         XCTAssertFalse(element(beta).exists)

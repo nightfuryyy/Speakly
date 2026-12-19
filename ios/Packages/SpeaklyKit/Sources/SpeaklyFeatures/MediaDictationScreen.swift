@@ -63,6 +63,7 @@ struct MediaDictationScreen: View {
     @State private var queuesLoaded = false
     @State private var privateLoadVersion = UUID()
     @State private var expanded = false
+    @State private var selectedSavedRetry: MediaShelfPosition?
     @State private var filter = "all"
     @State private var selectedID: String?
     @State private var reviewFocus: [Int]?
@@ -83,7 +84,6 @@ struct MediaDictationScreen: View {
          openSavedRetry: (@MainActor (MediaShelfPosition) -> Void)? = nil) {
         self.savedRetryDestination = savedRetryDestination; self.openSavedRetry = openSavedRetry
         self.mistakesOnly = mistakesOnly
-        _expanded = State(initialValue: mistakesOnly)
         self.library = library; self.session = session; self.english = english; self.review = review
         if let cue = initialCueID, library.films.contains(where: { $0.cues.contains(where: { $0.id == cue }) }) {
             _filter = State(initialValue: "single")
@@ -143,8 +143,8 @@ struct MediaDictationScreen: View {
 
     var body: some View {
         List {
-            Section {
-                if !mistakesOnly {
+            if !mistakesOnly {
+                Section {
                     Picker(english ? "Source" : "Nguồn", selection: Binding(
                         get: { filter },
                         set: { newValue in
@@ -159,51 +159,8 @@ struct MediaDictationScreen: View {
                         ForEach(library.films) { film in Text(film.title).tag(film.id) }
                     }
                 }
-                let combined = session.dictation.retries.count + privateDue.count
-                if mistakesOnly && queuesLoaded && (privateLoaded || (openSavedRetry == nil && savedRetryDestination == nil))
-                    && combined == 0 && !session.historyFailed && !privateLoadFailed {
-                    Text(english ? "No dictation mistakes are due." : "Không có lỗi nghe chép cần ôn.")
-                }
-                if privateLoadFailed {
-                    Button(english ? "Could not read saved media mistakes. Retry" : "Chưa đọc được lỗi nguồn đã lưu. Thử lại") {
-                        privateLoadVersion = UUID()
-                    }
-                }
-                if combined > 0 {
-                    DisclosureGroup((english ? "Review mistakes: " : "Ôn lỗi nghe chép: ")
-                                    + String(combined), isExpanded: $expanded) {
-                        ForEach(session.dictation.retries) { entry in
-                            Button {
-                                filter = entry.id.hasPrefix("dictation:") ? "all" : "single"
-                                show(entry.id)
-                                reviewFocus = entry.wordIndexes
-                            } label: {
-                                Label(retryLabel(entry.id), systemImage: "arrow.counterclockwise")
-                            }
-                            .accessibilityIdentifier("media.dictation.retry." + entry.id)
-                        }
-                        ForEach(privateDue) { entry in
-                            let interval = entry.id.retryEnd.map { (english ? " · Scene, lines " : " · Cảnh, câu ")
-                                + String(entry.id.line + 1) + "–" + String($0) }
-                            let name = entry.title + (interval ?? ((english ? " · Line " : " · Câu ") + String(entry.id.line + 1)))
-                            let identity = "media.dictation.retry.saved." + entry.id.sourceID.uuidString + "."
-                                + String(entry.id.line) + "." + String(entry.id.retryEnd ?? -1)
-                            if let savedRetryDestination {
-                                NavigationLink {
-                                    savedRetryDestination(entry.id)
-                                } label: { Label(name, systemImage: "arrow.counterclockwise").privacySensitive() }
-                                    .accessibilityIdentifier(identity)
-                            } else if let openSavedRetry {
-                                Button { openSavedRetry(entry.id) } label: {
-                                    Label(name, systemImage: "arrow.counterclockwise").privacySensitive()
-                                }
-                                .accessibilityIdentifier(identity)
-                            }
-                        }
-                    }
-                    .accessibilityIdentifier("media.dictation.retry")
-                }
             }
+            retryQueue
             let items = lessons
             if let item = items.first(where: { $0.id == selectedID }) ?? (mistakesOnly ? nil : items.first),
                let index = items.firstIndex(where: { $0.id == item.id }) {
@@ -223,6 +180,9 @@ struct MediaDictationScreen: View {
                 } header: { Text(english ? "Dictation history" : "Lịch sử nghe chép") }
             }
             recentAttempts
+        }
+        .navigationDestination(item: $selectedSavedRetry) { position in
+            if let savedRetryDestination { savedRetryDestination(position) }
         }
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
@@ -265,6 +225,70 @@ struct MediaDictationScreen: View {
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
         .sheet(item: $cardDraft) { draft in
             if let review { ReviewEditor(model: review, card: draft, english: english) }
+        }
+    }
+
+    @ViewBuilder private var retryQueue: some View {
+        let combined = session.dictation.retries.count + privateDue.count
+        let ready = queuesLoaded && (privateLoaded || (openSavedRetry == nil && savedRetryDestination == nil))
+        if combined > 0 || privateLoadFailed || mistakesOnly {
+            Section {
+                if privateLoadFailed {
+                    Button(english ? "Could not read saved media mistakes. Retry" : "Chưa đọc được lỗi nguồn đã lưu. Thử lại") {
+                        privateLoadVersion = UUID()
+                    }
+                }
+                if combined > 0 {
+                    let label = (english ? "Review mistakes: " : "Ôn lỗi nghe chép: ") + String(combined)
+                    if mistakesOnly {
+                        // A due shortcut opens a list of actual, independently accessible exercises.
+                        Text(label).font(.headline).accessibilityIdentifier("media.dictation.retry")
+                    } else {
+                        Button {
+                            expanded.toggle()
+                        } label: {
+                            Label(label, systemImage: expanded ? "chevron.up" : "chevron.down")
+                        }
+                        .accessibilityValue(expanded ? (english ? "Expanded" : "Đã mở") : (english ? "Collapsed" : "Đã thu"))
+                        .accessibilityIdentifier("media.dictation.retry")
+                    }
+                    if mistakesOnly || expanded { retryRows }
+                } else if mistakesOnly && !session.historyFailed && !privateLoadFailed {
+                    if ready {
+                        Text(english ? "No dictation mistakes are due." : "Không có lỗi nghe chép cần ôn.")
+                            .accessibilityIdentifier("media.dictation.emptyDue")
+                    } else {
+                        ProgressView(english ? "Loading mistakes…" : "Đang tải lỗi cần ôn…")
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var retryRows: some View {
+        ForEach(session.dictation.retries) { entry in
+            Button {
+                filter = entry.id.hasPrefix("dictation:") ? "all" : "single"
+                show(entry.id)
+                reviewFocus = entry.wordIndexes
+            } label: {
+                Label(retryLabel(entry.id), systemImage: "arrow.counterclockwise")
+            }
+            .accessibilityIdentifier("media.dictation.retry." + entry.id)
+        }
+        ForEach(privateDue) { entry in
+            let interval = entry.id.retryEnd.map { (english ? " · Scene, lines " : " · Cảnh, câu ")
+                + String(entry.id.line + 1) + "–" + String($0) }
+            let name = entry.title + (interval ?? ((english ? " · Line " : " · Câu ") + String(entry.id.line + 1)))
+            let identity = "media.dictation.retry.saved." + entry.id.sourceID.uuidString + "."
+                + String(entry.id.line) + "." + String(entry.id.retryEnd ?? -1)
+            Button {
+                if let openSavedRetry { openSavedRetry(entry.id) }
+                else if savedRetryDestination != nil { selectedSavedRetry = entry.id }
+            } label: {
+                Label(name, systemImage: "arrow.counterclockwise").privacySensitive()
+            }
+            .accessibilityIdentifier(identity)
         }
     }
 

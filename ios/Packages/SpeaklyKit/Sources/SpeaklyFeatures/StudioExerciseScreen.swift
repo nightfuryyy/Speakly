@@ -22,6 +22,7 @@ struct StudioExerciseScreen: View {
     @State private var topicIndex = 0
     @State private var listenFirst = true
     @State private var topicRevealed = false
+    @State private var choosingTopic = false
 
     private struct Clip: Equatable {
         let id: String
@@ -44,6 +45,11 @@ struct StudioExerciseScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { audioControls }
         .navigationTitle(english ? exercise.title.english : exercise.title.vietnamese)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $choosingTopic) {
+            if case .topic(let terms) = exercise.activity {
+                topicChoices(terms)
+            }
+        }
         .onDisappear { stop(clearError: true) }
         .onChange(of: scenePhase) { _, phase in if phase != .active { stop(clearError: true) } }
     }
@@ -177,16 +183,20 @@ struct StudioExerciseScreen: View {
             let number = index + 1
             let sample = copy("câu mẫu mục \(number)", "example sentence for item \(number)")
             Section {
-                Picker(copy("Chọn mục", "Choose an item"), selection: Binding(
-                    get: { topicIndex }, set: { selectTopic($0, count: terms.count) }
-                )) {
-                    ForEach(terms.indices, id: \.self) { n in
-                        Text(verbatim: listenFirst ? copy("Mục \(n + 1)", "Item \(n + 1)") : "\(n + 1). \(terms[n].word)")
-                            .accessibilityIdentifier("studio.topic.option.\(n)")
-                            .tag(n)
+                let pickerTitle = copy("Chọn mục", "Choose an item")
+                let currentLabel = topicLabel(index, terms: terms)
+                Button { choosingTopic = true } label: {
+                    HStack {
+                        Text(pickerTitle)
+                        Spacer()
+                        Text(verbatim: currentLabel).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").accessibilityHidden(true)
                     }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                .pickerStyle(.menu)
+                .accessibilityLabel(pickerTitle)
+                .accessibilityValue(currentLabel)
                 .accessibilityIdentifier("studio.topic.picker")
                 LabeledSwitchRow(title: copy("Nghe trước, ẩn tiếng Anh", "Listen first, hide English"),
                                  identifier: "studio.topic.listenFirst", isOn: Binding(
@@ -227,6 +237,47 @@ struct StudioExerciseScreen: View {
                     // must not leave its answer in either the visible or accessibility label.
                     let word = copy("từ hoặc cụm từ ở mục \(number)", "word or phrase for item \(number)")
                     hear(.speak(item.word), clip: Clip(id: "topic.word.\(index)", name: word), speed: 0.9)
+                }
+            }
+        }
+    }
+
+    // Never build unchosen answer labels in listen-first mode, even after
+    // revealing the current item. A scrollable sheet also keeps the last
+    // item reachable with large text instead of depending on a compact menu.
+    private func topicLabel(_ index: Int, terms: [StudioExercise.Term]) -> String {
+        let number = index + 1
+        return listenFirst ? copy("Mục \(number)", "Item \(number)") : "\(number). \(terms[index].word)"
+    }
+
+    private func topicChoices(_ terms: [StudioExercise.Term]) -> some View {
+        NavigationStack {
+            List(terms.indices, id: \.self) { index in
+                let label = topicLabel(index, terms: terms)
+                Button {
+                    selectTopic(index, count: terms.count)
+                    choosingTopic = false
+                } label: {
+                    HStack {
+                        Text(verbatim: label)
+                        Spacer()
+                        if index == topicIndex {
+                            Image(systemName: "checkmark").accessibilityHidden(true)
+                        }
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(label)
+                .accessibilityAddTraits(index == topicIndex ? .isSelected : [])
+                .accessibilityIdentifier("studio.topic.option.\(index)")
+            }
+            .navigationTitle(copy("Chọn mục", "Choose an item"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(copy("Hủy", "Cancel")) { choosingTopic = false }
+                        .accessibilityIdentifier("studio.topic.cancelPicker")
                 }
             }
         }

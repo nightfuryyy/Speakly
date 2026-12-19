@@ -128,15 +128,29 @@ final class InterviewBankTests: XCTestCase {
         let role = node("interview.generate.role")
         FixtureUI.tap(role, in: app, towardEnd: false)
         role.typeText("Release engineer")
-        let keyboardDone = app.buttons["Done"].firstMatch
-        if keyboardDone.exists && keyboardDone.isHittable { keyboardDone.tap() }
-        FixtureUI.tap(preview, in: app, towardEnd: true)
-        XCTAssertTrue(app.staticTexts["api.groq.com"].waitForExistence(timeout: 6))
-        XCTAssertTrue(app.staticTexts["Release engineer"].exists)
-        FixtureUI.tap(node("interview.generate.edit"), in: app, towardEnd: true)
+        FixtureUI.wait(role, until: NSPredicate(format: "exists == true AND value == %@", "Release engineer"))
+        let reviewPage = app.navigationBars["Review before sending"].firstMatch
+        let recipient = node("interview.generate.recipient")
+        let disclosedRole = node("interview.generate.disclosed.role")
+        let edit = app.buttons["interview.generate.edit"].firstMatch
+        let send = app.buttons["interview.generate.send"].firstMatch
+        func openDisclosure() {
+            FixtureUI.tap(preview, in: app, towardEnd: true)
+            XCTAssertTrue(reviewPage.waitForExistence(timeout: 8), "Preview must open the consent sheet")
+            FixtureUI.read(recipient, in: app, towardEnd: false)
+            XCTAssertEqual(recipient.label, "api.groq.com")
+            FixtureUI.read(disclosedRole, in: app)
+            XCTAssertEqual(disclosedRole.label, "Release engineer")
+            XCTAssertFalse(node("interview.question").exists, "Preview must not start a generated interview")
+        }
+        // This is also the keyboard path. A learner can scroll to Preview
+        // without first finding the accessory button or hardware keyboard.
+        openDisclosure()
+        FixtureUI.tap(edit, in: app, towardEnd: true)
+        FixtureUI.wait(reviewPage, until: NSPredicate(format: "exists == false"))
         XCTAssertFalse(node("interview.question").exists)
-        FixtureUI.tap(preview, in: app, towardEnd: true)
-        FixtureUI.tap(node("interview.generate.send"), in: app, towardEnd: true)
+        openDisclosure()
+        FixtureUI.tap(send, in: app, towardEnd: true)
         let question = node("interview.question")
         FixtureUI.wait(question, until: NSPredicate(format: "exists == true AND label == %@", "Which release step 1 would you verify?"))
         let answer = node("interview.answer")

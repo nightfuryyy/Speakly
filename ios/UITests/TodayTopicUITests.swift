@@ -128,9 +128,11 @@ final class TodayTopicUITests: XCTestCase {
                 FixtureUI.tap(app.buttons["Conversation"].firstMatch, in: app)
             }
         }
-        func counter(_ phrase: String) {
-            FixtureUI.wait(item("library.counter", app),
-                           until: NSPredicate(format: "exists == true AND label == %@", phrase))
+        func counter(_ phrase: String, file: StaticString = #filePath, line: UInt = #line) {
+            // Don't match an inactive tab's retained study view; verify the actual visible step.
+            let marker = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label == %@", "library.counter", phrase)).firstMatch
+            FixtureUI.read(marker, in: app, file: file, line: line)
+            XCTAssertEqual(marker.label, phrase, file: file, line: line)
         }
 
         tab(1, app)
@@ -143,7 +145,12 @@ final class TodayTopicUITests: XCTestCase {
         counter("Step 1 of 4")
         tap("library.input", app)
         item("library.input", app).typeText("A coffee, please.")
-        if app.buttons["Done"].isHittable { app.buttons["Done"].tap() }
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        let doneTyping = app.buttons["library.input.done"].firstMatch
+        FixtureUI.wait(doneTyping, until: NSPredicate(format: "exists == true AND hittable == true"))
+        doneTyping.tap()
+        FixtureUI.wait(keyboard, until: NSPredicate(format: "exists == false"))
         tap("library.next", app, towardEnd: true)
         counter("Step 2 of 4")
         tap("library.reply.history", app)

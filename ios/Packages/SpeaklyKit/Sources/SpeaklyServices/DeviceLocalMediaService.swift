@@ -349,8 +349,8 @@ public actor DeviceCaptionImport {
         return try YouTubeCaptions(data: Data(text.utf8))
     }
 
-    public func restore(_ source: MediaShelfSource) throws -> YouTubeCaptions {
-        try YouTubeCaptions(saved: source)
+    public func restore(_ source: MediaShelfSource, at position: MediaShelfPosition) throws -> YouTubeCaptions.RestoredPassage {
+        try YouTubeCaptions.RestoredPassage(source: source, position: position)
     }
 
     public func open(_ file: URL) async throws -> YouTubeCaptions {

@@ -291,7 +291,15 @@ final class VisualParityUITests: XCTestCase {
         XCTAssertTrue(selection.contains("2 · 1:53"))
         let line = app.staticTexts["I heard you the first time."].firstMatch
         FixtureUI.read(line, in: app)
-        XCTAssertTrue(app.buttons["Previous line"].isEnabled)
+        let previous = app.buttons["media.film.previous"].firstMatch
+        FixtureUI.reach(previous, in: app, towardEnd: false)
+        XCTAssertTrue(previous.isEnabled)
+        previous.tap()
+        FixtureUI.wait(previous, until: NSPredicate(format: "exists == true AND enabled == false"))
+        FixtureUI.reach(picker, in: app, towardEnd: false)
+        let first = [picker.label, picker.value as? String ?? ""].joined(separator: " ")
+        XCTAssertTrue(first.contains("1 · 3:40"))
+        FixtureUI.read(app.staticTexts["Well, would you mind if I sat down?"].firstMatch, in: app)
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 

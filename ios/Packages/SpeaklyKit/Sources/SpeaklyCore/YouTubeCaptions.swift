@@ -44,6 +44,35 @@ public struct YouTubeCaptions: Sendable {
 
     public enum Location: Equatable, Sendable { case scene(Int), line(Int) }
 
+    /// The complete offline destination for a saved search hit, resume action, or review retry.
+    /// A UI can publish the validated input and exact selection together, without observing text-field changes.
+    public struct RestoredPassage: Sendable {
+        public let clip: YouTubeClip
+        public let captions: YouTubeCaptions
+        public let sourceID: UUID
+        public let title: String
+        public let location: Location
+        public let offset: Int
+        public let opensDictation: Bool
+
+        public init(source: MediaShelfSource, position: MediaShelfPosition) throws {
+            guard let video = source.videoID, let clip = YouTubeClip(video), clip.id == video else {
+                throw LocalTrackError.invalidFile
+            }
+            let captions = try YouTubeCaptions(saved: source)
+            let location = try captions.restoredLocation(position, source: source)
+            let offset = position.retryOffset ?? position.cardOffset ?? source.offset
+            guard (-100...100).contains(offset) else { throw LocalTrackError.invalidFile }
+            self.clip = clip
+            self.captions = captions
+            sourceID = source.id
+            title = source.title
+            self.location = location
+            self.offset = offset
+            opensDictation = position.retryOffset != nil
+        }
+    }
+
     public func restoredLocation(_ position: MediaShelfPosition, source: MediaShelfSource) throws -> Location {
         guard position.sourceID == source.id, position.youtube, source.videoID != nil,
               cues.indices.contains(position.line) else { throw LocalTrackError.invalidFile }

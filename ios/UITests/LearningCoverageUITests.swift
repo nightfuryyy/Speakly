@@ -133,6 +133,13 @@ final class LearningCoverageUITests: XCTestCase {
         FixtureUI.reach(first, in: app)
     }
 
+    private func gradeDictationWithKeyboard(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let grade = app.buttons["media.dictation.keyboardCheck"].firstMatch
+        FixtureUI.wait(grade, until: NSPredicate(format: "exists == true AND enabled == true"), file: file, line: line)
+        grade.tap()
+        FixtureUI.wait(app.keyboards.firstMatch, until: NSPredicate(format: "exists == false"), file: file, line: line)
+    }
+
     func testFilmDictationOpensSelectedCueAndReturnsToSameFilmLine() {
         let app = launch()
         tab(1, in: app)
@@ -149,7 +156,7 @@ final class LearningCoverageUITests: XCTestCase {
         answer.typeText("I heard you the first time")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 6))
         XCTAssertTrue(app.buttons["media.dictation.keyboardListen"].exists)
-        FixtureUI.tap(app.buttons["media.dictation.keyboardCheck"].firstMatch, in: app)
+        gradeDictationWithKeyboard(in: app)
         let result = element("media.dictation.score", in: app)
         FixtureUI.read(result, in: app)
         XCTAssertEqual(result.label, "Text match: 100%")
@@ -165,8 +172,10 @@ final class LearningCoverageUITests: XCTestCase {
         tap("media.film.next", in: app); tap("media.film.dictate", in: app)
         let answer = element("media.dictation.answer", in: app)
         FixtureUI.tap(answer, in: app); answer.typeText("different")
-        tap("media.dictation.check", in: app)
-        FixtureUI.read(element("media.dictation.history", in: app), in: app)
+        gradeDictationWithKeyboard(in: app)
+        let history = app.staticTexts["media.dictation.history"].firstMatch
+        FixtureUI.wait(history, until: NSPredicate(format: "exists == true AND label == %@", "Average 0% · 1 attempt"))
+        FixtureUI.read(history, in: app)
         tab(2, in: app)
         let due = element("review.openDictation", in: app)
         FixtureUI.reach(due, in: app)
@@ -174,9 +183,10 @@ final class LearningCoverageUITests: XCTestCase {
         FixtureUI.tap(due, in: app)
         tap("media.dictation.retry.films:0-1", in: app)
         FixtureUI.tap(answer, in: app); answer.typeText("I heard you the first time.")
-        tap("media.dictation.check", in: app)
+        gradeDictationWithKeyboard(in: app)
         FixtureUI.read(element("media.dictation.mastered", in: app), in: app)
-        XCTAssertFalse(element("media.dictation.retry.films:0-1", in: app).exists)
+        FixtureUI.wait(history, until: NSPredicate(format: "exists == true AND label == %@", "Average 50% · 2 attempts"))
+        FixtureUI.wait(element("media.dictation.retry.films:0-1", in: app), until: NSPredicate(format: "exists == false"))
         FixtureUI.tap(app.navigationBars.buttons["Done"].firstMatch, in: app)
         FixtureUI.wait(due, until: NSPredicate(format: "exists == false"))
     }

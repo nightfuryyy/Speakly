@@ -1,5 +1,6 @@
 import Foundation
 import SpeaklyCore
+@testable import SpeaklyServices
 @testable import SpeaklyFeatures
 import Testing
 
@@ -238,4 +239,39 @@ private func doRecording(_ model: PracticeModel) async throws {
     #expect(audio.reads == [Data([1])])
     let captured = await client.all()
     #expect(captured.map(\.target) == [line.english])
+}
+
+
+@Test func exportedPCMFilesKeepExactSamplesAndRejectPartialQuietOrOverlongInput() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    func fixture(_ frames: Int, voiced: Bool) -> Data {
+        var bytes = Data()
+        func add<T: FixedWidthInteger>(_ n: T) {
+            var value = n.littleEndian
+            withUnsafeBytes(of: &value) { bytes.append(contentsOf: $0) }
+        }
+        bytes.append(contentsOf: "RIFF".utf8); add(UInt32(36 + frames * 2))
+        bytes.append(contentsOf: "WAVEfmt ".utf8); add(UInt32(16)); add(UInt16(1)); add(UInt16(1))
+        add(UInt32(8000)); add(UInt32(16000)); add(UInt16(2)); add(UInt16(16))
+        bytes.append(contentsOf: "data".utf8); add(UInt32(frames * 2))
+        for i in 0..<frames { add(Int16(voiced ? (i.isMultiple(of: 2) ? 12000 : -12000) : 0)) }
+        return bytes
+    }
+    let url = dir.appendingPathComponent("take.wav")
+    let original = fixture(8003, voiced: true) // not an exact 4096-frame block
+    try original.write(to: url)
+    #expect(try LocalPCMExport.read(url, size: original.count, window: .sentence) == original)
+    let quiet = fixture(8003, voiced: false)
+    try quiet.write(to: url)
+    #expect(throws: PracticeError.silent) { try LocalPCMExport.read(url, size: quiet.count, window: .sentence) }
+    let tooLong = fixture(45 * 8000 + 1, voiced: true)
+    try tooLong.write(to: url)
+    #expect(throws: PracticeError.content) { try LocalPCMExport.read(url, size: tooLong.count, window: .sentence) }
+    #expect(try LocalPCMExport.read(url, size: tooLong.count, window: .longAnswer) == tooLong)
+    try Data(original.dropLast(2)).write(to: url)
+    #expect(throws: PracticeError.content) { try LocalPCMExport.read(url, size: original.count, window: .sentence) }
+    try (original + Data([0, 0])).write(to: url)
+    #expect(throws: PracticeError.content) { try LocalPCMExport.read(url, size: original.count, window: .sentence) }
 }

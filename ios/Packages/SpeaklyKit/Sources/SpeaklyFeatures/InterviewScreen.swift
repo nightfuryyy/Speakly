@@ -96,7 +96,10 @@ public struct InterviewScreen: View {
     }
 
     private var setup: some View {
-        Form {
+        InterviewQuestionSetup(english: english, count: profile.bounded.size, client: client, start: { count, generated in
+            guard active == nil, profile.bounded.size == count else { return }
+            active = try InterviewRun(profile: profile, tracks: tracks, generated: generated)
+        }) {
             Section {
                 Picker(t("Nhóm câu hỏi", "Question set"), selection: Binding(
                     get: { tracks.first(where: { $0.id == profile.trackId })?.id ?? "general" },
@@ -155,10 +158,6 @@ public struct InterviewScreen: View {
             } footer: {
                 Text(t("Chỉ lưu bối cảnh khi bạn bấm lưu. Câu trả lời và bản ghi không nằm trong hồ sơ.",
                        "Only save context by pressing Save. Answers and recordings are not part of the profile."))
-            }
-            InterviewQuestionSetup(english: english, count: profile.bounded.size, client: client) { count, generated in
-                guard active == nil, profile.bounded.size == count else { return }
-                active = try InterviewRun(profile: profile, tracks: tracks, generated: generated)
             }
             if problem {
                 Label(t("Có lỗi khi mở hoặc lưu hồ sơ. Hãy mở lại màn hình trước khi lưu tiếp.",

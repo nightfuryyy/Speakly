@@ -104,6 +104,19 @@ Take the notebook upstairs.
     let restored = try YouTubeCaptions(saved: source)
     #expect(restored.cues == cues.cues && restored.scenes == cues.scenes)
     #expect(source.matches("notebook") == [0, 1] && source.matches("Practice") == [1])
+    let second = try MediaShelfSource(id: UUID(), title: "Second video", videoID: "QATest05678",
+        cues: cues.cues, selection: 0, offset: 0)
+    for source in [source, second] {
+        let position = try #require(source.positions("upstairs").first)
+        let entry = try YouTubeCaptions.RestoredPassage(source: source, position: position)
+        #expect(entry.clip.id == source.videoID && entry.sourceID == source.id)
+        #expect(entry.location == .line(1) && entry.captions.cues[1].text == "Take the notebook upstairs.")
+        #expect(!entry.opensDictation)
+        let other = source.id == second.id ? id : second.id
+        #expect(throws: LocalTrackError.invalidFile) {
+            try YouTubeCaptions.RestoredPassage(source: source, position: .init(sourceID: other, line: 1, youtube: true))
+        }
+    }
     #expect(throws: LocalTrackError.invalidFile) {
         try MediaShelfSource(id: id, title: "Practice", videoID: "https://invalid.example/", cues: cues.cues, selection: 0, offset: 0)
     }
@@ -202,8 +215,9 @@ Take the notebook upstairs.
     let count = try await cold.retryCount()
     #expect(queued.count == count && count == 2)
     let retriedVideo = try #require(queued.first(where: { $0.id.youtube })?.id)
-    #expect(retriedVideo.retryOffset == -2)
-    #expect(try timed.restoredLocation(retriedVideo, source: video) == .scene(0))
+    let destination = try YouTubeCaptions.RestoredPassage(source: video, position: retriedVideo)
+    #expect(destination.offset == -2 && destination.opensDictation)
+    #expect(destination.location == .scene(0) && destination.clip.id == "QATest01234")
     // Updating the saved cursor alone must not erase the outstanding scene.
     try await cold.save(video)
     try await cold.record(retriedVideo, exact: true, offset: -2)
