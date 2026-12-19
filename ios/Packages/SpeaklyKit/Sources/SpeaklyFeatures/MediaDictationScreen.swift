@@ -21,6 +21,7 @@ struct MediaDictationScreen: View {
     @State private var oversized = false
     @State private var cardDraft: ReviewCard?
     @State private var showingMissedWords = false
+    @State private var hintOpen = false
     @FocusState private var writing: Bool
     @Environment(\.scenePhase) private var phase
 
@@ -77,6 +78,7 @@ struct MediaDictationScreen: View {
         result = nil
         answer = ""
         showingMissedWords = false
+        hintOpen = false
         oversized = false
         revealed = false
         reviewFocus = nil
@@ -142,6 +144,23 @@ struct MediaDictationScreen: View {
             }
             history
         }
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                if writing {
+                    let items = lessons
+                    if let item = items.first(where: { $0.id == selectedID }) ?? (mistakesOnly ? nil : items.first) {
+                        Button(session.playing == item.id ? (english ? "Stop" : "Dừng") : (english ? "Listen" : "Nghe")) {
+                            session.toggle(item.id, .speak(item.lines.joined(separator: "\n")))
+                        }.accessibilityIdentifier("media.dictation.keyboardListen")
+                        Button(english ? "Hint" : "Gợi ý") { hintOpen = true; writing = false }
+                        Spacer()
+                        Button(english ? "Check" : "Chấm") { check(item) }.disabled(!canCheck)
+                        Button(english ? "Done" : "Xong") { writing = false }
+                    }
+                }
+            }
+        }
         .navigationTitle(english ? "Dictation" : "Nghe chép")
         // Both Library routes can survive a backup restore in another tab.
         .task { await session.loadHistory(library: library) }
@@ -192,7 +211,7 @@ struct MediaDictationScreen: View {
                         .accessibilityIdentifier("media.dictation.mastered")
                 }
             }
-            DisclosureGroup(english ? "Fill-in hint" : "Gợi ý điền từ") {
+            DisclosureGroup(english ? "Fill-in hint" : "Gợi ý điền từ", isExpanded: $hintOpen) {
                 let hints = MediaDictation.hint(item.lines, focusing: reviewFocus ?? [])
                 ForEach(hints.indices, id: \.self) { index in
                     Text(verbatim: hints[index])
@@ -212,18 +231,7 @@ struct MediaDictationScreen: View {
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .accessibilityIdentifier("media.dictation.answer")
             Button(english ? "Check my answer" : "Kiểm tra") {
-                guard canCheck else { return }
-                writing = false
-                do {
-                    let checked = try MediaDictation.check(item.lines, answer: answer)
-                    result = checked
-                    if !revealed {
-                        session.mark(item.id, result: checked)
-                        mastered = reviewFocus != nil && checked.corrections.isEmpty
-                    }
-                } catch {
-                    oversized = true
-                }
+                check(item)
             }
             .disabled(!canCheck)
             .accessibilityIdentifier("media.dictation.check")
@@ -246,6 +254,21 @@ struct MediaDictationScreen: View {
                 Text(item.lines.joined(separator: "\n")).textSelection(.enabled)
             }
         } header: { Text("\(index + 1)/\(count)") }
+    }
+
+    private func check(_ item: MediaLibrary.Dialogue) {
+        guard canCheck else { return }
+        writing = false
+        do {
+            let checked = try MediaDictation.check(item.lines, answer: answer)
+            result = checked
+            if !revealed {
+                session.mark(item.id, result: checked)
+                mastered = reviewFocus != nil && checked.corrections.isEmpty
+            }
+        } catch {
+            oversized = true
+        }
     }
 
     @ViewBuilder private func missedWordCards(_ result: MediaDictation, item: MediaLibrary.Dialogue) -> some View {

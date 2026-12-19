@@ -8,6 +8,7 @@ struct MediaFilmScreen: View {
     let session: MediaSession
     let english: Bool
     @Environment(\.scenePhase) private var phase
+    @AppStorage("speakly.media.lastBundledFilm") private var recentFilm = ""
     @State private var selected = 0
     let library: MediaLibrary?
     let review: ReviewModel?
@@ -106,6 +107,7 @@ struct MediaFilmScreen: View {
         .sheet(item: $card) { draft in
             if let review { ReviewEditor(model: review, card: draft, english: english) }
         }
+        .onAppear { if recentFilm != film.id { recentFilm = film.id } }
         .onDisappear { session.stop() }
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
     }

@@ -73,9 +73,6 @@ struct InterviewTurn: View {
                 LearningControls(model: model, english: english, canRecord: true, deviceVoice: true,
                                  feedbackPrompt: .freeResponse)
                     .disabled(request != nil)
-                    .onChange(of: model.completedTurnCount) { old, new in
-                        if new > old { reviewStore?.change(.practice(nil, SpeakingStats.localDay(Date()))) }
-                    }
             }
             if let reviewer { reviewPanel(reviewer) }
             else {
@@ -94,7 +91,9 @@ struct InterviewTurn: View {
         .task {
             guard model == nil else { return }
             let card = prompt.card(id: run.questionID)
-            let player = PracticeModel(store: LearningPromptStore(card: card), audio: makeAudio(card), window: .longAnswer)
+            let progress = reviewStore
+            let player = PracticeModel(store: LearningPromptStore(card: card), audio: makeAudio(card), window: .longAnswer,
+                                       onCompletedTurn: { _ in progress?.change(.practice(nil, SpeakingStats.localDay(Date()))) })
             model = player
             await player.load()
             if !Task.isCancelled && autoRead && !run.entries.isEmpty && scenePhase == .active {

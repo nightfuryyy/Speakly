@@ -376,7 +376,10 @@ private struct InlineYouTube: UIViewRepresentable {
               if (new URL(p.getVideoUrl()).searchParams.get('v') !== '\(lesson.clip.id)') {
                 stopClipLoop(); return;
               }
-              if (p.getPlayerState() === 1 && p.getCurrentTime() >= end) p.seekTo(start, true);
+              if (p.getPlayerState() === 1) {
+                const now = p.getCurrentTime();
+                if (Number.isFinite(now) && (now < start - 0.15 || now >= end)) p.seekTo(start, true);
+              }
             } catch { stopClipLoop(); }
           }, 100);
           return 'sent';

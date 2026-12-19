@@ -6,10 +6,13 @@ public actor LearningFileStore: LearningStore {
     private let file: URL
     private var cached: LearningCatalog?
     private let transferStore: ReviewSnapshotStore?
+    private let onSharedWrite: (@MainActor @Sendable () -> Void)?
     private var baseline: (local: LearningProgress, groups: WebStudyBackup)?
 
-    public init(content: URL, directory: URL, transferStore: ReviewSnapshotStore? = nil) {
+    public init(content: URL, directory: URL, transferStore: ReviewSnapshotStore? = nil,
+                onSharedWrite: (@MainActor @Sendable () -> Void)? = nil) {
         self.transferStore = transferStore
+        self.onSharedWrite = onSharedWrite
         self.content = content.appendingPathComponent("library.json")
         self.file = directory.appendingPathComponent("speakly-learning-progress-v1.json")
     }
@@ -39,6 +42,7 @@ public actor LearningFileStore: LearningStore {
         let library = try catalog()
         let snapshot = try await transferStore.read()
         var groups = snapshot.study.selecting(LearningBackup.groups)
+        var migrated = false
         // Upgrade existing native installs once, without replacing any restored
         // web group. An untouched install does not manufacture progress.
         if !snapshot.recoveredPrevious {
@@ -48,11 +52,13 @@ public actor LearningFileStore: LearningStore {
                                                            in: WebStudyBackup(), catalog: library).selecting(missing)
                 if !migration.includedGroups.isEmpty {
                     groups = try await transferStore.updateLearning(migration, expecting: groups)
+                    migrated = true
                 }
             }
         }
         let state = try LearningBackup.restoring(groups, to: local, catalog: library)
         baseline = (state, groups)
+        if migrated { await onSharedWrite?() }
         return state
     }
 
@@ -67,18 +73,33 @@ public actor LearningFileStore: LearningStore {
     }
 
     public func save(_ state: LearningProgress) async throws {
+        let data = try JSONEncoder().encode(state)
+        guard data.count <= 512 * 1024 else { throw PracticeError.storage }
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        var notify = false
         if let transferStore {
             if baseline == nil { _ = try await progress() }
             guard let prior = baseline else { throw ReviewDataError.unreadableSnapshot }
             let changed = try LearningBackup.changes(from: prior.local, to: state, in: prior.groups, catalog: catalog())
             let published = try await transferStore.updateLearning(changed, expecting: prior.groups)
             baseline = (state, published)
+            notify = !changed.includedGroups.isEmpty
         }
-        let data = try JSONEncoder().encode(state)
-        guard data.count <= 512 * 1024 else { throw PracticeError.storage }
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
-                                                withIntermediateDirectories: true)
-        try data.write(to: file, options: .atomic)
+        // A canonical group change invalidates a review page's CAS revision,
+        // even if its independent local preferences fail to save. Do not replay
+        // grades against a newer page; let the existing model open it afresh.
+        do {
+            #if os(iOS)
+            try data.write(to: file, options: [.atomic, .completeFileProtection])
+            #else
+            try data.write(to: file, options: .atomic)
+            #endif
+        } catch {
+            if notify { await onSharedWrite?() }
+            throw error
+        }
+        if notify { await onSharedWrite?() }
     }
 }
 

@@ -220,9 +220,6 @@ private struct LearningExercise: View {
                                      canReviewOnline: card.webSentenceID != nil && shelf.session != nil,
                                      feedbackPrompt: deck.feedbackPrompt(at: index),
                                      feedbackSession: card.webSentenceID == nil ? nil : shelf.session)
-                        .onChange(of: player.completedTurnCount) { old, count in
-                            if count > old { shelf.onPractice?(card.webSentenceID) }
-                        }
                 }
             }
             actions
@@ -230,8 +227,9 @@ private struct LearningExercise: View {
         .task {
             if player == nil {
                 draft = priorDraft
+                let signal = shelf.onPractice, topic = card.webSentenceID
                 let created = PracticeModel(store: LearningPromptStore(card: card), audio: shelf.makeAudio(card),
-                                            window: deck.kind == .reading ? .longAnswer : .sentence)
+                                            window: deck.kind == .reading ? .longAnswer : .sentence, onCompletedTurn: { _ in signal?(topic) })
                 player = created
                 await created.load()
             }

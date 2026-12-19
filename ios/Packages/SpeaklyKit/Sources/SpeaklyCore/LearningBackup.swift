@@ -21,6 +21,14 @@ public struct SpeakingLibraryFilters: Codable, Equatable, Sendable {
 }
 
 public extension LearningCatalog {
+    /// Choose from this result set only. Replay a completed lesson only if
+    /// every matching lesson is complete; an empty result has no launch action.
+    static func randomSpeakingPrompt(in matches: [LearningDeck], completed: Set<String>) -> LearningDeck? {
+        let speaking = matches.filter { $0.kind == .speaking }
+        let pending = speaking.filter { !completed.contains($0.id) }
+        return (pending.isEmpty ? speaking : pending).randomElement()
+    }
+
     func speakingLessons(_ filters: SpeakingLibraryFilters, completed: Set<String>) -> [LearningDeck] {
         let lessons = decks.filter { $0.kind == .speaking }
         let category = lessons.contains { ($0.studyCategory ?? "Công việc") == filters.category } ? filters.category : nil

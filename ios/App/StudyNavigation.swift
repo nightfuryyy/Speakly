@@ -829,12 +829,6 @@ struct StudyNavigation: View {
                 if index != nil { SimulatorSmoke.ready() }
             }
             #endif
-            .onChange(of: model.completedTurnCount) { _, _ in
-                if let promptID = model.lastRecordedPromptID,
-                   let id = LearningCard.webSentenceID(for: promptID) {
-                    review.change(.practice(id, SpeakingStats.localDay(Date())))
-                }
-            }
             .safeAreaInset(edge: .top) {
                 if let page = review.page, !page.recovered { todayReturnActions(page) }
                 if review.page?.recovered == true {

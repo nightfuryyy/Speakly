@@ -32,7 +32,7 @@ public final class LearningShelf {
     }
 
     public var hasRoutineInProgress: Bool {
-        catalog?.decks.contains { $0.kind == .routine && progress.cursor[$0.id] != nil } == true
+        catalog?.decks.contains { $0.kind == .routine && $0.id == progress.activeRoutine && progress.cursor[$0.id] != nil } == true
     }
 
     public var didLoadCatalog: Bool { catalog != nil || invalidCatalog }
@@ -280,7 +280,7 @@ public struct LearningLibraryScreen: View {
     private var filterQuery: Binding<String> {
         guard kind == .speaking else { return $query }
         let saved = preference(\.query, "")
-        return Binding(get: { saved.wrappedValue }, set: { saved.wrappedValue = String($0.prefix(100)) })
+        return Binding(get: { saved.wrappedValue }, set: { saved.wrappedValue = InterviewProfile.clip($0, 100) })
     }
 
     private var filters: some View {
@@ -357,19 +357,18 @@ public struct LearningLibraryScreen: View {
             filters
             if kind == .speaking {
                 let pending = matches.filter { !shelf.progress.completed.contains($0.id) }
-                let choices = pending.isEmpty ? matches : pending
                 Text(text("\(matches.count) bài phù hợp · \(matches.count - pending.count) đã học",
                           "\(matches.count) matching lessons · \(matches.count - pending.count) completed"))
                     .font(.subheadline)
                 Button {
-                    guard let deck = choices.randomElement() else { return }
+                    guard let deck = LearningCatalog.randomSpeakingPrompt(in: matches, completed: shelf.progress.completed) else { return }
                     shelf.change { $0.select(0, in: deck) }
                     selected = deck.id
                 } label: {
                     Label(text("Chọn câu ngẫu nhiên", "Choose a random prompt"), systemImage: "shuffle")
                         .frame(minHeight: 44)
                 }
-                .disabled(choices.isEmpty)
+                .disabled(matches.isEmpty)
                 .accessibilityIdentifier("library.speaking.random")
             }
             if kind == .reading || kind == .roleplay {

@@ -9,6 +9,7 @@ struct MediaSongScreen: View {
     let english: Bool
     let initialLine: Int?
     let review: ReviewModel?
+    @AppStorage("speakly.media.lastBundledSong") private var recentSong = ""
     @State private var didScrollToLine = false
     @Environment(\.scenePhase) private var phase
     @State private var mode = 0
@@ -43,6 +44,7 @@ struct MediaSongScreen: View {
                 }
         }
         .navigationTitle(song.level + (english ? " · Songs" : " · Bài hát"))
+        .onAppear { if recentSong != song.id { recentSong = song.id } }
         .onDisappear { session.stop() }
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
         .sheet(item: $cardDraft) { draft in
@@ -71,7 +73,13 @@ struct MediaSongScreen: View {
                           source: .speak(song.lines.map(\.en).joined(separator: "\n")),
                           label: english ? "Read all lyrics aloud" : "Đọc toàn bộ lời", english: english)
             } footer: {
-                Text(english ? "Lyrics are spoken by the device, not sung." : "Giọng máy đọc lời, không phải giọng hát.")
+                if song.melody != nil {
+                    Text(english ? "The included melody is instrumental. Lyrics use the device’s speaking voice; no vocal recording is bundled."
+                                 : "Giai điệu đi kèm là nhạc không lời. Lời bài dùng giọng máy đọc, không phải giọng hát.")
+                } else {
+                    Text(english ? "No recording is bundled. Practice offline with spoken lyrics, or open the credited recording online."
+                                 : "Không kèm bản ghi. Ngoại tuyến có thể nghe giọng máy đọc lời; mở nguồn có ghi công để nghe bản gốc trực tuyến.")
+                }
             }
 
             ForEach(song.lines.indices, id: \.self) { index in lyric(index).id(lineAnchor(index)) }

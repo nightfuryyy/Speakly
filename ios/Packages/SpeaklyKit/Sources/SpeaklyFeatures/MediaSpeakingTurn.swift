@@ -20,6 +20,9 @@ struct MediaSpeakingTurn: View {
             Form {
                 Text(verbatim: text).font(.title3).privacySensitive()
                 Section {
+                    Button(english ? "Hear the device voice" : "Nghe giọng máy") {
+                        player.play(PronunciationSample(text: text))
+                    }.disabled(player.busy)
                     if player.state == .recording {
                         Button(english ? "Stop recording" : "Dừng ghi") { player.finish() }
                     } else {

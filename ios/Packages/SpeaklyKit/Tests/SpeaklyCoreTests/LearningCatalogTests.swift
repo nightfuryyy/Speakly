@@ -210,9 +210,54 @@ private func learningFixture() throws -> LearningCatalog {
     progress.select(3, in: due)
     progress.schedule(due, tomorrow: true, now: Date(timeIntervalSince1970: 0), timeZone: TimeZone(secondsFromGMT: 0)!)
     progress.select(1, in: routine)
+    let unrelated = try #require(library.decks.first(where: { $0.kind == .reading }))
+    progress.select(1, in: unrelated)
     #expect(library.entryDeck(for: .routine, progress: progress, today: "2026-12-20", preferDue: true)?.id == due.id)
     #expect(library.entryDeck(for: .routine, progress: progress, today: "2026-12-20")?.id == routine.id)
     let reading = try #require(library.decks.first(where: { $0.kind == .reading }))
     #expect(reading.cards[0].targetSounds?.first?.sounds.isEmpty == false)
     #expect(reading.cards.last?.targetSounds == nil)
+}
+
+@Test func randomSpeakingPromptRespectsResultsAndPrefersUnfinishedLessons() throws {
+    let catalog = try learningFixture()
+    let a = try #require(catalog.decks.first { $0.id == "lesson:work0" })
+    let b = try #require(catalog.decks.first { $0.id == "lesson:work1" })
+    var state = LearningProgress()
+    state.finish(a)
+    #expect(LearningCatalog.randomSpeakingPrompt(in: [a, b], completed: state.completed)?.id == b.id)
+    #expect(LearningCatalog.randomSpeakingPrompt(in: [a], completed: state.completed)?.id == a.id)
+    var prefs = SpeakingLibraryFilters()
+    prefs.type = "audio" // No original audio is shipped for these text-only speaking lessons.
+    #expect(LearningCatalog.randomSpeakingPrompt(in: catalog.speakingLessons(prefs, completed: state.completed),
+                                               completed: state.completed) == nil)
+    state.select(0, in: a) // Replay does not erase the web completion flag.
+    #expect(state.completed.contains(a.id))
+}
+
+@MainActor private final class LearningWriteCounter { var total = 0 }
+
+@Test @MainActor func onlySharedLearningWritesInvalidateTheOpenReviewRevision() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let database = ReviewSnapshotStore(directory: directory)
+    let counter = LearningWriteCounter()
+    let store = LearningFileStore(content: learningContent, directory: directory, transferStore: database,
+                                  onSharedWrite: { counter.total += 1 })
+    var progress = try await store.progress()
+    let catalog = try await store.catalog()
+    let reply = try #require(catalog.decks.first(where: { $0.kind == .reply }))
+    progress.select(0, in: reply)
+    try await store.save(progress)
+    #expect(counter.total == 0)
+    #expect(try await database.read().revision == nil)
+    let prompt = try #require(catalog.decks.first(where: { $0.kind == .speaking }))
+    progress.finish(prompt)
+    try await store.save(progress)
+    #expect(counter.total == 1)
+    let committed = try await database.read()
+    #expect(committed.revision != nil)
+    try await store.save(progress)
+    #expect(counter.total == 1)
+    #expect(try await database.read().revision == committed.revision)
 }

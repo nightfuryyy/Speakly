@@ -39,3 +39,10 @@ Bản **A** (0.1.0) chỉ hiện số kiểm tra, thông tin bản cài và ngô
 - Hôm nay → ghi → dừng → Chép và đối chiếu trên máy. Cấp quyền Speech nếu muốn. Cài đặt → Phát âm và chép lời có tốc độ và tùy chọn tự chép các câu đọc theo. Mặc định tắt. Câu tự do không chấm theo câu hỏi. Tỉ lệ khớp phản ánh bản chép, không phải điểm âm vị.
 - AI văn bản tùy chọn. Nhập mã mời riêng hoặc mở tệp mời. Bản chép Speech và câu mẫu không được điền vào ô AI. Chỉ câu nhập riêng mới được gửi khi bạn xem trước và xác nhận. Không có khóa nhà cung cấp trong IPA. AI nghe bản thu và giọng đọc trực tuyến cần cấu hình cá nhân. Quyền máy chủ hiện tại có thời hạn.
 - Chưa xác nhận bằng iPhone thật. Cần kiểm cài đè giữ dữ liệu, mở lại khi mất mạng, quyền Speech và mic, tai nghe, gián đoạn khi thu, nghe đối chiếu, ghi dài, chuyển câu khi đang xử lý, thẻ tạo từ lỗi, nâng cỡ chữ, VoiceOver và kích hoạt qua máy chủ thật.
+
+### Kiểm tra media sau cài trên iPhone thật (chưa xác nhận bằng Simulator)
+
+- Nhập hai tệp âm thanh có cùng một câu phụ đề, lưu chúng riêng, đổi độ lệch một câu và mở lại qua tìm kiếm sau khi thoát app. Xóa một nguồn trong Speakly phải giữ nguồn kia và hai tệp gốc. Thu hồi quyền Files: chỉ chọn lại đúng tệp mới khôi phục được câu.
+- Ở câu phim hoặc tệp cá nhân, ghi và nghe lại trên loa và tai nghe, từ chối quyền mic, chuyển nền khi đang ghi. Đóng màn hình không được lưu bản ghi. Tạo thẻ từ câu, mở thẻ qua Ôn tập và quay về đúng nguồn, câu, độ lệch; nếu nguồn bị xóa phải báo thay vì mở câu khác.
+- Dán SRT/VTT có quyền dùng; đối chiếu mốc đầu/cuối và lặp khi video đang phát. Không tải iframe cho đến khi người học bấm tải. Thử khi mất mạng, bị chặn nhúng hoặc sai mốc; phụ đề/nghe chép vẫn dùng cục bộ. Không gửi phụ đề, bản thu hoặc tệp cá nhân trong báo cáo.
+- Mở bài hát đã chọn gần nhất; khi không mạng hoặc không có âm gốc, phân biệt giọng đọc và nhạc đệm. Luyện nghe chép với bàn phím và chữ lớn, kiểm lại lặp/dừng và lượt ôn lỗi sau khi sửa đúng.

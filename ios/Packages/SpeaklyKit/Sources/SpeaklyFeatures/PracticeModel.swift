@@ -61,6 +61,7 @@ public final class PracticeModel {
     private(set) var lastPersistedPosition: Position?
     #endif
 
+    @ObservationIgnored private let onCompletedTurn: (@MainActor (String) -> Void)?
     @ObservationIgnored private let store: any LessonRepository
     @ObservationIgnored private let audio: any PracticeAudio
     @ObservationIgnored private let wordAudio: (any PracticeWordAudio)?
@@ -74,7 +75,8 @@ public final class PracticeModel {
     public var maxRecordingSeconds: Int { window.rawValue }
 
     public init(store: any LessonRepository, audio: any PracticeAudio, window: RecordingWindow = .sentence,
-                wordAudio: (any PracticeWordAudio)? = nil) {
+                wordAudio: (any PracticeWordAudio)? = nil, onCompletedTurn: (@MainActor (String) -> Void)? = nil) {
+        self.onCompletedTurn = onCompletedTurn
         self.window = window
         self.store = store
         self.audio = audio
@@ -263,6 +265,7 @@ public final class PracticeModel {
             if !countedCurrentTurn {
                 countedCurrentTurn = true
                 completedTurnCount &+= 1
+                if let id = lastRecordedPromptID { onCompletedTurn?(id) }
             }
         }
         save()

@@ -138,6 +138,9 @@ public struct LearningCatalog: Decodable, Sendable {
            let due = matches.filter({ progress.due($0, today: today) }).min(by: {
                (progress.reviewDates[$0.id] ?? "", $0.id) < (progress.reviewDates[$1.id] ?? "", $1.id)
            }) { return due }
+        if kind == .routine, let active = matches.first(where: {
+            $0.id == progress.activeRoutine && progress.cursor[$0.id] != nil
+        }) { return active }
         if let last = matches.first(where: { $0.id == progress.lastDeck && progress.cursor[$0.id] != nil }) {
             return last
         }

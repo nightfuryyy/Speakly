@@ -472,7 +472,8 @@ func practiceFixtureForReview(_ audioBytes: Data) async throws -> PracticeModel 
 @MainActor
 @Test func fileTakeUsesLocalPathKeepsLastGoodOnFailureAndCountsOnlyOnce() async throws {
     let audio = FakeAudio()
-    let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio)
+    var turns: [String] = []
+    let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio, onCompletedTurn: { turns.append($0) })
     await model.load()
     let picked = URL(fileURLWithPath: "/synthetic/selected.wav")
     model.importLocalTake(picked)
@@ -490,6 +491,8 @@ func practiceFixtureForReview(_ audioBytes: Data) async throws -> PracticeModel 
     model.stop()
     try await settle(model, .idle)
     #expect(!model.importedTake && model.recordedCount == 2 && model.completedTurnCount == 1)
+    let expected = try #require(model.practice?.current.id)
+    #expect(turns == [expected])
     model.navigate(back: false)
     #expect(!model.hasTake && model.shareableTakeID == nil)
 }

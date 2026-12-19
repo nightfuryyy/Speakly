@@ -260,6 +260,7 @@ public struct LocalMediaScreen: View {
     @State private var confirmErase = false
     @State private var speaking = false
     @State private var repeatCue = false
+    @State private var unit = ""
     @FocusState private var writing: Bool
 
     public init(english: Bool, service: any LocalMediaService, initialPosition: MediaShelfPosition? = nil,
@@ -320,6 +321,20 @@ public struct LocalMediaScreen: View {
                 .padding(.horizontal)
                 .padding(.vertical, 8)
                 .background(.regularMaterial)
+            }
+        }
+        .onChange(of: session.track?.id) { _, _ in unit = "" }
+        .onChange(of: session.index) { _, _ in unit = "" }
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                if writing {
+                    Button(session.playing ? t("Dừng", "Stop") : t("Nghe lại", "Listen again")) {
+                        session.listen(repeating: repeatCue)
+                    }
+                    Spacer()
+                    Button(t("Xong", "Done")) { writing = false }
+                }
             }
         }
         .navigationTitle(t("Tệp của tôi", "My media"))
@@ -491,6 +506,14 @@ public struct LocalMediaScreen: View {
         }
     }
 
+    private static func practiceUnits(_ text: String) -> [String] {
+        var seen = Set<String>()
+        let phrases = text.components(separatedBy: CharacterSet(charactersIn: ",;:.!?"))
+        let words = text.components(separatedBy: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
+        return (phrases + words).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && $0 != text && seen.insert($0).inserted }
+    }
+
     @ViewBuilder
     private func exercise(_ track: LocalTrack, cue: LocalTrack.Cue) -> some View {
         Section {
@@ -527,8 +550,18 @@ public struct LocalMediaScreen: View {
             Toggle(t("Lặp đoạn theo hai mốc", "Repeat between cue boundaries"), isOn: $repeatCue)
                 .onChange(of: repeatCue) { _, _ in session.stop() }
             if let speakingSource = session.speakingSource {
+                let units = Self.practiceUnits(cue.text)
+                if !units.isEmpty {
+                    Picker(t("Phần luyện nói", "Speech practice selection"), selection: $unit) {
+                        Text(t("Cả câu", "Whole line")).tag("")
+                        ForEach(units, id: \.self) { part in Text(verbatim: part).tag(part) }
+                    }
+                    Text(t("Âm thanh gốc phát cả câu. Khi luyện từ hoặc cụm từ, mẫu đọc là giọng máy.",
+                           "The original audio uses the whole timed line. Word and phrase samples use the device voice."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Button(t("Nói theo và nghe lại", "Speak and listen back")) { session.stop(); speaking = true }
-                    .sheet(isPresented: $speaking) { MediaSpeakingTurn(text: cue.text, english: english, source: speakingSource) }
+                    .sheet(isPresented: $speaking) { MediaSpeakingTurn(text: unit.isEmpty ? cue.text : unit, english: english, source: speakingSource) }
             }
             DisclosureGroup(t("Gợi ý điền từ", "Fill-in hint")) {
                 ForEach(MediaDictation.hint([cue.text], focusing: []), id: \.self) { Text(verbatim: $0).privacySensitive() }
@@ -571,7 +604,7 @@ public struct LocalMediaScreen: View {
                     session.stop()
                     Task {
                         guard let origin = await session.saveSource(english: english) else { return }
-                        card = ReviewCard(id: UUID().uuidString.lowercased(), front: String(cue.text.prefix(400)),
+                        card = ReviewCard(id: UUID().uuidString.lowercased(), front: String((unit.isEmpty ? cue.text : unit).prefix(400)),
                                           back: "", example: String(cue.text.prefix(600)),
                                           source: MediaCardOrigin.saved(origin).encoded)
                     }

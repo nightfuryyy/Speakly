@@ -105,7 +105,8 @@ final class LearningCoverageUITests: XCTestCase {
         tab(1, in: app)
         tap("library.media", in: app)
         tap("media.films", in: app)
-        FixtureUI.tap(app.staticTexts["His Girl Friday"].firstMatch, in: app)
+        tap("media.film.choose", in: app)
+        FixtureUI.tap(app.buttons["His Girl Friday"].firstMatch, in: app)
         let first = app.staticTexts["Well, would you mind if I sat down?"].firstMatch
         FixtureUI.reach(first, in: app)
         let previous = app.buttons["Previous line"].firstMatch
@@ -132,12 +133,37 @@ final class LearningCoverageUITests: XCTestCase {
         FixtureUI.reach(first, in: app)
     }
 
+    func testFilmDictationOpensSelectedCueAndReturnsToSameFilmLine() {
+        let app = launch()
+        tab(1, in: app)
+        tap("library.nav.films", in: app)
+        tap("media.film.choose", in: app)
+        FixtureUI.tap(app.buttons["His Girl Friday"].firstMatch, in: app)
+        tap("media.film.next", in: app)
+        let second = app.staticTexts["I heard you the first time."].firstMatch
+        FixtureUI.read(second, in: app)
+        tap("media.film.dictate", in: app)
+        FixtureUI.reach(element("media.dictation.hint", in: app), in: app)
+        let answer = element("media.dictation.answer", in: app)
+        FixtureUI.tap(answer, in: app)
+        answer.typeText("I heard you the first time")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["media.dictation.keyboardListen"].exists)
+        FixtureUI.tap(app.buttons["Check"].firstMatch, in: app)
+        let result = element("media.dictation.score", in: app)
+        FixtureUI.read(result, in: app)
+        XCTAssertEqual(result.label, "Text match: 100%")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        FixtureUI.read(second, in: app)
+    }
+
     func testSongClozeExplainsMistakesAndResetKeepsTheSameSong() {
         let app = launch()
         tab(1, in: app)
         tap("library.media", in: app)
         tap("media.songs", in: app)
-        FixtureUI.tap(app.staticTexts["Two Cups of Tea"].firstMatch, in: app)
+        tap("media.song.choose", in: app)
+        FixtureUI.tap(app.buttons["Two Cups of Tea"].firstMatch, in: app)
         let full = app.staticTexts["Can we get two cups of tea?"].firstMatch
         FixtureUI.reach(full, in: app)
         FixtureUI.reach(app.buttons["media.play.two-cups-of-tea.all"].firstMatch, in: app)
@@ -166,7 +192,8 @@ final class LearningCoverageUITests: XCTestCase {
         let app = launch()
         tab(1, in: app)
         tap("library.home.songs", in: app)
-        tap("library.home.song.two-cups-of-tea", in: app)
+        tap("media.song.choose", in: app)
+        FixtureUI.tap(app.buttons["Two Cups of Tea"].firstMatch, in: app)
         tap("media.song.card.0", in: app)
 
         let front = element("card.front", in: app)

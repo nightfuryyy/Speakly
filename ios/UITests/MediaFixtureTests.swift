@@ -69,6 +69,32 @@ final class MediaFixtureTests: XCTestCase {
         XCTAssertFalse(element(source + ".play", in: app).exists)
     }
 
+    func testSavedLocalLineCanBeFoundInLibraryAfterRelaunch() {
+        let app = openLibrary()
+        tap("library.localTrack", in: app)
+        tap("media.local.media", in: app)
+        tap("media.local.fixture.choose.wave", in: app)
+        tap("media.local.subtitles", in: app)
+        tap("media.local.fixture.choose.local-vtt", in: app)
+        tap("media.local.open", in: app)
+        let slider = app.sliders["media.local.cueSlider"].firstMatch
+        FixtureUI.reach(slider, in: app)
+        slider.adjust(toNormalizedSliderPosition: 1)
+        tap("media.local.saveSource", in: app)
+        FixtureUI.read(app.staticTexts["Saved on this device."].firstMatch, in: app)
+        app.terminate(); app.launch()
+        FixtureUI.tap(app.tabBars.buttons.element(boundBy: 1), in: app)
+        let search = element("library.home.search", in: app)
+        FixtureUI.tap(search, in: app)
+        search.typeText("beside the green notebook")
+        tap("library.match.saved.1", in: app)
+        tap("media.local.reveal", in: app)
+        let line = element("media.local.transcript", in: app)
+        FixtureUI.read(line, in: app)
+        XCTAssertEqual(line.label, "Please leave it beside the green notebook.")
+        XCTAssertFalse(app.webViews.firstMatch.exists)
+    }
+
     func testC24CaptionsRenderContiguousScenesBeyondTwoMinutesAndGatedSeek() {
         let app = openLibrary()
         tap("library.youtube", in: app)

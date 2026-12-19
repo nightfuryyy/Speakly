@@ -307,7 +307,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                 .accessibilityAddTraits(.isSelected)
                 .accessibilityIdentifier("library.home.bundled")
                 NavigationLink(value: online) {
-                    sourceLabel(t("Duyệt kho công khai…", "Browse public lessons…"), "network")
+                    sourceLabel(t("Duyệt kho trực tuyến…", "Browse online lessons…"), "network")
                 }
                 .accessibilityIdentifier("library.public")
             }

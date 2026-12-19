@@ -376,20 +376,25 @@ struct SpeaklyApp: App {
         #endif
         ai = client
         let database = ReviewSnapshotStore(directory: directory)
+        let index = Bundle.main.bundleURL.appendingPathComponent("Review/index.json")
+        let workspace = LocalReviewWorkspace(catalogURL: index, store: database)
+        let reviewModel = ReviewModel(storage: workspace)
         let learning = LearningFileStore(content: Bundle.main.bundleURL.appendingPathComponent("Learning"),
-                                         directory: directory, transferStore: database)
+                                         directory: directory, transferStore: database,
+                                         onSharedWrite: { reviewModel.refresh() })
         learningStore = learning
         let positions = LocalStore(content: root, directory: directory)
         let audio = fixtureAudio ?? TodayPracticeAudio(device: DeviceAudio(content: root), library: learning)
         _model = State(initialValue: PracticeModel(store: TodayTopicRepository(positions: positions, library: learning),
-                                                  audio: audio, wordAudio: wordAudio))
+                                                  audio: audio, wordAudio: wordAudio, onCompletedTurn: { promptID in
+            if let id = LearningCard.webSentenceID(for: promptID) {
+                reviewModel.change(.practice(id, SpeakingStats.localDay(Date())))
+            }
+        }))
         store = database
         folder = directory
         studio = LocalStudioShelf(directory: directory)
-        let index = Bundle.main.bundleURL.appendingPathComponent("Review/index.json")
-        let workspace = LocalReviewWorkspace(catalogURL: index, store: database)
         loadBundledSearchRows = { try await workspace.bundledSearchRows() }
-        let reviewModel = ReviewModel(storage: workspace)
         _review = State(initialValue: reviewModel)
         _learningShelf = State(initialValue: LearningShelf(store: learning, onPractice: { id in
             reviewModel.change(.practice(id, SpeakingStats.localDay(Date())))

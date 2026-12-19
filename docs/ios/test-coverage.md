@@ -82,7 +82,7 @@
 
 - PARTIAL: Nhóm được phép, hồ sơ tự chọn, lượt nhập hủy và xuất kiểm tra ngược. Không đồng nhất với sao lưu toàn bộ web hoặc iCloud.
 - Mã: `ReviewTransferScreen`, `SimulatorReviewFiles`, `ReviewFileTransfer`, `WebStudyBackup`, `LearningBackup`
-- U: `reviewWireRoundTrip`, `reviewReturnedFromWeb`, `rejectsInvalidOrOverbroadStudyImports`, `filesPreviewDoesNotChangeStateAndOnlyChosenGroupsRestore`, `recoveredReviewRejectsRoutineWritesAndAllowsConfirmedStudyRestore`, `staleReviewExportRejectsChangedAndDeletedProfileAtBothBoundaries`, `staleReviewExportRejectsRecoveryTransitionsAndChangedActiveGeneration`, `staleReviewExportRejectsChangedContentsUnderTheSameRevision`, `filesExportRequiresExplicitProfileConsentEvenAfterOptedInImport`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `elevenGroupTransferRestoresLiveLearningBeforeAndAfterRestart`, `samplePaceRoundTripsThroughWebBackupsWithoutTouchingBookmarks`, `dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups`, `nativeLearningMigratesOnlyUnrepresentedGroupsAndRejectsInvalidRestore`
+- U: `reviewWireRoundTrip`, `reviewReturnedFromWeb`, `rejectsInvalidOrOverbroadStudyImports`, `filesPreviewDoesNotChangeStateAndOnlyChosenGroupsRestore`, `recoveredReviewRejectsRoutineWritesAndAllowsConfirmedStudyRestore`, `staleReviewExportRejectsChangedAndDeletedProfileAtBothBoundaries`, `staleReviewExportRejectsRecoveryTransitionsAndChangedActiveGeneration`, `staleReviewExportRejectsChangedContentsUnderTheSameRevision`, `filesExportRequiresExplicitProfileConsentEvenAfterOptedInImport`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `elevenGroupTransferRestoresLiveLearningBeforeAndAfterRestart`, `samplePaceRoundTripsThroughWebBackupsWithoutTouchingBookmarks`, `dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups`, `nativeLearningMigratesOnlyUnrepresentedGroupsAndRejectsInvalidRestore`, `onlySharedLearningWritesInvalidateTheOpenReviewRevision`
 - S: `testW06W07BackupPreviewCancelThenSelectiveRestoreAndExport`, `testW06W07InvalidFileAndProfileOptInAreIndependent`, `testW06W07EmptyRestoreSelectionBlocksReplacementAndCancelPreservesBookmark`, `testW06FlashcardsMergeNotReplaceAndReimportIsNoOp`
 
 ### W07 · Khôi phục an toàn
@@ -138,7 +138,7 @@
 
 - PARTIAL: Chọn chủ đề và luyện ngay tại Hôm nay, giữ đúng câu sau khi mở lại; câu cuối đã hoàn thành mở lại đúng câu ở bước nghe. Kiểm tốc độ mẫu, chuyển thẻ và đánh dấu. Chưa xác minh hết tổ hợp lọc và tốc độ khi phát thật. Có kiểm tra tổ hợp mục tiêu, cấp độ và truy vấn có dấu với dữ liệu gói.
 - Mã: `PracticeScreen`, `LearningControls`, `SamplePacePicker`, `LearningSession`, `TodayTopics`
-- U: `paceChangesOnlyTheReferenceNotTheTake`, `learningCursorBookmarksAndTurnBounds`, `bookmarksAndGradesSurviveReopeningAcrossTabs`, `bookmarkPressedDuringDelayedPracticeIsCommittedOnTheNewRevision`, `librarySearchIntersectsGoalLevelAndVietnameseText`, `todayBundledTopicsKeepExactPublicIDsAndSafeAudio`
+- U: `paceChangesOnlyTheReferenceNotTheTake`, `learningCursorBookmarksAndTurnBounds`, `bookmarksAndGradesSurviveReopeningAcrossTabs`, `bookmarkPressedDuringDelayedPracticeIsCommittedOnTheNewRevision`, `librarySearchIntersectsGoalLevelAndVietnameseText`, `randomSpeakingPromptRespectsResultsAndPrefersUnfinishedLessons`, `todayBundledTopicsKeepExactPublicIDsAndSafeAudio`
 - S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testSpeakingStarterIsSeparateFromModelAnswer`, `testOfflineLoopAndResume`, `testBookmarkReviewAndTransferEntry`, `testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine`, `testTodayTopicCancelBusyGuardAndExactBookmarkAndProgress`
 
 ### W10 · Mẫu nghe và kiểm soát phát
@@ -438,16 +438,16 @@
 ### W30 · Học theo phim
 
 - PARTIAL: Kiểm dữ liệu, ID và cửa vào. Chưa xác minh âm thanh gốc, xuất WAV hay điều chỉnh mốc qua mọi màn hình. Kiểm nhãn, thay câu và thao tác thông thường; không chứng minh phát thật hoặc VoiceOver.
-- Mã: `MediaFilmScreen`, `MediaLibrary`, `MediaPracticeScreen`, `DeviceMediaService`
-- U: `mediaExportDecodesAndCoversPublicExercises`, `publicTopicsCannotShiftBundledBookmarksOrClipPositions`
-- S: `testPronunciationAndMediaOpenInTheLibrary`, `testFilmChangesCueWithoutMixingItsTranscriptOrTranslation`, `testLibraryFilmMatchOpensSpecificNonfirstCue`
+- Mã: `MediaFilmScreen`, `MediaLibrary`, `MediaPracticeScreen`, `DeviceMediaService`, `MediaSpeakingTurn`
+- U: `mediaExportDecodesAndCoversPublicExercises`, `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `mediaCardOriginsRoundTripWithoutPathsOrExternalLinks`
+- S: `testPronunciationAndMediaOpenInTheLibrary`, `testFilmChangesCueWithoutMixingItsTranscriptOrTranslation`, `testLibraryFilmMatchOpensSpecificNonfirstCue`, `testFilmDictationOpensSelectedCueAndReturnsToSameFilmLine`
 
 ### W31 · Video và phụ đề cục bộ
 
 - PARTIAL: Kiểm chữ ký tệp, SRT/VTT, mốc và dọn dẹp. Cần nhập thật với Files, codec, thiếu dung lượng và nhiều tệp trùng tên. Bộ chọn giả kiểm hủy, mở WAV/VTT rồi giữ bài khi tệp thay thế quá lớn.
-- Mã: `LocalMediaScreen`, `LocalCueMarks`, `LocalTrack`, `DeviceLocalMediaService`, `LocalMediaCleanup`, `SimulatorMediaChoice`, `SimulatorMediaFiles`, `SimulatorMediaPicker`
-- U: `localCueMarksAreExplicitAndAudioScoped`, `localCueMarksRejectBadIndicesNamesVersionsAndDuplicateTimes`, `mediaSweepChecksExactLayoutAndDoesNotFollowSymlinks`, `explicitlyClearingUnreadableBookmarkIndexCannotDeleteUserFiles`, `localTrackRejectsInvalidInputBeforeUse`, `localTrackPreservesSpeakerChangesAndStopsAtSentenceEnd`, `localTrackVTTAllowsSettingsAndBoundsOffsets`, `localTrackSniffsContainerSignaturesRatherThanExtensionOnly`
-- S: `testW31LocalImportValidThenBadReplacementKeepsLessonAndCanClose`
+- Mã: `LocalMediaScreen`, `LocalCueMarks`, `LocalTrack`, `DeviceLocalMediaService`, `LocalMediaCleanup`, `SimulatorMediaChoice`, `SimulatorMediaFiles`, `SimulatorMediaPicker`, `MediaShelf`, `MediaShelfBrowser`
+- U: `localCueMarksAreExplicitAndAudioScoped`, `localCueMarksRejectBadIndicesNamesVersionsAndDuplicateTimes`, `mediaSweepChecksExactLayoutAndDoesNotFollowSymlinks`, `explicitlyClearingUnreadableBookmarkIndexCannotDeleteUserFiles`, `localTrackRejectsInvalidInputBeforeUse`, `localTrackPreservesSpeakerChangesAndStopsAtSentenceEnd`, `localTrackVTTAllowsSettingsAndBoundsOffsets`, `localTrackSniffsContainerSignaturesRatherThanExtensionOnly`, `savedMediaSearchOpensTheRightSourceAndLineAfterRestart`
+- S: `testW31LocalImportValidThenBadReplacementKeepsLessonAndCanClose`, `testSavedLocalLineCanBeFoundInLibraryAfterRelaunch`
 
 ### C22 · Trình phát YouTube
 
@@ -458,9 +458,9 @@
 
 ### C23 · Nguồn phụ đề
 
-- PARTIAL: Chỉ có phân tích phụ đề cục bộ; chưa có API lấy phụ đề hoặc sinh từ dịch vụ. Tách việc mở phụ đề khỏi khởi chạy trình phát.
+- PARTIAL: Nhận tệp/dán SRT/VTT và lưu khi người học chọn; không lấy phụ đề hay sinh từ dịch vụ. Tách việc mở phụ đề khỏi khởi chạy trình phát.
 - Mã: `YouTubeCaptionsView`, `YouTubeCaptions`
-- U: `youTubeCaptionGroupsKeepContiguousCuesAndCoverLaterTimestamps`, `youTubeCaptionsDropVTTNotesMarkupAndExactDuplicateOnly`, `youTubeCaptionAlignmentDoesNotSeekBeforeZeroOrBeyondCeiling`, `youTubeCaptionInputIsBoundedAndMalformedDataFailsClosed`
+- U: `youTubeCaptionGroupsKeepContiguousCuesAndCoverLaterTimestamps`, `youTubeCaptionsDropVTTNotesMarkupAndExactDuplicateOnly`, `youTubeCaptionAlignmentDoesNotSeekBeforeZeroOrBeyondCeiling`, `youTubeCaptionInputIsBoundedAndMalformedDataFailsClosed`, `savedVideoRestoresOnlySanctionedVideoIdentityAndExactCues`
 - S: `testCaptionsEntryIsSeparateFromStartingTheYouTubePlayer`
 
 ### C24 · Chia cảnh
