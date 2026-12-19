@@ -177,3 +177,9 @@ public extension PracticeAudio {
         return try await localTranscript()
     }
 }
+
+/// A picker grants access to exactly one file. No provider, remote service or backup sees these bytes.
+@MainActor public protocol LocalTakeFiles: PracticeAudio {
+    func importTake(from url: URL, window: RecordingWindow) async throws
+    func exportLocalTake() throws -> Data
+}

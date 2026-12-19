@@ -27,7 +27,7 @@ nonisolated struct TodayTopicRepository: LessonRepository {
 
 // Keep the original recorder and consent boundary. Only sample playback is routed.
 @MainActor
-final class TodayPracticeAudio: ReviewTakeSource {
+final class TodayPracticeAudio: ReviewTakeSource, LocalTakeFiles {
     private let device: DeviceAudio
     private let library: LearningFileStore
     private var speaker: LearningAudio?
@@ -76,6 +76,10 @@ final class TodayPracticeAudio: ReviewTakeSource {
     func localTranscript(requestPermission: Bool) async throws -> String {
         try await device.localTranscript(requestPermission: requestPermission)
     }
+    func importTake(from url: URL, window: RecordingWindow) async throws {
+        try await device.importTake(from: url, window: window)
+    }
+    func exportLocalTake() throws -> Data { try device.exportLocalTake() }
     func takeForApprovedReview() throws -> Data { try device.takeForApprovedReview() }
 
     func cancel() {

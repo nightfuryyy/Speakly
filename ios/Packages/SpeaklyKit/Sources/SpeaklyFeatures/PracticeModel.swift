@@ -21,6 +21,26 @@ public final class PracticeModel {
     public private(set) var playingWordIndex: Int?
     public var wordPlaybackAvailable: Bool { wordAudio != nil }
     public private(set) var hasTake = false
+    public private(set) var importedTake = false
+    public private(set) var importFailed = false
+    public var supportsTakeFiles: Bool { audio is any LocalTakeFiles && !window.isRetell }
+    public func importLocalTake(_ url: URL) {
+        guard mode == .idle, practice != nil, let files = audio as? any LocalTakeFiles, !window.isRetell else { return }
+        importFailed = false
+        perform(.processing) { model in
+            do { try await files.importTake(from: url, window: model.window) }
+            catch is CancellationError { throw CancellationError() }
+            catch { model.importFailed = true; return }
+            try Task.checkCancellation()
+            model.localFeedback.newTake()
+            model.acceptValidTake(imported: true)
+        }
+    }
+    public func exportLocalTake() throws -> Data {
+        guard mode == .idle, hasTake, let files = audio as? any LocalTakeFiles else { throw PracticeError.unavailable }
+        return try files.exportLocalTake()
+    }
+
     /// A failed retry may leave the earlier local take playable. Only the
     /// most recent *attempt*, if successfully completed, can be sent.
     public private(set) var shareableTakeID: UUID?
@@ -141,6 +161,8 @@ public final class PracticeModel {
         localFeedback.resetPrompt()
         token &+= 1
         countedCurrentTurn = false
+        importedTake = false
+        importFailed = false
         audio.clear()
         hasTake = false
         shareableTakeID = nil
@@ -225,7 +247,14 @@ public final class PracticeModel {
         mode = .processing
         try await audio.finish()
         try Task.checkCancellation()
+        acceptValidTake(imported: false)
+    }
+
+    private func acceptValidTake(imported: Bool) {
         hasTake = audio.hasTake
+        guard hasTake else { return }
+        importedTake = imported
+        importFailed = false
         shareableTakeID = hasTake ? UUID() : nil
         practice?.recorded()
         if hasTake {

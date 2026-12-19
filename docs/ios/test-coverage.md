@@ -32,15 +32,15 @@
 ### N01 · Bài đầu tiên ngoại tuyến
 
 - PARTIAL: Mở mới và mở lại vào bài cài sẵn không dùng fixture; ca riêng kiểm nghe mẫu, thu giả, nghe lại, sang câu mới và phục hồi. Không đại diện cho chế độ máy bay hoặc âm thanh thật.
-- Mã: `SpeaklyApp`, `StudyNavigation`, `PracticeModel`, `PracticeScreen`, `LocalStore`, `TestAudio`
-- U: `movesByIDAndRecoversWithoutMigratingUnknownIDs`, `savedCursorSurvivesNewRepository`, `previousTakeSurvivesInterruptionAndQuietRetry`
+- Mã: `SpeaklyApp`, `StudyNavigation`, `PracticeModel`, `PracticeScreen`, `LocalStore`, `TestAudio`, `LocalTakeFilesControls`, `LocalTakeImport`
+- U: `movesByIDAndRecoversWithoutMigratingUnknownIDs`, `savedCursorSurvivesNewRepository`, `previousTakeSurvivesInterruptionAndQuietRetry`, `fileTakeUsesLocalPathKeepsLastGoodOnFailureAndCountsOnlyOnce`
 - S: `testOfflineLoopAndResume`, `testCaptureBundledRootsAndAssistant`, `testProductionAppColdLaunchAndRelaunchShowBundledToday`
 
 ### W01 · Điều hướng giữa các nhóm
 
 - PARTIAL: Các lối vào đang có; còn phải đối chiếu toàn bộ 14 đường dẫn, trạng thái quay lại và ID cũ.
 - Mã: `StudyNavigation`, `LearningLibrary`, `LearningSession`, `MediaPracticeScreen`, `SpeaklyWeb`, `SpeaklyLibraryHome`, `PracticeLessonChrome`, `TodayTopics`
-- U: `nativeLearningProjectionAndWebBookmarkIDs`, `learningCursorBookmarksAndTurnBounds`
+- U: `nativeLearningProjectionAndWebBookmarkIDs`, `learningCursorBookmarksAndTurnBounds`, `directEntryKeepsContextAndResumesTheActualRoutine`
 - S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testReadingAllowsFullPassageAndReturnsToSentence`, `testScriptedRoleplayAndEmptyDraftGuard`, `testRoutineRequiresListeningBeforeAdvancing`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testBookmarkReviewAndTransferEntry`, `testPronunciationAndMediaOpenInTheLibrary`, `testAllAdvancedModesOpenWithoutPermission`, `testCaptureBundledRootsAndAssistant`, `testFiveVisibleTabTargetsAndWebSectionHeadings`, `testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine`
 
 ### W02 · Tiếng Việt, tiếng Anh và trợ năng
@@ -54,7 +54,7 @@
 
 - PARTIAL: Kiểm phản hồi sau hủy, đổi câu và ghi đồng thời. Cần thêm gián đoạn phần cứng, mạng thật và tắt app ở những ranh giới khác. Có ca đóng nháp đọc và quay về đúng câu có sẵn trong cùng tiến trình.
 - Mã: `PracticeModel`, `RecordingRequestState`, `PublicCurriculumScreen`
-- U: `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `publicCancellationDoesNotPublishLateResults`, `recordingConsentRejectsCanceledOrOldTakeAfterAFailedRetake`, `recordingLateSuccessCannotAttachToANewSentenceEvenWithoutViewCancellation`, `practicesDuringOpeningAndBookmarkSaveUseFreshRevisions`, `bookmarkPressedDuringDelayedPracticeIsCommittedOnTheNewRevision`, `todayTopicSwitchSerializesPositionAndInvalidatesPreviousTake`
+- U: `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `publicCancellationDoesNotPublishLateResults`, `recordingConsentRejectsCanceledOrOldTakeAfterAFailedRetake`, `recordingLateSuccessCannotAttachToANewSentenceEvenWithoutViewCancellation`, `practicesDuringOpeningAndBookmarkSaveUseFreshRevisions`, `aReadingOrInterviewTurnOnlyChangesStudyDays`, `bookmarkPressedDuringDelayedPracticeIsCommittedOnTheNewRevision`, `todayTopicSwitchSerializesPositionAndInvalidatesPreviousTake`
 - S: `testC13C16SameTakeFeedbackSurvivesCompareAndReplayButNotSentenceChange`, `testReadingDraftCannotReplaceTheBundledLineOrPersistAfterClosing`, `testTodayTopicCancelBusyGuardAndExactBookmarkAndProgress`
 
 ### W04 · Hợp đồng gói nội dung

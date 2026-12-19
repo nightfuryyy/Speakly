@@ -112,7 +112,7 @@ public final class DeviceAudio: PracticeAudio {
     public func localTranscript() async throws -> String { try await localTranscript(requestPermission: true) }
 
     public func localTranscript(requestPermission: Bool) async throws -> String {
-        guard let take = lastGood else { throw LocalTranscriptError.noResult }
+        guard let take = completedTake?.localSpeechBytes else { throw LocalTranscriptError.noResult }
         return try await DeviceTranscript().read(take, requestPermission: requestPermission)
     }
 
@@ -195,6 +195,21 @@ public final class DeviceAudio: PracticeAudio {
         guard ticket == generation else { throw CancellationError() }
         // A denied/silent/cancelled replacement never discards the prior take.
         completedTake = CompletedPracticeTake(bytes, replayOnly: take.replayOnly)
+    }
+}
+
+extension DeviceAudio: LocalTakeFiles {
+    public func importTake(from url: URL, window: RecordingWindow) async throws {
+        cancel()
+        let ticket = generation
+        let validated = try await LocalTakeImport.read(url, window: window)
+        try Task.checkCancellation()
+        guard ticket == generation else { throw CancellationError() }
+        completedTake = .imported(validated)
+    }
+    public func exportLocalTake() throws -> Data {
+        guard let bytes = completedTake?.localSpeechBytes else { throw PracticeError.unavailable }
+        return bytes
     }
 }
 

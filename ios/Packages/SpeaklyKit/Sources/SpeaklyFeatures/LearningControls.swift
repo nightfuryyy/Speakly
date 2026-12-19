@@ -29,8 +29,8 @@ struct LearningControls: View {
             if canRecord {
                 recordingControls
                 if feedbackPrompt != nil && model.maxRecordingSeconds > 45 && !model.localFeedback.expanded {
-                    Text(text("Để chép trên máy, hãy dừng ghi trong 45 giây. Bản thu dài hơn vẫn nghe lại được.",
-                              "For on-device transcription, stop within 45 seconds. Longer takes can still be replayed."))
+                    Text(text("Bản thu trên 45 giây được chép thành hai đoạn trên máy. Nếu không chép được, bạn vẫn có thể nghe lại.",
+                              "Takes longer than 45 seconds are transcribed in two parts on device. You can still replay if transcription fails."))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Text(canReviewOnline

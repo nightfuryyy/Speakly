@@ -59,13 +59,16 @@ final class RetellTake: @unchecked Sendable {
 /// One completed allocation. The recorder cannot accidentally retain both an
 /// old ordinary WAV and a retell as concurrent "latest" recordings.
 enum CompletedPracticeTake: Sendable {
-    case normal(Data), retell(Data)
+    case normal(Data), retell(Data), imported(Data)
 
     init(_ bytes: Data, replayOnly: Bool) { self = replayOnly ? .retell(bytes) : .normal(bytes) }
     var replayBytes: Data {
-        switch self { case .normal(let bytes), .retell(let bytes): bytes }
+        switch self { case .normal(let bytes), .retell(let bytes), .imported(let bytes): bytes }
     }
     var ordinaryBytes: Data? {
-        switch self { case .normal(let bytes): bytes; case .retell: nil }
+        switch self { case .normal(let bytes): bytes; case .retell, .imported: nil }
+    }
+    var localSpeechBytes: Data? {
+        switch self { case .normal(let bytes), .imported(let bytes): bytes; case .retell: nil }
     }
 }

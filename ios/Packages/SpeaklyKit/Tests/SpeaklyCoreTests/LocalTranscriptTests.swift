@@ -60,7 +60,17 @@ import Testing
         return data
     }
     #expect(try CapturedSpeech(wav: wav(45 * 8_000)).frames == 45 * 8_000)
-    for frames in [45 * 8_000 + 1, 90 * 8_000] {
+    #expect(try CapturedSpeech.segments(wav(45 * 8_000)).count == 1)
+    #expect(throws: LocalTranscriptError.tooLong) { try CapturedSpeech.segments(wav(90 * 8_000 + 1)) }
+    for frames in [45 * 8_000 + 1, 46 * 8_000, 90 * 8_000] {
+        var original = wav(frames)
+        original[44] = 1
+        original[original.count - 1] = 2
+        let parts = try CapturedSpeech.segments(original)
+        #expect(parts.count == 2)
+        #expect(parts.allSatisfy { $0.frames <= 45 * 8_000 })
+        #expect(parts.reduce(0) { $0 + $1.frames } == frames)
+        #expect(parts.reduce(into: Data()) { $0.append($1.wav.dropFirst(44)) } == original.dropFirst(44))
         #expect(throws: LocalTranscriptError.tooLong) { try CapturedSpeech(wav: wav(frames)) }
     }
 }

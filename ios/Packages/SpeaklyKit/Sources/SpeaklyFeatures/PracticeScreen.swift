@@ -138,6 +138,9 @@ public struct PracticeScreen: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .id(session.current.id)
                         .padding(.top, 6)
+                    if model.supportsTakeFiles {
+                        LocalTakeFilesControls(model: model, english: english)
+                    }
                     practiceNotes(session)
                         .padding(.top, 10)
                     navigation(session)

@@ -54,12 +54,13 @@ final class DeviceTranscript {
     private var running: SFSpeechRecognitionTask?
     private var producer: Task<Void, Never>?
     private var timeout: Task<Void, Never>?
+    private var sequence = UUID()
     private var pending: CheckedContinuation<String, any Error>?
 
     func read(_ data: Data, requestPermission: Bool) async throws -> String {
         try Task.checkCancellation()
         // Reject oversize/invalid WAV before requesting permission or making buffers.
-        let audio = try CapturedSpeech(wav: data)
+        let segments = try CapturedSpeech.segments(data)
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
               recognizer.locale.identifier.replacingOccurrences(of: "_", with: "-").lowercased() == "en-us",
               recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
@@ -78,6 +79,20 @@ final class DeviceTranscript {
         guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
             throw LocalTranscriptError.permission
         }
+        var text: [String] = []
+        for segment in segments {
+            try Task.checkCancellation()
+            text.append(try await readSegment(segment, recognizer: recognizer))
+        }
+        try Task.checkCancellation()
+        let complete = text.joined(separator: " ")
+        guard complete.utf16.count <= LocalComparison.maximumDraftUnits else { throw LocalTranscriptError.noResult }
+        return complete
+    }
+
+    private func readSegment(_ audio: CapturedSpeech, recognizer: SFSpeechRecognizer) async throws -> String {
+        let ticket = UUID()
+        sequence = ticket
         let input = try await SpeechInput.make(audio)
         try Task.checkCancellation()
         let request = SFSpeechAudioBufferRecognitionRequest()
@@ -101,28 +116,28 @@ final class DeviceTranscript {
                     guard transcript != nil || error != nil else { return }
                     Task { @MainActor [weak self] in
                         if let transcript, !transcript.isEmpty, transcript.utf16.count <= LocalComparison.maximumDraftUnits {
-                            self?.finish(.success(transcript))
+                            self?.finish(ticket, .success(transcript))
                         } else {
-                            self?.finish(.failure(LocalTranscriptError.noResult))
+                            self?.finish(ticket, .failure(LocalTranscriptError.noResult))
                         }
                     }
                 }
                 producer = Task { @MainActor [weak self] in
                     do { try await input.append(to: request) }
-                    catch { self?.finish(.failure(CancellationError())) }
+                    catch { self?.finish(ticket, .failure(CancellationError())) }
                 }
                 timeout = Task { @MainActor [weak self] in
                     do { try await Task.sleep(for: .seconds(55)) } catch { return }
-                    self?.finish(.failure(LocalTranscriptError.timeout))
+                    self?.finish(ticket, .failure(LocalTranscriptError.timeout))
                 }
             }
         } onCancel: {
-            Task { @MainActor [weak self] in self?.finish(.failure(CancellationError())) }
+            Task { @MainActor [weak self] in self?.finish(ticket, .failure(CancellationError())) }
         }
     }
 
-    private func finish(_ result: Result<String, any Error>) {
-        guard let reply = pending else { return }
+    private func finish(_ ticket: UUID, _ result: Result<String, any Error>) {
+        guard sequence == ticket, let reply = pending else { return }
         pending = nil
         producer?.cancel()
         timeout?.cancel()

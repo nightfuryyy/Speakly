@@ -91,7 +91,16 @@ private actor MemoryLesson: LessonRepository {
 }
 
 @MainActor
-private final class FakeAudio: ReviewTakeSource {
+private final class FakeAudio: ReviewTakeSource, LocalTakeFiles {
+    var validImport = true
+    func importTake(from url: URL, window: RecordingWindow) async throws {
+        guard validImport && !window.isRetell else { throw PracticeError.content }
+        hasTake = true
+    }
+    func exportLocalTake() throws -> Data {
+        guard hasTake else { throw PracticeError.unavailable }
+        return Data([42])
+    }
     var approvedTake = Data()
     func takeForApprovedReview() throws -> Data { approvedTake }
     var onInterruption: (@MainActor () -> Void)?
@@ -178,6 +187,7 @@ private func settle(_ model: PracticeModel, _ expected: PracticeModel.Mode) asyn
     try await settle(model, .recording)
     model.stop()
     try await settle(model, .idle)
+    #expect(model.recordedCount == 2 && model.completedTurnCount == 1)
     let approvedID = try #require(model.shareableTakeID)
     model.play(own: true)
     try await settle(model, .idle)
@@ -457,4 +467,29 @@ func practiceFixtureForReview(_ audioBytes: Data) async throws -> PracticeModel 
     try await awaitLocal { !state.reading }
     #expect(audio.permissionModes == [false, false])
     #expect(state.notice == .permission && model.hasTake)
+}
+
+@MainActor
+@Test func fileTakeUsesLocalPathKeepsLastGoodOnFailureAndCountsOnlyOnce() async throws {
+    let audio = FakeAudio()
+    let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio)
+    await model.load()
+    let picked = URL(fileURLWithPath: "/synthetic/selected.wav")
+    model.importLocalTake(picked)
+    try await settle(model, .idle)
+    let first = try #require(model.shareableTakeID)
+    #expect(model.importedTake && model.hasTake && model.completedTurnCount == 1)
+    #expect(try model.exportLocalTake() == Data([42]))
+    audio.validImport = false
+    model.importLocalTake(picked)
+    try await settle(model, .idle)
+    #expect(model.importFailed && model.shareableTakeID == first && model.completedTurnCount == 1)
+    #expect(try await model.localTranscript() == audio.fixtureTranscript)
+    model.record()
+    try await settle(model, .recording)
+    model.stop()
+    try await settle(model, .idle)
+    #expect(!model.importedTake && model.recordedCount == 2 && model.completedTurnCount == 1)
+    model.navigate(back: false)
+    #expect(!model.hasTake && model.shareableTakeID == nil)
 }

@@ -63,6 +63,10 @@ package struct CapturedSpeech: Sendable {
     package let wav: Data
 
     package init(wav: Data) throws {
+        try self.init(wav: wav, maxSeconds: 45)
+    }
+
+    private init(wav: Data, maxSeconds: Int) throws {
         guard wav.count >= 44, wav.count <= 44 + 192_000 * 90 * 2 else {
             throw LocalTranscriptError.invalidAudio
         }
@@ -79,9 +83,28 @@ package struct CapturedSpeech: Sendable {
               header[36..<40].elementsEqual("data".utf8), length == wav.count - 44,
               length.isMultiple(of: 2), length / 2 >= sampleRate / 4
         else { throw LocalTranscriptError.invalidAudio }
-        guard length / 2 <= sampleRate * 45 else { throw LocalTranscriptError.tooLong }
+        guard length / 2 <= sampleRate * maxSeconds else { throw LocalTranscriptError.tooLong }
         self.wav = wav
         rate = sampleRate
         frames = length / 2
     }
+    /// Validate the whole take first. Form balanced, contiguous slices so a
+    /// 45.01-second take never becomes an unusably short trailing fragment.
+    package static func segments(_ wav: Data) throws -> [CapturedSpeech] {
+        let full = try CapturedSpeech(wav: wav, maxSeconds: 90)
+        guard full.frames > 45 * full.rate else { return [full] }
+        let split = full.frames / 2
+        return try [0..<split, split..<full.frames].map { span in
+            var result = Data(wav.prefix(44))
+            func put(_ position: Int, _ number: Int) {
+                for n in 0..<4 { result[position + n] = UInt8(truncatingIfNeeded: number >> (n * 8)) }
+            }
+            put(4, 36 + span.count * 2)
+            put(40, span.count * 2)
+            let offset = wav.startIndex + 44
+            result.append(wav[(offset + 2 * span.lowerBound)..<(offset + 2 * span.upperBound)])
+            return try CapturedSpeech(wav: result)
+        }
+    }
+
 }

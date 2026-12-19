@@ -43,7 +43,7 @@ struct OfflineFeedback: View {
             }
             if state.expanded {
                 panel
-            } else if let reference = prompt.reference, model.hasTake, model.mode == .idle, let session {
+            } else if let reference = prompt.reference, model.hasTake, !model.importedTake, model.mode == .idle, let session {
                 if let takeID = model.shareableTakeID {
                     AIRecordingReviewView(english: english, session: session, target: reference,
                                           model: model, takeID: takeID, state: cloud)
@@ -109,8 +109,8 @@ struct OfflineFeedback: View {
                      "Compare what you said with the reference. Recognition can mishear; this is not a pronunciation score."))
                 .font(.footnote).foregroundStyle(.secondary)
             if model.maxRecordingSeconds > 45 {
-                Text(t("Chép trên máy tối đa 45 giây. Bạn có thể ghi đến \(model.maxRecordingSeconds) giây; bản dài hơn vẫn nghe lại hoặc tự gõ được.",
-                       "Local transcription supports up to 45 seconds. You can record up to \(model.maxRecordingSeconds) seconds; play back or type longer takes."))
+                Text(t("Bản thu dài hơn 45 giây được chép thành hai đoạn trên máy. Chỉ đối chiếu khi cả hai đoạn hoàn tất.",
+                       "Takes longer than 45 seconds are transcribed in two parts on device. Comparison waits for both."))
                     .font(.footnote).accessibilityIdentifier("compare.limit")
             }
             if let notice = state.notice {
@@ -136,7 +136,7 @@ struct OfflineFeedback: View {
             }
             .buttonStyle(.bordered)
             if let value = state.comparison { differences(value) }
-            if let session, let take = model.shareableTakeID, !state.draft.isEmpty, ready {
+            if !model.importedTake, let session, let take = model.shareableTakeID, !state.draft.isEmpty, ready {
                 TranscriptCoach(session: session, english: english)
                     .id(take)
             }
@@ -248,7 +248,7 @@ struct OfflineFeedback: View {
         case .permission: t("Chưa có quyền nhận dạng. Nhấn Chép để cấp quyền hoặc mở Cài đặt iOS. Bạn vẫn có thể gõ.", "Speech permission is off. Play back and type instead.")
         case .noWords: t("Chưa nhận được từ nào. Hãy ghi lại hoặc tự gõ.", "No words detected. Record again or type what you said.")
         case .timeout: t("Chép lời quá lâu. Hãy thử lại hoặc tự gõ.", "Transcription timed out. Try again or type.")
-        case .tooLong: t("Bản thu dài hơn 45 giây. Hãy nghe và gõ, hoặc ghi lại đoạn ngắn hơn.", "This take exceeds 45 seconds. Listen and type, or record a shorter take.")
+        case .tooLong: t("Bản thu vượt thời lượng hỗ trợ. Hãy nghe và gõ, hoặc ghi lại đoạn ngắn hơn.", "This take exceeds the supported duration. Listen and type, or record a shorter take.")
         case .textLimit: t("Bản chép tối đa 1.800 ký tự.", "Use up to 1,800 characters in the transcript.")
         case .comparisonLimit: t("Đoạn này vượt giới hạn so từng từ. Bản chép vẫn còn để bạn tự đối chiếu.", "This passage exceeds the word-comparison limit. Your transcript is still here for manual review.")
         case .unavailable: t("Không chép được tiếng Anh (Mỹ) trên máy. Hãy nghe và gõ lại. Không gửi bản ghi lên mạng.",

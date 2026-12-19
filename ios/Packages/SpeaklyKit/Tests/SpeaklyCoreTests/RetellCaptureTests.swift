@@ -61,6 +61,9 @@ private func retellHeader(_ bytes: Data, _ index: Int) -> Int {
     // Early stop does not make a replay-only round eligible for short-take ASR or review.
     var completed = CompletedPracticeTake(Data([7]), replayOnly: false)
     #expect(completed.ordinaryBytes == Data([7]))
+    completed = .imported(Data([8]))
+    #expect(completed.localSpeechBytes == Data([8]))
+    #expect(completed.replayBytes == Data([8]) && completed.ordinaryBytes == nil)
     completed = CompletedPracticeTake(bytes, replayOnly: take.replayOnly)
     #expect(completed.replayBytes == bytes && completed.ordinaryBytes == nil)
     sound.withUnsafeBufferPointer { samples in
