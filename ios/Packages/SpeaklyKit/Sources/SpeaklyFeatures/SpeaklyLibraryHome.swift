@@ -3,6 +3,7 @@ import Foundation
 import SpeaklyCore
 import SpeaklyDesign
 import SwiftUI
+import UIKit
 
 // Navigation uses values, including the media shortcuts: the app's NavigationPath
 // can therefore protect an active child when a review reminder arrives.
@@ -114,6 +115,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
     private let searchCards: [ReviewCard]
     private let sentenceRoute: ((String) -> Route)?
     private let vocabularyRoute: ((String) -> Route)?
+    @Binding private var navigationPath: NavigationPath
     @State private var showVocabulary = false
     private let makeMedia: @MainActor () -> any MediaPracticeService
     private let railAccessory: (@MainActor () -> AnyView)?
@@ -129,12 +131,14 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                 sounds: Route, media: Route, documents: Route, track: Route, online: Route, youtube: Route,
                 searchCards: [ReviewCard] = [], sentenceRoute: ((String) -> Route)? = nil,
                 vocabularyRoute: ((String) -> Route)? = nil,
+                navigationPath: Binding<NavigationPath>,
                 makeMedia: @escaping @MainActor () -> any MediaPracticeService,
                 railAccessory: (@MainActor () -> AnyView)? = nil) {
         self.english = english; self.studio = studio; self.lessons = lessons; self.reading = reading
         self.interview = interview; self.sounds = sounds; self.media = media; self.documents = documents
         self.track = track; self.online = online; self.youtube = youtube; self.makeMedia = makeMedia
         self.searchCards = searchCards; self.sentenceRoute = sentenceRoute; self.vocabularyRoute = vocabularyRoute
+        self._navigationPath = navigationPath
         self.railAccessory = railAccessory
     }
 
@@ -356,8 +360,9 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         return layout {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(SpeaklyWeb.muted).accessibilityHidden(true)
-                TextField(t("Tìm lời Anh, Việt, chủ đề, tên phim hoặc bài hát…",
-                            "Find English or Vietnamese lines, topics, films or songs…"), text: $query)
+                let placeholder = t("Tìm lời Anh, Việt, chủ đề, tên phim hoặc bài hát…",
+                                    "Find English or Vietnamese lines, topics, films or songs…")
+                TextField(placeholder, text: $query, prompt: Text(placeholder).foregroundColor(SpeaklyWeb.muted))
                     .textFieldStyle(.plain).autocorrectionDisabled().textInputAutocapitalization(.never)
                     .focused($editing).submitLabel(.search).onSubmit { editing = false }
                     .frame(minHeight: 44)
@@ -464,13 +469,28 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
             case .song(let song, let i): "library.match.song." + song + "." + String(i ?? 0)
             default: nil
             }
-            mediaRow(target, match.en, detail, "play", id)
+            searchResult(target, match.en, detail, "play", id)
         case .sentence(let id):
             if let sentenceRoute {
-                NavigationLink(value: sentenceRoute(id)) { shelfRow(match.en, detail, "text.bubble") }
-                    .buttonStyle(.plain).accessibilityIdentifier("library.match.sentence." + id)
+                searchResult(sentenceRoute(id), match.en, detail, "text.bubble", "library.match.sentence." + id)
             }
         }
+    }
+
+    private func searchResult(_ route: some Hashable, _ title: String, _ detail: String,
+                              _ icon: String, _ id: String?) -> some View {
+        Button {
+            // UIKit may remember the current responder for Back as soon as
+            // the push starts. Relinquish it before the navigation changes.
+            // Keep the query, filter and visible results in the Library root.
+            editing = false
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            navigationPath.append(route)
+        } label: {
+            shelfRow(title, detail, icon)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id ?? "library.match.media")
     }
 
     private var personal: some View {

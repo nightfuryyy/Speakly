@@ -254,8 +254,8 @@ public struct NativeAssistantScreen: View {
     private var suggestion: String {
         if isSpeakingPage {
             return copy(
-                "Nếu có 5 phút, mở Kho bài, chọn mục luyện nói và Buổi 5 phút: nghe mẫu, nói lại rồi tự đáp một câu không nhìn mẫu.",
-                "If you have five minutes, open speaking in the Library and select Five-minute practice. Listen, repeat, then answer without looking."
+                "Nếu có 5 phút, vào Ôn tập → Luyện 5 phút: nghe mẫu, nói lại rồi tự đáp một câu không nhìn mẫu.",
+                "If you have five minutes, open Review → Practise for 5 minutes. Listen, repeat, then answer without looking."
             )
         }
         return tips.first.reply
@@ -439,7 +439,9 @@ public struct NativeAssistantScreen: View {
                 }
             }
             HStack(alignment: .bottom, spacing: 8) {
-                TextField(copy("Bạn cần giúp gì?", "What can I help with?"), text: $question, axis: .vertical)
+                let placeholder = copy("Bạn cần giúp gì?", "What can I help with?")
+                TextField(placeholder, text: $question,
+                          prompt: Text(placeholder).foregroundColor(SpeaklyWeb.muted), axis: .vertical)
                     .lineLimit(1...3)
                     .focused($editing)
                     .disabled(pending != nil)

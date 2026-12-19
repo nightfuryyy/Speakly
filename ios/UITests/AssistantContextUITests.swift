@@ -52,6 +52,8 @@ final class AssistantContextUITests: XCTestCase {
     private func checkToday(_ app: XCUIApplication) {
         openGuide(app)
         XCTAssertEqual(tip("locate", app).label, "Nghe mẫu")
+        FixtureUI.tap(tip("next", app), in: app)
+        expectLocalReply("Ôn tập → Luyện 5 phút", app)
         let words = tip("words", app)
         XCTAssertEqual(words.label, "Luyện từng từ thế nào?")
         FixtureUI.tap(words, in: app)

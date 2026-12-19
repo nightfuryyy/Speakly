@@ -36,6 +36,8 @@ MARKERS = (
     b"-exerciseSpeech",
     b"-exerciseRoutineAudio",
     b"-exerciseVoiceControls",
+    b"-mockTesterEnrollment",
+    b"SimulatorEnrollmentWire",
     b"SimulatorRecordingFallback",
     b"-exerciseAudioRecovery",
     b"Verified fallback receipt",

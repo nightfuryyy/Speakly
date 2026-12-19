@@ -11,6 +11,36 @@ final class VoiceConsentUITests: XCTestCase {
         FixtureUI.tap(app.buttons[name].firstMatch, in: app, towardEnd: towardEnd, file: file, line: line)
     }
 
+    func testTesterEntersOneCodeWithoutProviderKeyAndCanCancelBeforeActivation() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-speakly.locale", "en", "-mockTesterEnrollment"]
+        app.launch()
+        FixtureUI.read(app.staticTexts["lesson.prompt"].firstMatch, in: app)
+        tap("settings.open", in: app)
+        tap("settings.ai", in: app)
+        tap("ai.managedEnter", in: app)
+        let confirm = app.buttons["ai.managedCodeActivate"].firstMatch
+        FixtureUI.reach(confirm, in: app)
+        XCTAssertFalse(confirm.isEnabled)
+        tap("ai.managedCodeCancel", in: app)
+        tap("ai.managedEnter", in: app)
+        let field = app.secureTextFields["ai.managedCode"].firstMatch
+        FixtureUI.tap(field, in: app)
+        field.typeText(String(repeating: "I", count: 43) + "\n")
+        let fallback = app.switches["ai.managedCodeGroq"].firstMatch
+        FixtureUI.reach(fallback, in: app)
+        XCTAssertEqual(fallback.value as? String, "0")
+        FixtureUI.tap(confirm, in: app)
+        FixtureUI.read(app.staticTexts["ai.managedPersistent"].firstMatch, in: app)
+        let managed = app.switches["ai.managedRoute"].firstMatch
+        FixtureUI.reach(managed, in: app)
+        XCTAssertEqual(managed.value as? String, "1")
+        XCTAssertFalse(app.buttons["ai.managedEnter"].exists)
+        XCTAssertFalse(app.switches["ai.voice.consent"].exists)
+        FixtureUI.reach(app.buttons["ai.managedImport"].firstMatch, in: app)
+    }
+
     func testExpiredBetaOffersExplicitPersonalTextOrForgetWithoutSending() {
         continueAfterFailure = false
         for hasPersonalKey in [true, false] {

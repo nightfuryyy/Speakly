@@ -2,6 +2,31 @@
 import Foundation
 import SpeaklyCore
 
+private final class SimulatorEnrollmentVault: ManagedTokenVault, @unchecked Sendable {
+    private let lock = NSLock()
+    private var bytes: Data?
+    func read() throws -> Data? { lock.withLock { bytes } }
+    func replace(_ data: Data?) throws { lock.withLock { bytes = data } }
+}
+
+private actor SimulatorEnrollmentWire: AIHTTPTransport {
+    private var used = false
+    func send(_ request: URLRequest) async throws -> AIHTTPReply {
+        guard request.url?.absoluteString == ManagedTextChannel.origin + "/v1/mobile/session",
+              request.value(forHTTPHeaderField: "X-Speakly-Enrollment") == ManagedGrant.persistentVersion,
+              request.value(forHTTPHeaderField: "Authorization") == nil, request.httpMethod == "POST",
+              let body = request.httpBody, let json = try? JSONDecoder().decode([String: String].self, from: body),
+              json == ["code": String(repeating: "I", count: 43)], !used else {
+            return AIHTTPReply(status: 401, data: Data())
+        }
+        used = true
+        let grant = ManagedGrant(token: String(repeating: "A", count: 43), expiresAt: Int64(Date().timeIntervalSince1970) + 900,
+                                 refreshToken: String(repeating: "R", count: 43), refreshExpiresAt: nil,
+                                 enrollment: ManagedGrant.persistentVersion)
+        return AIHTTPReply(status: 200, data: try JSONEncoder().encode(grant))
+    }
+}
+
 /// XCTest fixture only. It does not instantiate a URLSession, key store or real provider.
 public actor SimulatorStudioAI: CloudReviewClient {
     private var state: AIState
@@ -52,6 +77,15 @@ public actor SimulatorStudioAI: CloudReviewClient {
         recordingFixture = recording
         failFirst = fixture && arguments.contains("-mockStudio503")
         waitForCancel = fixture && arguments.contains("-mockStudioSlow")
+    }
+
+    /// Exercise the real enrollment actor and HTTP contract with an in-memory transport only.
+    public static func isolatedEnrollmentClient(_ arguments: [String]) -> PersonalAI? {
+        guard arguments.contains("-uiTesting"), arguments.contains("-mockTesterEnrollment"),
+              let i = arguments.firstIndex(of: "-fixtureRun"), arguments.indices.contains(i + 1),
+              UUID(uuidString: arguments[i + 1]) != nil else { return nil }
+        let fake = SimulatorEnrollmentWire()
+        return PersonalAI(transport: fake, managed: ManagedTextChannel(transport: fake, vault: SimulatorEnrollmentVault()))
     }
 
     public func snapshot() -> AIState { state }

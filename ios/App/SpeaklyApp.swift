@@ -33,18 +33,32 @@ final class ReminderAppDelegate: NSObject, UIApplicationDelegate {
 
 /// Opening an invitation never starts a request. Import only the private code,
 /// prompt with the exact destinations, and keep the code out of view text.
+@MainActor
+private func redeemTesterCode(_ code: AISecret, via ai: any AIClient, allowGroq: Bool) async throws -> AIState {
+    guard let client = ai as? any ManagedInviteClient else { throw AIFailure(.settings) }
+    let revision = await client.snapshot().revision
+    try Task.checkCancellation()
+    return try await client.activateManagedInvite(code, allowGroq: allowGroq, revision: revision)
+}
+
 struct ManagedInviteFlow: ViewModifier {
     static let type = UTType(exportedAs: "com.nightfuryyy.speakly.invite", conformingTo: .data)
 
     let ai: any AIClient
     let english: Bool
     var picker: Binding<Bool>?
+    var codeEntry: Binding<Bool>? = nil
     let renewed: () -> Void
     @Environment(\.scenePhase) private var scene
     @State private var pending: AISecret?
     @State private var task: Task<Void, Never>?
     @State private var notice: String?
     @State private var confirm = false
+
+    private var consent: String { t(
+        "Khi kích hoạt, chỉ mã mời được gửi tới máy chủ Speakly (speakly-gemini-probe-sg.onrender.com). Khi bạn chủ động dùng AI, văn bản mới được gửi qua Speakly tới Gemini. Bạn có thể cho phép dùng thêm Groq nếu Gemini không sẵn sàng. Không gửi bản ghi qua quyền này; đừng gửi dữ liệu riêng tư hoặc nhạy cảm.",
+        "Activation sends only your code to Speakly (speakly-gemini-probe-sg.onrender.com). Only when you request AI is text sent through Speakly to Gemini. You may also allow Groq if Gemini is unavailable. This permission never sends recordings; do not send private or sensitive information."
+    ) }
 
     func body(content: Content) -> some View {
         let decorated = content
@@ -53,10 +67,7 @@ struct ManagedInviteFlow: ViewModifier {
                 Button(t("Đủ 18 tuổi · Gemini và Groq", "Age 18+ · Gemini and Groq")) { activate(allowGroq: true) }
                 Button(t("Hủy", "Cancel"), role: .cancel) { pending = nil }
             } message: {
-                Text(t(
-                    "Kích hoạt chỉ gửi mã mời tới máy chủ Speakly (speakly-gemini-probe-sg.onrender.com). Sau đó, chỉ khi bạn bấm gửi, văn bản mới được chuyển tới máy chủ Speakly rồi tới Gemini, hoặc Groq khi cần nếu bạn chọn. Không gửi bản ghi, dữ liệu riêng tư hoặc nhạy cảm. Không cần nhập khóa API.",
-                    "Activation sends only the invitation code to Speakly (speakly-gemini-probe-sg.onrender.com). Later, only when you choose to send, text goes to Speakly and then Gemini, with Groq as a possible fallback if you choose it. Do not send recordings or private or sensitive data. No API key is required."
-                ))
+                Text(consent)
             }
             .alert(t("AI thử nghiệm Speakly", "Speakly beta AI"), isPresented: Binding(
                 get: { notice != nil }, set: { if !$0 { notice = nil } }
@@ -82,6 +93,9 @@ struct ManagedInviteFlow: ViewModifier {
             decorated.fileImporter(isPresented: picker, allowedContentTypes: [Self.type]) {
                 if case .success(let url) = $0 { receive(url) }
             }
+            .sheet(isPresented: codeEntry ?? .constant(false)) {
+                ManagedCodeEntry(english: english, disclosure: consent, ai: ai, renewed: renewed)
+            }
         } else {
             decorated.onOpenURL { receive($0) }
         }
@@ -100,21 +114,21 @@ struct ManagedInviteFlow: ViewModifier {
     }
 
     private func activate(allowGroq: Bool) {
-        guard task == nil, let code = pending, let client = ai as? any ManagedInviteClient else { return }
+        guard task == nil, let code = pending else { return }
         pending = nil
         task = Task { @MainActor in
             defer { task = nil }
-            let state = await client.snapshot()
-            guard !Task.isCancelled else { return }
             do {
-                _ = try await client.activateManagedInvite(code, allowGroq: allowGroq, revision: state.revision)
+                let active = try await redeemTesterCode(code, via: ai, allowGroq: allowGroq)
                 guard !Task.isCancelled else { return }
                 renewed()
-                notice = t("Đã kích hoạt. Dùng AI cho văn bản mà không cần khóa API.",
-                           "Activated. You can now use text AI without an API key.")
+                notice = active.managedEnrollmentPersistent
+                    ? t("Đã kích hoạt AI văn bản trên iPhone này. Lần sau bạn không cần nhập lại mã.",
+                        "Text AI is activated on this iPhone. You won't need to enter the code again.")
+                    : t("Đã kích hoạt AI văn bản bằng lời mời có thời hạn.", "Text AI activated with a time-limited invitation.")
             } catch {
                 guard !Task.isCancelled else { return }
-                notice = t("Chưa kích hoạt được. Kiểm tra kết nối hoặc xin lại tệp mời nếu tệp đã dùng hay hết hạn.",
+                notice = t("Chưa kích hoạt được. Kiểm tra kết nối hoặc xin mã mới nếu mã đã dùng hay hết hạn.",
                            "Activation failed. Check the connection or ask for a new invitation if yours was used or expired.")
             }
         }
@@ -130,17 +144,97 @@ struct ManagedInviteFlow: ViewModifier {
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
 }
 
+/// No automatic clipboard reads. Only native paste/typing; the draft is never persisted.
+private struct ManagedCodeEntry: View {
+    let english: Bool
+    let disclosure: String
+    let ai: any AIClient
+    let renewed: () -> Void
+    @State private var task: Task<Void, Never>?
+    @State private var failure = false
+    @FocusState private var editing: Bool
+    @State private var draft = ""
+    @State private var allowGroq = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                HStack {
+                    SecureField(english ? "Your private code" : "Mã mời của bạn", text: $draft)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
+                        .focused($editing).submitLabel(.done).onSubmit { editing = false }
+                        .privacySensitive().accessibilityIdentifier("ai.managedCode")
+                    // System paste control: only a deliberate tap supplies clipboard content.
+                    PasteButton(payloadType: String.self) { values in
+                        guard values.count == 1, let value = values.first else { return }
+                        draft = value.utf8.count <= 96 ? value : ""
+                        editing = false
+                    }
+                    .accessibilityLabel(english ? "Paste invitation code" : "Dán mã mời")
+                    .accessibilityIdentifier("ai.managedPaste")
+                }
+                if !draft.isEmpty, (try? ManagedInviteFile.entered(draft)) == nil {
+                    Text(english ? "Use the 43-character code from your invitation, including capitals." : "Hãy nhập đủ 43 ký tự trong mã mời, giữ nguyên chữ hoa và chữ thường.")
+                        .font(.footnote)
+                }
+                Text(disclosure).font(.footnote)
+                Toggle(english ? "Also allow Groq for text" : "Cho phép dùng thêm Groq cho văn bản", isOn: $allowGroq)
+                    .accessibilityIdentifier("ai.managedCodeGroq")
+                Button(english ? "I’m 18 or older · Activate" : "Tôi đủ 18 tuổi · Kích hoạt") {
+                    guard let code = try? ManagedInviteFile.entered(draft) else { return }
+                    activate(code)
+                }
+                .disabled((try? ManagedInviteFile.entered(draft)) == nil)
+                .accessibilityIdentifier("ai.managedCodeActivate")
+                if task != nil { ProgressView(english ? "Activating…" : "Đang kích hoạt…") }
+                if failure {
+                    Text(english ? "Couldn’t activate. Check your connection. If this code was used or expired, request a new one." : "Chưa kích hoạt được. Hãy kiểm tra kết nối; nếu mã đã dùng hoặc hết hạn, hãy xin mã mới.")
+                        .accessibilityIdentifier("ai.managedCodeError")
+                }
+            }
+            .disabled(task != nil)
+            .navigationTitle(english ? "Tester invitation" : "Mã thử nghiệm")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(english ? "Cancel" : "Hủy") { draft = ""; dismiss() }
+                        .accessibilityIdentifier("ai.managedCodeCancel")
+                }
+            }
+        }
+        .onChange(of: phase) { _, value in if value == .background { draft = ""; dismiss() } }
+        .onDisappear { draft = ""; task?.cancel() }
+    }
+
+    private func activate(_ code: AISecret) {
+        guard task == nil else { return }
+        editing = false; failure = false
+        let allow = allowGroq
+        task = Task { @MainActor in
+            defer { task = nil }
+            do {
+                _ = try await redeemTesterCode(code, via: ai, allowGroq: allow)
+                guard !Task.isCancelled else { return }
+                draft = ""; renewed(); dismiss()
+            } catch { if !Task.isCancelled { failure = true } }
+        }
+    }
+}
+
 struct ManagedAISettingsScreen: View {
     let english: Bool
     let ai: any AIClient
     @State private var choosing = false
+    @State private var entering = false
     @State private var epoch: UInt64 = 0
 
     var body: some View {
         AISettingsScreen(english: english, session: ai, managedInviteEpoch: epoch, openManagedInvite: {
             choosing = true
-        })
-        .modifier(ManagedInviteFlow(ai: ai, english: english, picker: $choosing) { epoch &+= 1 })
+        }, enterManagedCode: { entering = true })
+        .modifier(ManagedInviteFlow(ai: ai, english: english, picker: $choosing, codeEntry: $entering) { epoch &+= 1 })
     }
 }
 #endif
@@ -171,7 +265,9 @@ struct SpeaklyApp: App {
         let fixtureAudio: (any PracticeAudio)?
         if arguments.contains("-uiTesting") {
             // Both test clients are isolated from Keychain and URLSession.
-            if let fallback = SimulatorRecordingFallback.make(arguments) {
+            if let tester = SimulatorStudioAI.isolatedEnrollmentClient(arguments) {
+                client = tester
+            } else if let fallback = SimulatorRecordingFallback.make(arguments) {
                 client = fallback
             } else {
                 client = SimulatorStudioAI(arguments: arguments)

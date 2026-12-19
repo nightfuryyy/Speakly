@@ -13,6 +13,14 @@ public enum ManagedInviteFile {
         }
     }
 
+    /// Copy/paste may include outer ASCII whitespace. Never parse URLs or strip interior characters.
+    public static func entered(_ raw: String) throws -> AISecret {
+        guard raw.utf8.count <= 96 else { throw AIFailure(.managedInvite) }
+        let code = raw.trimmingCharacters(in: CharacterSet(charactersIn: " \t\r\n"))
+        guard valid(code) else { throw AIFailure(.managedInvite) }
+        return AISecret(code)
+    }
+
     public static func read(_ url: URL) throws -> AISecret {
         guard url.isFileURL, (url.host ?? "").isEmpty || url.host == "localhost",
               url.pathExtension.lowercased() == "speaklyinvite" else { throw AIFailure(.managedInvite) }
@@ -53,21 +61,34 @@ struct ManagedGrant: Codable, Sendable, CustomStringConvertible, CustomDebugStri
     let token: String
     let expiresAt: Int64
     let refreshToken: String
-    let refreshExpiresAt: Int64
+    let refreshExpiresAt: Int64?
+    // Absent on existing Keychain items and old-server grants. Missing expiry alone is never sufficient.
+    var enrollment: String? = nil
+    static let persistentVersion = "tester-v1"
+    var isPersistent: Bool { enrollment == Self.persistentVersion && refreshExpiresAt == nil }
+    func canRenew(at now: Date) -> Bool {
+        if isPersistent { return true }
+        return enrollment == nil && (refreshExpiresAt ?? 0) > Int64(now.timeIntervalSince1970)
+    }
     var description: String { "<redacted>" }
     var debugDescription: String { description }
     var customMirror: Mirror { Mirror(self, children: EmptyCollection<(label: String?, value: Any)>()) }
     func validate(now: Date, allowExpiredAccess: Bool = false) throws {
         let t = Int64(now.timeIntervalSince1970)
         guard ManagedTextChannel.validBearer(token), ManagedTextChannel.validBearer(refreshToken),
-              token != refreshToken, expiresAt > 0, expiresAt <= refreshExpiresAt,
-              refreshExpiresAt > t, refreshExpiresAt <= t + 32 * 86_400,
-              allowExpiredAccess || expiresAt > t else { throw AIFailure(.managedInvite) }
+              token != refreshToken, expiresAt > 0, canRenew(at: now),
+              // The server issues 15-minute access; allow at most two minutes of clock skew.
+              expiresAt <= t + 17 * 60, allowExpiredAccess || expiresAt > t else { throw AIFailure(.managedInvite) }
+        if !isPersistent {
+            guard let refreshExpiresAt, expiresAt <= refreshExpiresAt, refreshExpiresAt <= t + 32 * 86_400
+            else { throw AIFailure(.managedInvite) }
+        }
     }
 }
 
 struct ManagedStoredGrant: Codable, Sendable {
-    var grant: ManagedGrant
+    // A revoked selected route can persist without retaining any credential.
+    var grant: ManagedGrant?
     var selected: Bool
     var allowGroq: Bool
 }
@@ -93,6 +114,8 @@ struct ManagedTextChannel: Sendable {
         request.httpMethod = "POST"; request.httpBody = body; request.httpShouldHandleCookies = false
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        // Old servers ignore the capability and still issue valid, seven-day legacy grants.
+        if route == .session { request.setValue(ManagedGrant.persistentVersion, forHTTPHeaderField: "X-Speakly-Enrollment") }
         if let bearer { request.setValue("Bearer " + bearer, forHTTPHeaderField: "Authorization") }
         try Task.checkCancellation()
         let reply: AIHTTPReply
@@ -130,8 +153,9 @@ struct ManagedTextChannel: Sendable {
         let raw = try await post(.refresh, body: Data("{}".utf8), bearer: grant.refreshToken)
         guard let access = try? JSONDecoder().decode(Access.self, from: raw) else { throw AIFailure(.schema) }
         let next = ManagedGrant(token: access.token, expiresAt: access.expiresAt,
-                                refreshToken: grant.refreshToken, refreshExpiresAt: grant.refreshExpiresAt)
-        try next.validate(now: now)
+                                refreshToken: grant.refreshToken, refreshExpiresAt: grant.refreshExpiresAt, enrollment: grant.enrollment)
+        // A malformed success is not revocation: fail this request without erasing a valid enrollment.
+        do { try next.validate(now: now) } catch { throw AIFailure(.schema) }
         return next
     }
 

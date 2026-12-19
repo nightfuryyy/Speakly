@@ -9,6 +9,7 @@ public struct AISettingsScreen: View {
     private let session: any AIClient
     private let managedInviteEpoch: UInt64
     private let openManagedInvite: (@MainActor () -> Void)?
+    private let enterManagedCode: (@MainActor () -> Void)?
     @State private var state = AIState()
     @State private var ready = false
     @State private var saving = false
@@ -29,15 +30,17 @@ public struct AISettingsScreen: View {
     @Environment(\.scenePhase) private var scene
 
     public init(english: Bool, session: any AIClient, managedInviteEpoch: UInt64 = 0,
-                openManagedInvite: (@MainActor () -> Void)? = nil) {
+                openManagedInvite: (@MainActor () -> Void)? = nil, enterManagedCode: (@MainActor () -> Void)? = nil) {
         self.english = english
         self.session = session
         self.managedInviteEpoch = managedInviteEpoch
         self.openManagedInvite = openManagedInvite
+        self.enterManagedCode = enterManagedCode
     }
 
     public var body: some View {
         Form {
+            if state.managedBuild { managed }
             Section {
                 Toggle(state.managedBuild
                        ? (english ? "Enable personal-key AI for this session" : "Bật AI dùng khóa riêng trong phiên này")
@@ -55,7 +58,6 @@ public struct AISettingsScreen: View {
                              : "Mặc định chỉ giữ khóa trong phiên, trừ khi bạn chọn lưu an toàn cho từng dịch vụ. Tắt AI sẽ dừng yêu cầu nhưng không xóa khóa. Không xuất khóa ra tệp hay bản sao lưu.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            if state.managedBuild { managed }
             provider
             if state.locked.contains(state.primary) { lockedStorage }
             else { credentials }
@@ -96,6 +98,12 @@ public struct AISettingsScreen: View {
     private var managed: some View {
         Section(english ? "Private beta · text AI" : "Bản thử riêng · AI văn bản") {
             if state.managedSessionAvailable {
+                if state.managedEnrollmentPersistent {
+                    Text(english ? "This iPhone is activated. You don’t need to enter the code again." : "iPhone này đã kích hoạt. Bạn không cần nhập lại mã.")
+                        .accessibilityIdentifier("ai.managedPersistent")
+                } else {
+                    Text(english ? "Your current invitation is time-limited." : "Lời mời hiện tại của bạn có thời hạn.")
+                }
                 Toggle(english ? "Use Speakly beta for text" : "Dùng AI thử nghiệm Speakly cho văn bản",
                        isOn: Binding(get: { state.useManagedText }, set: { apply(.useManagedText($0)) }))
                     .accessibilityIdentifier("ai.managedRoute")
@@ -109,16 +117,20 @@ public struct AISettingsScreen: View {
                         .font(.footnote)
                 }
             } else if state.useManagedText {
-                Text(english ? "Beta text access is unavailable. Open a new invitation or switch to personal keys. Switching won't send any text."
-                             : "AI văn bản thử nghiệm hiện không dùng được. Bạn có thể mở lời mời mới hoặc chuyển sang khóa riêng. Thao tác chuyển không gửi văn bản.")
+                Text(english ? "Beta text access is unavailable. Enter a new code or switch to personal keys. Switching won't send any text."
+                             : "AI văn bản thử nghiệm hiện không dùng được. Bạn có thể nhập mã mới hoặc chuyển sang khóa riêng. Thao tác chuyển không gửi văn bản.")
                     .accessibilityIdentifier("ai.managedUnavailable")
                 Button(english ? "Use personal keys for text" : "Dùng khóa riêng cho văn bản") {
                     apply(.useManagedText(false))
                 }
                 .accessibilityIdentifier("ai.managedUsePersonal")
             } else {
-                Text(english ? "Open your private invitation to activate without an API key."
-                             : "Mở tệp mời được gửi riêng để kích hoạt mà không cần nhập khóa API.")
+                Text(english ? "No provider key needed for beta text AI. Use the invitation code sent privately to you."
+                             : "Dùng mã mời được gửi riêng để kích hoạt AI văn bản. Bạn không cần khóa API.")
+            }
+            if !state.managedSessionAvailable, let enterManagedCode {
+                Button(english ? "Enter tester code" : "Nhập mã thử nghiệm", action: enterManagedCode)
+                    .accessibilityIdentifier("ai.managedEnter")
             }
             if state.managedSessionAvailable || state.useManagedText {
                 Button(english ? "Forget beta access on this iPhone" : "Xóa quyền thử nghiệm trên iPhone này",

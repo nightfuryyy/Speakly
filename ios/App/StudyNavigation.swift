@@ -819,6 +819,7 @@ struct StudyNavigation: View {
                            track: .track, online: .online, youtube: .youtube,
                            searchCards: bundledSearchRows, sentenceRoute: { .sentence($0) },
                            vocabularyRoute: { .vocabulary($0) },
+                           navigationPath: $libraryPath,
                            makeMedia: {
                                DeviceMediaService(content: root("Media"), history: store,
                                                   onHistoryChange: { review.refresh() })
