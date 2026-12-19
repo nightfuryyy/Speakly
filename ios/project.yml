@@ -52,6 +52,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "0.2.0"
+        # Physical iPhone startup headroom; keep the SwiftUI layout fix and
+        # leave Simulator and other targets at their ordinary stack settings.
+        "OTHER_LDFLAGS[sdk=iphoneos*]": "$(inherited) -Wl,-stack_size,0x800000"
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
         SUPPORTS_MACCATALYST: NO

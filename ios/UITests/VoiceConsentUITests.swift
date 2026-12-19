@@ -26,12 +26,32 @@ final class VoiceConsentUITests: XCTestCase {
         tap("ai.managedCodeCancel", in: app)
         tap("ai.managedEnter", in: app)
         let field = app.secureTextFields["ai.managedCode"].firstMatch
+        let hint = app.staticTexts["ai.managedCodeFormat"].firstMatch
         FixtureUI.tap(field, in: app)
-        field.typeText(String(repeating: "I", count: 43) + "\n")
+        field.typeText("TESTER_KEY=XX")
+        FixtureUI.wait(hint, until: NSPredicate(format: "exists == true AND label CONTAINS '2/43'"))
+        field.typeText(String(repeating: "X", count: 41) + "\n")
+        FixtureUI.read(hint, in: app)
+        XCTAssertTrue(hint.label.contains("hasn’t verified"))
+        FixtureUI.tap(confirm, in: app)
+        let rejected = app.staticTexts["ai.managedCodeError"].firstMatch
+        FixtureUI.read(rejected, in: app)
+        XCTAssertTrue(rejected.label.contains("expired or already used"))
+        XCTAssertTrue(field.exists)
+        XCTAssertFalse(app.staticTexts["ai.managedCodeSuccess"].exists)
+        tap("ai.managedCodeCancel", in: app)
+        tap("ai.managedEnter", in: app)
+        FixtureUI.tap(field, in: app)
+        field.typeText("TESTER_KEY=" + String(repeating: "I", count: 43) + "\n")
         let fallback = app.switches["ai.managedCodeGroq"].firstMatch
         FixtureUI.reach(fallback, in: app)
         XCTAssertEqual(fallback.value as? String, "0")
         FixtureUI.tap(confirm, in: app)
+        let success = app.staticTexts["ai.managedCodeSuccess"].firstMatch
+        FixtureUI.read(success, in: app)
+        XCTAssertTrue(success.label.contains("text AI is active"))
+        XCTAssertFalse(confirm.exists)
+        tap("ai.managedCodeDone", in: app)
         FixtureUI.read(app.staticTexts["ai.managedPersistent"].firstMatch, in: app)
         let managed = app.switches["ai.managedRoute"].firstMatch
         FixtureUI.reach(managed, in: app)

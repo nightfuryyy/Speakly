@@ -38,7 +38,34 @@ private func redeemTesterCode(_ code: AISecret, via ai: any AIClient, allowGroq:
     guard let client = ai as? any ManagedInviteClient else { throw AIFailure(.settings) }
     let revision = await client.snapshot().revision
     try Task.checkCancellation()
-    return try await client.activateManagedInvite(code, allowGroq: allowGroq, revision: revision)
+    let active = try await client.activateManagedInvite(code, allowGroq: allowGroq, revision: revision)
+    guard active.managedSessionAvailable, active.useManagedText else { throw AIFailure(.schema) }
+    return active
+}
+
+/// Use only bounded local messages. A rejection alone does not tell us why;
+/// never quote an error body or the entered code.
+private func managedActivationFailure(_ error: any Error, english: Bool) -> String {
+    let failure = error as? AIFailure
+    if let status = failure?.status, [401, 403, 409, 410].contains(status) {
+        return english
+            ? "Speakly didn’t accept this code. It may be incorrect, expired or already used. Ask for a new invitation."
+            : "Speakly không chấp nhận mã này. Mã có thể sai, đã hết hạn hoặc đã dùng. Hãy xin mã mời mới."
+    }
+    switch failure?.kind {
+    case .network, .timeout:
+        return english ? "No confirmation from Speakly. Check your internet connection and try again."
+            : "Chưa nhận được xác nhận từ Speakly. Hãy kiểm tra kết nối mạng rồi thử lại."
+    case .quota:
+        return english ? "Too many attempts. Wait a while, then try again."
+            : "Đã thử quá nhiều lần. Hãy chờ một lúc rồi thử lại."
+    case .storage:
+        return english ? "This iPhone couldn’t save beta access. Unlock it and try again."
+            : "iPhone chưa lưu được quyền thử nghiệm. Hãy mở khóa máy rồi thử lại."
+    default:
+        return english ? "Couldn’t confirm activation with Speakly. Try again later."
+            : "Chưa xác nhận được việc kích hoạt với Speakly. Hãy thử lại sau."
+    }
 }
 
 struct ManagedInviteFlow: ViewModifier {
@@ -128,8 +155,7 @@ struct ManagedInviteFlow: ViewModifier {
                     : t("Đã kích hoạt AI văn bản bằng lời mời có thời hạn.", "Text AI activated with a time-limited invitation.")
             } catch {
                 guard !Task.isCancelled else { return }
-                notice = t("Chưa kích hoạt được. Kiểm tra kết nối hoặc xin mã mới nếu mã đã dùng hay hết hạn.",
-                           "Activation failed. Check the connection or ask for a new invitation if yours was used or expired.")
+                notice = managedActivationFailure(error, english: english)
             }
         }
     }
@@ -151,74 +177,130 @@ private struct ManagedCodeEntry: View {
     let ai: any AIClient
     let renewed: () -> Void
     @State private var task: Task<Void, Never>?
-    @State private var failure = false
+    @State private var failure: String?
+    @State private var activated: Bool? // non-nil only after a verified, saved grant; value = persistent
     @FocusState private var editing: Bool
     @State private var draft = ""
+    @State private var oversized = false
     @State private var allowGroq = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
 
+    private var format: ManagedInviteFile.EntryFormat { oversized ? .invalid : ManagedInviteFile.format(of: draft) }
+
+    private var formatHint: String {
+        switch format {
+        case .empty:
+            return english ? "Paste your 43-character invitation code, or the whole TESTER_KEY=… line."
+                : "Dán mã mời gồm 43 ký tự hoặc dán cả dòng TESTER_KEY=…"
+        case .incomplete(let count):
+            return english ? "\(count)/43 characters. The code hasn’t been sent."
+                : "Đã nhập \(count)/43 ký tự. Mã chưa được gửi."
+        case .invalid:
+            return english ? "Invalid format. Use one 43-character code (letters, digits, - or _), with or without TESTER_KEY=."
+                : "Sai định dạng. Mã gồm 43 ký tự: chữ, số, dấu - hoặc _. Bạn có thể dán kèm TESTER_KEY=."
+        case .complete:
+            return english ? "Format looks right. Speakly hasn’t verified the code yet."
+                : "Mã đúng định dạng. Máy chủ Speakly chưa xác nhận mã."
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                HStack {
-                    SecureField(english ? "Your private code" : "Mã mời của bạn", text: $draft)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
-                        .focused($editing).submitLabel(.done).onSubmit { editing = false }
-                        .privacySensitive().accessibilityIdentifier("ai.managedCode")
-                    // System paste control: only a deliberate tap supplies clipboard content.
-                    PasteButton(payloadType: String.self) { values in
-                        guard values.count == 1, let value = values.first else { return }
-                        draft = value.utf8.count <= 96 ? value : ""
-                        editing = false
-                    }
-                    .accessibilityLabel(english ? "Paste invitation code" : "Dán mã mời")
-                    .accessibilityIdentifier("ai.managedPaste")
-                }
-                if !draft.isEmpty, (try? ManagedInviteFile.entered(draft)) == nil {
-                    Text(english ? "Use the 43-character code from your invitation, including capitals." : "Hãy nhập đủ 43 ký tự trong mã mời, giữ nguyên chữ hoa và chữ thường.")
-                        .font(.footnote)
-                }
-                Text(disclosure).font(.footnote)
-                Toggle(english ? "Also allow Groq for text" : "Cho phép dùng thêm Groq cho văn bản", isOn: $allowGroq)
-                    .accessibilityIdentifier("ai.managedCodeGroq")
-                Button(english ? "I’m 18 or older · Activate" : "Tôi đủ 18 tuổi · Kích hoạt") {
-                    guard let code = try? ManagedInviteFile.entered(draft) else { return }
-                    activate(code)
-                }
-                .disabled((try? ManagedInviteFile.entered(draft)) == nil)
-                .accessibilityIdentifier("ai.managedCodeActivate")
-                if task != nil { ProgressView(english ? "Activating…" : "Đang kích hoạt…") }
-                if failure {
-                    Text(english ? "Couldn’t activate. Check your connection. If this code was used or expired, request a new one." : "Chưa kích hoạt được. Hãy kiểm tra kết nối; nếu mã đã dùng hoặc hết hạn, hãy xin mã mới.")
-                        .accessibilityIdentifier("ai.managedCodeError")
+                if let persistent = activated {
+                    Text(english ? "Speakly confirmed: text AI is active on this iPhone."
+                                 : "Speakly đã xác nhận: AI văn bản đã kích hoạt trên iPhone này.")
+                        .font(.headline).accessibilityIdentifier("ai.managedCodeSuccess")
+                    Text(persistent
+                         ? (english ? "You don’t need to enter the code again while access is active." : "Bạn không cần nhập lại mã chừng nào quyền này còn hiệu lực.")
+                         : (english ? "This invitation grants time-limited access." : "Quyền dùng thử theo lời mời này có thời hạn."))
+                    Button(english ? "Done" : "Xong") { dismiss() }
+                        .accessibilityIdentifier("ai.managedCodeDone")
+                } else if task != nil {
+                    ProgressView(english ? "Waiting for Speakly to verify your code…" : "Đang chờ Speakly xác nhận mã…")
+                        .accessibilityIdentifier("ai.managedCodeProgress")
+                } else {
+                    entry
                 }
             }
-            .disabled(task != nil)
             .navigationTitle(english ? "Tester invitation" : "Mã thử nghiệm")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(english ? "Cancel" : "Hủy") { draft = ""; dismiss() }
-                        .accessibilityIdentifier("ai.managedCodeCancel")
+                if activated == nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(english ? "Cancel" : "Hủy") { close() }
+                            .accessibilityIdentifier("ai.managedCodeCancel")
+                    }
                 }
             }
         }
-        .onChange(of: phase) { _, value in if value == .background { draft = ""; dismiss() } }
+        .onChange(of: phase) { _, value in if value == .background { close() } }
         .onDisappear { draft = ""; task?.cancel() }
     }
 
+    @ViewBuilder private var entry: some View {
+        HStack {
+            SecureField(english ? "Your private code" : "Mã mời của bạn",
+                        text: Binding(get: { draft }, set: { replaceDraft($0) }))
+                .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
+                .focused($editing).submitLabel(.done).onSubmit { editing = false }
+                .privacySensitive().accessibilityIdentifier("ai.managedCode")
+            PasteButton(payloadType: String.self) { values in
+                guard values.count == 1, let value = values.first else { return }
+                replaceDraft(value)
+                editing = false
+            }
+            .accessibilityLabel(english ? "Paste invitation code" : "Dán mã mời")
+            .accessibilityIdentifier("ai.managedPaste")
+        }
+        if let failure {
+            Text(failure).font(.callout).foregroundStyle(.red)
+                .accessibilityIdentifier("ai.managedCodeError")
+        } else {
+            Text(formatHint).font(.callout)
+                .accessibilityIdentifier("ai.managedCodeFormat")
+        }
+        Text(disclosure).font(.footnote)
+        Toggle(english ? "Also allow Groq for text" : "Cho phép dùng thêm Groq cho văn bản", isOn: $allowGroq)
+            .accessibilityIdentifier("ai.managedCodeGroq")
+        Button(english ? "I’m 18 or older · Activate" : "Tôi đủ 18 tuổi · Kích hoạt") {
+            guard let code = try? ManagedInviteFile.entered(draft) else { return }
+            activate(code)
+        }
+        .disabled(format != .complete)
+        .accessibilityIdentifier("ai.managedCodeActivate")
+    }
+
+    private func replaceDraft(_ raw: String) {
+        failure = nil
+        oversized = raw.utf8.count > ManagedInviteFile.maximumEntryBytes
+        draft = oversized ? "" : raw
+    }
+
+    private func close() {
+        task?.cancel()
+        draft = ""
+        dismiss()
+    }
+
     private func activate(_ code: AISecret) {
-        guard task == nil else { return }
-        editing = false; failure = false
+        guard task == nil, activated == nil else { return }
+        editing = false
+        failure = nil
         let allow = allowGroq
         task = Task { @MainActor in
             defer { task = nil }
             do {
-                _ = try await redeemTesterCode(code, via: ai, allowGroq: allow)
+                let active = try await redeemTesterCode(code, via: ai, allowGroq: allow)
                 guard !Task.isCancelled else { return }
-                draft = ""; renewed(); dismiss()
-            } catch { if !Task.isCancelled { failure = true } }
+                draft = ""
+                activated = active.managedEnrollmentPersistent
+                renewed()
+            } catch {
+                guard !Task.isCancelled else { return }
+                failure = managedActivationFailure(error, english: english)
+            }
         }
     }
 }

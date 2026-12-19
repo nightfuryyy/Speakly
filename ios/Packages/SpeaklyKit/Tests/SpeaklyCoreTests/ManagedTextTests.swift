@@ -366,7 +366,67 @@ private func syntheticText(_ client: PersonalAI, revision: UInt64) async throws 
     #expect(await direct.recorded().isEmpty)
 }
 
+private func checkTesterEntrySyntaxAndActivation() async throws {
+    let label = "TESTER_KEY="
+    #expect(ManagedInviteFile.format(of: " \t") == .empty)
+    #expect(ManagedInviteFile.format(of: label) == .incomplete(0))
+    #expect(ManagedInviteFile.format(of: "short") == .incomplete(5))
+    #expect(ManagedInviteFile.format(of: label + "A-_9") == .incomplete(4))
+    let invalid = [label + fixtureInvite + "=", "tester_key=" + fixtureInvite,
+                   label + " " + fixtureInvite, "export " + label + fixtureInvite, label + "⟨" + fixtureInvite + "⟩",
+                   label + "\u{301}" + fixtureInvite, label + "\n" + fixtureInvite, "TESTER_KEY=" + fixtureInvite,
+                   label + fixtureInvite + "\n" + label + fixtureInvite, fixtureInvite + "\u{a0}",
+                   String(repeating: " ", count: ManagedInviteFile.maximumEntryBytes) + fixtureInvite]
+    for raw in invalid {
+        #expect(ManagedInviteFile.format(of: raw) == .invalid)
+        #expect(throws: AIFailure(.managedInvite)) { _ = try ManagedInviteFile.entered(raw) }
+    }
+    #expect(throws: AIFailure(.managedInvite)) { _ = try ManagedInviteFile.entered(label + "short") }
+    struct Offline: AIHTTPTransport {
+        let code: URLError.Code
+        func send(_ request: URLRequest) async throws -> AIHTTPReply { throw URLError(code) }
+    }
+    for (code, kind): (URLError.Code, AIFailure.Kind) in [(.notConnectedToInternet, .network), (.timedOut, .timeout)] {
+        let direct = ManagedHTTPFixture([]), vault = ManagedVaultFixture()
+        let client = PersonalAI(transport: direct, clock: AIClockFixture(),
+                                managed: ManagedTextChannel(transport: Offline(code: code), vault: vault))
+        let initial = await client.snapshot()
+        let parsed = try ManagedInviteFile.entered(label + fixtureInvite)
+        await #expect(throws: AIFailure(kind)) {
+            _ = try await client.activateManagedInvite(parsed, allowGroq: false, revision: initial.revision)
+        }
+        #expect(!(await client.snapshot()).managedSessionAvailable)
+        #expect(try vault.read() == nil)
+        #expect(await direct.recorded().isEmpty)
+    }
+    for raw in [fixtureInvite, " \t" + label + fixtureInvite + "\r\n"] {
+        let wire = ManagedHTTPFixture([managedReply(401, ["error": "untrusted diagnostic"]), firstGrant])
+        let direct = ManagedHTTPFixture([]), vault = ManagedVaultFixture()
+        let client = managedClient(wire, direct: direct, vault: vault, clock: AIClockFixture())
+        let initial = await client.snapshot()
+        #expect(ManagedInviteFile.format(of: raw) == .complete)
+        let parsed = try ManagedInviteFile.entered(raw)
+        #expect(String(reflecting: parsed) == "<redacted>")
+        #expect(await wire.recorded().isEmpty)
+        #expect(!initial.managedSessionAvailable && !initial.textReady)
+        await #expect(throws: AIFailure(.managedInvite, status: 401)) {
+            _ = try await client.activateManagedInvite(parsed, allowGroq: false, revision: initial.revision)
+        }
+        let rejected = await client.snapshot()
+        #expect(!rejected.managedSessionAvailable && !rejected.textReady)
+        #expect(try vault.read() == nil)
+        let active = try await client.activateManagedInvite(parsed, allowGroq: false, revision: rejected.revision)
+        #expect(active.managedSessionAvailable && active.useManagedText && active.textReady)
+        #expect(!active.managedEnrollmentPersistent && !active.managedAllowGroq && !active.ready)
+        #expect(CloudApproval(state: active, confirmed: true) == nil)
+        let calls = await wire.recorded()
+        #expect(calls.count == 2 && calls.allSatisfy { $0.path == "/v1/mobile/session" && $0.inviteOnly && $0.anonymous })
+        #expect(await direct.recorded().isEmpty)
+    }
+}
+
 @Test func missingOrAmbiguousEnrollmentDoesNotBecomePermanentAndTypedSecretsStayLocal() async throws {
+    try await checkTesterEntrySyntaxAndActivation()
     for raw in ["", String(repeating: "I", count: 42), fixtureInvite + "x", "https://example.invalid/" + fixtureInvite,
                 fixtureInvite + "\u{200b}", fixtureInvite + " " + fixtureInvite, String(repeating: " ", count: 125) + fixtureInvite] {
         #expect(throws: AIFailure(.managedInvite)) { _ = try ManagedInviteFile.entered(raw) }

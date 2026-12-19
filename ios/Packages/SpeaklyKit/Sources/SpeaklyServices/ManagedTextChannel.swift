@@ -7,18 +7,39 @@ import SpeaklyCore
 /// A private invitation is a tiny, local, single-purpose document. Never follow a URL
 /// supplied in the document or load a learner's file into the provider transport.
 public enum ManagedInviteFile {
-    static func valid(_ code: String) -> Bool {
-        code.utf8.count == 43 && code.utf8.allSatisfy {
-            (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95
-        }
+    public static let maximumEntryBytes = 96
+
+    /// Local syntax only. No value here indicates that a code exists or grants access.
+    public enum EntryFormat: Sendable, Equatable {
+        case empty, incomplete(Int), invalid, complete
     }
 
-    /// Copy/paste may include outer ASCII whitespace. Never parse URLs or strip interior characters.
+    private static func codeByte(_ byte: UInt8) -> Bool {
+        (65...90).contains(byte) || (97...122).contains(byte) || (48...57).contains(byte) || byte == 45 || byte == 95
+    }
+
+    static func valid(_ code: String) -> Bool {
+        code.utf8.count == 43 && code.utf8.allSatisfy(codeByte)
+    }
+
+    /// Accept one bare code or one exact TESTER_KEY= assignment. Trim only outer
+    /// ASCII whitespace; never interpret URLs, quoted values, shell syntax or extra lines.
+    private static func inspect(_ raw: String) -> (EntryFormat, AISecret?) {
+        guard raw.utf8.count <= maximumEntryBytes else { return (.invalid, nil) }
+        let text = raw.trimmingCharacters(in: CharacterSet(charactersIn: " \t\r\n"))
+        guard !text.isEmpty else { return (.empty, nil) }
+        let label = "TESTER_KEY="
+        let code = text.utf8.starts(with: label.utf8) ? String(decoding: text.utf8.dropFirst(label.utf8.count), as: UTF8.self) : text
+        if valid(code) { return (.complete, AISecret(code)) }
+        let n = code.utf8.count
+        return n < 43 && code.utf8.allSatisfy(codeByte) ? (.incomplete(n), nil) : (.invalid, nil)
+    }
+
+    public static func format(of raw: String) -> EntryFormat { inspect(raw).0 }
+
     public static func entered(_ raw: String) throws -> AISecret {
-        guard raw.utf8.count <= 96 else { throw AIFailure(.managedInvite) }
-        let code = raw.trimmingCharacters(in: CharacterSet(charactersIn: " \t\r\n"))
-        guard valid(code) else { throw AIFailure(.managedInvite) }
-        return AISecret(code)
+        guard let code = inspect(raw).1 else { throw AIFailure(.managedInvite) }
+        return code
     }
 
     public static func read(_ url: URL) throws -> AISecret {

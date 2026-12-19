@@ -28,6 +28,19 @@ class BuildContract(unittest.TestCase):
         return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
                 + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
 
+    @staticmethod
+    def main_command(stack=8388608, entry=0x1000):
+        return struct.pack("<IIQQ", 0x80000028, 24, entry, stack)
+
+    def executable(self, *commands, count=None, size=None, cpu=0x0100000C):
+        # In-memory metadata, not a runnable binary.
+        commands = commands or (self.main_command(),)
+        table = b"".join(commands)
+        header = struct.pack("<8I", 0xFEEDFACF, cpu, 0, 2,
+                             len(commands) if count is None else count,
+                             len(table) if size is None else size, 0, 0)
+        return (header + table).ljust(12000, b"\0")
+
     def check_archive(self, *, valid=False, info=None, extra=None, omit=(), reason=None):
         metadata = {"CFBundleShortVersionString": "0.2.0", "CFBundleVersion": "7",
                     "CFBundleIcons": {"CFBundlePrimaryIcon": {"CFBundleIconName": "AppIcon",
@@ -48,7 +61,7 @@ class BuildContract(unittest.TestCase):
             relative = "Typography/" + name
             files[bundle + relative] = (design / relative).read_bytes()
         files[bundle + "Info.plist"] = plistlib.dumps({"CFBundlePackageType": "BNDL"})
-        files.update({"Speakly": bytes(12000), "PrivacyInfo.xcprivacy": plistlib.dumps({}),
+        files.update({"Speakly": self.executable(), "PrivacyInfo.xcprivacy": plistlib.dumps({}),
                       "Info.plist": plistlib.dumps(metadata), "Assets.car": b"fixture-catalog",
                       "AppIcon60x60@2x.png": self.png(120)})
         files.update(extra or {})
@@ -67,6 +80,36 @@ class BuildContract(unittest.TestCase):
                 self.assertIn("ValueError", result.stderr)
                 if reason:
                     self.assertIn(reason, result.stderr)
+
+    def test_main_thread_stack_flag_is_scoped_to_the_physical_iphone_app(self):
+        config = (scripts.parent / "project.yml").read_text()
+        target = config.split("targets:\n  Speakly:\n", 1)[1].split("  SpeaklyPlaybackTests:", 1)[0]
+        base = target.split("    settings:\n      base:\n", 1)[1].split("      configs:", 1)[0]
+        flag = '        "OTHER_LDFLAGS[sdk=iphoneos*]": "$(inherited) -Wl,-stack_size,0x800000"'
+        self.assertIn(flag, base.splitlines())
+        self.assertEqual(config.count("-stack_size"), 1)
+
+    def test_device_main_stack_is_verified_in_the_executable_not_the_plist(self):
+        uuid = struct.pack("<II16s", 0x1B, 24, bytes(16))
+        self.check_archive(valid=True, extra={"Speakly": self.executable(uuid, self.main_command())})
+        for stack in (0, 4194304, 8388609):
+            with self.subTest(stack=stack):
+                self.check_archive(extra={"Speakly": self.executable(self.main_command(stack))},
+                                   reason="Unexpected LC_MAIN main-thread stack size")
+        for commands in ((uuid, ), (self.main_command(), self.main_command()),
+                         (struct.pack("<IIQ", 0x80000028, 16, 0x1000), )):
+            self.check_archive(extra={"Speakly": self.executable(*commands)},
+                               reason="Expected exactly one well-formed LC_MAIN command")
+        self.check_archive(extra={"Speakly": self.executable(self.main_command(entry=16000))},
+                           reason="Invalid LC_MAIN entry offset")
+        self.check_archive(extra={"Speakly": self.executable(size=20000)},
+                           reason="Invalid Mach-O load command table")
+        self.check_archive(extra={"Speakly": self.executable(self.main_command(), uuid, count=1)},
+                           reason="Invalid Mach-O load command table")
+        self.check_archive(extra={"Speakly": self.executable(struct.pack("<II", 0x1B, 0), self.main_command())},
+                           reason="Invalid Mach-O load command size")
+        self.check_archive(extra={"Speakly": self.executable(cpu=0x01000007)},
+                           reason="Expected a thin arm64 Mach-O executable")
 
     def test_allowed_layout(self):
         self.check_archive(valid=True)

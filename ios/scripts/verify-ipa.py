@@ -10,6 +10,44 @@ from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
 
+MAIN_STACK_BYTES = 8 * 1024 * 1024
+
+
+def require_device_main_stack(binary):
+    # Read only: mach_header_64 and entry_point_command from Apple's loader.h.
+    # A project flag alone is insufficient: check the linked device executable.
+    header = struct.Struct("<8I")
+    if len(binary) < header.size:
+        raise ValueError("Truncated Mach-O executable header")
+    magic, cpu, _, kind, count, size, _, _ = header.unpack_from(binary)
+    if (magic, cpu, kind) != (0xFEEDFACF, 0x0100000C, 2):
+        raise ValueError("Expected a thin arm64 Mach-O executable")
+    cursor, end = header.size, header.size + size
+    if end > len(binary) or count > size // 8:
+        raise ValueError("Invalid Mach-O load command table")
+    main_stack = None
+    for _ in range(count):
+        if cursor + 8 > end:
+            raise ValueError("Invalid Mach-O load command table")
+        command, length = struct.unpack_from("<II", binary, cursor)
+        if length < 8 or length % 8 or cursor + length > end:
+            raise ValueError("Invalid Mach-O load command size")
+        if command == 0x80000028:  # LC_MAIN | LC_REQ_DYLD
+            if length != 24 or main_stack is not None:
+                raise ValueError("Expected exactly one well-formed LC_MAIN command")
+            entry, main_stack = struct.unpack_from("<QQ", binary, cursor + 8)
+            if not entry or entry >= len(binary):
+                raise ValueError("Invalid LC_MAIN entry offset")
+        cursor += length
+    if cursor != end:
+        raise ValueError("Invalid Mach-O load command table")
+    if main_stack is None:
+        raise ValueError("Expected exactly one well-formed LC_MAIN command")
+    if main_stack != MAIN_STACK_BYTES:
+        raise ValueError("Unexpected LC_MAIN main-thread stack size; expected 8388608 bytes")
+    return main_stack
+
+
 def require_square_icon(ipa, member, pixels):
     reason = "Invalid packaged iPhone icon or dimensions"
     if not 0 < ipa.getinfo(member).file_size <= 200_000:
@@ -114,6 +152,7 @@ with ZipFile(file) as ipa:
     icon_files = home_icon_files(ipa, root, info)
     if ipa.getinfo(root + "Speakly").file_size < 10000 or not ipa.read(root + "PrivacyInfo.xcprivacy"):
         raise ValueError("Missing binary or privacy manifest")
+    stack_bytes = require_device_main_stack(ipa.read(root + "Speakly"))
     if not info.get("NSMicrophoneUsageDescription") or "NSAppTransportSecurity" in info:
         raise ValueError("Review microphone permission or transport settings")
     if not info.get("NSSpeechRecognitionUsageDescription"):
@@ -173,4 +212,5 @@ with ZipFile(file) as ipa:
         data = ipa.read(lesson + entry["path"])
         if len(data) != entry["bytes"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
             raise ValueError("Packaged lesson differs from the manifest")
+print(f"Validated arm64 Mach-O LC_MAIN main-thread stack size: {stack_bytes} bytes (8 MiB)")
 print("Validated unsigned device package", version, number)
