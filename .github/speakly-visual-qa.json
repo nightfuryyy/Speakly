@@ -19,7 +19,32 @@
     "VoiceConsentUITests/testExpiredBetaOffersExplicitPersonalTextOrForgetWithoutSending",
     "DictationHistoryUITests/testBundledDictationRestoresScoreButNeverRestoresDraft",
     "StudyTests/testBookmarkReviewAndTransferEntry",
-    "ReviewRegressionTests/testBookmarkOpensExactLineWithoutMovingLibrary"
+    "ReviewRegressionTests/testBookmarkOpensExactLineWithoutMovingLibrary",
+    "SecondaryWebHierarchyUITests/testLibraryRailAndProgressUseWebOrderingAndRealLocalMetrics",
+    "SecondaryWebHierarchyUITests/testReviewStartsWithSavedSentencesAndOpensActualPracticeActions",
+    "SecondaryWebHierarchyUITests/testTodayBookmarkSheetOpensExactLineThenRemovesItWithoutOpeningReview",
+    "AdvancedNavigationTests/testAllAdvancedModesOpenWithoutPermission",
+    "LearningCoverageUITests/testDueOnlyChangesAfterARealLocalGradeWithoutAlert",
+    "ReviewRegressionTests/testManualFlashcardEditsCommitOnlyOnSaveAndDeletionSurvivesRelaunch",
+    "ReviewRegressionTests/testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer",
+    "ReviewRegressionTests/testReminderWaitsForProtectedPreviewAndEntersReview",
+    "TodayWordPlaybackUITests/testWordIsASeparateAccessibleListenActionAndDoesNotAdvanceOrUseMic"
   ],
-  "before": true
+  "before": false,
+  "lane_only": {
+    "large-light": [
+      "VisualParityUITests/testCaptureBundledRootsAndAssistant",
+      "VisualParityUITests/testFiveVisibleTabTargetsAndWebSectionHeadings",
+      "VisualParityUITests/testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable",
+      "SecondaryWebHierarchyUITests/testLibraryRailAndProgressUseWebOrderingAndRealLocalMetrics",
+      "VisualParityUITests/testLibraryQueryOpensExactSentenceAndRestoresFilter"
+    ],
+    "compact-dark-ax": [
+      "VisualParityUITests/testCaptureBundledRootsAndAssistant",
+      "VisualParityUITests/testFiveVisibleTabTargetsAndWebSectionHeadings",
+      "VisualParityUITests/testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable",
+      "SecondaryWebHierarchyUITests/testLibraryRailAndProgressUseWebOrderingAndRealLocalMetrics",
+      "TodayWordPlaybackUITests/testWordIsASeparateAccessibleListenActionAndDoesNotAdvanceOrUseMic"
+    ]
+  }
 }

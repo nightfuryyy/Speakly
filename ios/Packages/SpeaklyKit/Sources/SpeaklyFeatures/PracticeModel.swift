@@ -10,6 +10,8 @@ public final class PracticeModel {
 
     public private(set) var practice: Practice?
     public private(set) var mode = Mode.idle
+    public private(set) var playingWordIndex: Int?
+    public var wordPlaybackAvailable: Bool { wordAudio != nil }
     public private(set) var hasTake = false
     /// A failed retry may leave the earlier local take playable. Only the
     /// most recent *attempt*, if successfully completed, can be sent.
@@ -29,6 +31,7 @@ public final class PracticeModel {
 
     @ObservationIgnored private let store: any LessonRepository
     @ObservationIgnored private let audio: any PracticeAudio
+    @ObservationIgnored private let wordAudio: (any PronunciationAudio)?
     @ObservationIgnored private var action: Task<Void, Never>?
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var token: UInt64 = 0
@@ -36,11 +39,17 @@ public final class PracticeModel {
     private let window: RecordingWindow
     public var maxRecordingSeconds: Int { window.rawValue }
 
-    public init(store: any LessonRepository, audio: any PracticeAudio, window: RecordingWindow = .sentence) {
+    public init(store: any LessonRepository, audio: any PracticeAudio, window: RecordingWindow = .sentence,
+                wordAudio: (any PronunciationAudio)? = nil) {
         self.window = window
         self.store = store
         self.audio = audio
+        self.wordAudio = wordAudio
         audio.onInterruption = { [weak self] in self?.interrupt() }
+        wordAudio?.recorder.onInterruption = { [weak self] in
+            guard self?.playingWordIndex != nil else { return }
+            self?.interrupt()
+        }
     }
 
     public func load() async {
@@ -87,6 +96,8 @@ public final class PracticeModel {
         token &+= 1
         action?.cancel()
         action = nil
+        if playingWordIndex != nil { wordAudio?.stop() }
+        playingWordIndex = nil
         audio.cancel()
         mode = .idle
         if wasActive { problem = .interrupted }
@@ -133,6 +144,19 @@ public final class PracticeModel {
                 model.practice?.heardSample()
             }
             model.save()
+        }
+    }
+
+    /// Single-word device playback is not completion of the sentence sample.
+    /// Accept only a word in the currently shown prompt, with the same busy gate as the mic.
+    public func playWord(at index: Int) {
+        guard mode == .idle, let wordAudio, let practice, practice.step != .complete else { return }
+        let words = PracticeWordToken.inSentence(practice.current.english)
+        guard words.indices.contains(index), let text = words[index].spoken else { return }
+        playingWordIndex = index
+        perform(.sample) { _ in
+            try await wordAudio.play(PronunciationSample(text: text), slow: false)
+            try Task.checkCancellation()
         }
     }
 
@@ -208,6 +232,7 @@ public final class PracticeModel {
                 problem = (error as? PracticeError) ?? .unavailable
             }
             guard token == ticket else { return }
+            playingWordIndex = nil
             mode = .idle
             action = nil
         }

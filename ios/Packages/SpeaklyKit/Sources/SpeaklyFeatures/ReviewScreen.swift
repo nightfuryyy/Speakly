@@ -16,9 +16,13 @@ public struct ReviewScreen: View {
     private let english: Bool
     private let onEditing: @MainActor (Bool) -> Void
     private let makeAudio: @MainActor () -> any PronunciationAudio
+    private let onOpenPractice: (@MainActor () -> Void)?
+    private let onOpenRoutine: (@MainActor () -> Void)?
+    private let routineDue: Bool
+    private let railAccessory: (@MainActor () -> AnyView)?
     @State private var reverse = false
     @State private var recall = false
-    @State private var sentences = false
+    @State private var sentences: Bool
     @State private var revealedID: String?
     @State private var editor: ReviewCard?
     @State private var deleting: ReviewCard?
@@ -27,115 +31,84 @@ public struct ReviewScreen: View {
     @State private var index = ReviewSearchIndex()
     @State private var results: ReviewSearchResult?
     @State private var searchFailed = false
+    @FocusState private var editingSearch: Bool
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(model: ReviewModel, english: Bool,
                 makeAudio: @escaping @MainActor () -> any PronunciationAudio,
                 openOrigin: @escaping @MainActor (ReviewOrigin) -> Void,
-                onEditing: @escaping @MainActor (Bool) -> Void = { _ in }, showSavedSentences: Bool = false) {
+                onEditing: @escaping @MainActor (Bool) -> Void = { _ in }, showSavedSentences: Bool = true,
+                onOpenPractice: (@MainActor () -> Void)? = nil, onOpenRoutine: (@MainActor () -> Void)? = nil,
+                routineDue: Bool = false, railAccessory: (@MainActor () -> AnyView)? = nil) {
         _sentences = State(initialValue: showSavedSentences)
         self.openOrigin = openOrigin
         self.makeAudio = makeAudio
         self.model = model
         self.english = english
         self.onEditing = onEditing
+        self.onOpenPractice = onOpenPractice
+        self.onOpenRoutine = onOpenRoutine
+        self.routineDue = routineDue
+        self.railAccessory = railAccessory
     }
 
     private var kind: ReviewKind { sentences ? .sentence : .flashcard }
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
 
     public var body: some View {
-        List {
-            VStack(alignment: .leading, spacing: 3) {
-                SpeaklyEyebrow(t("Ôn tập", "Review"))
-                SpeaklyDisplay(t("Ôn tập", "Review"), style: .title)
-                    .accessibilityIdentifier("review.home.title")
-            }
-            .padding(.vertical, 4).listRowBackground(SpeaklyWeb.canvas).listRowSeparator(.hidden)
-            if let issue = model.issue {
-                Section {
-                    ReviewProblem(issue: issue, english: english)
-                    Button(t("Tải lại", "Reload")) { model.refresh() }.disabled(model.saving)
-                }
-            }
-            if let page = model.page {
-                if page.recovered {
-                    Text(t("Đã khôi phục bản lưu trước. Hãy xuất bản sao trước khi sửa thêm.",
-                           "Using a previous snapshot. Export a copy before editing."))
-                }
-                Picker(t("Loại nội dung", "Type"), selection: $sentences) {
-                    Text(t("Thẻ từ", "Flashcards")).tag(false)
-                    Text(t("Câu đã lưu", "Saved sentences"))
-                        .accessibilityIdentifier("review.sentences")
-                        .tag(true)
-                }
-                .pickerStyle(.segmented)
-                .listRowBackground(SpeaklyWeb.canvas).listRowSeparator(.hidden)
-                .onChange(of: sentences) { revealedID = nil; query = ""; offset = 0 }
-
-                TimelineView(.periodic(from: Date(), by: 60)) { context in
-                    let due = page.queue(kind).summary(now: context.date)
-                    VStack(alignment: .leading, spacing: 14) {
-                        SpeaklyDisplay(sentences ? t("Ôn câu đã lưu", "Review saved sentences")
-                                                : t("Ôn flashcard", "Flashcard review"), style: .title3)
-                        Label(t("\(due.total) mục cần ôn", "\(due.total) to review"), systemImage: "clock")
-                            .font(.system(.caption, design: .monospaced, weight: .medium))
-                            .foregroundStyle(SpeaklyWeb.accentDark)
-                            .padding(.horizontal, 8).padding(.vertical, 4)
-                            .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
-                        if let card = due.first {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 24) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        header
+                        Divider()
+                        if let issue = model.issue {
+                            ReviewProblem(issue: issue, english: english)
+                            Button(t("Tải lại", "Reload")) { model.refresh() }
+                                .buttonStyle(SpeaklySecondaryButtonStyle()).disabled(model.saving)
+                        }
+                        if let page = model.page {
+                            if page.recovered {
+                                Text(t("Đã khôi phục bản lưu trước. Hãy xuất bản sao trước khi sửa thêm.",
+                                       "Using a previous snapshot. Export a copy before editing."))
+                            }
                             if sentences {
-                                study(card)
-                            } else {
-                                let newCount = due.newCount
-                                Text(t("\(newCount) thẻ mới · \(due.total - newCount) thẻ đến hạn",
-                                       "\(newCount) new · \(due.total - newCount) due"))
-                                    .font(.caption)
-                                RecallCardView(card: card, english: english, reverse: $reverse, recall: $recall,
-                                               makeAudio: makeAudio) {
-                                    ViewThatFits(in: .horizontal) {
-                                        HStack { grades(card.id) }
-                                        VStack(alignment: .leading) { grades(card.id) }
-                                    }
-                                    .buttonStyle(.bordered)
-                                    .controlSize(.large)
-                                }
-                                .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                                .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: 6))
-                                .disabled(model.saving)
-                                .id(card.id)
+                                quickStart(page)
                             }
-                            original(card, page: page)
-                        } else {
                             if sentences && page.stars.isEmpty {
-                                Image(systemName: "bookmark").font(.title2).foregroundStyle(SpeaklyWeb.accent)
-                                    .accessibilityHidden(true)
-                                Text(t("Chưa có câu nào được lưu", "No saved sentences yet"))
-                                    .font(.headline)
+                                emptySavedSentences
+                            } else {
+                                reviewQueue(page)
+                                if sentences && Set(page.stars).count > page.sentences.count {
+                                    Text(t("Một số câu chưa có trong kho này. Mã câu vẫn được giữ trong bản sao lưu.",
+                                           "Some lessons are unavailable. Their IDs are preserved in backups."))
+                                        .font(.footnote)
+                                }
+                                collection(page)
                             }
-                            Text(sentences && page.stars.isEmpty
-                                 ? t("Bấm dấu trang trong Luyện nói để lưu câu.", "Bookmark a sentence in Practice.")
-                                 : t("Bạn đã ôn hết lượt này.", "You’re all caught up."))
-                                .accessibilityIdentifier("review.caughtUp")
+                        } else if model.issue == nil {
+                            ProgressView()
                         }
                     }
-                    .padding(14).frame(maxWidth: .infinity, alignment: .leading).speaklyPanel()
+                    .padding(.horizontal, 14).padding(.top, 16)
+                    .frame(maxWidth: 760)
+                    .id("review.top")
+                    if let page = model.page { footer(backupInFooter: sentences && page.stars.isEmpty) }
                 }
-                .listRowBackground(SpeaklyWeb.canvas).listRowSeparator(.hidden)
-                if sentences && Set(page.stars).count > page.sentences.count {
-                    Text(t("Một số câu chưa có trong kho này. Mã câu vẫn được giữ trong bản sao lưu.",
-                           "Some lessons are unavailable. Their IDs are preserved in backups."))
-                        .font(.footnote)
-                }
-                tools.listRowBackground(SpeaklyWeb.surface)
-                collection(page).listRowBackground(SpeaklyWeb.surface)
-            } else if model.issue == nil {
-                ProgressView()
+                .frame(maxWidth: .infinity)
+            }
+            .safeAreaInset(edge: .top, spacing: 0) { modeRail }
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: sentences) {
+                revealedID = nil
+                editingSearch = false
+                query = ""
+                offset = 0
+                proxy.scrollTo("review.top", anchor: .top)
             }
         }
-        .listStyle(.plain).speaklyPage()
-        .searchable(text: $query, prompt: t("Tìm thẻ hoặc câu", "Find a card or sentence"))
-        .scrollDismissesKeyboard(.immediately)
+        .foregroundStyle(SpeaklyWeb.ink).speaklyPage()
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
         .onChange(of: query) { _, text in
             if text.count > 240 { query = String(text.prefix(240)) }
@@ -167,11 +140,255 @@ public struct ReviewScreen: View {
         .onDisappear { revealedID = nil }
     }
 
+    private var modeRail: some View {
+        let layout = typeSize.isAccessibilitySize && railAccessory != nil
+            ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
+        return layout {
+            HStack(spacing: 8) {
+                modeButton(t("Ôn câu đã lưu", "Saved sentences"), sentences, "review.sentences") { sentences = true }
+                modeButton(t("Flashcard", "Flashcards"), !sentences, "review.flashcards") { sentences = false }
+            }
+            .frame(maxWidth: .infinity)
+            if let railAccessory { railAccessory() }
+        }
+        .padding(.horizontal, 5).background(SpeaklyWeb.canvas)
+        .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
+    }
+
+    private func modeButton(_ title: String, _ selected: Bool, _ id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.subheadline.weight(selected ? .semibold : .regular))
+                .foregroundStyle(selected ? SpeaklyWeb.accentDark : SpeaklyWeb.muted)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 3).frame(minWidth: 44, minHeight: 44)
+                .overlay(alignment: .bottom) {
+                    if selected { Rectangle().fill(SpeaklyWeb.accent).frame(height: 2) }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+
+    private var reviewTitle: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            SpeaklyEyebrow(t("Ôn tập", "Review"))
+            SpeaklyDisplay(t("Ôn tập", "Review"), style: .title)
+                .accessibilityIdentifier("review.home.title")
+        }
+    }
+
+    private var header: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 8))
+        return layout {
+            reviewTitle.frame(maxWidth: .infinity, alignment: .leading)
+            if let onOpenPractice {
+                Button(action: onOpenPractice) {
+                    Label(t("Về Luyện nói", "Back to Speaking"), systemImage: "arrow.left")
+                }
+                .buttonStyle(SpeaklySecondaryButtonStyle())
+                .accessibilityIdentifier("review.openPractice")
+                .disabled(model.saving)
+            }
+        }
+    }
+
+    private func quickStart(_ page: ReviewPage) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                if let onOpenRoutine {
+                    Button(action: onOpenRoutine) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "play.fill").foregroundStyle(SpeaklyWeb.nightInk)
+                                .frame(width: 32, height: 32)
+                                .background(SpeaklyWeb.brandFill, in: RoundedRectangle(cornerRadius: 4))
+                                .accessibilityHidden(true)
+                            Text(t("Luyện 5 phút", "Practise for 5 minutes"))
+                        }
+                        .padding(.horizontal, 8).padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .foregroundStyle(SpeaklyWeb.nightInk)
+                        .background {
+                            RoundedRectangle(cornerRadius: SpeaklyWeb.cardRadius)
+                                .fill(LinearGradient(colors: [SpeaklyWeb.night, Color(red: 0.27, green: 0.16, blue: 0.13)],
+                                                     startPoint: .leading, endPoint: .trailing))
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("review.openRoutine")
+                    .layoutPriority(1)
+                }
+                Button { sentences = false } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "plus.square.on.square")
+                            .foregroundStyle(SpeaklyWeb.accentDark).accessibilityHidden(true)
+                        Text(t("Ôn flashcard", "Review flashcards"))
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: SpeaklyWeb.cardRadius))
+                    .overlay { RoundedRectangle(cornerRadius: SpeaklyWeb.cardRadius).strokeBorder(SpeaklyWeb.line) }
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("review.startFlashcards")
+            }
+            .font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
+            .buttonStyle(.plain).disabled(model.saving)
+            TimelineView(.periodic(from: Date(), by: 60)) { context in
+                let cards = page.queue(.flashcard).summary(now: context.date).dueCount
+                let saved = page.queue(.sentence).summary(now: context.date).total
+                let items: [String] = [
+                    cards > 0 ? t("\(cards) thẻ", "\(cards) cards") : nil,
+                    saved > 0 ? t("\(saved) câu ôn", "\(saved) saved sentences") : nil,
+                    routineDue ? t("Lộ trình 5 phút", "Five-minute practice") : nil,
+                ].compactMap { $0 }
+                Text(items.isEmpty ? t("Không có bài đến hạn. Học bài mới nhé.", "Nothing due. Try a new exercise.")
+                     : t("Đến hạn: ", "Due: ") + items.joined(separator: " · "))
+                    .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+                    .accessibilityIdentifier("review.dueStatus")
+            }
+        }
+    }
+
+    private var emptySavedSentences: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "bookmark").font(.title2)
+                .foregroundStyle(SpeaklyWeb.accentDark)
+                .frame(width: 48, height: 48)
+                .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
+                .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(SpeaklyWeb.accentLine) }
+                .accessibilityHidden(true)
+            SpeaklyDisplay(t("Chưa có câu nào được lưu", "No saved sentences yet"), style: .title2)
+                .accessibilityIdentifier("review.empty")
+            Text(t("Nhấn “Lưu câu” trong bài luyện nói để thêm câu vào danh sách ôn tập.",
+                   "Save a sentence in Speaking to add it to your review list."))
+                .font(.subheadline).foregroundStyle(SpeaklyWeb.muted).lineSpacing(3)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 24)
+        .frame(maxWidth: .infinity, minHeight: 230)
+        .multilineTextAlignment(.center)
+        .background(SpeaklyWeb.surface, in: RoundedRectangle(cornerRadius: 10))
+        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(SpeaklyWeb.line).allowsHitTesting(false) }
+    }
+
+    private func reviewQueue(_ page: ReviewPage) -> some View {
+        TimelineView(.periodic(from: Date(), by: 60)) { context in
+            let due = page.queue(kind).summary(now: context.date)
+            VStack(alignment: .leading, spacing: 14) {
+                SpeaklyDisplay(sentences ? t("Ôn câu đã lưu", "Review saved sentences")
+                                        : t("Ôn flashcard", "Flashcard review"), style: .title3)
+                Label(t("\(due.total) mục cần ôn", "\(due.total) to review"), systemImage: "clock")
+                    .font(.system(.caption, design: .monospaced, weight: .medium))
+                    .foregroundStyle(SpeaklyWeb.accentDark)
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
+                if let card = due.first {
+                    if sentences {
+                        study(card)
+                    } else {
+                        let newCount = due.newCount
+                        Text(t("\(newCount) thẻ mới · \(due.total - newCount) thẻ đến hạn",
+                               "\(newCount) new · \(due.total - newCount) due"))
+                            .font(.caption)
+                        RecallCardView(card: card, english: english, reverse: $reverse, recall: $recall,
+                                       makeAudio: makeAudio) {
+                            ViewThatFits(in: .horizontal) {
+                                HStack { grades(card.id) }
+                                VStack(alignment: .leading) { grades(card.id) }
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                        }
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: 6))
+                        .disabled(model.saving)
+                        .id(card.id)
+                    }
+                    original(card, page: page)
+                } else {
+                    Text(t("Bạn đã ôn hết lượt này.", "You’re all caught up."))
+                        .accessibilityIdentifier("review.caughtUp")
+                }
+            }
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading).speaklyPanel()
+        }
+    }
+
+    private func footer(backupInFooter: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                SpeaklyBrandMark().frame(width: 28, height: 28)
+                Text("Speakly").font(.headline)
+            }
+            SpeaklyDisplay(t("Mỗi ngày một câu, nói rõ hơn một chút.",
+                             "A sentence a day. Speak a little more clearly."), style: .title)
+            Text(t("Luyện phát âm, hội thoại, nghe chép và phỏng vấn tiếng Anh.",
+                   "Practise English pronunciation, conversation, dictation and interviews."))
+                .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
+            SpeaklyEyebrow(t("Quyền riêng tư & dữ liệu", "Privacy & data"))
+            Text(t("Tiến độ được lưu trên thiết bị theo mặc định.",
+                   "Progress is saved on this device by default."))
+                .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
+            if backupInFooter { backupLink }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 28)
+        .frame(maxWidth: 760, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .background(SpeaklyWeb.surfaceMuted)
+        .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
+    }
+
+    private var backupLink: some View {
+        NavigationLink(value: ReviewRoute.transfer) {
+            Label(t("Sao lưu và khôi phục", "Backup and restore"), systemImage: "arrow.up.arrow.down")
+        }
+        .buttonStyle(SpeaklySecondaryButtonStyle())
+        .accessibilityIdentifier("review.transfer.open")
+        .disabled(model.saving)
+    }
+
+    private var collectionSearch: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(SpeaklyWeb.muted).accessibilityHidden(true)
+            TextField(t("Tìm thẻ hoặc câu", "Find a card or sentence"), text: $query)
+                .textFieldStyle(.plain).autocorrectionDisabled().textInputAutocapitalization(.never)
+                .submitLabel(.search).focused($editingSearch).onSubmit { editingSearch = false }
+                .accessibilityIdentifier("review.collection.search")
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(t("Xóa tìm kiếm", "Clear search"))
+            }
+        }
+        .padding(.horizontal, 10).frame(minHeight: 44)
+        .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: 4))
+        .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(SpeaklyWeb.lineStrong).allowsHitTesting(false) }
+    }
+
     @ViewBuilder
     private func collection(_ page: ReviewPage) -> some View {
         let request = ReviewSearchRequest(page: page, kind: kind, needle: query, offset: offset)
         let displayed = results?.request == request ? results : nil
-        Section {
+        VStack(alignment: .leading, spacing: 10) {
+            let count = displayed.map { " (\($0.total))" } ?? ""
+            SpeaklyDisplay((sentences ? t("Câu đã lưu", "Saved sentences") : t("Danh sách", "Collection")) + count,
+                           style: .title3)
+            if !sentences {
+                Button {
+                    model.clearIssue()
+                    editor = ReviewCard(id: UUID().uuidString.lowercased(), front: "", back: "")
+                } label: {
+                    Label(t("Thêm thẻ", "New card"), systemImage: "plus.rectangle")
+                }
+                .buttonStyle(SpeaklySecondaryButtonStyle()).disabled(model.saving)
+                .accessibilityIdentifier("review.add")
+            }
+            backupLink
+            collectionSearch
             if let displayed {
                 if displayed.total == 0 {
                     Text(t("Không có mục phù hợp.", "No matches."))
@@ -195,10 +412,8 @@ public struct ReviewScreen: View {
             } else {
                 ProgressView(t("Đang lọc…", "Filtering…"))
             }
-        } header: {
-            let count = displayed.map { " (\($0.total))" } ?? ""
-            Text(t("Danh sách", "Collection") + count)
         }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading).speaklyPanel()
         .task(id: request) {
             searchFailed = false
             do {
@@ -287,24 +502,6 @@ public struct ReviewScreen: View {
             model.change(.grade(kind, id, value, Date().timeIntervalSince1970 * 1_000)) { revealedID = nil }
         }
         .accessibilityIdentifier("review.grade." + label)
-    }
-
-    private var tools: some View {
-        Section {
-            if !sentences {
-                Button {
-                    model.clearIssue()
-                    editor = ReviewCard(id: UUID().uuidString.lowercased(), front: "", back: "")
-                } label: {
-                    Label(t("Thêm thẻ", "New card"), systemImage: "plus.rectangle")
-                }
-                .accessibilityIdentifier("review.add")
-            }
-            NavigationLink(value: ReviewRoute.transfer) {
-                Label(t("Sao lưu và khôi phục", "Backup and restore"), systemImage: "arrow.up.arrow.down")
-            }
-            .accessibilityIdentifier("review.transfer.open")
-        }.disabled(model.saving)
     }
 
     private func row(_ card: ReviewCard, due: ReviewInterval?) -> some View {
@@ -484,6 +681,7 @@ public struct ReviewProgressScreen: View {
     private let openTopic: ((String) -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.timeZone) private var timeZone
+    @ScaledMetric(relativeTo: .title2) private var kpiSize: CGFloat = 24
 
     public init(model: ReviewModel, english: Bool, openTopic: ((String) -> Void)? = nil) {
         self.model = model; self.english = english; self.openTopic = openTopic
@@ -514,11 +712,11 @@ public struct ReviewProgressScreen: View {
                         let columns = typeSize.isAccessibilitySize || typeSize >= .xxLarge ? 1 : 3
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: columns), spacing: 8) {
                             metric("\(streak(stats.days, now: context.date))", t("Ngày liên tiếp", "Day streak"),
-                                   "flame", SpeaklyWeb.gold, SpeaklyWeb.goldSoft, columns)
+                                   "flame", SpeaklyWeb.gold, SpeaklyWeb.goldSoft, columns, "streak")
                             metric(total.formatted(), t("Lượt ghi âm", "Recordings"),
-                                   "mic", SpeaklyWeb.accentDark, SpeaklyWeb.accentSoft, columns)
+                                   "mic", SpeaklyWeb.accentDark, SpeaklyWeb.accentSoft, columns, "recordings")
                             metric("\(known.count)/\(page.catalog.rows.count)", t("Câu đã luyện", "Sentences practised"),
-                                   "checkmark.circle", SpeaklyWeb.emerald, SpeaklyWeb.emeraldSoft, columns)
+                                   "checkmark.circle", SpeaklyWeb.emerald, SpeaklyWeb.emeraldSoft, columns, "sentences")
                         }
                     }
                     topics(page, done: known)
@@ -528,8 +726,8 @@ public struct ReviewProgressScreen: View {
                         detail(t("Ngày đã luyện", "Days practised"), page.stats.days.count)
                         detail(t("Câu đã lưu", "Bookmarked"), Set(page.stars).count)
                         detail(t("Thẻ tự tạo", "Your cards"), page.deck.cards.count)
-                        Text(t("Tính cả lịch sử đã nhập. Với bài cà phê, hệ thống ghi nhận khi bạn ghi âm thành công.",
-                               "Counts include imported history. New speaking entries count after a successful café recording."))
+                        Text(t("Tính cả lịch sử đã nhập. Bản ghi âm có tiếng trong bài luyện nói được tính vào tiến độ.",
+                               "Includes imported history. Successful recordings in Speaking count toward progress."))
                             .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                     }.padding(16).speaklyPanel()
                     VStack(alignment: .leading, spacing: 10) {
@@ -576,22 +774,28 @@ public struct ReviewProgressScreen: View {
         return n
     }
 
-    private func metric(_ value: String, _ label: String, _ icon: String, _ tint: Color, _ fill: Color, _ columns: Int) -> some View {
-        let layout = columns == 1 ? AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-                                  : AnyLayout(VStackLayout(alignment: .center, spacing: 7))
+    private func metric(_ value: String, _ label: String, _ icon: String, _ tint: Color, _ fill: Color,
+                        _ columns: Int, _ id: String) -> some View {
+        let row = columns == 1
+        let layout = row ? AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+                         : AnyLayout(VStackLayout(alignment: .center, spacing: 7))
         return layout {
             Image(systemName: icon).font(.title3).foregroundStyle(tint)
                 .frame(width: 38, height: 38).background(fill, in: RoundedRectangle(cornerRadius: 4))
                 .accessibilityHidden(true)
-            VStack(alignment: columns == 1 ? .leading : .center, spacing: 3) {
-                Text(value).font(.system(.title2, design: .serif)).monospacedDigit()
-                    .foregroundStyle(SpeaklyWeb.ink)
-                Text(label).font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+            VStack(alignment: row ? .leading : .center, spacing: 3) {
+                Text(value).font(.system(size: kpiSize, design: .serif)).monospacedDigit()
+                    .minimumScaleFactor(0.65).lineLimit(1).foregroundStyle(SpeaklyWeb.ink)
+                Text(label).font(.caption).foregroundStyle(SpeaklyWeb.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .multilineTextAlignment(columns == 1 ? .leading : .center).padding(8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: columns == 1 ? .leading : .top)
-        .speaklyPanel().accessibilityElement(children: .combine)
+        .multilineTextAlignment(row ? .leading : .center)
+        .padding(.horizontal, row ? 14 : 6).padding(.vertical, 14)
+        .frame(maxWidth: .infinity, minHeight: row ? 0 : 122, alignment: row ? .leading : .top)
+        .speaklyPanel().accessibilityElement(children: .ignore)
+        .accessibilityLabel(label).accessibilityValue(value)
+        .accessibilityIdentifier("progress.metric." + id)
     }
 
     private func detail(_ label: String, _ value: Int) -> some View {
@@ -602,50 +806,73 @@ public struct ReviewProgressScreen: View {
         let groups = Dictionary(grouping: page.catalog.rows) { $0.source ?? "" }
         // The exported source order is the same as web TopicList, not alphabetic.
         let titles = page.catalog.rows.filter { $0.id.hasSuffix("-0") }.compactMap(\.source)
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 0) {
             SpeaklyDisplay(t("Tiến độ theo chủ đề", "Progress by topic"), style: .title2)
-            Text(t("Mỗi câu được tính khi bạn hoàn thành một bản ghi có âm thanh.",
-                   "A sentence counts when you finish a recording with audio."))
-                .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
+                .accessibilityIdentifier("progress.topics.title")
+            Text(t("Mỗi câu được đánh dấu khi bạn hoàn thành một bản ghi có âm thanh. Lượt ghi âm gồm các bài luyện nói và lịch sử đã nhập.",
+                   "Finish a recording with sound to mark a sentence as practised. Recordings include Speaking exercises and imported history."))
+                .font(.footnote).lineSpacing(4).foregroundStyle(SpeaklyWeb.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 10).padding(.bottom, 20)
             ForEach(Array(titles.enumerated()), id: \.offset) { slot, title in
                 if let cards = groups[title], let first = cards.first {
                     let count = cards.filter { done.contains($0.id) }.count
+                    let label = HomeTopicText.label(title, english: english)
+                    let value = t("\(count)/\(cards.count) câu", "\(count)/\(cards.count) sentences")
+                    Divider()
                     if let openTopic {
                         Button {
                             openTopic(cards.first(where: { !done.contains($0.id) })?.id ?? first.id)
-                        } label: { topicLine(title, count, cards.count, slot, linked: true) }
+                        } label: { topicLine(label, count, cards.count, value, slot, linked: true) }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(label).accessibilityValue(value)
                             .accessibilityHint(t("Mở bài luyện theo chủ đề", "Open this topic"))
                             .accessibilityIdentifier("progress.topic." + first.id)
-                    } else { topicLine(title, count, cards.count, slot, linked: false) }
-                    if slot + 1 < titles.count { Divider() }
+                    } else {
+                        topicLine(label, count, cards.count, value, slot, linked: false)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(label).accessibilityValue(value)
+                            .accessibilityIdentifier("progress.topic." + first.id)
+                    }
                 }
             }
-        }.padding(16).speaklyPanel()
+        }
+        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading).speaklyPanel()
     }
 
-    private func topicLine(_ title: String, _ n: Int, _ total: Int, _ slot: Int, linked: Bool) -> some View {
-        let icons = ["cup.and.saucer", "airplane", "briefcase", "cart", "fork.knife", "person.2",
-                     "bus", "bed.double", "calendar", "cross.case", "books.vertical", "house"]
-        let label = HomeTopicText.label(title, english: english)
-        return HStack(spacing: 10) {
-            Image(systemName: slot < icons.count ? icons[slot] : "text.bubble").foregroundStyle(SpeaklyWeb.accentDark)
-                .frame(width: 36, height: 36)
-                .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 5))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
+    private func topicLine(_ label: String, _ n: Int, _ total: Int, _ value: String, _ slot: Int, linked: Bool) -> some View {
+        let progress = Double(n) / Double(max(1, total))
+        return HStack(alignment: .center, spacing: 10) {
+            SpeaklyTopicArt(slot: slot)
+            VStack(alignment: .leading, spacing: 9) {
                 ViewThatFits(in: .horizontal) {
-                    HStack { Text(label).fixedSize(); Spacer(); Text("\(n)/\(total)").fixedSize() }
-                    VStack(alignment: .leading) { Text(label); Text("\(n)/\(total)") }
-                }.font(.subheadline.weight(.medium))
-                ProgressView(value: Double(n), total: Double(max(1, total))).tint(SpeaklyWeb.accent)
-                    .accessibilityHidden(true)
+                    HStack {
+                        Text(label).font(.subheadline.weight(.semibold)).fixedSize()
+                        Spacer(minLength: 4)
+                        Text(value).fixedSize().font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(SpeaklyWeb.muted)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(label).font(.subheadline.weight(.semibold))
+                        Text(value).font(.system(.caption2, design: .monospaced)).foregroundStyle(SpeaklyWeb.muted)
+                    }
+                }
+                GeometryReader { bounds in
+                    Capsule().fill(SpeaklyWeb.surfaceMuted)
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(SpeaklyWeb.accent).frame(width: bounds.size.width * progress)
+                        }
+                }
+                .frame(height: 4).accessibilityHidden(true)
             }
-            if linked { Image(systemName: "chevron.right").font(.caption).foregroundStyle(SpeaklyWeb.muted).accessibilityHidden(true) }
+            if linked {
+                Image(systemName: "chevron.right").font(.caption)
+                    .foregroundStyle(SpeaklyWeb.muted).accessibilityHidden(true)
+            }
         }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(label).accessibilityValue("\(n) / \(total)")
+        .padding(.horizontal, 4).padding(.vertical, 15)
+        .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading).contentShape(Rectangle())
     }
 }
 #endif

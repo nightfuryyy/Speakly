@@ -33,6 +33,19 @@ final class TestAudio: PracticeAudio {
     func clear() { hasTake = false }
 }
 
+/// Fixture-only word output for screenshots and the Today control test.
+@MainActor
+final class SimulatorTodayWordAudio: PronunciationAudio {
+    let recorder: any PracticeAudio = TestAudio()
+
+    func play(_ sample: PronunciationSample, slow: Bool) async throws {
+        guard sample.clip == nil, !sample.text.isEmpty else { throw PracticeError.unavailable }
+        try await Task.sleep(for: .seconds(3))
+    }
+
+    func stop() {}
+}
+
 /// The first sample fails. A second completed sample can unlock a response,
 /// but no system audio session, Speech recognizer or mic is ever opened.
 @MainActor

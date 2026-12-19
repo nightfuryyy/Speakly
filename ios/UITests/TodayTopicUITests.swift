@@ -82,16 +82,18 @@ final class TodayTopicUITests: XCTestCase {
         tap("audio.finish", app)
         FixtureUI.reach(item("audio.replay", app), in: app)
         tab(2, app)
-        let saved = app.segmentedControls.buttons.matching(NSPredicate(
-            format: "identifier == 'review.sentences' OR label == %@", "Saved sentences"
-        )).firstMatch
-        FixtureUI.tap(saved, in: app)
-        FixtureUI.wait(app.staticTexts["review.front"], until: NSPredicate(format: "exists == true AND label == %@", travel))
+        let prompt = app.staticTexts["review.front"].firstMatch
+        FixtureUI.wait(prompt, until: NSPredicate(format: "exists == true AND label == %@",
+                                                  "Tôi có thể làm thủ tục ở đâu?"))
+        XCTAssertFalse(app.staticTexts["review.solution"].exists)
+        tap("review.reveal", app)
+        FixtureUI.wait(app.staticTexts["review.solution"].firstMatch,
+                       until: NSPredicate(format: "exists == true AND label == %@", travel))
 
         tab(3, app)
         let row = item("progress.topic.1-0", app)
         FixtureUI.reach(row, in: app)
-        FixtureUI.wait(row, until: NSPredicate(format: "exists == true AND label CONTAINS %@", "1/8"))
+        FixtureUI.wait(row, until: NSPredicate(format: "exists == true AND value BEGINSWITH %@", "1/8"))
         FixtureUI.tap(row, in: app)
         expect("Here is my passport.", in: app, committed: true)
         XCTAssertTrue(app.tabBars.buttons.element(boundBy: 0).isSelected)

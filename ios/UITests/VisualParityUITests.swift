@@ -12,7 +12,7 @@ final class VisualParityUITests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-speakly.locale", english ? "en" : "vi"]
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-showTodayWords", "-speakly.locale", english ? "en" : "vi"]
         app.launch()
         XCTAssertTrue(app.staticTexts["lesson.prompt"].waitForExistence(timeout: 12))
         return app
@@ -51,8 +51,8 @@ final class VisualParityUITests: XCTestCase {
         add(shot)
     }
 
-    // This test uses ONLY legacy selectors. It can be overlaid, unchanged, on the exact
-    // previous IPA source to obtain real "before" images on the very same Simulator.
+    // Supports both the old native sheet and the anchored guide for before/after capture.
+    // Compare the two on the same simulator with fresh local fixture data.
     func testCaptureBundledRootsAndAssistant() {
         let app = launch()
         let sentence = app.staticTexts["lesson.prompt"].label
@@ -63,7 +63,9 @@ final class VisualParityUITests: XCTestCase {
         FixtureUI.tap(helper, in: app)
         XCTAssertTrue(element("assistant.question", app).waitForExistence(timeout: 8))
         capture("assistant", app)
-        FixtureUI.tap(app.buttons["Xong"].firstMatch, in: app)
+        let closePanel = app.buttons["assistant.close"].firstMatch
+        let close = closePanel.exists ? closePanel : app.buttons["Xong"].firstMatch
+        FixtureUI.tap(close, in: app)
         for (index, name) in ["library", "review", "progress", "advanced"].enumerated() {
             select(index + 1, app)
             // Verify an actual destination, not just highlighted bottom chrome.
@@ -76,7 +78,12 @@ final class VisualParityUITests: XCTestCase {
                     FixtureUI.wait(element("library.nav.films", app), until: NSPredicate(format: "exists == true AND enabled == true"))
                 }
             case "review":
-                XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 8))
+                if app.buttons["review.sentences"].firstMatch.exists &&
+                    !app.segmentedControls.firstMatch.exists {
+                    XCTAssertTrue(app.staticTexts["review.empty"].firstMatch.waitForExistence(timeout: 8))
+                } else {
+                    XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 8))
+                }
             case "progress":
                 let label = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Câu đã luyện")).firstMatch
                 XCTAssertTrue(label.waitForExistence(timeout: 8))
@@ -123,9 +130,46 @@ final class VisualParityUITests: XCTestCase {
             onScreen(helper, app)
             XCTAssertTrue(helper.isHittable)
             XCTAssertEqual(helper.label, "Trợ lý ảo")
+            XCTAssertGreaterThanOrEqual(helper.frame.height, 43.5)
+            let settings = app.buttons["settings.open"].firstMatch
+            onScreen(settings, app)
+            let guideInRail = index == 0 || index == 2 || (index == 1 && app.frame.width > 400)
+            if guideInRail {
+                XCTAssertGreaterThan(helper.frame.minY, settings.frame.maxY,
+                                     "The guide belongs next to this screen's secondary navigation.")
+            } else {
+                XCTAssertEqual(helper.frame.midY, settings.frame.midY, accuracy: 2,
+                               "The guide belongs in this screen's masthead.")
+            }
         }
         select(0, app)
         XCTAssertTrue(revealStudio(app).isEnabled)
+        verifyTodayBookmarkList(app)
+    }
+
+    private func verifyTodayBookmarkList(_ app: XCUIApplication) {
+        let original = app.staticTexts["lesson.prompt"].label
+        let saved = app.buttons["today.shortcuts.saved"].firstMatch
+        let close = app.buttons["practice.shortcut.close"].firstMatch
+        let empty = app.staticTexts["bookmarks.empty"].firstMatch
+        FixtureUI.tap(saved, in: app, towardEnd: false)
+        FixtureUI.read(empty, in: app)
+        FixtureUI.tap(close, in: app)
+        FixtureUI.bookmark(app)
+        FixtureUI.tap(app.buttons["lesson.next"].firstMatch, in: app, towardEnd: true)
+        FixtureUI.wait(app.staticTexts["lesson.prompt"], until: NSPredicate(format: "label != %@", original))
+        FixtureUI.tap(saved, in: app, towardEnd: false)
+        let row = app.buttons["bookmarks.open.0-0"].firstMatch
+        FixtureUI.reach(row, in: app)
+        XCTAssertTrue(row.label.contains(original))
+        XCTAssertFalse(app.staticTexts["review.front"].exists, "Today's bookmark list is not graded review.")
+        row.tap()
+        FixtureUI.wait(app.staticTexts["lesson.prompt"], until: NSPredicate(format: "label == %@", original))
+        XCTAssertTrue(app.tabBars.buttons.element(boundBy: 0).isSelected)
+        FixtureUI.tap(saved, in: app, towardEnd: false)
+        FixtureUI.tap(app.buttons["bookmarks.remove.0-0"].firstMatch, in: app)
+        FixtureUI.read(empty, in: app)
+        FixtureUI.tap(close, in: app)
     }
 
     func testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable() {
@@ -140,7 +184,7 @@ final class VisualParityUITests: XCTestCase {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 6))
         XCTAssertTrue(String(describing: question.value).contains("Hello"))
-        let done = app.navigationBars.buttons["Done"].firstMatch
+        let done = app.buttons["assistant.close"].firstMatch
         onScreen(done, app)
         XCTAssertTrue(done.isHittable)
         XCTAssertLessThanOrEqual(done.frame.maxY, keyboard.frame.minY + 1)

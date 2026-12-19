@@ -36,6 +36,21 @@ class ParityGuard(unittest.TestCase):
             with self.assertRaises(ValueError):
                 selection({**data, **bad}, {identity})
 
+    def test_lane_overrides_are_bounded_and_leave_all_methods_exercised(self):
+        flow = "FixtureTests/testRealFlow"
+        data = {"mode": "focused", "lanes": ["compact-light", "large-light"], "only": [identity, flow],
+                "before": False, "lane_only": {"large-light": [identity]}}
+        plan = selection(data, {identity, flow})
+        self.assertEqual(plan, [{"stage": "candidate", "lane": "compact-light", "take": True},
+                               {"stage": "candidate", "lane": "large-light", "take": True}])
+        self.assertEqual(subject["selectors_for"](data, "large-light"), [identity])
+        self.assertEqual(subject["selectors_for"](data, "compact-light"), [identity, flow])
+        for invalid in [{"compact-dark-ax": [identity]}, {"large-light": []},
+                        {"large-light": ["Other/testOutside"]}, {"large-light": [identity, identity]},
+                        {"compact-light": [identity], "large-light": [identity]}]:
+            with self.assertRaises(ValueError):
+                selection({**data, "lane_only": invalid}, {identity, flow})
+
     def test_exact_test_results_not_just_a_green_xcode_exit(self):
         ok = {"passedTests": 1, "failedTests": 0}
         log = "XCTest " + identity.replace("/", ".") + ": passed (2.0 seconds)\n"

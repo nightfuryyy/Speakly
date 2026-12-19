@@ -12,6 +12,7 @@ struct StudioRoute: View {
     let shelf: any StudioShelf
     let context: StudioGuide.Context?
     let mediaRoot: URL
+    var initialDraft: StudioDraft? = nil
 
     @Environment(\.speaklyAISettingsEpoch) private var aiEpoch
     @State private var localAIEpoch: UInt64 = 0
@@ -34,7 +35,7 @@ struct StudioRoute: View {
                                       },
                                       openSettings: { settings = true })
             } else {
-                editor(nil)
+                editor(initialDraft)
             }
         }
         .navigationDestination(isPresented: $showDraft) {

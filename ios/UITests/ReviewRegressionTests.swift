@@ -25,16 +25,21 @@ final class ReviewRegressionTests: XCTestCase {
         item.tap()
     }
 
+    private func openFlashcards(_ app: XCUIApplication) {
+        tab(2, in: app)
+        FixtureUI.tap(app.buttons["review.startFlashcards"].firstMatch, in: app, towardEnd: false)
+    }
+
     func testManualFlashcardEditsCommitOnlyOnSaveAndDeletionSurvivesRelaunch() {
         let app = launch()
         executionTimeAllowance = 240
-        tab(2, in: app)
+        openFlashcards(app)
         let front = "Orbit"
         let originalBack = "Quay"
         let cancelBack = "Bay"
         let editedBack = "Dock"
         let save = app.buttons["card.save"].firstMatch
-        let search = app.searchFields.firstMatch
+        let search = app.textFields["review.collection.search"].firstMatch
 
         func field(_ id: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: id).firstMatch
@@ -52,7 +57,7 @@ final class ReviewRegressionTests: XCTestCase {
                            file: file, line: line)
         }
         func searchForCard() {
-            FixtureUI.tap(search, in: app, towardEnd: false)
+            FixtureUI.tap(search, in: app)
             search.typeText(front + "\n")
         }
         func revealCard(file: StaticString = #filePath, line: UInt = #line) {
@@ -98,7 +103,7 @@ final class ReviewRegressionTests: XCTestCase {
 
         app.terminate()
         app.launch() // Same isolated directory, a fresh process.
-        tab(2, in: app)
+        openFlashcards(app)
         searchForCard()
         revealCard()
         let savedBack = app.staticTexts[editedBack].firstMatch
@@ -114,7 +119,7 @@ final class ReviewRegressionTests: XCTestCase {
 
         app.terminate()
         app.launch()
-        tab(2, in: app)
+        openFlashcards(app)
         searchForCard()
         FixtureUI.read(app.staticTexts["review.collection.empty"].firstMatch, in: app, towardEnd: true)
         let fallback = app.staticTexts["review.front"].firstMatch
@@ -124,7 +129,7 @@ final class ReviewRegressionTests: XCTestCase {
 
     func testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer() {
         let app = launch()
-        tab(2, in: app)
+        openFlashcards(app)
         let front = app.staticTexts["review.front"].firstMatch
         FixtureUI.read(front, in: app)
         let first = front.label
@@ -168,8 +173,6 @@ final class ReviewRegressionTests: XCTestCase {
         let second = line.label
         FixtureUI.bookmark(app)
         tab(2, in: app)
-        let segment = NSPredicate(format: "identifier == 'review.sentences' OR label == %@", "Saved sentences")
-        FixtureUI.tap(app.segmentedControls.buttons.matching(segment).firstMatch, in: app)
         let front = app.staticTexts["review.front"].firstMatch
         FixtureUI.wait(front, until: NSPredicate(format: "exists == true AND label == %@",
                                                 "Quán có những cỡ nào ạ?"))
@@ -197,7 +200,7 @@ final class ReviewRegressionTests: XCTestCase {
         XCTAssertTrue(app.buttons["review.fixture.pending"].firstMatch.waitForExistence(timeout: 6))
         XCTAssertTrue(cancel.exists)
         FixtureUI.tap(cancel, in: app)
-        let review = app.staticTexts["review.front"].firstMatch
+        let review = app.staticTexts["review.empty"].firstMatch
         XCTAssertTrue(review.waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["review.fixture.pending"].exists)
         tap("review.transfer.open", in: app)

@@ -34,6 +34,7 @@ final class StudioTopicListenFirstTests: XCTestCase {
         }
 
         tap("assistant.open")
+        if !app.buttons["Create 8 B1 idioms about work"].exists { tap("assistant.examples.more") }
         tap("Create 8 B1 idioms about work")
         tap("assistant.ask")
         tap("assistant.openDraft")

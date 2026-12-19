@@ -27,6 +27,14 @@ class BuildContract(unittest.TestCase):
         files = {path.relative_to(lesson.parent).as_posix(): path.read_bytes()
                  for folder in ("Lesson", "Review", "Learning", "Pronunciation", "Media")
                  for path in (lesson.parent / folder).rglob("*") if path.is_file()}
+        design = scripts.parent / "Packages/SpeaklyKit/Sources/SpeaklyDesign"
+        bundle = "SpeaklyKit_SpeaklyDesign.bundle/"
+        files[bundle + "topic-progress-atlas.png"] = (design / "Resources/topic-progress-atlas.png").read_bytes()
+        for name in ("Geist.ttf", "Geist-OFL.txt", "GeistMono.ttf", "GeistMono-OFL.txt",
+                     "Newsreader.ttf", "Newsreader-OFL.txt", "README.md"):
+            relative = "Typography/" + name
+            files[bundle + relative] = (design / relative).read_bytes()
+        files[bundle + "Info.plist"] = plistlib.dumps({"CFBundlePackageType": "BNDL"})
         files.update({"Speakly": bytes(12000), "PrivacyInfo.xcprivacy": plistlib.dumps({}),
                       "Info.plist": plistlib.dumps(metadata)})
         files.update(extra or {})
@@ -71,6 +79,12 @@ class BuildContract(unittest.TestCase):
             config = (ios / "project.yml").read_text().split("  Speakly:\n", 1)[1]
             app_target = config.split("  SpeaklyPlaybackTests:", 1)[0]
             self.assertIn('        ASSETCATALOG_COMPILER_APPICON_NAME: ""', app_target)
+
+    def test_design_bundle_is_not_an_open_resources_allowlist(self):
+        bundle = "SpeaklyKit_SpeaklyDesign.bundle/"
+        self.check_archive(extra={bundle + "unexpected.png": b"invalid"})
+        self.check_archive(extra={bundle + "topic-progress-atlas.png": bytes(512)})
+        self.check_archive(extra={bundle + "Typography/Geist.ttf": bytes(512)})
 
     def test_simulator_selection(self):
         def simulate(version, requested='26-5'):

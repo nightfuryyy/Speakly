@@ -16,7 +16,7 @@ private enum AdvancedMode: String, CaseIterable {
         case .micro: english ? "Catch missing words" : "Nghe chép chỗ dễ sót"
         case .gist: english ? "Main idea and details" : "Nghe ý chính và chi tiết"
         case .contrast: english ? "Tell sounds apart" : "Nghe phân biệt âm"
-        case .echo: english ? "Echo and shadow" : "Nhắc theo cụm và shadowing"
+        case .echo: english ? "Echo and shadow" : "Nhắc theo cụm và Shadowing"
         case .retell: english ? "Retell 4–3–2" : "Kể lại 4–3–2"
         case .gap: english ? "Find missing information" : "Hội thoại tìm thông tin thiếu"
         }
@@ -46,7 +46,7 @@ private enum AdvancedMode: String, CaseIterable {
         case .contrast: "waveform"
         case .echo: "mic"
         case .retell: "timer"
-        case .gap: "bubble.left.and.bubble.right"
+        case .gap: "bubble.left"
         }
     }
 }
@@ -59,6 +59,8 @@ public struct AdvancedPracticeScreen: View {
     @State private var player: PronunciationPlayback
     @State private var shadow: (any AdvancedShadow)?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .headline) private var cardTitle: CGFloat = 16
+    @ScaledMetric(relativeTo: .subheadline) private var cardDescription: CGFloat = 14
 
     public init(english: Bool, audio: any PronunciationAudio, shadow: (any AdvancedShadow)? = nil,
                 onBusy: @escaping @MainActor (Bool) -> Void = { _ in }) {
@@ -81,15 +83,18 @@ public struct AdvancedPracticeScreen: View {
                             Text(english
                                  ? "Choose the skill you want to work on. No API key is needed, and recordings stay on this device."
                                  : "Chọn theo điểm bạn hay vướng. Các bài này không cần API key; bản ghi, nếu có, chỉ ở trên thiết bị.")
-                                .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
-                            group(english ? "Listening" : "Luyện nghe", [.micro, .gist, .contrast], pack, columns)
-                            group(english ? "Speaking" : "Luyện nói", [.echo, .retell, .gap], pack, columns)
+                                .font(.body).lineSpacing(3).foregroundStyle(SpeaklyWeb.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("advanced.home.intro")
+                            group(english ? "Listening" : "Luyện nghe", [.micro, .gist, .contrast], pack, columns, "listening")
+                            group(english ? "Speaking" : "Luyện nói", [.echo, .retell, .gap], pack, columns, "speaking")
                             Text(english
                                  ? "Models use the installed US English voice. Recordings are temporary and for self-review, not pronunciation scores."
                                  : "Mẫu dùng giọng Anh Mỹ đã cài trên máy. Bản ghi chỉ lưu tạm để tự nghe, không dùng chấm phát âm.")
                                 .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                         }
-                        .padding(14).frame(maxWidth: 1060).frame(maxWidth: .infinity)
+                        .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 14)
+                        .frame(maxWidth: 1060).frame(maxWidth: .infinity)
                     }
                 }
             } else {
@@ -101,17 +106,20 @@ public struct AdvancedPracticeScreen: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    private func group(_ title: String, _ modes: [AdvancedMode], _ pack: AdvancedPack, _ count: Int) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+    private func group(_ title: String, _ modes: [AdvancedMode], _ pack: AdvancedPack, _ count: Int,
+                       _ id: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
             SpeaklyDisplay(title, style: .title3)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .topLeading), count: count),
-                      alignment: .leading, spacing: 10) {
-                ForEach(modes, id: \.rawValue) { mode in destination(mode, pack) }
+                .accessibilityIdentifier("advanced.group." + id)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 11, alignment: .topLeading), count: count),
+                      alignment: .leading, spacing: 11) {
+                ForEach(modes, id: \.rawValue) { mode in destination(mode, pack, count > 1) }
             }
         }
+        .padding(.vertical, 4)
     }
 
-    private func destination(_ mode: AdvancedMode, _ pack: AdvancedPack) -> some View {
+    private func destination(_ mode: AdvancedMode, _ pack: AdvancedPack, grid: Bool) -> some View {
         NavigationLink {
             AdvancedExercise(mode: mode, pack: pack, english: english, player: player, shadow: shadow, onBusy: onBusy)
                 .toolbar(.visible, for: .navigationBar)
@@ -122,11 +130,14 @@ public struct AdvancedPracticeScreen: View {
                     .frame(width: 40, height: 40)
                     .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(mode.label(english)).font(.headline).foregroundStyle(SpeaklyWeb.ink)
-                    Text(mode.detail(english)).font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
+                    Text(mode.label(english)).font(.system(size: cardTitle, weight: .bold))
+                        .foregroundStyle(SpeaklyWeb.ink)
+                    Text(mode.detail(english)).font(.system(size: cardDescription)).lineSpacing(2)
+                        .foregroundStyle(SpeaklyWeb.muted)
                 }
-            }.multilineTextAlignment(.leading).padding(12)
-                .frame(maxWidth: .infinity, minHeight: 75, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            }.multilineTextAlignment(.leading).padding(15)
+                .frame(maxWidth: .infinity, minHeight: grid ? 108 : 75, alignment: .topLeading)
                 .speaklyPanel().contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityLabel(mode.label(english)).accessibilityHint(mode.detail(english))

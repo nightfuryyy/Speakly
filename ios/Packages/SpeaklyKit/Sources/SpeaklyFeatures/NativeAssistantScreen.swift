@@ -12,6 +12,8 @@ public struct NativeAssistantScreen: View {
     private let context: StudioGuide.Context?
     private let openDraft: @MainActor (StudioDraft) -> Void
     private let openSettings: @MainActor () -> Void
+    private let onClose: (@MainActor () -> Void)?
+    private let onLocateSample: (@MainActor () -> Void)?
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.speaklyAISettingsEpoch) private var aiEpoch
@@ -29,8 +31,10 @@ public struct NativeAssistantScreen: View {
     @AccessibilityFocusState(for: .voiceOver) private var replyFocused: Bool
     @State private var replyEvent = 0
     @State private var exampleEvent = 0
+    @State private var showExamples = false
+    @AccessibilityFocusState(for: .voiceOver) private var headerFocused: Bool
 
-    private enum Anchor: Hashable { case composer, reply }
+    private enum Anchor: Hashable { case composer, reply, examples }
     private enum Reply {
         case local(question: String, text: String)
         case draft(question: String, value: StudioDraft)
@@ -39,27 +43,65 @@ public struct NativeAssistantScreen: View {
 
     public init(english: Bool, client: (any AIClient)?, context: StudioGuide.Context? = nil,
                 openDraft: @escaping @MainActor (StudioDraft) -> Void,
-                openSettings: @escaping @MainActor () -> Void) {
+                openSettings: @escaping @MainActor () -> Void,
+                onClose: (@MainActor () -> Void)? = nil,
+                onLocateSample: (@MainActor () -> Void)? = nil) {
         self.english = english
         self.client = client
         self.context = context
         self.openDraft = openDraft
         self.openSettings = openSettings
+        self.onClose = onClose
+        self.onLocateSample = onLocateSample
     }
 
     private func copy(_ vi: String, _ en: String) -> String { english ? en : vi }
 
     public var body: some View {
-        // Do not relocate the text field as the keyboard animates. In landscape and
-        // accessibility sizes the whole panel scrolls; otherwise the composer remains
-        // directly above the safe area (including the system keyboard).
+        Group {
+            if let onClose {
+                let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                panel
+                    .background(SpeaklyWeb.canvas, in: shape)
+                    .clipShape(shape)
+                    .overlay { shape.strokeBorder(SpeaklyWeb.lineStrong).allowsHitTesting(false) }
+                    .shadow(color: SpeaklyWeb.night.opacity(0.16), radius: 13, y: 7)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAction(.escape) { close(onClose) }
+                    .task { headerFocused = true }
+            } else {
+                panel
+                    .speaklyPage()
+                    .navigationTitle(copy("Trợ lý ảo", "Assistant"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackground(SpeaklyWeb.night, for: .navigationBar)
+                    .toolbarBackground(.visible, for: .navigationBar)
+                    .toolbarColorScheme(.dark, for: .navigationBar)
+            }
+        }
+        .task(id: aiEpoch) {
+            if let client { ai = await client.snapshot() }
+        }
+        .onChange(of: question) { _, _ in
+            if lastReply != nil { previousReply = true }
+        }
+        .onDisappear { if pending != nil { cancel(announce: false) } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background && pending != nil { cancel(announce: false) }
+        }
+    }
+
+    private var panel: some View {
+        // Never recreate the editor while the keyboard is animating. On accessibility
+        // sizes and short landscape the same input is scrollable instead.
         let inline = verticalSizeClass == .compact || type.isAccessibilitySize
-        ScrollViewReader { proxy in
+        return ScrollViewReader { proxy in
             VStack(spacing: 0) {
+                if let onClose { panelHeader(onClose) }
                 if !inline { modeStrip }
                 GeometryReader { region in
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 6) {
                             if inline {
                                 modeStrip
                                 composer.id(Anchor.composer)
@@ -75,14 +117,14 @@ public struct NativeAssistantScreen: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .id(Anchor.reply)
-                            if !inline { Spacer(minLength: 0) }
-                            examples
-                            VStack(alignment: .leading, spacing: 6) { privacyNotice }
+                            if !inline { Spacer(minLength: 12) }
+                            examples.id(Anchor.examples)
+                            VStack(alignment: .leading, spacing: 4) { privacyNotice }
                                 .font(.footnote)
                                 .foregroundStyle(SpeaklyWeb.muted)
                                 .tint(SpeaklyWeb.accentDark)
                         }
-                        .padding(14)
+                        .padding(.horizontal, 14).padding(.vertical, 12)
                         .frame(maxWidth: 600, minHeight: region.size.height, alignment: .topLeading)
                         .frame(maxWidth: .infinity)
                     }
@@ -97,23 +139,62 @@ public struct NativeAssistantScreen: View {
             .onChange(of: exampleEvent) { _, _ in
                 if inline { scroll(to: .composer, using: proxy) }
             }
+            .onChange(of: showExamples) { _, open in
+                if open { scroll(to: .examples, using: proxy) }
+            }
         }
-        .speaklyPage()
-        .navigationTitle(copy("Trợ lý ảo", "Assistant"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(SpeaklyWeb.night, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
-        .task(id: aiEpoch) {
-            if let client { ai = await client.snapshot() }
+    }
+
+    private func panelHeader(_ dismiss: @escaping @MainActor () -> Void) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: "cpu")
+                .font(.title3).foregroundStyle(SpeaklyWeb.nightInk)
+                .accessibilityHidden(true)
+            Text(copy("Trợ lý Speakly", "Speakly Assistant"))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(SpeaklyWeb.nightInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($headerFocused)
+                .accessibilityIdentifier("assistant.header")
+            Button { clearConversation() } label: {
+                Image(systemName: "trash").frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(copy("Xóa cuộc trò chuyện", "Clear conversation"))
+            .accessibilityIdentifier("assistant.clear")
+            Button { close(dismiss) } label: {
+                Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+            .accessibilityLabel(copy("Đóng trợ lý", "Close assistant"))
+            .accessibilityIdentifier("assistant.close")
         }
-        .onChange(of: question) { _, _ in
-            if lastReply != nil { previousReply = true }
-        }
-        .onDisappear { if pending != nil { cancel(announce: false) } }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background && pending != nil { cancel(announce: false) }
-        }
+        .font(.subheadline)
+        .foregroundStyle(SpeaklyWeb.nightMuted)
+        .padding(.leading, 14).padding(.trailing, 9)
+        .padding(.vertical, 5)
+        .background(SpeaklyWeb.night)
+    }
+
+    private func close(_ dismiss: @MainActor () -> Void) {
+        editing = false
+        if pending != nil { cancel(announce: false) }
+        dismiss()
+    }
+
+    private func clearConversation() {
+        if pending != nil { cancel(announce: false) }
+        editing = false
+        lastReply = nil
+        question = ""
+        status = nil
+        previousReply = false
+        showExamples = false
+        replyEvent &+= 1
+        headerFocused = true
     }
 
     private func scroll(to anchor: Anchor, using proxy: ScrollViewProxy) {
@@ -122,25 +203,38 @@ public struct NativeAssistantScreen: View {
     }
 
     private var modeStrip: some View {
-        let mode = ai.textReady && client != nil
-            ? copy("AI đã sẵn sàng", "AI available") : copy("Hướng dẫn trên máy", "On-device guide")
-        let page = context?.page.label(english: english) ?? "Speakly"
-        return Text(page + " · " + mode)
-            .font(.system(.footnote, design: .monospaced))
+        let studying = context?.page == .today || context?.page == .speaking
+        let page = studying ? copy("Luyện nói", "Speaking") : (context?.page.label(english: english) ?? "Speakly")
+        let phase = studying && context?.step != .ready
+            ? copy("Đang luyện", "Practising") : copy("Sẵn sàng", "Ready")
+        return (Text(page + " ").bold() + Text("· " + phase))
+            .font(.system(.caption, design: .monospaced))
             .foregroundStyle(SpeaklyWeb.ink)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 14).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+            .padding(.horizontal, 14)
             .background(SpeaklyWeb.surfaceMuted)
             .overlay(alignment: .bottom) { Rectangle().fill(SpeaklyWeb.line).frame(height: 1) }
             .accessibilityIdentifier("assistant.mode")
     }
 
     private var welcome: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Label(copy("Bước gợi ý", "Suggested next step"), systemImage: "bubble.left.and.bubble.right")
-                .font(.headline)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(copy("Bước gợi ý", "Suggested next step"))
+                .font(.subheadline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
-            Text(suggestion)
+            Text(suggestion).font(.subheadline)
+            Button {
+                showLocalTip(query: copy("Tôi nên học gì tiếp?", "What should I learn next?"), tip: suggestion)
+            } label: {
+                Text(copy("Tôi nên học gì tiếp?", "What should I learn next?"))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(SpeaklyWeb.accentDark)
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(pending != nil)
+            .accessibilityIdentifier("assistant.tip.next")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(13)
@@ -148,27 +242,93 @@ public struct NativeAssistantScreen: View {
     }
 
     private var suggestion: String {
-        switch context?.step {
-        case .listening: return copy("Nghe câu mẫu một lượt, rồi ghi lại chính câu đó bằng giọng của bạn.",
-                                    "Listen to the example once, then record the same sentence in your own voice.")
-        case .readyToSpeak: return copy("Thử nói theo câu mẫu. Bạn có thể nghe lại hai bản để so sánh.",
-                                        "Try the sentence yourself. You can replay both versions to compare.")
-        case .reviewing: return copy("Nghe lại bản thu và câu mẫu, rồi chọn một chỗ bạn muốn nói lại.",
-                                     "Listen to your take and the example, then pick one part you want to try again.")
-        default: return copy("Chọn một câu hỏi bên dưới, hoặc cho mình biết bạn muốn luyện gì.",
-                             "Choose a question below, or tell me what you’d like to practise.")
+        if context?.page == .today || context?.page == .speaking {
+            return copy(
+                "Nếu có 5 phút, mở Kho bài, chọn mục luyện nói và Buổi 5 phút: nghe mẫu, nói lại rồi tự đáp một câu không nhìn mẫu.",
+                "If you have five minutes, open speaking in the Library and select Five-minute practice. Listen, repeat, then answer without looking."
+            )
         }
+        return copy("Chọn một câu hỏi bên dưới, hoặc cho mình biết bạn muốn luyện gì.",
+                    "Choose a question below, or tell me what you’d like to practise.")
     }
 
     private var examples: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SpeaklyEyebrow(copy("Gợi ý để bắt đầu", "Try asking"))
-                .accessibilityAddTraits(.isHeader)
-            example("Làm sao để lưu câu trong Luyện nói?", "How do I save a sentence in Speaking?")
-            example("Phương pháp luyện nghe nào hiệu quả?", "How can I improve my listening?")
-            example("Tạo 8 thành ngữ B1 về công việc", "Create 8 B1 idioms about work")
-            example("Dịch từ resilient", "Define resilient")
-        }.disabled(pending != nil)
+        VStack(alignment: .leading, spacing: 4) {
+            if onClose != nil {
+                let row = type > .large
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 5))
+                row {
+                    tipChip(copy("Nghe mẫu", "Listen to sample"), icon: "location.viewfinder",
+                            id: "assistant.tip.locate", action: locateSample)
+                    tipChip(copy("Luyện từng từ thế nào?", "How do I practise words?"), icon: "questionmark.circle",
+                            id: "assistant.tip.words", action: explainWords)
+                    Button { showExamples.toggle() } label: {
+                        Image(systemName: showExamples ? "chevron.up" : "ellipsis")
+                            .foregroundStyle(SpeaklyWeb.accentDark)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(copy("Thêm câu hỏi gợi ý", "More example questions"))
+                    .accessibilityValue(showExamples ? copy("Đã mở", "Expanded") : copy("Đã thu", "Collapsed"))
+                    .accessibilityIdentifier("assistant.examples.more")
+                }
+            }
+            if onClose == nil || showExamples {
+                SpeaklyEyebrow(copy("Gợi ý để bắt đầu", "Try asking"))
+                    .accessibilityAddTraits(.isHeader)
+                example("Làm sao để lưu câu trong Luyện nói?", "How do I save a sentence in Speaking?")
+                example("Phương pháp luyện nghe nào hiệu quả?", "How can I improve my listening?")
+                example("Tạo 8 thành ngữ B1 về công việc", "Create 8 B1 idioms about work")
+                example("Dịch từ resilient", "Define resilient")
+            }
+        }
+        .disabled(pending != nil)
+    }
+
+    private func tipChip(_ title: String, icon: String, id: String, action: @escaping @MainActor () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.caption.weight(.semibold))
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 7)
+                .frame(minWidth: 44, minHeight: 30)
+                .foregroundStyle(SpeaklyWeb.accentDark)
+                .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 3))
+                .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(SpeaklyWeb.accentLine).allowsHitTesting(false) }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+
+    private func locateSample() {
+        if let onLocateSample {
+            editing = false
+            onLocateSample()
+        } else {
+            showLocalTip(query: copy("Nghe mẫu", "Listen to sample"),
+                         tip: copy("Mở Hôm nay → Luyện nói rồi bấm Nghe mẫu dưới câu tiếng Anh.",
+                                   "Open Today → Speaking, then select Listen to example below the English sentence."))
+        }
+    }
+
+    private func explainWords() {
+        showLocalTip(query: copy("Luyện từng từ thế nào?", "How do I practise words?"),
+                     tip: copy("Nghe câu mẫu một lượt. Thử nói chậm từ khó, sau đó ghép từ đó vào cả câu và nghe lại bản thu.",
+                               "Listen to the full sentence once. Say the difficult word slowly, then use it in the full sentence and play back your take."))
+    }
+
+    private func showLocalTip(query: String, tip: String) {
+        guard pending == nil else { return }
+        editing = false
+        status = nil
+        previousReply = false
+        lastReply = .local(question: query, text: tip)
+        announceReply()
     }
 
     private var composer: some View {
@@ -233,7 +393,7 @@ public struct NativeAssistantScreen: View {
                 }
             }
         }
-        .padding(.horizontal, 12).padding(.vertical, 7)
+        .padding(.horizontal, 12).padding(.vertical, 5)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(SpeaklyWeb.surface)
         .overlay(alignment: .top) { Rectangle().fill(SpeaklyWeb.line).frame(height: 1) }
@@ -259,11 +419,19 @@ public struct NativeAssistantScreen: View {
             Text(copy("Hướng dẫn dùng app, phương pháp luyện và bản nháp bài luyện vẫn dùng được khi chưa bật AI.",
                       "Usage guides, practice tips, and exercise drafts still work without AI."))
             if client != nil {
-                Button(action: openSettings) {
+                Button {
+                    editing = false
+                    openSettings()
+                } label: {
                     Text(copy("Mở Cài đặt AI", "Open AI settings"))
+                        .font(.footnote.weight(.semibold))
+                        .underline()
                         .frame(minHeight: 44, alignment: .leading)
                         .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .foregroundStyle(SpeaklyWeb.accentDark)
+                .accessibilityIdentifier("assistant.settings")
             }
         }
     }
@@ -295,7 +463,10 @@ public struct NativeAssistantScreen: View {
                             .accessibilityIdentifier("assistant.draft.count.invalid")
                     }
                     Button(previousReply ? copy("Mở bản nháp trước", "Open previous draft")
-                                         : copy("Mở bản nháp", "Open draft")) { openDraft(draft) }
+                                         : copy("Mở bản nháp", "Open draft")) {
+                            editing = false
+                            openDraft(draft)
+                        }
                         .buttonStyle(SpeaklySecondaryButtonStyle())
                         .accessibilityIdentifier("assistant.openDraft")
                 case .answer(let q, let content, let provider):

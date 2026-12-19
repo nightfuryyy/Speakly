@@ -37,21 +37,34 @@ def cases():
             for m in re.findall(r"(?m)^\s*func (test\w+)\(", p.read_text(), re.ASCII)}
 
 
+def selectors_for(data, lane):
+    return data.get("lane_only", {}).get(lane, data["only"])
+
+
 def selection(data, known):
     require(isinstance(data, dict), "Invalid QA scope")
     if data == {"mode": "full"}:
         return [{"stage": "final", "lane": "standard", "take": True}]
-    require(set(data) == {"mode", "lanes", "only", "before"} and data["mode"] == "focused",
+    required = {"mode", "lanes", "only", "before"}
+    require(set(data) in (required, required | {"lane_only"}) and data["mode"] == "focused",
             "Expected focused selectors or a single unfiltered full run")
     lanes, only = data["lanes"], data["only"]
     require(isinstance(lanes, list) and 0 < len(lanes) <= len(LANES)
             and all(isinstance(x, str) and x in LANES for x in lanes) and len(set(lanes)) == len(lanes),
             "Invalid or duplicate viewport")
-    require(isinstance(only, list) and 0 < len(only) <= 16
+    require(isinstance(only, list) and 0 < len(only) <= 32
             and all(isinstance(x, str) and x in known for x in only) and len(set(only)) == len(only),
             "Expected exact named UI cases (no globs or shell input)")
     require(type(data["before"]) is bool, "before must be explicit")
-    rows = [{"stage": "candidate", "lane": lane, "take": CAPTURE in only} for lane in lanes]
+    overrides = data.get("lane_only", {})
+    require(isinstance(overrides, dict) and set(overrides) <= set(lanes), "Unknown lane override")
+    for selected in overrides.values():
+        require(isinstance(selected, list) and 0 < len(selected) <= len(only)
+                and all(isinstance(name, str) and name in only for name in selected)
+                and len(set(selected)) == len(selected), "Lane selectors must be an exact subset")
+    exercised = {name for lane in lanes for name in selectors_for(data, lane)}
+    require(exercised == set(only), "At least one configured lane must exercise every named method")
+    rows = [{"stage": "candidate", "lane": lane, "take": CAPTURE in selectors_for(data, lane)} for lane in lanes]
     if data["before"]:
         rows.append({"stage": "before", "lane": "compact-light", "take": True})
     return rows
@@ -116,9 +129,9 @@ def verify_focused(log, summary, selected):
 
 def focused(root, stage, lane):
     data = config()
-    require({"stage": stage, "lane": lane, "take": CAPTURE in data.get("only", []) or stage == "before"}
-            in selection(data, cases()), "Lane not enabled by QA scope")
-    selected = [CAPTURE] if stage == "before" else data["only"]
+    require(any(row["stage"] == stage and row["lane"] == lane for row in selection(data, cases())),
+            "Lane not enabled by QA scope")
+    selected = [CAPTURE] if stage == "before" else selectors_for(data, lane)
     if stage == "before":
         require(result("git", "-C", root, "rev-parse", "HEAD") == BASE, "Wrong before source")
     ios = root / "ios"
