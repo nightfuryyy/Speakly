@@ -27,7 +27,7 @@ struct InstallProbe: View {
             #if !INSTALL_A
             Section {
                 NavigationLink {
-                    AISettingsScreen(english: english, session: ai)
+                    ManagedAISettingsScreen(english: english, ai: ai)
                 } label: {
                     Label(english ? "AI settings" : "Cài đặt AI", systemImage: "sparkles")
                 }

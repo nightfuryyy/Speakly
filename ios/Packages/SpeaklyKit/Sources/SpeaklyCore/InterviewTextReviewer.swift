@@ -26,21 +26,21 @@ public struct InterviewTextReviewer: InterviewReviewer {
     private let english: Bool
 
     public init?(client: any AIClient, settings: AIState, english: Bool) {
-        guard settings.ready else { return nil }
+        guard settings.textReady else { return nil }
         self.client = client
         self.settings = settings
         self.english = english
-        let backup = settings.textFallback && settings.canOfferBackup
+        let backup = !settings.useManagedText && settings.textFallback && settings.canOfferBackup
         let extra = backup ? (english ? " → api.groq.com if needed" : " → api.groq.com nếu cần") : ""
-        let router = settings.primary == .router || settings.destination == "openrouter.ai"
+        let router = !settings.useManagedText && (settings.primary == .router || settings.destination == "openrouter.ai")
         let routed = router ? (english ? " + routed model provider" : " + bên chạy mô hình") : ""
-        provider = settings.destination + routed + extra
+        provider = settings.textDestination + routed + extra
     }
 
     private func verify() async throws {
         try Task.checkCancellation()
         let current = await client.snapshot()
-        guard current.ready, current.revision == settings.revision, current.primary == settings.primary,
+        guard current.textReady, current.textDestination == settings.textDestination, current.revision == settings.revision, current.primary == settings.primary,
               current.destination == settings.destination, current.textFallback == settings.textFallback,
               current.canOfferBackup == settings.canOfferBackup,
               current.model(for: current.primary) == settings.model(for: settings.primary)
@@ -73,9 +73,10 @@ public struct InterviewTextReviewer: InterviewReviewer {
         let result = try await client.generate(system: instruction, user: String(decoding: payload, as: UTF8.self),
                                                revision: settings.revision)
         try await verify()
-        guard result.provider == settings.primary ||
-                (settings.canOfferBackup && settings.textFallback && result.provider == .groq),
-              result.text.utf8.count <= 64 * 1_024 else { throw InterviewError.invalidReview }
+        let accepted = settings.useManagedText
+            ? result.provider == .gemini || (settings.managedAllowGroq && result.provider == .groq)
+            : result.provider == settings.primary || (settings.canOfferBackup && settings.textFallback && result.provider == .groq)
+        guard accepted, result.text.utf8.count <= 64 * 1_024 else { throw InterviewError.invalidReview }
         var text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.hasPrefix("\u{60}\u{60}\u{60}json\n") && text.hasSuffix("\n\u{60}\u{60}\u{60}") {
             text = String(text.dropFirst(8).dropLast(4))

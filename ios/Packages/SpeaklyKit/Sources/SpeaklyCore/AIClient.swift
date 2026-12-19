@@ -94,6 +94,18 @@ public struct AIState: Sendable {
     public package(set) var voice: AIVoice?
     public package(set) var independent: Set<AIVendor> = []
 
+    // Private-test text access is independent of personal provider credentials.
+    // Recording, live microphone and TTS continue to require their own BYOK readiness.
+    public package(set) var managedBuild = false
+    public package(set) var managedSessionAvailable = false
+    public package(set) var useManagedText = false
+    public package(set) var managedAllowGroq = false
+    public var textReady: Bool { useManagedText ? managedSessionAvailable : ready }
+    public var textDestination: String {
+        guard useManagedText else { return destination }
+        return managedAllowGroq ? "Speakly → Gemini / Groq" : "Speakly → Gemini"
+    }
+
     public init() {}
 
     public func model(for vendor: AIVendor) -> String {
@@ -138,6 +150,7 @@ public enum AIChange: Sendable {
     case recordingFallback(Bool)
     case voice(AIVoice?)
     case clearAll
+    case useManagedText(Bool), managedGroq(Bool), forgetManaged
 }
 
 public struct AITextResult: Sendable {
@@ -161,10 +174,16 @@ public protocol AIClient: Sendable {
     func cancel() async
 }
 
+/// An invitation activates only the optional private text route. It grants
+/// no permission to send text, a microphone, a recording, or past activity.
+public protocol ManagedInviteClient: AIClient {
+    func activateManagedInvite(_ code: AISecret, allowGroq: Bool, revision: UInt64) async throws -> AIState
+}
+
 public struct AIFailure: Error, Sendable, Equatable {
     public enum Kind: String, Sendable {
         case disabled, settings, key, billing, permission, audio, schema, model, region, quota
-        case unavailable, timeout, network, cancelled, redirect, storage, storageSize
+        case unavailable, timeout, network, cancelled, redirect, storage, storageSize, managedInvite
     }
     public enum Scope: Sendable { case model, project, global }
 
@@ -182,6 +201,7 @@ public struct AIFailure: Error, Sendable, Equatable {
 
     public func message(english: Bool) -> String {
         let title: String = switch kind {
+        case .managedInvite: english ? "The private invitation or test access is invalid or expired. Open a fresh invitation in Speakly." : "Lời mời hoặc quyền dùng thử không còn hiệu lực. Hãy mở lời mời mới bằng Speakly."
         case .disabled: english ? "Enable AI and add a key." : "Hãy bật AI và thêm khóa."
         case .settings: english ? "Check provider, endpoint and model." : "Kiểm tra dịch vụ, địa chỉ và model."
         case .key: english ? "Check the key and its provider. Do not reuse a key." : "Kiểm tra khóa và nhà cung cấp. Không nhập khóa trùng."

@@ -6,7 +6,11 @@ import SpeaklyCore
 
 /// A single actor shared by Settings and explicitly requested AI tasks.
 /// Credentials are never part of AIState, backups, log fields or model output.
-public actor PersonalAI: AIClient {
+public actor PersonalAI: ManagedInviteClient {
+    private let managed: ManagedTextChannel?
+    private var managedGrant: ManagedGrant?
+    private enum OperationMode { case personal, managedText, activate }
+    private var activeMode = OperationMode.personal
     private let transport: any AIHTTPTransport
     private let clock: any AITime
     private let vault: (any AIKeyVault)?
@@ -24,6 +28,7 @@ public actor PersonalAI: AIClient {
     #if os(iOS)
     public init() {
         transport = DirectAITransport()
+        managed = ManagedTextChannel(transport: DirectAITransport(managedOnly: true), vault: DeviceManagedTokenVault())
         vault = DeviceAIKeyVault()
         player = DeviceVoicePlayer()
         clock = SystemAITime()
@@ -31,7 +36,9 @@ public actor PersonalAI: AIClient {
     #endif
 
     init(transport: any AIHTTPTransport, clock: any AITime = SystemAITime(),
-         vault: (any AIKeyVault)? = nil, player: (any AIVoicePlayer)? = nil) {
+         vault: (any AIKeyVault)? = nil, player: (any AIVoicePlayer)? = nil,
+         managed: ManagedTextChannel? = nil) {
+        self.managed = managed
         self.transport = transport
         self.vault = vault
         self.player = player
@@ -40,14 +47,72 @@ public actor PersonalAI: AIClient {
 
     public func snapshot() -> AIState {
         loadOnce()
+        expireManagedIfNeeded()
         return state
     }
 
     private func loadOnce() {
         guard !loaded else { return }
         loaded = true
+        state.managedBuild = managed != nil
+        if let managed {
+            do {
+                if let bytes = try managed.vault.read(), bytes.count <= 4_096,
+                   let stored = try? JSONDecoder().decode(ManagedStoredGrant.self, from: bytes) {
+                    state.useManagedText = stored.selected
+                    state.managedAllowGroq = stored.allowGroq
+                    try stored.grant.validate(now: clock.now(), allowExpiredAccess: true)
+                    managedGrant = stored.grant
+                    state.managedSessionAvailable = true
+                }
+            } catch { state.managedSessionAvailable = false }
+        }
         guard vault != nil else { return }
         for vendor in AIVendor.allCases { restore(vendor) }
+    }
+
+    private func expireManagedIfNeeded() {
+        if let grant = managedGrant, Int64(clock.now().timeIntervalSince1970) >= grant.refreshExpiresAt {
+            invalidateManagedGrant()
+        }
+    }
+
+    private func invalidateManagedGrant() {
+        managedGrant = nil
+        state.managedSessionAvailable = false
+        state.revision &+= 1
+        // Keep an expired selected route fail-closed, never silently send through BYOK.
+    }
+
+    private func saveManaged(_ stored: ManagedStoredGrant?) throws {
+        guard let managed else { throw AIFailure(.settings) }
+        do { try managed.vault.replace(try stored.map { try JSONEncoder().encode($0) }) }
+        catch {
+            invalidateManagedGrant()
+            throw AIFailure(.storage)
+        }
+    }
+
+    public func activateManagedInvite(_ code: AISecret, allowGroq: Bool, revision: UInt64) async throws -> AIState {
+        loadOnce()
+        guard managed != nil, ManagedInviteFile.valid(code.raw) else { throw AIFailure(.managedInvite) }
+        return try await run(revision, mode: .activate) { id in
+            try await self.acceptInvite(id, code: code, allowGroq: allowGroq)
+        }
+    }
+
+    private func acceptInvite(_ id: UUID, code: AISecret, allowGroq: Bool) async throws -> AIState {
+        try check(id)
+        guard let managed else { throw AIFailure(.settings) }
+        let grant = try await managed.exchange(code: code, now: clock.now())
+        try check(id)
+        try saveManaged(ManagedStoredGrant(grant: grant, selected: true, allowGroq: allowGroq))
+        managedGrant = grant
+        state.useManagedText = true
+        state.managedSessionAvailable = true
+        state.managedAllowGroq = allowGroq
+        state.revision &+= 1
+        return state
     }
 
     private func restore(_ vendor: AIVendor) {
@@ -117,6 +182,30 @@ public actor PersonalAI: AIClient {
         case .enabled(let on):
             next.enabled = on
             if !on { next.textFallback = false; next.recordingFallback = false; next.voice = nil }
+        case .useManagedText(let on):
+            guard let managedGrant else {
+                if !on && managed != nil {
+                    try saveManaged(nil)
+                    next.useManagedText = false
+                    next.managedAllowGroq = false
+                    break
+                }
+                throw AIFailure(.managedInvite)
+            }
+            try managedGrant.validate(now: clock.now(), allowExpiredAccess: true)
+            try saveManaged(ManagedStoredGrant(grant: managedGrant, selected: on, allowGroq: state.managedAllowGroq))
+            next.useManagedText = on
+        case .managedGroq(let allow):
+            guard let managedGrant, state.useManagedText else { throw AIFailure(.managedInvite) }
+            try managedGrant.validate(now: clock.now(), allowExpiredAccess: true)
+            try saveManaged(ManagedStoredGrant(grant: managedGrant, selected: true, allowGroq: allow))
+            next.managedAllowGroq = allow
+        case .forgetManaged:
+            try saveManaged(nil)
+            managedGrant = nil
+            next.managedSessionAvailable = false
+            next.useManagedText = false
+            next.managedAllowGroq = false
         case .remember(let vendor, let on):
             guard let pool = keys[vendor], !pool.isEmpty, !state.locked.contains(vendor) else {
                 throw AIFailure(.settings)
@@ -207,7 +296,9 @@ public actor PersonalAI: AIClient {
             }
             keys.removeAll()
             cursor.removeAll()
+            if managed != nil { try saveManaged(nil); managedGrant = nil }
             next = AIState()
+            next.managedBuild = managed != nil
             next.locked = unresolved
             if !unresolved.isEmpty {
                 next.revision = state.revision &+ 1
@@ -246,10 +337,57 @@ public actor PersonalAI: AIClient {
     public func generate(system: String, user: String, revision: UInt64) async throws -> AITextResult {
         guard !user.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               system.utf8.count <= 48_000, user.utf8.count <= 48_000 else { throw AIFailure(.schema) }
+        loadOnce()
+        expireManagedIfNeeded()
         let prompt = system + "\n\n" + user
         guard !keys.values.joined().contains(where: { prompt.contains($0.secret.raw) }) else { throw AIFailure(.key) }
+        if state.useManagedText {
+            return try await run(revision, mode: .managedText) { id in
+                try await self.managedText(id, system: system, user: user)
+            }
+        }
         return try await run(revision) { id in
             try await self.generateText(id, prompt: prompt)
+        }
+    }
+
+    private func managedText(_ id: UUID, system: String, user: String) async throws -> AITextResult {
+        try check(id)
+        guard let managed, var grant = managedGrant else { throw AIFailure(.managedInvite) }
+        let allow = state.managedAllowGroq
+        var renewed = false
+        if grant.expiresAt <= Int64(clock.now().timeIntervalSince1970) + 30 {
+            grant = try await renewManaged(id, managed, grant)
+            renewed = true
+        }
+        try check(id)
+        do {
+            let result = try await managed.generate(system: system, user: user, allowGroq: allow, grant: grant)
+            try check(id)
+            return result
+        } catch let f as AIFailure where f.status == 401 && !renewed {
+            // The mobile API reserves 401 for rejected identity before provider dispatch.
+            grant = try await renewManaged(id, managed, grant)
+            try check(id)
+            return try await managed.generate(system: system, user: user, allowGroq: allow, grant: grant)
+        }
+    }
+
+    private func renewManaged(_ id: UUID, _ channel: ManagedTextChannel, _ grant: ManagedGrant) async throws -> ManagedGrant {
+        try check(id)
+        do {
+            let updated = try await channel.renew(grant, now: clock.now())
+            try check(id)
+            managedGrant = updated
+            return updated
+        } catch let failure as AIFailure {
+            try check(id)
+            if failure.status == 401 || failure.kind == .managedInvite {
+                invalidateManagedGrant()
+                // Delete a rejected refresh grant rather than trying again on relaunch.
+                try? channel.vault.replace(nil)
+            }
+            throw failure
         }
     }
 
@@ -268,13 +406,21 @@ public actor PersonalAI: AIClient {
         }
     }
 
-    private func run<T: Sendable>(_ revision: UInt64, listing: Bool = false,
+    private func run<T: Sendable>(_ revision: UInt64, listing: Bool = false, mode: OperationMode = .personal,
                                    _ operation: @escaping @Sendable (UUID) async throws -> T) async throws -> T {
         try Task.checkCancellation()
         guard revision == state.revision else { throw AIFailure(.cancelled) }
-        guard state.enabled && (state.keyCounts[state.primary] ?? 0) > 0 else { throw AIFailure(.disabled) }
-        guard (listing ? state.primary == .gemini : state.ready) else { throw AIFailure(.model) }
+        switch mode {
+        case .personal:
+            guard state.enabled && (state.keyCounts[state.primary] ?? 0) > 0 else { throw AIFailure(.disabled) }
+            guard (listing ? state.primary == .gemini : state.ready) else { throw AIFailure(.model) }
+        case .managedText:
+            guard state.useManagedText && state.managedSessionAvailable else { throw AIFailure(.managedInvite) }
+        case .activate:
+            guard managed != nil else { throw AIFailure(.settings) }
+        }
         cancel()
+        activeMode = mode
         let id = UUID()
         activeID = id
         recordingPins.removeAll()
@@ -300,7 +446,12 @@ public actor PersonalAI: AIClient {
     }
 
     private func check(_ id: UUID) throws {
-        guard activeID == id, !Task.isCancelled, state.enabled else { throw AIFailure(.cancelled) }
+        guard activeID == id, !Task.isCancelled else { throw AIFailure(.cancelled) }
+        switch activeMode {
+        case .personal: guard state.enabled else { throw AIFailure(.cancelled) }
+        case .managedText: guard state.useManagedText && state.managedSessionAvailable else { throw AIFailure(.managedInvite) }
+        case .activate: break
+        }
     }
 
     private func fetchModels(_ id: UUID) async throws -> [String] {

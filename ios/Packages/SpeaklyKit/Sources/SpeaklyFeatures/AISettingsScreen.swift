@@ -7,6 +7,8 @@ import SwiftUI
 public struct AISettingsScreen: View {
     private let english: Bool
     private let session: any AIClient
+    private let managedInviteEpoch: UInt64
+    private let openManagedInvite: (@MainActor () -> Void)?
     @State private var state = AIState()
     @State private var ready = false
     @State private var saving = false
@@ -26,23 +28,34 @@ public struct AISettingsScreen: View {
     @State private var example = "Could you repeat that, please?"
     @Environment(\.scenePhase) private var scene
 
-    public init(english: Bool, session: any AIClient) {
+    public init(english: Bool, session: any AIClient, managedInviteEpoch: UInt64 = 0,
+                openManagedInvite: (@MainActor () -> Void)? = nil) {
         self.english = english
         self.session = session
+        self.managedInviteEpoch = managedInviteEpoch
+        self.openManagedInvite = openManagedInvite
     }
 
     public var body: some View {
         Form {
             Section {
-                Toggle(english ? "Enable AI for this session" : "Bật AI trong phiên này",
+                Toggle(state.managedBuild
+                       ? (english ? "Enable personal-key AI for this session" : "Bật AI dùng khóa riêng trong phiên này")
+                       : (english ? "Enable AI for this session" : "Bật AI trong phiên này"),
                        isOn: Binding(get: { state.enabled }, set: { apply(.enabled($0)) }))
                     .accessibilityIdentifier("ai.enabled")
-                Text(english ? "Personal keys only. Requests go directly to the selected provider, not Speakly. Server keys are unavailable."
-                             : "Chỉ dùng khóa riêng. Gửi thẳng tới dịch vụ đã chọn, không qua Speakly. Chưa có quyền dùng khóa máy chủ.")
+                if state.managedBuild {
+                    Text(english ? "Text can use the private beta or a personal key. Online recording review and voice features still use personal keys only."
+                                 : "Văn bản dùng được AI thử nghiệm hoặc khóa riêng. Nhận xét bản thu và giọng đọc trực tuyến vẫn chỉ dùng khóa riêng.")
+                } else {
+                    Text(english ? "Personal keys only. Requests go directly to the selected provider, not Speakly. Server keys are unavailable."
+                                 : "Chỉ dùng khóa riêng. Gửi thẳng tới dịch vụ đã chọn, không qua Speakly. Chưa có quyền dùng khóa máy chủ.")
+                }
                 Text(english ? "Session only unless you choose secure storage for a provider. Turning AI off stops requests but does not remove keys. No key files or backups."
                              : "Mặc định chỉ giữ khóa trong phiên, trừ khi bạn chọn lưu an toàn cho từng dịch vụ. Tắt AI sẽ dừng yêu cầu nhưng không xóa khóa. Không xuất khóa ra tệp hay bản sao lưu.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            if state.managedBuild { managed }
             provider
             if state.locked.contains(state.primary) { lockedStorage }
             else { credentials }
@@ -58,7 +71,7 @@ public struct AISettingsScreen: View {
         }
         .disabled(!ready || saving)
         .navigationTitle(english ? "AI settings" : "Cài đặt AI")
-        .task { state = await session.snapshot(); ready = true }
+        .task(id: managedInviteEpoch) { state = await session.snapshot(); ready = true }
         .alert(removal?.title ?? "", isPresented: Binding(
             get: { removal != nil }, set: { if !$0 { removal = nil } }
         ), presenting: removal) { request in
@@ -77,6 +90,37 @@ public struct AISettingsScreen: View {
         .onDisappear { stopChecking(); resetDraft(); removal = nil }
         .onChange(of: scene) { _, phase in
             if phase == .background { stopChecking(); resetDraft(); removal = nil }
+        }
+    }
+
+    private var managed: some View {
+        Section(english ? "Private beta · text AI" : "Bản thử riêng · AI văn bản") {
+            if state.managedSessionAvailable {
+                Toggle(english ? "Use Speakly beta for text" : "Dùng AI thử nghiệm Speakly cho văn bản",
+                       isOn: Binding(get: { state.useManagedText }, set: { apply(.useManagedText($0)) }))
+                    .accessibilityIdentifier("ai.managedRoute")
+                if state.useManagedText {
+                    Text(state.textDestination)
+                    Toggle(english ? "Allow text fallback to Groq" : "Cho phép gửi văn bản tới Groq khi cần",
+                           isOn: Binding(get: { state.managedAllowGroq }, set: { apply(.managedGroq($0)) }))
+                        .accessibilityIdentifier("ai.managedGroq")
+                    Text(english ? "When enabled, the same text may also be sent to Groq if Gemini is unavailable. No recordings are sent."
+                                 : "Khi bật, cùng văn bản có thể được gửi tới Groq nếu Gemini không phản hồi. Không gửi bản ghi.")
+                        .font(.footnote)
+                }
+                Button(english ? "Forget beta access on this iPhone" : "Xóa quyền thử nghiệm trên iPhone này",
+                       role: .destructive) {
+                    apply(.forgetManaged)
+                }
+                .accessibilityIdentifier("ai.managedForget")
+            } else {
+                Text(english ? "Open your private invitation to activate without an API key."
+                             : "Mở tệp mời được gửi riêng để kích hoạt mà không cần nhập khóa API.")
+            }
+            if let openManagedInvite {
+                Button(english ? "Choose invitation file" : "Chọn tệp mời", action: openManagedInvite)
+                    .accessibilityIdentifier("ai.managedImport")
+            }
         }
     }
 

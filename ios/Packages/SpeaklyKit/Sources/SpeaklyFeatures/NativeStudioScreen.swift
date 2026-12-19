@@ -14,6 +14,7 @@ public struct NativeStudioScreen: View {
     private let openSettings: @MainActor () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.speaklyAISettingsEpoch) private var aiEpoch
     @State private var draft: StudioDraft
     @State private var countText: String
     @State private var ai = AIState()
@@ -86,8 +87,10 @@ public struct NativeStudioScreen: View {
         }
         .navigationTitle(copy("Tạo bài luyện với AI", "Create an AI exercise"))
         .navigationBarTitleDisplayMode(.inline)
-        .task {
+        .task(id: aiEpoch) {
             if let client { ai = await client.snapshot() }
+        }
+        .task {
             do { entries = try await shelf.saved() }
             catch { notice(copy("Không đọc được kho bài đã lưu.", "Could not open saved exercises.")) }
         }
@@ -156,13 +159,13 @@ public struct NativeStudioScreen: View {
                 }
             }.disabled(working != nil)
 
-            if ai.ready, client != nil {
+            if ai.textReady, client != nil {
                 Text(copy(
-                    "Khi bấm Tạo bài, chỉ yêu cầu văn bản được gửi đến \(ai.destination). Hãy bỏ thông tin riêng tư.",
-                    "Generate sends only the text request to \(ai.destination). Leave out private details."
+                    "Khi bấm Tạo bài, chỉ yêu cầu văn bản được gửi đến \(ai.textDestination). Hãy bỏ thông tin riêng tư.",
+                    "Generate sends only the text request to \(ai.textDestination). Leave out private details."
                 )).foregroundStyle(.secondary)
-                if ai.destination == "openrouter.ai" { OpenRouterDisclosure(english: english) }
-                if ai.textFallback {
+                if !ai.useManagedText, ai.destination == "openrouter.ai" { OpenRouterDisclosure(english: english) }
+                if !ai.useManagedText, ai.textFallback {
                     Text(copy("Nếu cần, cùng yêu cầu văn bản có thể được gửi tới Groq theo cài đặt của bạn.",
                               "The same text may also go to Groq if needed, as allowed in your settings."))
                         .foregroundStyle(.secondary)
@@ -231,7 +234,7 @@ public struct NativeStudioScreen: View {
     }
 
     private func generate() {
-        guard working == nil, let client, ai.ready else { return }
+        guard working == nil, let client, ai.textReady else { return }
         previous = preview != nil
         var edited = draft
         if edited.mode == .topic {

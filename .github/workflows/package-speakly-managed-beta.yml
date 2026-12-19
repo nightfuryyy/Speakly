@@ -1,0 +1,85 @@
+name: Package Speakly device IPA (encrypted)
+on:
+  push:
+    branches: ['package/ipa-managed-beta-20261219']
+    paths: ['.github/workflows/package-speakly-managed-beta.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22.22.0'
+          package-manager-cache: false
+      - name: Prepare source and pinned XcodeGen
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o xcodegen.zip
+          echo '85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip' | shasum -a 256 -c -
+          unzip -q xcodegen.zip
+          cd "$GITHUB_WORKSPACE"
+          bash ios/scripts/check-content.sh
+          cd ios
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate --spec project.yml
+      - name: Run Swift core tests on macOS
+        run: xcrun swift test --package-path ios/Packages/SpeaklyKit
+      - name: Build unsigned iPhone archive and encrypt before upload
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/speakly-transfer.tar"' EXIT
+          mkdir -p ios/out "$RUNNER_TEMP/encrypted"
+          build_number="$((100 + GITHUB_RUN_NUMBER))"
+          bash ios/scripts/package.sh B 0.2.1 "$build_number"
+          ipa="Speakly-B-0.2.1-$build_number.ipa"
+          python3 ios/scripts/verify-no-ui-fixtures.py "ios/out/$ipa"
+          [ "$(xcrun lipo -archs "$RUNNER_TEMP/speakly-B/Build/Products/Release-iphoneos/Speakly.app/Speakly")" = arm64 ]
+          (cd ios/out && shasum -a 256 "$ipa" > "$ipa.sha256" && tar -cf "$RUNNER_TEMP/speakly-transfer.tar" "$ipa" "$ipa.sha256")
+          cat > "$RUNNER_TEMP/recipient.pem" <<'PUBLIC_CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEMTCCApmgAwIBAgIUA3rqtqcWq728MEwxygbvsqFEzCwwDQYJKoZIhvcNAQEL
+          BQAwKDEmMCQGA1UEAwwdU3BlYWtseS1NYW5hZ2VkLUJldGEtMjAyNjEyMTkwHhcN
+          MjYxMjE5MDc0MTE2WhcNMjYxMjI2MDc0MTE2WjAoMSYwJAYDVQQDDB1TcGVha2x5
+          LU1hbmFnZWQtQmV0YS0yMDI2MTIxOTCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCC
+          AYoCggGBAOcxtzX1NXRE/f4LXyJOpkOxVk6szi9+qMtl28adumcDBIekP8yWsdeq
+          ubfnmmBeie9jt1gEOhcttYoE2WvYgcmMCjtePtbfD4zW7Bd8n+BVxFq33uwdsO5g
+          NNqJ8Y4ZCriTaL7nXJz66BVgn/ZsxwDcd+h2DzHefjSQLEHlCjICuoZb3iBx7YKh
+          snIprtxAfKnDr2qp9KxainZIIs+jUg68dlRSF7CTXB/bF6bS/HpML2/MuTAZ0ijO
+          bHvOuB7F/eCvCuNogBcnRvIMS0AAunndQOwRxQe8zJIB7qLQbhZ23AN7MuraWSVW
+          dCC36rgbUMaIs0O+LiyztZyBEuI4vXF2oxe64stwxp8RkygLWV27xDw6vY7V361d
+          V4RSje8f0/W5IUjFVlFK/QtiRKecjv1XNWXkSgfRAq368gG3DAW9a0yn8FO+OL/w
+          1eKjiFwPGvKLe7uTZEfdzllXSPazKqyU4rOugNVrsPlqsmv7s/DNGCguWsiHcczg
+          rWNgSnkLoQIDAQABo1MwUTAdBgNVHQ4EFgQUVbsvuRJUOIMOvT0de1dLIc8otZow
+          HwYDVR0jBBgwFoAUVbsvuRJUOIMOvT0de1dLIc8otZowDwYDVR0TAQH/BAUwAwEB
+          /zANBgkqhkiG9w0BAQsFAAOCAYEA0ZndGw+j/PYvE5mgy09xKn65lO2+I6AT/kPy
+          K43f/cCN4S8MrLrxqpmiR9TUejmRoZVsz2yJJ6w+i08y7NYJKNi5MOhwLbEW3rLs
+          DG1vuTMBPcwxE4ILYWE11nx0G8gmwoTG/5Z3lRFVSeyt3dhMspMC8PGxnqsNzGGy
+          xSDH2TaV/8NI7cdqC4j9X8hwpcWAc1HvYL2kInfJK8sxTvpEykOl93gYriVDLhPX
+          yYpx5i10I1TMw1/oTPxNMgnVzRpUFUztR09Ws35+G6pDBEKu+ysExrsdaBfMZxGL
+          1KjuNBK2pqrbCeDf0RDWaMYtDjniqtnPSwGoGmoYvy08yXB8J2Pjnf7nNC1cNWZo
+          U9ykELvS6cXrOEjZy8ix3cCjj0HgD6oHe1HPVw/rKcIRJ57EA3TCt+I48QrurAOL
+          d8tBfHW2xlI7xfHQkpYEArnMcYJNawc8sx5f0/g60hLStYPOa0vsxoX0uDIEVzym
+          bU0O0p3EzZYULVda/vJ6X36WkPQH
+          -----END CERTIFICATE-----
+          PUBLIC_CERT
+          openssl3="$(brew --prefix openssl@3)/bin/openssl"
+          "$openssl3" cms -encrypt -binary -aes-256-gcm -in "$RUNNER_TEMP/speakly-transfer.tar" -outform DER -out "$RUNNER_TEMP/encrypted/speakly.cms" "$RUNNER_TEMP/recipient.pem"
+          test -s "$RUNNER_TEMP/encrypted/speakly.cms"
+      - name: Upload ciphertext only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: speakly-encrypted-ipa
+          path: ${{ runner.temp }}/encrypted/speakly.cms
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

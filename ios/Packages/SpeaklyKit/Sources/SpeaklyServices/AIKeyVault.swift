@@ -62,17 +62,25 @@ struct AIKeyRecord: Codable, CustomStringConvertible, CustomDebugStringConvertib
 
 #if os(iOS)
 struct DeviceAIKeyVault: AIKeyVault {
-    private func query(_ vendor: AIVendor) -> [String: Any] {
+    private let area = DeviceSecretArea(service: "com.nightfuryyy.speakly.ios.personal-ai.v1")
+    func read(_ vendor: AIVendor) throws -> Data? { try area.read(vendor.rawValue) }
+    func store(_ data: Data, for vendor: AIVendor) throws { try area.store(data, account: vendor.rawValue) }
+    func delete(_ vendor: AIVendor) throws { try area.delete(vendor.rawValue) }
+}
+
+struct DeviceSecretArea {
+    let service: String
+    private func query(_ account: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "com.nightfuryyy.speakly.ios.personal-ai.v1",
-            kSecAttrAccount as String: vendor.rawValue,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
             kSecAttrSynchronizable as String: false
         ]
     }
 
-    func read(_ vendor: AIVendor) throws -> Data? {
-        var find = query(vendor)
+    func read(_ account: String) throws -> Data? {
+        var find = query(account)
         find[kSecMatchLimit as String] = kSecMatchLimitOne
         find[kSecReturnData as String] = true
         var result: CFTypeRef?
@@ -82,8 +90,8 @@ struct DeviceAIKeyVault: AIKeyVault {
         return data
     }
 
-    func store(_ data: Data, for vendor: AIVendor) throws {
-        let target = query(vendor)
+    func store(_ data: Data, account: String) throws {
+        let target = query(account)
         let values: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
@@ -95,8 +103,8 @@ struct DeviceAIKeyVault: AIKeyVault {
         guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw AIFailure(.storage) }
     }
 
-    func delete(_ vendor: AIVendor) throws {
-        let status = SecItemDelete(query(vendor) as CFDictionary)
+    func delete(_ account: String) throws {
+        let status = SecItemDelete(query(account) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw AIFailure(.storage) }
     }
 }

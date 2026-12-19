@@ -25,9 +25,11 @@ private final class DirectRestrictions: NSObject, URLSessionTaskDelegate {
 }
 
 struct DirectAITransport: AIHTTPTransport {
+    var managedOnly = false
     func send(_ request: URLRequest) async throws -> AIHTTPReply {
         guard let url = request.url, url.scheme == "https", url.user == nil, url.password == nil,
-              url.port == nil, url.fragment == nil, AITarget.isAllowedURL(url)
+              url.port == nil, url.fragment == nil,
+              managedOnly ? ManagedTextChannel.isAllowedURL(url) : AITarget.isAllowedURL(url)
         else { throw AIFailure(.settings) }
         try Task.checkCancellation()
         let config = URLSessionConfiguration.ephemeral

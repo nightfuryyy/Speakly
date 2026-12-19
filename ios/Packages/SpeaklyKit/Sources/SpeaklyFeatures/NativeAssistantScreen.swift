@@ -13,6 +13,7 @@ public struct NativeAssistantScreen: View {
     private let openSettings: @MainActor () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.speaklyAISettingsEpoch) private var aiEpoch
     @State private var ai = AIState()
     @State private var question = ""
     @State private var pending: Task<Void, Never>?
@@ -74,7 +75,7 @@ public struct NativeAssistantScreen: View {
         }
         .navigationTitle(copy("Trợ lý ảo", "Assistant"))
         .navigationBarTitleDisplayMode(.inline)
-        .task {
+        .task(id: aiEpoch) {
             if let client { ai = await client.snapshot() }
         }
         .onChange(of: question) { _, _ in
@@ -87,13 +88,13 @@ public struct NativeAssistantScreen: View {
     }
 
     @ViewBuilder private var privacyNotice: some View {
-        if ai.ready, client != nil {
+        if ai.textReady, client != nil {
             Text(copy(
-                "Hướng dẫn và bản nháp có sẵn chạy trên máy. Nếu phải hỏi AI, nút Hỏi trợ lý chỉ gửi câu hỏi văn bản mới tới \(ai.destination), không gửi lịch sử hay bản ghi. Bỏ thông tin riêng tư trước khi gửi.",
-                "Built-in help and drafts stay on this iPhone. When AI is needed, Ask assistant sends only the new question to \(ai.destination), not history or recordings. Leave out private details."
+                "Hướng dẫn và bản nháp có sẵn chạy trên máy. Nếu phải hỏi AI, nút Hỏi trợ lý chỉ gửi câu hỏi văn bản mới tới \(ai.textDestination), không gửi lịch sử hay bản ghi. Bỏ thông tin riêng tư trước khi gửi.",
+                "Built-in help and drafts stay on this iPhone. When AI is needed, Ask assistant sends only the new question to \(ai.textDestination), not history or recordings. Leave out private details."
             ))
-            if ai.destination == "openrouter.ai" { OpenRouterDisclosure(english: english) }
-            if ai.textFallback {
+            if !ai.useManagedText, ai.destination == "openrouter.ai" { OpenRouterDisclosure(english: english) }
+            if !ai.useManagedText, ai.textFallback {
                 Text(copy("Cùng câu hỏi có thể được gửi tới Groq nếu dịch vụ chính gặp lỗi và cài đặt của bạn cho phép.",
                           "The same question may go to Groq if the primary provider is unavailable and your settings allow it."))
             }
@@ -177,7 +178,7 @@ public struct NativeAssistantScreen: View {
             previousReply = false
             announceReply()
         case .external:
-            guard let client, ai.ready else {
+            guard let client, ai.textReady else {
                 notice(copy("Câu này cần AI. Hãy cấu hình nhà cung cấp, hoặc thử một câu hỏi thao tác bên dưới.",
                             "This question needs AI. Configure a provider, or try one of the usage questions below."))
                 return

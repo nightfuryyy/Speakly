@@ -1,0 +1,290 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import SpeaklyCore
+@testable import SpeaklyServices
+import Testing
+
+private let fixtureInvite = String(repeating: "I", count: 43)
+private let fixtureAccess = String(repeating: "A", count: 43)
+private let fixtureRefresh = String(repeating: "R", count: 43)
+private let fixtureNext = String(repeating: "N", count: 43)
+private let fixtureSystem = "Teach one English phrase."
+private let fixtureUser = "A synthetic example."
+
+private func managedReply(_ status: Int, _ value: [String: any Sendable] = [:], retry: String? = nil) -> AIHTTPReply {
+    AIHTTPReply(status: status, data: (try? JSONSerialization.data(withJSONObject: value)) ?? Data(), retryAfter: retry)
+}
+
+private let firstGrant = managedReply(200, [
+    "token": fixtureAccess, "expiresAt": 1_700_000_900,
+    "refreshToken": fixtureRefresh, "refreshExpiresAt": 1_700_604_800
+])
+private let nextGrant = managedReply(200, ["token": fixtureNext, "expiresAt": 1_700_001_800])
+private let geminiText = managedReply(200, ["text": #"{"answer":"Hi"}"#, "provider": "gemini", "model": "gemini-3.1-flash-lite"])
+private let groqText = managedReply(200, ["text": #"{"answer":"Hello"}"#, "provider": "groq", "model": "qwen/qwen3.8-27b"])
+
+private final class ManagedVaultFixture: ManagedTokenVault, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Data?
+
+    func read() throws -> Data? { lock.withLock { stored } }
+    func replace(_ data: Data?) throws { lock.withLock { stored = data } }
+}
+
+private actor ManagedHTTPFixture: AIHTTPTransport {
+    struct Call: Sendable {
+        let path: String
+        let pinned: Bool
+        let method: String?
+        let json: Bool
+        let noCookie: Bool
+        let noProviderKey: Bool
+        let access: Bool
+        let refresh: Bool
+        let next: Bool
+        let anonymous: Bool
+        let inviteOnly: Bool
+        let emptyBody: Bool
+        let syntheticTextOnly: Bool
+        let allowGroq: Bool?
+    }
+
+    private var replies: [AIHTTPReply]
+    private var calls: [Call] = []
+
+    init(_ replies: [AIHTTPReply]) { self.replies = replies }
+
+    func send(_ request: URLRequest) async throws -> AIHTTPReply {
+        let path = request.url?.path ?? ""
+        let authorization = request.value(forHTTPHeaderField: "Authorization")
+        let object = request.httpBody.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+        calls.append(Call(
+            path: path,
+            pinned: request.url?.absoluteString == "https://speakly-gemini-probe-sg.onrender.com" + path,
+            method: request.httpMethod,
+            json: request.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("application/json") == true,
+            noCookie: request.value(forHTTPHeaderField: "Cookie") == nil && !request.httpShouldHandleCookies,
+            noProviderKey: request.value(forHTTPHeaderField: "x-goog-api-key") == nil,
+            access: authorization == "Bearer " + fixtureAccess,
+            refresh: authorization == "Bearer " + fixtureRefresh,
+            next: authorization == "Bearer " + fixtureNext,
+            anonymous: authorization == nil,
+            inviteOnly: object?.count == 1 && object?["code"] as? String == fixtureInvite,
+            emptyBody: object?.isEmpty == true,
+            syntheticTextOnly: object?.count == 3 && object?["system"] as? String == fixtureSystem
+                && object?["user"] as? String == fixtureUser && object?["allowGroq"] is Bool,
+            allowGroq: object?["allowGroq"] as? Bool
+        ))
+        guard !replies.isEmpty else { throw AIFailure(.schema) }
+        return replies.removeFirst()
+    }
+
+    func recorded() -> [Call] { calls }
+}
+
+private func managedClient(_ wire: ManagedHTTPFixture, direct: ManagedHTTPFixture, vault: ManagedVaultFixture,
+                           clock: AIClockFixture) -> PersonalAI {
+    PersonalAI(transport: direct, clock: clock, managed: ManagedTextChannel(transport: wire, vault: vault))
+}
+
+private func enroll(_ client: PersonalAI, allowGroq: Bool = false) async throws -> AIState {
+    let initial = await client.snapshot()
+    var active = try await client.activateManagedInvite(AISecret(fixtureInvite), allowGroq: allowGroq,
+                                                        revision: initial.revision)
+    if !active.useManagedText {
+        active = try await client.apply(.useManagedText(true), revision: active.revision)
+    }
+    return active
+}
+
+private func syntheticText(_ client: PersonalAI, revision: UInt64) async throws -> AITextResult {
+    try await client.generate(system: fixtureSystem, user: fixtureUser, revision: revision)
+}
+
+@Test func managedActivationIsExplicitAndBindsOnlyTextToSpeakly() async throws {
+    let wire = ManagedHTTPFixture([firstGrant, geminiText])
+    let direct = ManagedHTTPFixture([])
+    let vault = ManagedVaultFixture()
+    let client = managedClient(wire, direct: direct, vault: vault, clock: AIClockFixture())
+    let initial = await client.snapshot()
+    #expect(initial.managedBuild)
+    #expect(!initial.managedSessionAvailable && !initial.textReady && !initial.ready)
+    #expect(await wire.recorded().isEmpty)
+
+    await #expect(throws: (any Error).self) { _ = try await syntheticText(client, revision: initial.revision) }
+    await #expect(throws: (any Error).self) {
+        _ = try await client.activateManagedInvite(AISecret(fixtureInvite + "x"), allowGroq: false,
+                                                   revision: initial.revision)
+    }
+    #expect(await wire.recorded().isEmpty)
+
+    let active = try await enroll(client)
+    #expect(active.managedSessionAvailable && active.useManagedText && !active.managedAllowGroq)
+    #expect(active.textReady && !active.ready && !active.enabled)
+    #expect(active.textDestination.lowercased().contains("speakly"))
+    #expect(CloudApproval(state: active, confirmed: true) == nil)
+
+    await #expect(throws: AIFailure(.cancelled)) {
+        _ = try await syntheticText(client, revision: initial.revision)
+    }
+    let result = try await syntheticText(client, revision: active.revision)
+    #expect(result.provider == .gemini)
+
+    let calls = await wire.recorded()
+    #expect(calls.map(\.path) == ["/v1/mobile/session", "/v1/mobile/text"])
+    #expect(calls.allSatisfy { $0.pinned && $0.method == "POST" && $0.json && $0.noCookie && $0.noProviderKey })
+    #expect(calls.first?.anonymous == true && calls.first?.inviteOnly == true)
+    #expect(calls.last?.access == true && calls.last?.syntheticTextOnly == true && calls.last?.allowGroq == false)
+    #expect(await direct.recorded().isEmpty)
+}
+
+@Test func managedFallbackNeedsConsentAndDoesNotEnableAudio() async throws {
+    let wire = ManagedHTTPFixture([firstGrant, groqText, groqText])
+    let direct = ManagedHTTPFixture([])
+    let client = managedClient(wire, direct: direct, vault: ManagedVaultFixture(), clock: AIClockFixture())
+    let active = try await enroll(client)
+
+    await #expect(throws: (any Error).self) { _ = try await syntheticText(client, revision: active.revision) }
+    let disposition = await client.snapshot()
+    let opted = try await client.apply(.managedGroq(true), revision: disposition.revision)
+    #expect(opted.managedAllowGroq && !opted.recordingFallback)
+    #expect(CloudApproval(state: opted, confirmed: true) == nil)
+    let result = try await syntheticText(client, revision: opted.revision)
+    #expect(result.provider == .groq)
+    #expect(await wire.recorded().filter { $0.path == "/v1/mobile/text" }.compactMap(\.allowGroq) == [false, true])
+    #expect(await direct.recorded().isEmpty)
+}
+
+@Test func managedSessionRestoresWithoutNetworkAndRefreshesOnlyWhenNeeded() async throws {
+    let wire = ManagedHTTPFixture([firstGrant, nextGrant, geminiText])
+    let direct = ManagedHTTPFixture([])
+    let vault = ManagedVaultFixture()
+    let clock = AIClockFixture()
+    let initial = managedClient(wire, direct: direct, vault: vault, clock: clock)
+    _ = try await enroll(initial)
+    let second = managedClient(wire, direct: direct, vault: vault, clock: clock)
+    var reopened = await second.snapshot()
+    #expect(reopened.managedSessionAvailable)
+    #expect(await wire.recorded().map(\.path) == ["/v1/mobile/session"])
+    try await clock.sleep(milliseconds: 901_000)
+    if !reopened.useManagedText {
+        reopened = try await second.apply(.useManagedText(true), revision: reopened.revision)
+    }
+    _ = try await syntheticText(second, revision: reopened.revision)
+
+    let calls = await wire.recorded()
+    #expect(calls.map(\.path) == ["/v1/mobile/session", "/v1/mobile/refresh", "/v1/mobile/text"])
+    #expect(calls.dropFirst().first?.refresh == true && calls.dropFirst().first?.emptyBody == true)
+    #expect(calls.last?.next == true && calls.last?.syntheticTextOnly == true)
+    #expect(await direct.recorded().isEmpty)
+}
+
+@Test func managedInvalidResponsesAndRevokedSessionsSendNoExtraText() async throws {
+    for failure in [302, 401, 429] {
+        let wire = ManagedHTTPFixture([firstGrant, managedReply(failure), managedReply(401)])
+        let direct = ManagedHTTPFixture([])
+        let client = managedClient(wire, direct: direct, vault: ManagedVaultFixture(), clock: AIClockFixture())
+        let active = try await enroll(client)
+        await #expect(throws: (any Error).self) { _ = try await syntheticText(client, revision: active.revision) }
+        let calls = await wire.recorded()
+        #expect(calls.filter { $0.path == "/v1/mobile/text" }.count == 1)
+        #expect(calls.filter { $0.path == "/v1/mobile/refresh" }.count <= (failure == 401 ? 1 : 0))
+        #expect(await direct.recorded().isEmpty)
+    }
+}
+
+@Test func managedForgetClearsGrantAndInvalidatesPriorRevision() async throws {
+    let wire = ManagedHTTPFixture([firstGrant])
+    let direct = ManagedHTTPFixture([])
+    let vault = ManagedVaultFixture()
+    let clock = AIClockFixture()
+    let client = managedClient(wire, direct: direct, vault: vault, clock: clock)
+    let active = try await enroll(client)
+    let forgotten = try await client.apply(.forgetManaged, revision: active.revision)
+    #expect(!forgotten.managedSessionAvailable && !forgotten.textReady)
+    await #expect(throws: (any Error).self) { _ = try await syntheticText(client, revision: active.revision) }
+    let reopened = managedClient(wire, direct: direct, vault: vault, clock: clock)
+    let state = await reopened.snapshot()
+    #expect(!state.managedSessionAvailable && !state.textReady)
+    #expect(try vault.read() == nil)
+    #expect(await wire.recorded().map(\.path) == ["/v1/mobile/session"])
+}
+
+@Test func managedRoutesRejectDestinationChangesAndInvitesReadLocally() throws {
+    let base = "https://speakly-gemini-probe-sg.onrender.com"
+    let route = "/v1/mobile/text"
+    #expect(ManagedTextChannel.isAllowedURL(try #require(URL(string: base + route))))
+    for input in [
+        "http://speakly-gemini-probe-sg.onrender.com" + route, base + ".evil.invalid" + route,
+        base + ":443" + route, base + route + "?destination=other", base + route + "#fragment",
+        base + route + "/", base + "/v1/mobile/../mobile/text", base + "/v1/mobile/%74ext",
+        "https://tester@speakly-gemini-probe-sg.onrender.com" + route,
+        base + "/v1/mobile/audio", base + "/speech"
+    ] {
+        #expect(!ManagedTextChannel.isAllowedURL(try #require(URL(string: input))))
+    }
+    let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: temp) }
+    let invite = temp.appendingPathComponent("synthetic.speaklyinvite")
+    try Data((fixtureInvite + "\r\n").utf8).write(to: invite)
+    let token = try ManagedInviteFile.read(invite)
+    #expect(String(reflecting: token) == "<redacted>")
+
+    let alias = temp.appendingPathComponent("alias.speaklyinvite")
+    try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: invite)
+    #expect(throws: (any Error).self) { _ = try ManagedInviteFile.read(alias) }
+    #expect(throws: (any Error).self) { _ = try ManagedInviteFile.read(try #require(URL(string: base + "/synthetic.speaklyinvite"))) }
+    try Data((base + "/not-an-invitation").utf8).write(to: invite)
+    #expect(throws: (any Error).self) { _ = try ManagedInviteFile.read(invite) }
+}
+
+@Test func managedSelectionLeavesBYOKAndItsRecordingGrantIndependent() async throws {
+    let wire = ManagedHTTPFixture([firstGrant, geminiText])
+    let direct = ManagedHTTPFixture([managedReply(200,
+        ["candidates": [["content": ["parts": [["text": "Personal reply"]]]]]])])
+    let client = managedClient(wire, direct: direct, vault: ManagedVaultFixture(), clock: AIClockFixture())
+    let active = try await enroll(client)
+    let keyed = try await client.apply(.add(vendor: .gemini, secret: AISecret("AQ.testOnlyFixture"),
+                                            confirmed: true, base: "", model: ""), revision: active.revision)
+    let withDirect = try await client.apply(.enabled(true), revision: keyed.revision)
+    #expect(withDirect.useManagedText && withDirect.ready && withDirect.textReady)
+    let separate = try #require(CloudApproval(state: withDirect, confirmed: true))
+    #expect(separate.primary == .gemini && !separate.allowGroq)
+    _ = try await syntheticText(client, revision: withDirect.revision)
+    let byok = try await client.apply(.useManagedText(false), revision: withDirect.revision)
+    #expect(byok.ready && byok.textReady && byok.destination == "generativelanguage.googleapis.com")
+    let result = try await syntheticText(client, revision: byok.revision)
+    #expect(result.text == "Personal reply")
+    #expect(await wire.recorded().map(\.path) == ["/v1/mobile/session", "/v1/mobile/text"])
+    let requests = await direct.recorded()
+    #expect(requests.count == 1 && requests.first?.noProviderKey == false)
+}
+
+@Test func managedExpiredGrantNeverSilentlySwitchesToPersonalKeys() async throws {
+    let wire = ManagedHTTPFixture([firstGrant])
+    let direct = ManagedHTTPFixture([])
+    let vault = ManagedVaultFixture()
+    let clock = AIClockFixture()
+    let client = managedClient(wire, direct: direct, vault: vault, clock: clock)
+    _ = try await enroll(client)
+    try await clock.sleep(milliseconds: 604_801_000)
+
+    // Expiry is checked both for a running app and for a persisted selection
+    // reopened after expiry. Neither case implies consent to a different route.
+    let reopened = managedClient(wire, direct: direct, vault: vault, clock: clock)
+    for session in [client, reopened] {
+        let before = await session.snapshot()
+        let keyed = try await session.apply(.add(vendor: .gemini, secret: AISecret("AQ.testOnlyFixture"),
+                                                confirmed: true, base: "", model: ""), revision: before.revision)
+        let after = try await session.apply(.enabled(true), revision: keyed.revision)
+        #expect(after.ready && after.useManagedText && !after.textReady && !after.managedSessionAvailable)
+        await #expect(throws: AIFailure(.managedInvite)) {
+            _ = try await syntheticText(session, revision: after.revision)
+        }
+    }
+    #expect(await direct.recorded().isEmpty)
+    #expect(await wire.recorded().map(\.path) == ["/v1/mobile/session"])
+}

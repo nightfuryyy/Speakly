@@ -10,6 +10,11 @@ public struct InterviewScreen: View {
     private let reviewer: (any InterviewReviewer)?
     private let client: (any AIClient)?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.speaklyAISettingsEpoch) private var aiEpoch
+    private struct ReviewerVersion: Equatable {
+        let scene: ScenePhase
+        let settings: UInt64
+    }
     @State private var configuredReviewer: (any InterviewReviewer)?
     private let makeAudio: @MainActor (LearningCard) -> any PracticeAudio
     @State private var profile = InterviewProfile()
@@ -54,7 +59,7 @@ public struct InterviewScreen: View {
         .navigationTitle(t("Phỏng vấn", "Interview"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(active != nil)
-        .task(id: scenePhase) {
+        .task(id: ReviewerVersion(scene: scenePhase, settings: aiEpoch)) {
             guard let client, reviewer == nil, scenePhase == .active else { return }
             let state = await client.snapshot()
             guard !Task.isCancelled else { return }

@@ -100,6 +100,7 @@ struct StudyNavigation: View {
                     }
             }
         }
+        .modifier(ManagedInviteFlow(ai: ai, english: english) { aiEpoch &+= 1 })
         .environment(review)
         .environment(\.speaklyAISettingsEpoch, aiEpoch)
         .onChange(of: settings || assistant) { _, visible in

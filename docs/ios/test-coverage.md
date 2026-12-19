@@ -339,15 +339,15 @@
 
 ### W28 · Cấu hình nhà cung cấp
 
-- PARTIAL: Kiểm nguồn, danh sách mô hình cố định, tắt và xóa khóa giả. Chưa có khóa máy chủ hoặc kiểm hạn mức thật. Có ca quyền chữ, bản thu và đọc mẫu riêng, dừng giọng giả lập.
-- Mã: `AISettingsScreen`, `LabeledSwitchRow`, `AIClient`, `PersonalAI`, `AIKeyVault`
-- U: `saveKeysPerProviderWithoutSavingAIOrSharingPermissions`, `uncertainRemovalDisablesAndQuarantinesKeys`, `restoreRevalidatesOriginsAndLimits`, `personalAIRestrictsEndpointsAndBinding`, `personalAIHonorsGlobalAndProjectCooldownOnProbeAndReentry`, `personalAIListingOnlyAcceptsPinnedGenerateModels`
+- PARTIAL: Kiểm nguồn, danh sách mô hình cố định, tắt và xóa khóa giả. Bản thử kiểm lời mời, gia hạn và chuyển yêu cầu văn bản bằng máy chủ mô phỏng. Chưa kiểm quota thật hoặc mở lời mời trên thiết bị đã ký. Có ca quyền chữ, bản thu và đọc mẫu riêng, dừng giọng giả lập.
+- Mã: `AISettingsScreen`, `LabeledSwitchRow`, `AIClient`, `PersonalAI`, `AIKeyVault`, `ManagedTextChannel`
+- U: `saveKeysPerProviderWithoutSavingAIOrSharingPermissions`, `uncertainRemovalDisablesAndQuarantinesKeys`, `restoreRevalidatesOriginsAndLimits`, `personalAIRestrictsEndpointsAndBinding`, `personalAIHonorsGlobalAndProjectCooldownOnProbeAndReentry`, `personalAIListingOnlyAcceptsPinnedGenerateModels`, `managedActivationIsExplicitAndBindsOnlyTextToSpeakly`, `managedFallbackNeedsConsentAndDoesNotEnableAudio`, `managedSessionRestoresWithoutNetworkAndRefreshesOnlyWhenNeeded`, `managedInvalidResponsesAndRevokedSessionsSendNoExtraText`, `managedForgetClearsGrantAndInvalidatesPriorRevision`, `managedRoutesRejectDestinationChangesAndInvitesReadLocally`, `managedSelectionLeavesBYOKAndItsRecordingGrantIndependent`
 - S: `testKeyRemovalRequiresConfirmationButDisablingDoesNot`, `testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop`
 
 ### C11 · Đích nhận khóa cá nhân
 
 - PARTIAL: Giới hạn đích, chuyển hướng và liên kết khóa được mô phỏng. Không gửi khóa thật hay xác nhận từng dịch vụ.
-- Mã: `AIHTTP`, `PersonalAI`, `AIKeyVault`
+- Mã: `AIHTTP`, `PersonalAI`, `AIKeyVault`, `ManagedTextChannel`
 - U: `personalAIRestrictsEndpointsAndBinding`, `personalAIRejectsRedirectMalformedOrBillingWithoutFallback`, `personalAIListingOnlyAcceptsPinnedGenerateModels`, `restoreRevalidatesOriginsAndLimits`
 - S: `testKeyRemovalRequiresConfirmationButDisablingDoesNot`
 

@@ -1,0 +1,152 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import SpeaklyCore
+
+/// A private invitation is a tiny, local, single-purpose document. Never follow a URL
+/// supplied in the document or load a learner's file into the provider transport.
+public enum ManagedInviteFile {
+    static func valid(_ code: String) -> Bool {
+        code.utf8.count == 43 && code.utf8.allSatisfy {
+            (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95
+        }
+    }
+
+    public static func read(_ url: URL) throws -> AISecret {
+        guard url.isFileURL, (url.host ?? "").isEmpty || url.host == "localhost",
+              url.pathExtension.lowercased() == "speaklyinvite" else { throw AIFailure(.managedInvite) }
+        #if os(iOS)
+        let scope = url.startAccessingSecurityScopedResource()
+        defer { if scope { url.stopAccessingSecurityScopedResource() } }
+        #endif
+        let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+        guard info.isRegularFile == true, info.isSymbolicLink != true,
+              let length = info.fileSize, (43...45).contains(length) else { throw AIFailure(.managedInvite) }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        guard let data = try file.read(upToCount: 46),
+              (43...45).contains(data.count), var s = String(data: data, encoding: .ascii) else { throw AIFailure(.managedInvite) }
+        if s.hasSuffix("\r\n") { s.removeLast() } else if s.hasSuffix("\n") { s.removeLast() }
+        guard valid(s) else { throw AIFailure(.managedInvite) }
+        return AISecret(s)
+    }
+}
+
+protocol ManagedTokenVault: Sendable {
+    func read() throws -> Data?
+    func replace(_ data: Data?) throws
+}
+
+#if os(iOS)
+struct DeviceManagedTokenVault: ManagedTokenVault {
+    private let area = DeviceSecretArea(service: "com.nightfuryyy.speakly.ios.private-text.v1")
+    func read() throws -> Data? { try area.read("test-session") }
+    func replace(_ data: Data?) throws {
+        if let data { try area.store(data, account: "test-session") }
+        else { try area.delete("test-session") }
+    }
+}
+#endif
+
+struct ManagedGrant: Codable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    let token: String
+    let expiresAt: Int64
+    let refreshToken: String
+    let refreshExpiresAt: Int64
+    var description: String { "<redacted>" }
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: EmptyCollection<(label: String?, value: Any)>()) }
+    func validate(now: Date, allowExpiredAccess: Bool = false) throws {
+        let t = Int64(now.timeIntervalSince1970)
+        guard ManagedTextChannel.validBearer(token), ManagedTextChannel.validBearer(refreshToken),
+              token != refreshToken, expiresAt > 0, expiresAt <= refreshExpiresAt,
+              refreshExpiresAt > t, refreshExpiresAt <= t + 32 * 86_400,
+              allowExpiredAccess || expiresAt > t else { throw AIFailure(.managedInvite) }
+    }
+}
+
+struct ManagedStoredGrant: Codable, Sendable {
+    var grant: ManagedGrant
+    var selected: Bool
+    var allowGroq: Bool
+}
+
+/// Text-only wire: exact paths on one first-party origin. No arbitrary endpoint,
+/// provider headers, cookies, audio, learner records or raw server diagnostics.
+struct ManagedTextChannel: Sendable {
+    let transport: any AIHTTPTransport
+    let vault: any ManagedTokenVault
+    static let origin = "https://speakly-gemini-probe-sg.onrender.com"
+    enum Route: String, CaseIterable { case session, refresh, text }
+    static func isAllowedURL(_ url: URL) -> Bool {
+        Route.allCases.contains { url.absoluteString == origin + "/v1/mobile/" + $0.rawValue }
+    }
+    static func validBearer(_ s: String) -> Bool {
+        (16...512).contains(s.utf8.count) && s.utf8.allSatisfy { (33...126).contains($0) }
+    }
+    private func post(_ route: Route, body: Data, bearer: String? = nil) async throws -> Data {
+        guard let url = URL(string: Self.origin + "/v1/mobile/" + route.rawValue), Self.isAllowedURL(url),
+              (route == .session) == (bearer == nil), bearer.map(Self.validBearer) ?? true else { throw AIFailure(.settings) }
+        guard body.count <= 96 * 1024 else { throw AIFailure(.schema) }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 45)
+        request.httpMethod = "POST"; request.httpBody = body; request.httpShouldHandleCookies = false
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        if let bearer { request.setValue("Bearer " + bearer, forHTTPHeaderField: "Authorization") }
+        try Task.checkCancellation()
+        let reply: AIHTTPReply
+        do { reply = try await transport.send(request) }
+        catch is CancellationError { throw AIFailure(.cancelled) }
+        catch let failure as AIFailure { throw failure }
+        catch { throw AIFailure((error as? URLError)?.code == .timedOut ? .timeout : .network) }
+        try Task.checkCancellation()
+        guard reply.status == 200 else {
+            switch reply.status {
+            case 401: throw AIFailure(.managedInvite, status: 401)
+            case 403: throw AIFailure(.permission, status: 403)
+            case 429: throw AIFailure(.quota, status: 429, retrySeconds: reply.retryAfter.flatMap(Int.init).map { min(max(1, $0), 86400) })
+            case 300...399: throw AIFailure(.redirect)
+            case 400...499: throw AIFailure(.schema, status: reply.status)
+            default: throw AIFailure(.unavailable, status: reply.status)
+            }
+        }
+        guard !reply.data.isEmpty, reply.data.count <= (route == .text ? 512 * 1_024 : 4_096) else { throw AIFailure(.schema) }
+        return reply.data
+    }
+
+    func exchange(code: AISecret, now: Date) async throws -> ManagedGrant {
+        guard ManagedInviteFile.valid(code.raw) else { throw AIFailure(.managedInvite) }
+        let raw = try await post(.session, body: JSONEncoder().encode(["code": code.raw]))
+        guard let grant = try? JSONDecoder().decode(ManagedGrant.self, from: raw),
+              grant.token != code.raw, grant.refreshToken != code.raw else { throw AIFailure(.schema) }
+        try grant.validate(now: now)
+        return grant
+    }
+
+    func renew(_ grant: ManagedGrant, now: Date) async throws -> ManagedGrant {
+        try grant.validate(now: now, allowExpiredAccess: true)
+        struct Access: Decodable { let token: String; let expiresAt: Int64 }
+        let raw = try await post(.refresh, body: Data("{}".utf8), bearer: grant.refreshToken)
+        guard let access = try? JSONDecoder().decode(Access.self, from: raw) else { throw AIFailure(.schema) }
+        let next = ManagedGrant(token: access.token, expiresAt: access.expiresAt,
+                                refreshToken: grant.refreshToken, refreshExpiresAt: grant.refreshExpiresAt)
+        try next.validate(now: now)
+        return next
+    }
+
+    func generate(system: String, user: String, allowGroq: Bool, grant: ManagedGrant) async throws -> AITextResult {
+        struct Input: Encodable { let system: String; let user: String; let allowGroq: Bool }
+        struct Output: Decodable { let text: String; let provider: String; let model: String }
+        guard ![grant.token, grant.refreshToken].contains(where: { system.contains($0) || user.contains($0) }) else { throw AIFailure(.permission) }
+        let body = try JSONEncoder().encode(Input(system: system, user: user, allowGroq: allowGroq))
+        let bytes = try await post(.text, body: body, bearer: grant.token)
+        guard let output = try? JSONDecoder().decode(Output.self, from: bytes),
+              !output.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, output.text.utf8.count <= 128 * 1024,
+              AIContract.validModel(output.model), let provider = AIVendor(rawValue: output.provider),
+              provider == .gemini || (allowGroq && provider == .groq),
+              ![grant.token, grant.refreshToken].contains(where: { output.text.contains($0) || output.model.contains($0) })
+        else { throw AIFailure(.schema) }
+        return AITextResult(text: output.text, provider: provider, model: output.model)
+    }
+}

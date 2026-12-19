@@ -13,6 +13,8 @@ struct StudioRoute: View {
     let context: StudioGuide.Context?
     let mediaRoot: URL
 
+    @Environment(\.speaklyAISettingsEpoch) private var aiEpoch
+    @State private var localAIEpoch: UInt64 = 0
     @State private var settings = false
     @State private var pending: StudioDraft?
     @State private var showDraft = false
@@ -39,7 +41,11 @@ struct StudioRoute: View {
             editor(pending)
         }
         .navigationDestination(isPresented: $settings) {
-            AISettingsScreen(english: english, session: client)
+            ManagedAISettingsScreen(english: english, ai: client)
+        }
+        .environment(\.speaklyAISettingsEpoch, aiEpoch &+ localAIEpoch)
+        .onChange(of: settings) { _, open in
+            if !open { localAIEpoch &+= 1 }
         }
     }
 

@@ -4,6 +4,7 @@ import SpeaklyCore
 import SpeaklyFeatures
 import SpeaklyServices
 import UIKit
+import UniformTypeIdentifiers
 
 @MainActor
 final class ReminderAppDelegate: NSObject, UIApplicationDelegate {
@@ -27,6 +28,119 @@ final class ReminderAppDelegate: NSObject, UIApplicationDelegate {
         #endif
         taps.install()
         return true
+    }
+}
+
+/// Opening an invitation never starts a request. Import only the private code,
+/// prompt with the exact destinations, and keep the code out of view text.
+struct ManagedInviteFlow: ViewModifier {
+    static let type = UTType(exportedAs: "com.nightfuryyy.speakly.invite", conformingTo: .data)
+
+    let ai: any AIClient
+    let english: Bool
+    var picker: Binding<Bool>?
+    let renewed: () -> Void
+    @Environment(\.scenePhase) private var scene
+    @State private var pending: AISecret?
+    @State private var task: Task<Void, Never>?
+    @State private var notice: String?
+    @State private var confirm = false
+
+    func body(content: Content) -> some View {
+        let decorated = content
+            .alert(t("Kích hoạt AI thử nghiệm?", "Activate beta AI?"), isPresented: $confirm) {
+                Button(t("Đủ 18 tuổi · Gemini", "Age 18+ · Gemini")) { activate(allowGroq: false) }
+                Button(t("Đủ 18 tuổi · Gemini và Groq", "Age 18+ · Gemini and Groq")) { activate(allowGroq: true) }
+                Button(t("Hủy", "Cancel"), role: .cancel) { pending = nil }
+            } message: {
+                Text(t(
+                    "Kích hoạt chỉ gửi mã mời tới máy chủ Speakly (speakly-gemini-probe-sg.onrender.com). Sau đó, chỉ khi bạn bấm gửi, văn bản mới được chuyển tới máy chủ Speakly rồi tới Gemini, hoặc Groq khi cần nếu bạn chọn. Không gửi bản ghi, dữ liệu riêng tư hoặc nhạy cảm. Không cần nhập khóa API.",
+                    "Activation sends only the invitation code to Speakly (speakly-gemini-probe-sg.onrender.com). Later, only when you choose to send, text goes to Speakly and then Gemini, with Groq as a possible fallback if you choose it. Do not send recordings or private or sensitive data. No API key is required."
+                ))
+            }
+            .alert(t("AI thử nghiệm Speakly", "Speakly beta AI"), isPresented: Binding(
+                get: { notice != nil }, set: { if !$0 { notice = nil } }
+            )) {
+                Button("OK") { notice = nil }
+            } message: {
+                Text(notice ?? "")
+            }
+            .overlay(alignment: .top) {
+                if task != nil {
+                    ProgressView(t("Đang kích hoạt…", "Activating…"))
+                        .padding(10)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(.top, 8)
+                }
+            }
+            .onChange(of: scene) { _, phase in
+                if phase == .background { stop() }
+            }
+            .onDisappear { stop() }
+
+        if let picker {
+            decorated.fileImporter(isPresented: picker, allowedContentTypes: [Self.type]) {
+                if case .success(let url) = $0 { receive(url) }
+            }
+        } else {
+            decorated.onOpenURL { receive($0) }
+        }
+    }
+
+    private func receive(_ url: URL) {
+        guard ai is any ManagedInviteClient, task == nil, url.isFileURL,
+              url.pathExtension.lowercased() == "speaklyinvite" else { return }
+        do {
+            pending = try ManagedInviteFile.read(url)
+            confirm = true
+        } catch {
+            notice = t("Không mở được tệp mời. Hãy chọn tệp .speaklyinvite được gửi riêng cho bạn.",
+                       "Couldn't open the invitation. Choose the .speaklyinvite file sent privately to you.")
+        }
+    }
+
+    private func activate(allowGroq: Bool) {
+        guard task == nil, let code = pending, let client = ai as? any ManagedInviteClient else { return }
+        pending = nil
+        task = Task { @MainActor in
+            defer { task = nil }
+            let state = await client.snapshot()
+            guard !Task.isCancelled else { return }
+            do {
+                _ = try await client.activateManagedInvite(code, allowGroq: allowGroq, revision: state.revision)
+                guard !Task.isCancelled else { return }
+                renewed()
+                notice = t("Đã kích hoạt. Dùng AI cho văn bản mà không cần khóa API.",
+                           "Activated. You can now use text AI without an API key.")
+            } catch {
+                guard !Task.isCancelled else { return }
+                notice = t("Chưa kích hoạt được. Kiểm tra kết nối hoặc xin lại tệp mời nếu tệp đã dùng hay hết hạn.",
+                           "Activation failed. Check the connection or ask for a new invitation if yours was used or expired.")
+            }
+        }
+    }
+
+    private func stop() {
+        pending = nil
+        confirm = false
+        notice = nil
+        task?.cancel()
+    }
+
+    private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
+}
+
+struct ManagedAISettingsScreen: View {
+    let english: Bool
+    let ai: any AIClient
+    @State private var choosing = false
+    @State private var epoch: UInt64 = 0
+
+    var body: some View {
+        AISettingsScreen(english: english, session: ai, managedInviteEpoch: epoch, openManagedInvite: {
+            choosing = true
+        })
+        .modifier(ManagedInviteFlow(ai: ai, english: english, picker: $choosing) { epoch &+= 1 })
     }
 }
 #endif
