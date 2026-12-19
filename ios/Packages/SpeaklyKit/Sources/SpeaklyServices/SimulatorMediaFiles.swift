@@ -19,6 +19,30 @@ public enum SimulatorMediaFiles {
         return try await Writer().make(option, root: root)
     }
 
+    /// Arrange one synthetic, colliding catalog entry for a cold-restore UI test.
+    /// The learner route still queries, resolves and opens both real persisted sources.
+    public static func seedMatchingSavedVideo() async throws -> Bool {
+        let args = ProcessInfo.processInfo.arguments
+        guard root != nil, args.filter({ $0 == "-mediaCompareSourceFixture" }).count == 1 else { return false }
+        let video = "QATest05678"
+        if try await MediaShelf.shared.all().contains(where: { $0.videoID == video }) { return false }
+        let text = """
+        WEBVTT
+
+        03:32.000 --> 03:34.000
+        Another video preserved on this device.
+
+        03:41.000 --> 03:44.000
+        This line is nearby in time but not contiguous.
+        """
+        let captions = try YouTubeCaptions(data: Data(text.utf8))
+        let source = try MediaShelfSource(id: UUID(), title: "YouTube · " + video, videoID: video,
+                                         cues: captions.cues, selection: 0, offset: 0)
+        try Task.checkCancellation()
+        try await MediaShelf.shared.save(source)
+        return true
+    }
+
     private actor Writer {
         func make(_ option: SimulatorMediaChoice, root: URL) throws -> URL {
             try Task.checkCancellation()

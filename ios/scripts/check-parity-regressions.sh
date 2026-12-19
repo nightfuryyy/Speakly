@@ -17,11 +17,13 @@ case "${SPEAKLY_PARITY_SCOPE:-initial}" in
   extended)
     cases+=(
       InterviewBankTests/testTypedCriteriaRequirePreviewBeforeGeneratedRoundAndAdaptiveFollowUp
+      InterviewBankTests/testTypedCriteriaCanCancelDisclosureWithoutStartingInterview
       LearningCoverageUITests/testFilmDictationOpensSelectedCueAndReturnsToSameFilmLine
       MediaFixtureTests/testLibrarySameCaptionInTwoVideosRestoresOnlyTheChosenSourceWithoutAPlayer
       MediaFixtureTests/testSavedVideoMistakeReopensInReviewAndClearsWithoutLoadingYouTube
       MediaFixtureTests/testW31LocalImportValidThenBadReplacementKeepsLessonAndCanClose
       PublicCurriculumTests/testRefreshFailureKeepsLastGoodLessonsOpenable
+      ReviewRegressionTests/testManualFlashcardEditsCommitOnlyOnSaveAndDeletionSurvivesRelaunch
       StudioTopicListenFirstTests/testC19TopicListHidesAnswersUntilRevealedAndResetsOnSelection
       TodayTopicUITests/testLearningRoutesKeepBothCursorsWhenReturningToAnotherTab
       VisualParityUITests/testLibraryFilmMatchOpensSpecificNonfirstCue

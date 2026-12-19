@@ -327,15 +327,15 @@ struct YouTubeCaptionsView: View {
     private func detail(_ track: YouTubeCaptions, _ interval: Segment) -> some View {
         let begin = YouTubeCaptions.seek(start: interval.start, offsetTenths: offset)
         Divider()
+        Text(t("Đoạn đang chọn · ", "Selected passage · ") + time(interval.start) + "–" + time(interval.end))
+            .id("youtube.captions.selected")
+            .font(.headline).accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("youtube.captions.selected")
         if resumed {
             Text(t("Video đã lưu: ", "Saved video: ") + clip.id)
                 .font(.caption).privacySensitive()
                 .accessibilityIdentifier("youtube.captions.savedVideo")
         }
-        Text(t("Đoạn đang chọn · ", "Selected passage · ") + time(interval.start) + "–" + time(interval.end))
-            .id("youtube.captions.selected")
-            .font(.headline).accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("youtube.captions.selected")
         DisclosureGroup(t("Lời thoại", "Show transcript")) {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(interval.cueIndices, id: \.self) { line in

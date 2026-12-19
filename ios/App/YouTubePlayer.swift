@@ -143,6 +143,14 @@ struct YouTubeScreen: View {
             openedInitial = position
             await openSaved(position)
         }
+        #if DEBUG && targetEnvironment(simulator)
+        .task {
+            // This fixture writes to the same per-test shelf as the real Save button.
+            // No fixture changes the search, restore or player behavior.
+            guard initialPosition == nil else { return }
+            if (try? await SimulatorMediaFiles.seedMatchingSavedVideo()) == true { shelfRevision += 1 }
+        }
+        #endif
         .task(id: requestedRestore?.id) {
             guard let request = requestedRestore else { return }
             await openSaved(request.position)

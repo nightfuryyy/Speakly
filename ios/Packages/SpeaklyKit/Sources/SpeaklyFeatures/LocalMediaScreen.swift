@@ -262,6 +262,8 @@ private final class LocalMediaSession {
 }
 
 public struct LocalMediaScreen: View {
+    private enum ScrollTarget: Hashable { case currentCue }
+
     private let english: Bool
     @Environment(\.scenePhase) private var phase
     @State private var session: LocalMediaSession
@@ -289,7 +291,7 @@ public struct LocalMediaScreen: View {
 
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
 
-    public var body: some View {
+    private var lessonList: some View {
         List {
             if let track = session.track, track.cues.indices.contains(session.index) {
                 exercise(track, cue: track.cues[session.index])
@@ -323,21 +325,37 @@ public struct LocalMediaScreen: View {
                 }
             }
         }
-        // Replacement errors must still be visible when the open lesson
-        // has populated a long scrolling list above the import controls.
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if let issue = session.problem {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle")
-                        .accessibilityHidden(true)
-                    Text(message(issue))
-                        .accessibilityIdentifier("media.local.problem")
+    }
+
+    public var body: some View {
+        ScrollViewReader { scroll in
+            lessonList.safeAreaInset(edge: .top, spacing: 0) {
+                if let issue = session.problem {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+                            Text(message(issue)).accessibilityIdentifier("media.local.problem")
+                        }
+                        // A failed candidate never replaces the current lesson. Take the
+                        // learner directly back to its unchanged passage and controls.
+                        if session.track != nil {
+                            Button {
+                                scroll.scrollTo(ScrollTarget.currentCue, anchor: .center)
+                            } label: {
+                                Label(t("Về câu ", "Return to line ") + String(session.index + 1),
+                                      systemImage: "arrow.uturn.backward")
+                                    .frame(minHeight: 44)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("media.local.returnToCue")
+                        }
+                    }
+                    .font(.callout)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .background(.regularMaterial)
                 }
-                .font(.callout)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                .background(.regularMaterial)
             }
         }
         .onChange(of: session.track?.id) { _, _ in unit = "" }
@@ -654,6 +672,7 @@ public struct LocalMediaScreen: View {
                 if !session.show { session.score = nil }
             }
             .accessibilityIdentifier("media.local.reveal")
+            .id(ScrollTarget.currentCue)
             Button(t("Lưu nguồn và vị trí trên máy", "Save source and position on device")) {
                 Task { await session.saveSource(english: english) }
             }.accessibilityIdentifier("media.local.saveSource")

@@ -23,7 +23,7 @@ final class InterviewBankTests: XCTestCase {
 
     private func customize(_ app: XCUIApplication) {
         XCTAssertTrue(app.staticTexts["interview.question"].waitForExistence(timeout: 8), "The first question is immediately available.")
-        FixtureUI.tap(app.buttons["interview.customize"].firstMatch, in: app, towardEnd: true)
+        FixtureUI.tap(app.buttons["interview.customize"].firstMatch, in: app)
         answerExitPrompt(app, keep: false)
     }
 
@@ -110,59 +110,88 @@ final class InterviewBankTests: XCTestCase {
         FixtureUI.read(skipped, in: app, towardEnd: true)
     }
 
-    func testTypedCriteriaRequirePreviewBeforeGeneratedRoundAndAdaptiveFollowUp() {
-        continueAfterFailure = false
+    private func pinnedTap(_ control: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        // Pinned sheet actions must be hittable without scrolling or guessing
+        // which keyboard accessory is active.
+        FixtureUI.wait(control, until: NSPredicate(format: "exists == true AND enabled == true AND hittable == true"),
+                       file: file, line: line)
+        control.tap()
+    }
+
+    private var criteriaPage: String { "Create interview questions" }
+    private var consentPage: String { "Review before sending" }
+
+    private func enterTypedCriteria() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-mockStudio", "-speakly.locale", "en"]
         app.launch()
-        func node(_ id: String) -> XCUIElement {
-            app.descendants(matching: .any).matching(identifier: id).firstMatch
-        }
         FixtureUI.tap(app.tabBars.buttons.element(boundBy: 1), in: app)
-        FixtureUI.tap(node("library.interview"), in: app, towardEnd: true)
+        let library = app.descendants(matching: .any).matching(identifier: "library.interview").firstMatch
+        FixtureUI.tap(library, in: app, towardEnd: true)
         customize(app)
-        FixtureUI.tap(node("interview.generate.open"), in: app, towardEnd: true)
-        let preview = node("interview.generate.preview")
-        FixtureUI.read(preview, in: app, towardEnd: true)
+        FixtureUI.tap(app.buttons["interview.generate.open"].firstMatch, in: app, towardEnd: true)
+        XCTAssertTrue(app.navigationBars[criteriaPage].firstMatch.waitForExistence(timeout: 8))
+        let preview = app.buttons["interview.generate.preview"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 8))
         XCTAssertFalse(preview.isEnabled)
-        let role = node("interview.generate.role")
-        FixtureUI.tap(role, in: app, towardEnd: false)
+        let role = app.descendants(matching: .any).matching(identifier: "interview.generate.role").firstMatch
+        pinnedTap(role)
         role.typeText("Release engineer")
-        FixtureUI.wait(role, until: NSPredicate(format: "exists == true AND value == %@", "Release engineer"))
-        let reviewPage = app.navigationBars["Review before sending"].firstMatch
-        let recipient = node("interview.generate.recipient")
-        let disclosedRole = node("interview.generate.disclosed.role")
-        let edit = app.buttons["interview.generate.edit"].firstMatch
-        let send = app.buttons["interview.generate.send"].firstMatch
-        func openDisclosure() {
-            FixtureUI.tap(preview, in: app, towardEnd: true)
-            XCTAssertTrue(reviewPage.waitForExistence(timeout: 8), "Preview must open the consent sheet")
-            FixtureUI.read(recipient, in: app, towardEnd: false)
-            XCTAssertEqual(recipient.label, "api.groq.com")
-            FixtureUI.read(disclosedRole, in: app)
-            XCTAssertEqual(disclosedRole.label, "Release engineer")
-            XCTAssertFalse(node("interview.question").exists, "Preview must not start a generated interview")
-        }
-        // This is also the keyboard path. A learner can scroll to Preview
-        // without first finding the accessory button or hardware keyboard.
-        openDisclosure()
-        FixtureUI.tap(edit, in: app, towardEnd: true)
-        FixtureUI.wait(reviewPage, until: NSPredicate(format: "exists == false"))
-        XCTAssertFalse(node("interview.question").exists)
-        openDisclosure()
-        FixtureUI.tap(send, in: app, towardEnd: true)
-        let question = node("interview.question")
+        return app
+    }
+
+    private func openDisclosure(_ app: XCUIApplication) {
+        pinnedTap(app.buttons["interview.generate.preview"].firstMatch)
+        XCTAssertTrue(app.navigationBars[consentPage].firstMatch.waitForExistence(timeout: 8))
+        // Selectable text can have different UIKit node types; require the
+        // exact stable identifiers and the displayed values.
+        let recipient = app.descendants(matching: .any).matching(identifier: "interview.generate.recipient").firstMatch
+        XCTAssertEqual(recipient.label, "api.groq.com")
+        let disclosedRole = app.descendants(matching: .any).matching(identifier: "interview.generate.disclosed.role").firstMatch
+        XCTAssertEqual(disclosedRole.label, "Release engineer")
+        XCTAssertFalse(app.staticTexts["interview.question"].exists,
+                       "Preview must not start a generated interview")
+    }
+
+    func testTypedCriteriaCanCancelDisclosureWithoutStartingInterview() {
+        continueAfterFailure = false
+        let app = enterTypedCriteria()
+        openDisclosure(app)
+        pinnedTap(app.buttons["interview.generate.edit"].firstMatch)
+        XCTAssertTrue(app.navigationBars[criteriaPage].firstMatch.waitForExistence(timeout: 8))
+        // No retyping. Returning to edit does not start the round, erase the
+        // draft, or carry approval into the next disclosure.
+        openDisclosure(app)
+        pinnedTap(app.buttons["interview.generate.close"].firstMatch)
+        FixtureUI.wait(app.navigationBars[consentPage].firstMatch, until: NSPredicate(format: "exists == false"))
+        XCTAssertFalse(app.staticTexts["interview.question"].exists)
+        FixtureUI.reach(app.buttons["interview.generate.open"].firstMatch, in: app, towardEnd: true)
+    }
+
+    func testTypedCriteriaRequirePreviewBeforeGeneratedRoundAndAdaptiveFollowUp() {
+        continueAfterFailure = false
+        let app = enterTypedCriteria()
+        openDisclosure(app)
+        print("SPEAKLY_PARITY:interview-preview")
+        pinnedTap(app.buttons["interview.generate.send"].firstMatch)
+        let question = app.staticTexts["interview.question"].firstMatch
         FixtureUI.wait(question, until: NSPredicate(format: "exists == true AND label == %@", "Which release step 1 would you verify?"))
-        let answer = node("interview.answer")
+        print("SPEAKLY_PARITY:interview-start")
+        let answer = app.descendants(matching: .any).matching(identifier: "interview.answer").firstMatch
         FixtureUI.tap(answer, in: app, towardEnd: true)
         answer.typeText("I tested rollback.")
-        let done = app.buttons["Done"].firstMatch
-        if done.exists && done.isHittable { done.tap() }
-        FixtureUI.tap(node("interview.review"), in: app, towardEnd: true)
-        FixtureUI.tap(app.buttons["Send for review"].firstMatch, in: app)
-        FixtureUI.tap(app.buttons["Answer follow-up"].firstMatch, in: app, towardEnd: true)
+        FixtureUI.tap(app.buttons["interview.review"].firstMatch, in: app, towardEnd: true)
+        // A SwiftUI confirmation dialog can expose its label instead of its
+        // identifier. Match only this specific affirmative text action.
+        let send = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                                                    "interview.review.send", "Send for review")).firstMatch
+        pinnedTap(send)
+        XCTAssertTrue(app.staticTexts["You named the check."].firstMatch.waitForExistence(timeout: 8))
+        print("SPEAKLY_PARITY:interview-review")
+        FixtureUI.tap(app.buttons["interview.review.followup"].firstMatch, in: app, towardEnd: true)
         FixtureUI.wait(question, until: NSPredicate(format: "exists == true AND label == %@", "How did you verify rollback?"))
-        XCTAssertEqual(node("interview.counter").label, "Follow-up · 1/3")
+        XCTAssertEqual(app.staticTexts["interview.counter"].firstMatch.label, "Follow-up · 1/3")
+        print("SPEAKLY_PARITY:interview-followup")
     }
 
     func testBankOpensBilinguallyWithoutSendingAnAnswer() {

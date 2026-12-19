@@ -30,8 +30,18 @@ public struct ReviewScreen: View {
     @State private var scope: ReviewDeckScope = .all
     @State private var skipped = Set<String>()
     @State private var revealedID: String?
-    @State private var editor: ReviewCard?
-    @State private var deleting: ReviewCard?
+    private nonisolated enum Sheet: Identifiable {
+        case edit(ReviewCard), delete(ReviewCard)
+
+        var id: String {
+            switch self {
+            case .edit(let card): "edit:" + card.id
+            case .delete(let card): "delete:" + card.id
+            }
+        }
+    }
+
+    @State private var presented: Sheet?
     @State private var query = ""
     @State private var offset = 0
     @State private var index = ReviewSearchIndex()
@@ -127,7 +137,7 @@ public struct ReviewScreen: View {
             offset = 0
         }
         .onChange(of: model.page?.searchIdentity) { _, _ in offset = 0 }
-        .onChange(of: editor != nil || deleting != nil, initial: true) { _, active in onEditing(active) }
+        .onChange(of: presented != nil, initial: true) { _, active in onEditing(active) }
         .onChange(of: model.requestedSentenceList, initial: true) { _, request in
             guard let request else { return }
             sentences = request
@@ -136,16 +146,15 @@ public struct ReviewScreen: View {
             model.requestedSentenceList = nil
         }
         .task { if model.page == nil { model.refresh() } }
-        .sheet(item: $editor) { card in
-            ReviewEditor(model: model, card: card, english: english)
-        }
-        .confirmationDialog(t("Xóa thẻ và lịch ôn?", "Delete the card and its schedule?"),
-                            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                            presenting: deleting) { card in
-            Button(t("Xóa", "Delete"), role: .destructive) { model.change(.delete(card.id)) }
-                .accessibilityIdentifier("review.collection.confirmDelete")
-                .disabled(!model.canEdit)
-            Button(t("Hủy", "Cancel"), role: .cancel) {}
+        // One app-owned presentation route. A destructive confirmation is
+        // not anchored to a scrolling card or the retiring search keyboard.
+        .sheet(item: $presented) { item in
+            switch item {
+            case .edit(let card):
+                ReviewEditor(model: model, card: card, english: english)
+            case .delete(let card):
+                ReviewDeleteConfirmation(model: model, card: card, english: english)
+            }
         }
         .onChange(of: phase) { _, state in
             if state != .active { revealedID = nil }
@@ -423,8 +432,9 @@ public struct ReviewScreen: View {
                            style: .title3)
             if !sentences {
                 Button {
+                    editingSearch = false
                     model.clearIssue()
-                    editor = ReviewCard(id: UUID().uuidString.lowercased(), front: "", back: "")
+                    presented = .edit(ReviewCard(id: UUID().uuidString.lowercased(), front: "", back: ""))
                 } label: {
                     Label(t("Thêm thẻ", "New card"), systemImage: "plus.rectangle")
                 }
@@ -570,12 +580,20 @@ public struct ReviewScreen: View {
                         .disabled(!model.canEdit)
                 } else if !card.id.hasPrefix("starter-") {
                     HStack {
-                        Button(t("Sửa", "Edit")) { model.clearIssue(); editor = card }
-                            .accessibilityIdentifier("review.collection.edit")
-                            .disabled(!model.canEdit)
-                        Button(t("Xóa", "Delete"), role: .destructive) { deleting = card }
-                            .accessibilityIdentifier("review.collection.delete")
-                            .disabled(!model.canEdit)
+                        Button(t("Sửa", "Edit")) {
+                            editingSearch = false
+                            model.clearIssue()
+                            presented = .edit(card)
+                        }
+                        .accessibilityIdentifier("review.collection.edit")
+                        .disabled(!model.canEdit)
+                        Button(t("Xóa", "Delete"), role: .destructive) {
+                            editingSearch = false
+                            model.clearIssue()
+                            presented = .delete(card)
+                        }
+                        .accessibilityIdentifier("review.collection.delete")
+                        .disabled(!model.canEdit)
                     }
                 }
             }
@@ -672,6 +690,61 @@ private struct ReviewProblem: View {
             Text(english ? "Couldn’t read or save the data. Try again. (REVIEW_DATA)"
                  : "Chưa đọc hoặc lưu được dữ liệu. Hãy thử lại. (REVIEW_DATA)")
         }
+    }
+}
+
+/// Hold the displayed card identity through confirmation. A stale or failed
+/// write cannot close the sheet as if the card had been removed successfully.
+private struct ReviewDeleteConfirmation: View {
+    let model: ReviewModel
+    let card: ReviewCard
+    let english: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
+    private var unchanged: Bool { model.page?.deck.cards.contains(card) == true }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(card.front).font(.headline).privacySensitive()
+                            .accessibilityIdentifier("review.collection.deleteTarget")
+                        Text(t("Thẻ và lịch ôn của thẻ sẽ bị xóa khỏi thiết bị này.",
+                               "This removes the card and its review schedule from this device."))
+                        if !unchanged {
+                            Text(t("Thẻ đã thay đổi. Đóng và kiểm tra lại trước khi xóa.",
+                                   "The card changed. Close this sheet and check it before deleting."))
+                        }
+                        if let issue = model.issue { ReviewProblem(issue: issue, english: english) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 8)
+                }
+                Button(role: .destructive) {
+                    guard unchanged, model.canEdit else { return }
+                    model.change(.delete(card.id)) { dismiss() }
+                } label: {
+                    Text(t("Xóa thẻ", "Delete card")).frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent).tint(.red)
+                .disabled(!unchanged || !model.canEdit)
+                .accessibilityIdentifier("review.collection.confirmDelete")
+                if model.saving { ProgressView() }
+            }
+            .padding(16)
+            .navigationTitle(t("Xóa thẻ ôn", "Delete flashcard"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(t("Giữ thẻ", "Keep card")) { dismiss() }
+                        .disabled(model.saving)
+                        .accessibilityIdentifier("review.collection.keepCard")
+                }
+            }
+        }
+        .interactiveDismissDisabled(model.saving)
     }
 }
 

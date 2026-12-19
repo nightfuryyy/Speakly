@@ -59,6 +59,7 @@ final class ReviewRegressionTests: XCTestCase {
         func searchForCard() {
             FixtureUI.tap(search, in: app)
             search.typeText(front + "\n")
+            FixtureUI.wait(app.keyboards.firstMatch, until: NSPredicate(format: "exists == false"))
         }
         func revealCard(file: StaticString = #filePath, line: UInt = #line) {
             // The recall prompt shows the same text. Only the actual
@@ -100,6 +101,7 @@ final class ReviewRegressionTests: XCTestCase {
         replace(backward, from: originalBack, with: editedBack)
         FixtureUI.tap(save, in: app)
         FixtureUI.wait(save, until: NSPredicate(format: "exists == false"))
+        print("SPEAKLY_PARITY:review-saved")
 
         app.terminate()
         app.launch() // Same isolated directory, a fresh process.
@@ -109,13 +111,33 @@ final class ReviewRegressionTests: XCTestCase {
         let savedBack = app.staticTexts[editedBack].firstMatch
         FixtureUI.read(savedBack, in: app, towardEnd: true)
         XCTAssertFalse(app.staticTexts[originalBack].exists)
-        tap("review.collection.delete", in: app)
-        let confirmation = app.buttons.matching(NSPredicate(
-            format: "identifier == %@ OR (label == %@ AND identifier != %@)",
-            "review.collection.confirmDelete", "Delete", "review.collection.delete"
-        )).firstMatch
-        FixtureUI.tap(confirmation, in: app)
+        print("SPEAKLY_PARITY:review-restored")
+        let confirmation = app.navigationBars["Delete flashcard"].firstMatch
+        let visibleAction = NSPredicate(format: "exists == true AND enabled == true AND hittable == true")
+
+        func openConfirmation() {
+            tap("review.collection.delete", in: app)
+            XCTAssertTrue(confirmation.waitForExistence(timeout: 6))
+            let target = app.staticTexts["review.collection.deleteTarget"].firstMatch
+            FixtureUI.wait(target, until: NSPredicate(format: "exists == true AND label == %@", front))
+        }
+
+        // A canceled confirmation keeps the same saved card and its edit.
+        openConfirmation()
+        let keep = confirmation.buttons["review.collection.keepCard"].firstMatch
+        FixtureUI.wait(keep, until: visibleAction)
+        keep.tap()
+        FixtureUI.wait(confirmation, until: NSPredicate(format: "exists == false"))
+        revealCard()
+        FixtureUI.read(savedBack, in: app, towardEnd: true)
+
+        openConfirmation()
+        let remove = app.buttons["review.collection.confirmDelete"].firstMatch
+        FixtureUI.wait(remove, until: visibleAction)
+        remove.tap()
+        FixtureUI.wait(confirmation, until: NSPredicate(format: "exists == false"))
         FixtureUI.read(app.staticTexts["review.collection.empty"].firstMatch, in: app, towardEnd: true)
+        print("SPEAKLY_PARITY:review-confirmed")
 
         app.terminate()
         app.launch()
@@ -125,6 +147,7 @@ final class ReviewRegressionTests: XCTestCase {
         let fallback = app.staticTexts["review.front"].firstMatch
         FixtureUI.read(fallback, in: app, towardEnd: false)
         XCTAssertEqual(fallback.label, "Could I get an iced latte, please?")
+        print("SPEAKLY_PARITY:review-absent")
     }
 
     func testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer() {

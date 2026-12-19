@@ -66,9 +66,15 @@ jobs:
     if: >-
       !cancelled() && (needs.diagnostic-scope.result == 'success' || needs.diagnostic-scope.result == 'skipped') &&
       (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios-main' || github.ref == 'refs/heads/ios/speakly-learning-parity')
-    name: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 'Focused Simulator diagnostics (no IPA)' || github.ref == 'refs/heads/ios/speakly-learning-parity' && 'Speakly learning parity Simulator (no IPA)' || github.event_name == 'push' && 'iOS base build and smoke (no IPA)' || 'ios' }}
+    # For an explicitly marked feature push only, the focused Simulator has its own
+    # finished job archive. Its failures never stop the independent complete suite.
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/ios/speakly-learning-parity' && (contains(github.event.head_commit.message, '[parity-regression]') || contains(github.event.head_commit.message, '[parity-acceptance]')) && '["full","parity-check"]' || '["full"]') }}
+    name: ${{ matrix.lane == 'parity-check' && 'Speakly learning parity regressions (no IPA)' || needs.diagnostic-scope.outputs.focused == 'true' && 'Focused Simulator diagnostics (no IPA)' || github.ref == 'refs/heads/ios/speakly-learning-parity' && 'Speakly learning parity Simulator (no IPA)' || github.event_name == 'push' && 'iOS base build and smoke (no IPA)' || 'ios' }}
     runs-on: ${{ github.ref == 'refs/heads/ios-main' && 'macos-26' || 'macos-15' }}
-    timeout-minutes: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 55 || github.ref == 'refs/heads/ios/speakly-learning-parity' && (contains(github.event.head_commit.message, '[parity-regression]') || contains(github.event.head_commit.message, '[parity-acceptance]')) && 190 || github.ref == 'refs/heads/ios/speakly-learning-parity' && 150 || 90 }}
+    timeout-minutes: ${{ matrix.lane == 'parity-check' && 60 || needs.diagnostic-scope.outputs.focused == 'true' && 55 || github.ref == 'refs/heads/ios/speakly-learning-parity' && 150 || 90 }}
     env:
       DEVELOPER_DIR: ${{ github.ref == 'refs/heads/ios-main' && '/Applications/Xcode_26.5.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
       SPEAKLY_SIM_RUNTIME: ${{ github.ref == 'refs/heads/ios-main' && '26-5' || '26-2' }}
@@ -106,33 +112,31 @@ jobs:
       # A focused PR must exercise the same Simulator handoff as the full gate.
       - name: Smoke test the first offline launch before XCTest
         run: bash ios/scripts/ci.sh smoke
-      # This is early feedback only. Still run the complete suite if an individual case fails.
       - name: Check fixed learning, media and recording flows on the Simulator
-        if: github.event_name == 'push' && github.ref == 'refs/heads/ios/speakly-learning-parity' && (contains(github.event.head_commit.message, '[parity-regression]') || contains(github.event.head_commit.message, '[parity-acceptance]'))
+        if: matrix.lane == 'parity-check' && github.event_name == 'push' && github.ref == 'refs/heads/ios/speakly-learning-parity' && (contains(github.event.head_commit.message, '[parity-regression]') || contains(github.event.head_commit.message, '[parity-acceptance]'))
         id: parity_regression
         timeout-minutes: 40
-        continue-on-error: true
         env:
           SPEAKLY_PARITY_SCOPE: ${{ contains(github.event.head_commit.message, '[parity-acceptance]') && 'extended' || 'initial' }}
         run: bash ios/scripts/check-parity-regressions.sh
-      # GitHub's REST step "conclusion" hides continued errors. This separate
-      # signal is reachable only on a truly successful focused step, before full CI.
+      # A normal, unmasked pass from an independent job; the complete matrix sibling
+      # is already running and uses a separate ephemeral runner.
       - name: All required focused Simulator identities passed exactly once
         if: steps.parity_regression.outcome == 'success'
         run: echo "Confirmed the complete selected Simulator scope on this commit."
       - name: Exercise prior failures and new cases only (not full CI)
-        if: needs.diagnostic-scope.outputs.focused == 'true'
+        if: matrix.lane == 'full' && needs.diagnostic-scope.outputs.focused == 'true'
         run: bash ios/scripts/ci.sh focused
       # The required full gate is on the PR merge ref. A base-branch push
       # checks the later toolchain and smoke launch but does not repeat it.
       - name: Exercise the simulator with synthetic data only
-        if: (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios/speakly-learning-parity') && needs.diagnostic-scope.outputs.focused != 'true'
+        if: matrix.lane == 'full' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios/speakly-learning-parity') && needs.diagnostic-scope.outputs.focused != 'true'
         run: bash ios/scripts/ci.sh simulator
       - name: Require every mapped Swift and Simulator identity on this checkout
-        if: (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios/speakly-learning-parity') && needs.diagnostic-scope.outputs.focused != 'true'
+        if: matrix.lane == 'full' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios/speakly-learning-parity') && needs.diagnostic-scope.outputs.focused != 'true'
         run: python3 ios/scripts/check-functional-coverage.py --full
       - name: Require the marked feature regression cases in addition to full coverage
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/ios/speakly-learning-parity' && (contains(github.event.head_commit.message, '[parity-regression]') || contains(github.event.head_commit.message, '[parity-acceptance]')) && steps.parity_regression.outcome != 'success'
+        if: success() && matrix.lane == 'parity-check' && steps.parity_regression.outcome != 'success'
         run: |
           echo "::error::At least one marked feature regression failed; a full pass does not hide it."
           exit 1

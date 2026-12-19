@@ -69,13 +69,13 @@ struct InterviewTurn: View {
                     review = nil
                     failed = false
                 }
+            if let reviewer { reviewPanel(reviewer) }
             if let model {
                 LearningControls(model: model, english: english, canRecord: true, deviceVoice: true,
                                  feedbackPrompt: .freeResponse)
                     .disabled(request != nil)
             }
-            if let reviewer { reviewPanel(reviewer) }
-            else {
+            if reviewer == nil {
                 Text(t("Luyện ngoại tuyến. So sánh với gợi ý; chưa có dịch vụ AI nhận xét.",
                        "Offline practice. Compare with the example; AI review is not connected."))
                     .font(.footnote).foregroundStyle(.secondary)
@@ -119,11 +119,6 @@ struct InterviewTurn: View {
         else if run.index + 1 == run.questions.count { title = t("Xem tổng kết", "View summary") }
         else { title = t("Câu tiếp theo", "Next question") }
         return VStack(spacing: 12) {
-            if run.followUp == nil, review?.followUp != nil {
-                Button(t("Trả lời câu hỏi thêm", "Answer follow-up")) {
-                    advance(reply, model?.hasTake ?? false, review, true)
-                }.buttonStyle(.bordered).controlSize(.large)
-            }
             Button { advance(reply, model?.hasTake ?? false, review, false) } label: {
                 Text(title).font(.headline).frame(maxWidth: .infinity, minHeight: 38)
             }
@@ -138,6 +133,7 @@ struct InterviewTurn: View {
                 Text(t("AI chỉ góp ý câu bạn gõ, không chấm giọng nói.",
                        "AI reviews only the typed answer, not your voice.")).font(.footnote)
                 Button(t("Nhận xét câu đã gõ", "Review typed answer")) {
+                    editing = false
                     confirmedText = reply
                     confirmation = true
                 }
@@ -152,6 +148,13 @@ struct InterviewTurn: View {
                 if !review.content.isEmpty { Text(review.content) }
                 if !review.usage.isEmpty { Text(review.usage) }
                 if !review.suggestion.isEmpty { Text(review.suggestion) }
+                if run.followUp == nil, review.followUp != nil {
+                    Button(t("Trả lời câu hỏi thêm", "Answer follow-up")) {
+                        advance(reply, model?.hasTake ?? false, review, true)
+                    }
+                    .buttonStyle(.bordered).controlSize(.large).disabled(!canProceed)
+                    .accessibilityIdentifier("interview.review.followup")
+                }
             }
             if failed {
                 Text(t("Chưa nhận được góp ý hợp lệ. Câu trả lời vẫn còn ở đây.",
@@ -161,6 +164,7 @@ struct InterviewTurn: View {
         .confirmationDialog(t("Gửi phần văn bản tới ", "Send text to ") + reviewer.provider + "?",
                             isPresented: $confirmation, titleVisibility: .visible) {
             Button(t("Gửi để nhận xét", "Send for review")) { assess(reviewer) }
+                .accessibilityIdentifier("interview.review.send")
             Button(t("Không gửi", "Do not send"), role: .cancel) { confirmedText = nil }
         } message: {
             Text(t("Chỉ gửi câu hỏi hiện tại và câu trả lời đã gõ. Không gửi hồ sơ, lượt trước hay âm thanh. Hãy bỏ thông tin riêng tư khỏi câu trả lời.",

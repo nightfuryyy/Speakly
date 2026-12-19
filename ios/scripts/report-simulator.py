@@ -109,12 +109,21 @@ DOCUMENT_STAGES = {"SPEAKLY_W16:" + name for name in
                    ("cancelled", "denied", "temporary", "filtered", "completed", "empty")}
 
 
+# Opt-in literal milestones from synthetic regressions. Never print captured
+# values, arbitrary hints, paths, request content, accessibility trees or raw errors.
+PARITY_STAGES = {"SPEAKLY_PARITY:" + phase for phase in (
+    "media-selected", "media-saved", "media-restored", "media-rejected", "media-closed",
+    "interview-preview", "interview-start", "interview-review", "interview-followup",
+    "review-saved", "review-restored", "review-confirmed", "review-absent",
+)}
+
+
 def summarize(log, *, focused=False):
     methods, files = catalog()
     times = []
     finished = []
     for line in log:
-        if line.strip() in DOCUMENT_STAGES:
+        if line.strip() in DOCUMENT_STAGES or line.strip() in PARITY_STAGES:
             print(line.strip())
         elif error := ERROR.search(line):
             file, number = error.groups()

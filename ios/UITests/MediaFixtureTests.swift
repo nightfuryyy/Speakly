@@ -4,11 +4,11 @@ import XCTest
 /// Both cases use real view state and parsers, with app-owned bytes in the simulator's tmp directory.
 @MainActor
 final class MediaFixtureTests: XCTestCase {
-    private func openLibrary() -> XCUIApplication {
+    private func openLibrary(extra: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString,
-                               "-mediaFilesFixture", "-speakly.locale", "en"]
+                               "-mediaFilesFixture", "-speakly.locale", "en"] + extra
         app.launch()
         let library = app.tabBars.buttons.element(boundBy: 1)
         XCTAssertTrue(library.waitForExistence(timeout: 10))
@@ -20,9 +20,9 @@ final class MediaFixtureTests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    private func tap(_ identifier: String, in app: XCUIApplication,
+    private func tap(_ identifier: String, in app: XCUIApplication, towardEnd: Bool? = nil,
                      file: StaticString = #filePath, line: UInt = #line) {
-        FixtureUI.tap(element(identifier, in: app), in: app, file: file, line: line)
+        FixtureUI.tap(element(identifier, in: app), in: app, towardEnd: towardEnd, file: file, line: line)
     }
 
     func testW31LocalImportValidThenBadReplacementKeepsLessonAndCanClose() {
@@ -55,22 +55,32 @@ final class MediaFixtureTests: XCTestCase {
         tap(source + ".reveal", in: app)
         FixtureUI.read(transcript, in: app)
         XCTAssertEqual(transcript.label, "Please leave it beside the green notebook.")
+        print("SPEAKLY_PARITY:media-selected")
 
-        tap(source + ".media", in: app)
+        tap(source + ".media", in: app, towardEnd: true)
         tap(picker + "wave", in: app)
-        tap(source + ".subtitles", in: app)
+        tap(source + ".subtitles", in: app, towardEnd: true)
         tap(picker + "oversized", in: app)
-        tap(source + ".open", in: app)
-        // An error is announced to the user, not a tappable control.
-        let error = app.staticTexts[source + ".problem"]
-        FixtureUI.wait(error, until: NSPredicate(format: "exists == true AND label CONTAINS %@", "too large"))
-        XCTAssertTrue(error.label.contains("too large"), error.label)
-        FixtureUI.read(transcript, in: app)
+        // This must be a replacement, not a fresh import after losing the old view state.
+        FixtureUI.wait(open, until: NSPredicate(format: "exists == true AND enabled == true AND label == %@",
+                                                "Replace current lesson"))
+        FixtureUI.tap(open, in: app)
+        let error = app.staticTexts[source + ".problem"].firstMatch
+        FixtureUI.wait(error, until: NSPredicate(format: "exists == true AND label == %@",
+                                                "The file is too large or has too many cues."))
+        let resume = app.buttons[source + ".returnToCue"].firstMatch
+        FixtureUI.wait(resume, until: NSPredicate(format: "exists == true AND enabled == true AND label == %@", "Return to line 2"))
+        resume.tap()
+        FixtureUI.wait(transcript, until: NSPredicate(format: "exists == true AND label == %@",
+                                                      "Please leave it beside the green notebook."))
+        FixtureUI.read(transcript, in: app, towardEnd: false)
         XCTAssertEqual(transcript.label, "Please leave it beside the green notebook.")
+        print("SPEAKLY_PARITY:media-rejected")
 
-        tap(source + ".close", in: app)
+        tap(source + ".close", in: app, towardEnd: true)
         FixtureUI.wait(transcript, until: NSPredicate(format: "exists == false"))
         XCTAssertFalse(element(source + ".play", in: app).exists)
+        print("SPEAKLY_PARITY:media-closed")
     }
 
     func testSavedLocalLineCanBeFoundInLibraryAfterRelaunch() {
@@ -102,38 +112,51 @@ final class MediaFixtureTests: XCTestCase {
     }
 
     func testLibrarySameCaptionInTwoVideosRestoresOnlyTheChosenSourceWithoutAPlayer() {
-        let app = openLibrary()
-        for video in ["QATest01234", "QATest05678"] {
-            tap("library.youtube", in: app)
-            let address = element("youtube.address", in: app)
-            FixtureUI.tap(address, in: app); address.typeText(video)
-            tap("youtube.captions.open", in: app)
-            tap("youtube.captions.choose", in: app)
-            tap("youtube.captions.fixture.choose.short-vtt", in: app)
-            tap("youtube.captions.save", in: app)
-            FixtureUI.read(app.staticTexts["Saved on this device."].firstMatch, in: app)
-            FixtureUI.tap(app.navigationBars.buttons.element(boundBy: 0), in: app)
-        }
-        app.terminate(); app.launch()
+        // Set up exactly one duplicate through the real shelf; the other must be imported and saved in the UI.
+        let app = openLibrary(extra: ["-mediaCompareSourceFixture"])
+        tap("library.youtube", in: app)
+        XCTAssertTrue(element("media.shelf", in: app).waitForExistence(timeout: 8))
+        let address = element("youtube.address", in: app)
+        FixtureUI.tap(address, in: app)
+        address.typeText("QATest01234")
+        tap("youtube.captions.open", in: app)
+        tap("youtube.captions.choose", in: app)
+        tap("youtube.captions.fixture.choose.short-vtt", in: app)
+        tap("youtube.captions.save", in: app, towardEnd: true)
+        let saved = app.staticTexts["Saved on this device."].firstMatch
+        FixtureUI.wait(saved, until: NSPredicate(format: "exists == true"))
+        XCTAssertFalse(app.webViews.firstMatch.exists)
+        print("SPEAKLY_PARITY:media-saved")
+
+        app.terminate()
+        app.launch()
         FixtureUI.tap(app.tabBars.buttons.element(boundBy: 1), in: app)
         let search = element("library.home.search", in: app)
         FixtureUI.tap(search, in: app)
-        search.typeText("nearby in time")
-        for id in ["QATest01234", "QATest05678"] {
+        search.typeText("nearby in time\n")
+        FixtureUI.wait(app.keyboards.firstMatch, until: NSPredicate(format: "exists == false"))
+
+        let targets = [("QATest01234", "02:11–02:14"), ("QATest05678", "03:41–03:44")]
+        for (index, target) in targets.enumerated() {
             let hit = app.buttons.matching(NSPredicate(
-                format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "library.match.saved.", id)).firstMatch
-            FixtureUI.tap(hit, in: app)
+                format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "library.match.saved.", target.0)).firstMatch
+            FixtureUI.tap(hit, in: app, towardEnd: true)
             let current = element("youtube.captions.selected", in: app)
+            FixtureUI.wait(current, until: NSPredicate(format: "exists == true AND label CONTAINS %@", target.1))
             FixtureUI.read(current, in: app)
-            XCTAssertTrue(current.label.contains("02:11–02:14"), current.label)
             let source = element("youtube.captions.savedVideo", in: app)
-            FixtureUI.read(source, in: app, towardEnd: false)
-            XCTAssertEqual(source.label, "Saved video: " + id)
-            let transcript = element("youtube.captions.transcript", in: app)
-            FixtureUI.tap(transcript, in: app)
-            FixtureUI.read(app.staticTexts["This line is nearby in time but not contiguous."].firstMatch, in: app)
+            FixtureUI.read(source, in: app, towardEnd: true)
+            XCTAssertEqual(source.label, "Saved video: " + target.0)
+            tap("youtube.captions.transcript", in: app, towardEnd: true)
+            let words = app.staticTexts["This line is nearby in time but not contiguous."].firstMatch
+            FixtureUI.read(words, in: app, towardEnd: true)
+            XCTAssertEqual(words.label, "This line is nearby in time but not contiguous.")
             XCTAssertFalse(app.webViews.firstMatch.exists)
-            FixtureUI.tap(app.navigationBars.buttons.element(boundBy: 0), in: app)
+            print("SPEAKLY_PARITY:media-restored")
+            if index + 1 < targets.count {
+                FixtureUI.tap(app.navigationBars.buttons.element(boundBy: 0), in: app)
+                XCTAssertEqual(search.value as? String, "nearby in time")
+            }
         }
     }
 

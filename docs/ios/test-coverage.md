@@ -160,7 +160,7 @@
 - PARTIAL: Bộ có sẵn hoạt động ngoại tuyến. Người học có thể nhập tiêu chí riêng, xem đúng nơi nhận và nội dung rồi duyệt tạo 3/6 câu; câu nối bám câu trả lời đã duyệt. Có kiểm thử giả cho schema, chặn hồ sơ, đích ngoài phạm vi, lỗi và đổi cài đặt. Cần chạy UI trên Simulator, kiểm dịch vụ thật với dữ liệu được cho phép và xuất Files.
 - Mã: `InterviewScreen`, `InterviewTurn`, `InterviewNotes`, `InterviewProfiles`, `InterviewBank`, `InterviewProfileStore`, `InterviewSession`, `InterviewTextReviewer`, `InterviewQuestionGenerator`, `InterviewTextRoute`, `InterviewQuestionSetup`
 - U: `interviewProfilePinsQuestionOrderAcrossAllSettings`, `unavailableInterviewTrackPreservesTheSavedSelection`, `generatedInterviewQuestionsRequireCountVisibilityAndUniqueness`, `interviewReviewOnlyConsumesConfirmedTextAndOptionalOneLevelFollowUp`, `interviewPrivacyAndStaleProfileProtection`, `interviewTypedOnlyLeavesProfileAndPreviousAnswersOnDevice`, `interviewTypedReviewerRejectsChangedSettingsBeforeOrDuringRequest`, `interviewTypedReviewerEnforcesTheDisclosedFallbackAndTextResponse`, `interviewSetSendsOnlyTypedFieldsAndRunsAllThreeOrSixQuestions`, `interviewSetRejectsEmptyHiddenAndOversizeCriteriaWithoutImplicitProfile`, `interviewSetRequiresVisibleCriteriaButPreservesVietnameseCombiningMarks`, `interviewSetRejectsExpiredApprovalUnexpectedProviderAndInvalidSets`
-- S: `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testSoftwareInterviewCountsSkippedTurnsAndKeepsSummaryWhenExitIsCancelled`, `testTypedCriteriaRequirePreviewBeforeGeneratedRoundAndAdaptiveFollowUp`
+- S: `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testSoftwareInterviewCountsSkippedTurnsAndKeepsSummaryWhenExitIsCancelled`, `testTypedCriteriaCanCancelDisclosureWithoutStartingInterview`, `testTypedCriteriaRequirePreviewBeforeGeneratedRoundAndAdaptiveFollowUp`
 
 ### W13 · Buổi năm phút
 
@@ -444,7 +444,7 @@
 
 ### W31 · Video và phụ đề cục bộ
 
-- PARTIAL: Kiểm chữ ký tệp, SRT/VTT, mốc và dọn dẹp. Cần nhập thật với Files, codec, thiếu dung lượng và nhiều tệp trùng tên. Bộ chọn giả kiểm hủy, mở WAV/VTT rồi giữ bài khi tệp thay thế quá lớn.
+- PARTIAL: Kiểm chữ ký tệp, SRT/VTT, mốc và dọn dẹp. Cần nhập thật với Files, codec, thiếu dung lượng và nhiều tệp trùng tên. Bộ chọn giả kiểm hủy, mở WAV/VTT, rồi dùng nút về đúng câu cũ khi tệp thay thế quá lớn. Ca hai video cài đúng một nguồn mẫu vào kho thử, nhập và lưu nguồn kia qua giao diện, rồi khởi động lại để tìm cùng lời thoại, mở đúng từng video và kiểm mốc khác nhau mà không tải trình phát.
 - Mã: `LocalMediaScreen`, `LocalCueMarks`, `LocalTrack`, `DeviceLocalMediaService`, `LocalMediaCleanup`, `SimulatorMediaChoice`, `SimulatorMediaFiles`, `SimulatorMediaPicker`, `MediaShelf`, `MediaShelfBrowser`
 - U: `localCueMarksAreExplicitAndAudioScoped`, `localCueMarksRejectBadIndicesNamesVersionsAndDuplicateTimes`, `mediaSweepChecksExactLayoutAndDoesNotFollowSymlinks`, `explicitlyClearingUnreadableBookmarkIndexCannotDeleteUserFiles`, `localTrackRejectsInvalidInputBeforeUse`, `localTrackPreservesSpeakerChangesAndStopsAtSentenceEnd`, `localTrackVTTAllowsSettingsAndBoundsOffsets`, `localTrackSniffsContainerSignaturesRatherThanExtensionOnly`, `savedMediaSearchOpensTheRightSourceAndLineAfterRestart`
 - S: `testW31LocalImportValidThenBadReplacementKeepsLessonAndCanClose`, `testSavedLocalLineCanBeFoundInLibraryAfterRelaunch`, `rejectedSavedMediaCandidateKeepsOriginalOpenAndPlayableByID`, `testLibrarySameCaptionInTwoVideosRestoresOnlyTheChosenSourceWithoutAPlayer`

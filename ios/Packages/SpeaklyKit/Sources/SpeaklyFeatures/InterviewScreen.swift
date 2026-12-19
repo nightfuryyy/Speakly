@@ -234,9 +234,6 @@ private struct InterviewRound: View {
                     Text(t("Chưa thể chuyển câu. Kiểm tra lại câu trả lời.",
                            "Cannot continue. Check your answer."))
                 }
-                Button(t("Tùy chỉnh buổi phỏng vấn", "Customize interview")) { leavingScreen = false; confirmReset = true }
-                    .accessibilityIdentifier("interview.customize")
-                    .frame(minHeight: 44)
             }
             .padding(18)
             .frame(maxWidth: 600, alignment: .leading)
@@ -249,6 +246,11 @@ private struct InterviewRound: View {
                 Button { leavingScreen = exit != nil; confirmReset = true } label: {
                     Label(t("Trở lại", "Back"), systemImage: "chevron.backward")
                 }.accessibilityIdentifier("interview.back")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(t("Tùy chỉnh", "Customize")) { leavingScreen = false; confirmReset = true }
+                    .accessibilityLabel(t("Tùy chỉnh buổi phỏng vấn", "Customize interview"))
+                    .accessibilityIdentifier("interview.customize")
             }
         }
         .alert(t("Rời buổi phỏng vấn và bỏ các câu trả lời?",
