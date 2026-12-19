@@ -18,20 +18,25 @@ struct ContrastPracticeView: View {
     @State private var session = ContrastSession(roundID: "", target: 0)
     @State private var attempts = 0
     @State private var correct = 0
+    @AccessibilityFocusState(for: .voiceOver) private var walkthroughFocused: Bool
 
     private var pair: PronunciationCatalog.Contrast { data.pairs[pairIndex] }
     private var round: PronunciationCatalog.Round { pair.rounds[roundIndex] }
     private var pace: SamplePace { review?.page?.pace ?? .normal }
 
     var body: some View {
-        PronunciationPage {
-            chooser
-            examples
-            if mode == .listen {
-                quiz
-            } else if let guide = data.guides[pair.phones[side]] {
-                model(guide)
-                coaching(english ? guide.en : guide.vi, voiced: guide.voiced)
+        ScrollViewReader { scroll in
+            PronunciationPage {
+                chooser
+                examples
+                if mode == .listen {
+                    quiz.id("ipa.exercise")
+                } else if let guide = data.guides[pair.phones[side]] {
+                    walkthrough(guide).id("ipa.exercise")
+                }
+            }
+            .onChange(of: mode) { _, _ in
+                scroll.scrollTo("ipa.exercise", anchor: .top)
             }
         }
         .navigationTitle(english ? "IPA · Sound pairs" : "Luyện IPA")
@@ -68,22 +73,24 @@ struct ContrastPracticeView: View {
     }
 
     private var chooser: some View {
-        PronunciationCard(english ? "Choose a contrast" : "Chọn cặp âm") {
+        PronunciationCard {
             SpeaklyEyebrow("General American")
-            PronunciationSelector(title: english ? "Sound pair" : "Cặp âm", current: pairIndex, summary: caption(pair),
-                                  groups: groups, english: english, onOpen: pausePlayback) {
-                if pairIndex != $0 { start($0, 0) }
+            PronunciationPairLayout {
+                PronunciationSelector(title: english ? "Sound pair" : "Cặp âm", current: pairIndex, summary: caption(pair),
+                                      groups: groups, english: english, onOpen: pausePlayback) {
+                    if pairIndex != $0 { start($0, 0) }
+                }
+                .accessibilityIdentifier("ipa.pairs")
+                PronunciationSelector(title: english ? "Word pair \(roundIndex + 1)/\(pair.rounds.count)"
+                                                     : "Cặp từ \(roundIndex + 1)/\(pair.rounds.count)",
+                                      current: roundIndex, summary: round.words.joined(separator: " / "),
+                                      groups: [.init(id: "rounds", title: nil, rows: pair.rounds.indices.map {
+                                          .init(id: $0, title: pair.rounds[$0].words.joined(separator: " / "))
+                                      })], english: english, onOpen: pausePlayback) {
+                    if roundIndex != $0 { start(pairIndex, $0) }
+                }
+                .accessibilityIdentifier("ipa.rounds")
             }
-            .accessibilityIdentifier("ipa.pairs")
-            PronunciationSelector(title: english ? "Word pair \(roundIndex + 1)/\(pair.rounds.count)"
-                                                 : "Cặp từ \(roundIndex + 1)/\(pair.rounds.count)",
-                                  current: roundIndex, summary: round.words.joined(separator: " / "),
-                                  groups: [.init(id: "rounds", title: nil, rows: pair.rounds.indices.map {
-                                      .init(id: $0, title: pair.rounds[$0].words.joined(separator: " / "))
-                                  })], english: english, onOpen: pausePlayback) {
-                if roundIndex != $0 { start(pairIndex, $0) }
-            }
-            .accessibilityIdentifier("ipa.rounds")
             PronunciationPace(english: english, disabled: player.busy || player.state == .playback)
         }
         .disabled(player.busy)
@@ -229,31 +236,72 @@ struct ContrastPracticeView: View {
         .disabled(player.busy)
     }
 
-    private func model(_ guide: PronunciationCatalog.Guide) -> some View {
+    private func walkthrough(_ guide: PronunciationCatalog.Guide) -> some View {
+        let coach = english ? guide.en : guide.vi
         let selected = modelSample(guide)
-        return PronunciationCard(english ? "Practice one sound" : "Luyện từng âm") {
-            let options: [PronunciationOption<Int>] = [
-                .init(id: 0, title: round.words[side]),
-                .init(id: 1, title: guide.word),
-                .init(id: 2, title: english ? "Phrase" : "Cụm từ"),
-                .init(id: 3, title: english ? "Sentence" : "Câu"),
-            ]
-            PronunciationSelector(title: english ? "Practice example" : "Mẫu luyện", current: part,
-                                  summary: options[part].title,
-                                  groups: [.init(id: "example", title: nil, rows: options.filter {
-                                      $0.id != 1 || guide.word != round.words[side]
-                                  })], english: english, onOpen: pausePlayback) {
-                if part != $0 {
-                    player.cancel(clear: true)
-                    part = $0
+        return PronunciationCard {
+            PronunciationGuideHeading(title: english ? "Make the sound" : "Tạo âm", icon: "waveform")
+                .accessibilityFocused($walkthroughFocused)
+                .task {
+                    await Task.yield()
+                    guard !Task.isCancelled else { return }
+                    walkthroughFocused = true
                 }
+            Text("/\(pair.phones[side])/ · \(coach.name)")
+                .font(.title3.weight(.semibold))
+            Label(guide.voiced ? (english ? "Voiced" : "Hữu thanh") : (english ? "Voiceless" : "Vô thanh"),
+                  systemImage: guide.voiced ? "waveform" : "wind")
+                .font(.subheadline)
+                .foregroundStyle(SpeaklyWeb.accentDark)
+            Text(coach.bridge).accessibilityIdentifier("ipa.bridge")
+            PronunciationGuideDisclosure(english ? "Lips, tongue and airflow" : "Môi, lưỡi và luồng hơi") {
+                CoachingStep(title: english ? "Lips and jaw" : "Môi và hàm", text: coach.mouth)
+                CoachingStep(title: english ? "Tongue" : "Lưỡi", text: coach.tongue)
+                CoachingStep(title: english ? "Air and voice" : "Hơi và giọng", text: coach.air)
+                CoachingStep(title: english ? "Put it together" : "Ghép âm", text: coach.cue)
             }
-            .disabled(player.busy)
-            .accessibilityIdentifier("ipa.part")
+
+            Divider()
+            PronunciationGuideHeading(title: english ? "Hear and self-correct" : "Tự sửa", icon: "ear")
+            Text(coach.check).foregroundStyle(SpeaklyWeb.bodyText)
+            PronunciationGuideDisclosure(english ? "Common mistake" : "Lỗi thường gặp") { Text(coach.mistake) }
+
+            Divider()
+            PronunciationGuideHeading(title: english ? "Use it in a sentence" : "Ghép câu", icon: "text.alignleft")
+            practiceExample(guide)
+            if part < 3 {
+                Button(english ? "Switch to the full sentence" : "Chuyển sang cả câu", systemImage: "arrow.right") {
+                    selectPart(3)
+                }
+                .buttonStyle(PronunciationActionStyle())
+                .disabled(player.busy)
+            }
             Text(verbatim: selected.text).font(.title3.weight(.semibold))
             if !english && part >= 2 { Text(part == 2 ? guide.phraseVi : guide.sentenceVi).foregroundStyle(SpeaklyWeb.muted) }
             SelfComparison(english: english, player: player, sample: selected, seconds: part == 3 ? 12 : 6)
         }
+    }
+
+    private func practiceExample(_ guide: PronunciationCatalog.Guide) -> some View {
+        let options: [PronunciationOption<Int>] = [
+            .init(id: 0, title: round.words[side]),
+            .init(id: 1, title: guide.word),
+            .init(id: 2, title: english ? "Phrase" : "Cụm từ"),
+            .init(id: 3, title: english ? "Sentence" : "Câu"),
+        ]
+        return PronunciationSelector(title: english ? "Practice example" : "Mẫu luyện", current: part,
+                                     summary: options[part].title,
+                                     groups: [.init(id: "example", title: nil, rows: options.filter {
+                                         $0.id != 1 || guide.word != round.words[side]
+                                     })], english: english, onOpen: pausePlayback, select: selectPart)
+            .disabled(player.busy)
+            .accessibilityIdentifier("ipa.part")
+    }
+
+    private func selectPart(_ next: Int) {
+        guard part != next else { return }
+        player.cancel(clear: true)
+        part = next
     }
 
     private func modelSample(_ guide: PronunciationCatalog.Guide) -> PronunciationSample {
@@ -265,20 +313,6 @@ struct ContrastPracticeView: View {
         }
     }
 
-    private func coaching(_ coach: PronunciationCatalog.Coaching, voiced: Bool) -> some View {
-        PronunciationCard("/\(pair.phones[side])/ · \(coach.name)") {
-            Label(voiced ? (english ? "Voiced" : "Hữu thanh") : (english ? "Voiceless" : "Vô thanh"),
-                  systemImage: voiced ? "waveform" : "wind")
-                .foregroundStyle(SpeaklyWeb.accentDark)
-            Text(coach.bridge).accessibilityIdentifier("ipa.bridge")
-            CoachingStep(title: english ? "Lips and jaw" : "Môi và hàm", text: coach.mouth)
-            CoachingStep(title: english ? "Tongue" : "Lưỡi", text: coach.tongue)
-            CoachingStep(title: english ? "Air and voice" : "Hơi và giọng", text: coach.air)
-            CoachingStep(title: english ? "Put it together" : "Ghép âm", text: coach.cue)
-            CoachingStep(title: english ? "Watch for" : "Chú ý", text: coach.mistake)
-            CoachingStep(title: english ? "Self-check" : "Tự kiểm tra", text: coach.check)
-        }
-    }
 }
 
 struct CoachingStep: View {

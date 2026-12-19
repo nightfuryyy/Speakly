@@ -206,9 +206,9 @@
 
 ### W18 · Thẻ ghi nhớ
 
-- PARTIAL: Đảo chiều, gõ lại, chấm có chủ đích, tìm và nhập trùng. Chưa kiểm mọi luồng tạo/sửa/xóa thủ công. Có ca tự tạo, hủy sửa, lưu sửa rồi mở lại, xóa và mở lại lần nữa.
-- Mã: `RecallCardView`, `ReviewScreen`, `ReviewSearch`, `ReviewWorkspace`
-- U: `recallMatchesWebInBothDirectionsWithoutAssumingTranslationEquivalence`, `editsDoNotOrphanOrClobberSchedules`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `realOverdueCardsPrecedeNewStartersAndNeverCountAsNew`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `largeBackupSearchUsesOneOffUIIndexAndReturnsAPageOfStableHits`
+- PARTIAL: Đảo chiều, gõ lại, chấm có chủ đích, tìm và nhập trùng. Có ca tự tạo, hủy sửa, lưu sửa rồi mở lại, xóa và mở lại lần nữa. Ca chấm thẻ kiểm lịch mới và dữ liệu thẻ sau khi mở lại. Chưa đo thời gian lưu bộ thẻ lớn trên iPhone.
+- Mã: `RecallCardView`, `ReviewScreen`, `ReviewSearch`, `ReviewWorkspace`, `WebStudyBackup`, `ReviewSnapshotStore`
+- U: `recallMatchesWebInBothDirectionsWithoutAssumingTranslationEquivalence`, `editsDoNotOrphanOrClobberSchedules`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `realOverdueCardsPrecedeNewStartersAndNeverCountAsNew`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `largeBackupSearchUsesOneOffUIIndexAndReturnsAPageOfStableHits`, `bookmarksAndGradesSurviveReopeningAcrossTabs`
 - S: `testW06FlashcardsMergeNotReplaceAndReimportIsNoOp`, `testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer`, `testManualFlashcardEditsCommitOnlyOnSaveAndDeletionSurvivesRelaunch`
 
 ### W19 · Tiến độ và lịch sử
@@ -290,10 +290,10 @@
 
 ### W26 · Phân biệt và nhại âm
 
-- PARTIAL: Kiểm cấu trúc bài và nút bắt đầu, không tự xin mic. Chưa đo độ trễ hoặc chất lượng shadowing.
-- Mã: `AdvancedSounds`, `DeviceAdvancedShadow`, `AdvancedPractice`
+- PARTIAL: Kiểm cấu trúc bài và nút bắt đầu, không tự xin mic. Ca thu giả kiểm giọng mẫu chỉ bắt đầu sau khi mic được cấp quyền và dừng khi kết thúc hoặc bị gián đoạn. Ca này cũng kiểm khi máy thiếu giọng mẫu. Chưa đo độ trễ hoặc chất lượng shadowing.
+- Mã: `AdvancedSounds`, `DeviceAdvancedShadow`, `AdvancedPractice`, `PronunciationScreen`
 - U: `v60PackAndShapeGuard`, `alignmentAndChunkBoundaries`
-- S: `testAllAdvancedModesOpenWithoutPermission`
+- S: `testAllAdvancedModesOpenWithoutPermission`, `pronunciationRecordingIsOptInBoundedAndClearedOnChange`
 
 ### W27 · Kể lại và tìm thông tin
 
@@ -332,9 +332,9 @@
 
 ### C10 · So câu trên thiết bị
 
-- PARTIAL: Sau khi ghi, chép trên máy hoặc tự gõ; chỉ câu mẫu mới có số từ và % khớp. Tự chép lượt kế tiếp phải bật riêng cho câu hiện tại. Không chứng minh Speech hoạt động ngoại tuyến trên mọi máy.
-- Mã: `LocalTranscript`, `DeviceTranscript`, `OfflineFeedback`, `LocalTakeFeedback`
-- U: `localFeedbackComparesWordsAndRefusesAnEmptyOrOversizedDraft`, `onlyCompleteBoundedPCMFromTheRecorderIsEligibleForLocalSpeech`, `transcriptionRequiresAnExplicitActionAndNeverAttachesToTheNextSentence`, `localMatchReportsReferenceCountAndPenalizesExtraWords`, `localASRAcceptsFortyFiveSecondsButNeverTruncatesALongerTake`, `localMatchUsesOnlyScriptedLinesIncludingDraftsAndRoutineShadowing`, `localAnswerRemainsEditableAfterDenialSilenceAndReplay`, `localAutoUsesPriorConsentAndIgnoresRetakesClosedViewsAndOldPlayers`
+- PARTIAL: Sau khi ghi, chép trên máy hoặc tự gõ; chỉ câu mẫu mới có số từ và % khớp. Tự chép mặc định tắt. Bật cho câu hiện tại hoặc chọn lưu tùy chọn chép các bài đọc theo. Chỉ khi tự xác nhận mới gửi bản nháp văn bản để nhận góp ý AI. Không chứng minh Speech hoạt động ngoại tuyến trên mọi máy.
+- Mã: `LocalTranscript`, `DeviceTranscript`, `OfflineFeedback`, `LocalTakeFeedback`, `TranscriptCoach`
+- U: `localFeedbackComparesWordsAndRefusesAnEmptyOrOversizedDraft`, `onlyCompleteBoundedPCMFromTheRecorderIsEligibleForLocalSpeech`, `transcriptionRequiresAnExplicitActionAndNeverAttachesToTheNextSentence`, `localMatchReportsReferenceCountAndPenalizesExtraWords`, `localASRAcceptsFortyFiveSecondsButNeverTruncatesALongerTake`, `localMatchUsesOnlyScriptedLinesIncludingDraftsAndRoutineShadowing`, `localAnswerRemainsEditableAfterDenialSilenceAndReplay`, `localAutoUsesPriorConsentAndIgnoresRetakesClosedViewsAndOldPlayers`, `readAlongPreferenceOnlyChecksScriptedTakesOnceWithoutPermissionUI`
 - S: `testLocalSpeechUnavailableKeepsTypingAndPlayback`, `testFastLocalMatchEditsReplayAndOptInOnlyOnTheSamePrompt`, `testQuickReplyRehydratesAnEditableTranscriptWithoutScoringTheQuestion`, `testDocumentAdapterTranscribesShadowButDoesNotGradeFreeResponse`
 
 ### W28 · Cấu hình nhà cung cấp
@@ -409,10 +409,10 @@
 
 ### C18 · Từ yêu cầu đến bản nháp
 
-- PARTIAL: Kiểm số mục và trình độ, không gửi khi chưa bấm, giới hạn số lượng. Chưa chạy dịch vụ thật.
-- Mã: `NativeAssistantScreen`, `StudioGuide`, `StudioRoute`, `SimulatorStudioAI`
+- PARTIAL: Kiểm số mục và trình độ, không gửi khi chưa bấm, giới hạn số lượng. Kiểm bản nháp chép trên máy qua phiên thử nghiệm: xem trước văn bản, gửi sau xác nhận và xóa góp ý khi sửa bản nháp. Chưa chạy dịch vụ thật.
+- Mã: `NativeAssistantScreen`, `StudioGuide`, `StudioRoute`, `SimulatorStudioAI`, `TranscriptCoach`
 - U: `assistantSeparatesOfflineHelpAndDraftsFromLanguageRequests`, `assistantDoesNotInventScreenStateOrIPA`, `assistantUsesObservedStepsAndDoesNotGuessWhenContextIsMissing`, `assistantPreservesExplicitTopicQuantityAndCEFRWithoutChangingTheRequestedMode`
-- S: `testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending`, `testC18C19AssistantDraftRequiresCorrectingAnOversizedTopicBeforeGeneration`, `testW02C18AssistantEnglishIPADoesNotInventPageContext`, `testC18C19AssistantDraftExplicitlyGenerateThenSaveAndReopen`
+- S: `testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending`, `testC18C19AssistantDraftRequiresCorrectingAnOversizedTopicBeforeGeneration`, `testW02C18AssistantEnglishIPADoesNotInventPageContext`, `testC18C19AssistantDraftExplicitlyGenerateThenSaveAndReopen`, `testC18ManagedTranscriptCoachingRequiresApprovalAndClearsOnEdit`
 
 ### C19 · Tạo bài luyện
 
@@ -472,17 +472,17 @@
 
 ### W32 · Nghe chép và ôn lỗi
 
-- PARTIAL: Điểm, vị trí sai, giữ lịch sử nhưng không giữ câu gõ; cần đối chiếu thêm nguồn có quyền và ghép nhiều câu.
+- PARTIAL: Giữ điểm và vị trí sai. Có thể tạo thẻ từ từ trong bài nghe và tự nhập nghĩa. Cần đối chiếu thêm nguồn có quyền và ghép nhiều câu.
 - Mã: `MediaDictationScreen`, `MediaDictation`, `MediaDictationHistory`, `LocalMediaDictationHistory`
 - U: `dictationUsesReferenceIndicesAndExtraOnlyMistakesStayQueued`, `dictationReviewUsesEditKindsNotRoundedScore`, `dictationStoreKeepsLatestCountsTracksAttemptKindAndNeverPersistsLearnerText`, `dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups`, `dictationOnlyUnsupportedMistakesCannotClearQueueAndAllPublicExercisesMatch`, `mediaWordComparisonUsesWebNormalization`, `mediaWordComparisonPreservesExactWords`, `mediaOversizedInputFailsBeforeAlignment`
-- S: `testBundledDictationRestoresScoreButNeverRestoresDraft`
+- S: `testBundledDictationRestoresScoreButNeverRestoresDraft`, `testMissedWordCardStartsFromReferenceAndRequiresMeaning`
 
 ### W33 · Bài hát
 
-- PARTIAL: Kiểm giai điệu và biên nhịp; đây không phải bản thu giọng hát. Cần nghe và kiểm đồng bộ sau tua thật. Kiểm đáp án và làm lại đúng bài hát.
+- PARTIAL: Kiểm giai điệu, biên nhịp, đáp án và làm lại đúng bài hát. Có thể tạo thẻ đã điền cụm từ, nghĩa và ví dụ. Cần nghe và kiểm đồng bộ sau tua thật.
 - Mã: `MediaSongScreen`, `MediaMelody`, `DeviceMediaService`
 - U: `mediaMelodyMatchesWebBeatAndRests`, `mediaMelodyRejectsInvalidScores`, `everyBundledInstrumentalLineMatchesItsSampleRangeInTheFullMelody`
-- S: `testSongClozeExplainsMistakesAndResetKeepsTheSameSong`
+- S: `testSongClozeExplainsMistakesAndResetKeepsTheSameSong`, `testSongPhrasePrefillsFlashcardFromLibraryShortcut`
 
 ### W34 · Nguồn xem ngoài
 

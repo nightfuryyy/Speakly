@@ -7,6 +7,7 @@ struct MediaDictationScreen: View {
     let library: MediaLibrary
     let session: MediaSession
     let english: Bool
+    let review: ReviewModel?
 
     @State private var filter = "all"
     @State private var selectedID: String?
@@ -16,6 +17,7 @@ struct MediaDictationScreen: View {
     @State private var result: MediaDictation?
     @State private var revealed = false
     @State private var oversized = false
+    @State private var cardDraft: ReviewCard?
     @FocusState private var writing: Bool
     @Environment(\.scenePhase) private var phase
 
@@ -112,6 +114,9 @@ struct MediaDictationScreen: View {
         .navigationTitle(english ? "Dictation" : "Nghe chép")
         .onDisappear { session.stop() }
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
+        .sheet(item: $cardDraft) { draft in
+            if let review { ReviewEditor(model: review, card: draft, english: english) }
+        }
     }
 
     private var history: some View {
@@ -192,6 +197,7 @@ struct MediaDictationScreen: View {
                 ForEach(result.corrections.indices, id: \.self) { index in
                     Text(feedback(result.corrections[index]))
                 }
+                if review != nil, !revealed { missedWordCards(result, item: item) }
             }
             if !revealed && result == nil {
                 Button(english ? "Show transcript" : "Xem lời") { revealed = true }
@@ -199,6 +205,40 @@ struct MediaDictationScreen: View {
                 Text(item.lines.joined(separator: "\n")).textSelection(.enabled)
             }
         } header: { Text("\(index + 1)/\(count)") }
+    }
+
+    @ViewBuilder private func missedWordCards(_ result: MediaDictation, item: MediaLibrary.Dialogue) -> some View {
+        let missed = missedWords(result)
+        if !missed.isEmpty {
+            DisclosureGroup {
+                ForEach(missed, id: \.self) { word in
+                    Button {
+                        session.stop()
+                        let token = NSRegularExpression.escapedPattern(for: word)
+                        let pattern = "(?i)(?<![\\p{L}\\p{N}'’‘ʼ])\(token)(?![\\p{L}\\p{N}'’‘ʼ])"
+                        let example = item.lines.first {
+                            $0.utf16.count <= 600 && $0.range(of: pattern, options: .regularExpression) != nil
+                        }
+                        cardDraft = ReviewCard(id: UUID().uuidString.lowercased(), front: word, back: "",
+                                               example: example, source: english ? "Dictation" : "Nghe chép")
+                    } label: {
+                        Label(word, systemImage: "plus.rectangle.on.rectangle")
+                            .accessibilityLabel((english ? "Create flashcard for " : "Tạo thẻ cho ") + word)
+                    }
+                    .accessibilityIdentifier("media.dictation.card." + word)
+                }
+            } label: {
+                Text(english ? "Make flashcards from missed words" : "Tạo thẻ từ các từ nghe sai")
+                    .accessibilityIdentifier("media.dictation.missedCards")
+            }
+        }
+    }
+
+    private func missedWords(_ result: MediaDictation) -> [String] {
+        var seen = Set<String>()
+        return result.corrections.compactMap(\.expected).filter { word in
+            word.utf16.count <= 400 && seen.insert(ReviewCard.comparable(word)).inserted
+        }
     }
 
     private func feedback(_ edit: MediaDictation.Edit) -> String {

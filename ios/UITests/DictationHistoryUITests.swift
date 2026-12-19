@@ -44,4 +44,36 @@ final class DictationHistoryUITests: XCTestCase {
         FixtureUI.reach(check, in: app)
         XCTAssertFalse(check.isEnabled)
     }
+
+    func testMissedWordCardStartsFromReferenceAndRequiresMeaning() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-speakly.locale", "en"]
+        app.launch()
+        openDictation(in: app)
+
+        func element(_ id: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: id).firstMatch
+        }
+
+        let answer = element("media.dictation.answer")
+        FixtureUI.tap(answer, in: app)
+        answer.typeText("can I do for you well would you mind if I sat down synthetic")
+        FixtureUI.tap(app.buttons["media.dictation.check"], in: app)
+        FixtureUI.tap(app.staticTexts["Make flashcards from missed words"], in: app)
+        XCTAssertFalse(app.buttons["media.dictation.card.synthetic"].exists)
+        FixtureUI.tap(app.buttons["media.dictation.card.What"], in: app)
+
+        let front = element("card.front")
+        FixtureUI.reach(front, in: app)
+        XCTAssertEqual(front.value as? String, "What")
+        XCTAssertEqual(element("card.example").value as? String, "What can I do for you?")
+        let save = app.buttons["card.save"]
+        XCTAssertFalse(save.isEnabled)
+        let back = element("card.back")
+        FixtureUI.tap(back, in: app)
+        back.typeText("Gi")
+        FixtureUI.tap(save, in: app)
+        FixtureUI.wait(save, until: NSPredicate(format: "exists == false"))
+    }
 }

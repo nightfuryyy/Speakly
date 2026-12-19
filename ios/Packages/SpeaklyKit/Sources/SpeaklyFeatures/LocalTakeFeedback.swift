@@ -11,6 +11,7 @@ final class LocalTakeFeedback {
 
     var expanded = false
     private(set) var draft = ""
+    private(set) var edited = false
     private(set) var comparison: MediaDictation?
     private(set) var notice: Notice?
     private(set) var reading = false
@@ -34,6 +35,7 @@ final class LocalTakeFeedback {
             notice = .textLimit
             return // Reject an oversized paste, never grade a silently truncated prefix.
         }
+        edited = !text.isEmpty
         draft = text
         notice = nil
     }
@@ -47,9 +49,11 @@ final class LocalTakeFeedback {
         catch { notice = .comparisonLimit }
     }
 
-    func transcribe(_ model: PracticeModel, prompt: LocalFeedbackPrompt, automatically: Bool = false) {
+    func transcribe(_ model: PracticeModel, prompt: LocalFeedbackPrompt, automatically: Bool = false,
+                    readAlongPreference: Bool = false) {
         guard model.mode == .idle, let take = model.shareableTakeID, !reading else { return }
-        guard !automatically || (automatic && lastAttempt != take && draft.isEmpty) else { return }
+        let optedIn = automatic || (readAlongPreference && prompt.reference != nil)
+        guard !automatically || (optedIn && lastAttempt != take && draft.isEmpty) else { return }
         expanded = true
         guard draft.isEmpty else { return } // Reopen the edited draft; never overwrite it.
         let generation = UUID()
@@ -73,6 +77,7 @@ final class LocalTakeFeedback {
                 let words = value.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard words.utf16.count <= LocalComparison.maximumDraftUnits else { notice = .textLimit; return }
                 guard MediaDictation.containsWords(words) else { notice = .noWords; return }
+                edited = false
                 draft = words
                 if !automatically { canOfferAutomatic = true }
                 check(prompt)
@@ -103,6 +108,7 @@ final class LocalTakeFeedback {
     func newTake() {
         cancel()
         draft = ""
+        edited = false
         comparison = nil
         notice = nil
         expanded = false

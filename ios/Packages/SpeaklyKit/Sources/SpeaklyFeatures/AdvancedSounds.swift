@@ -133,7 +133,6 @@ struct AdvancedEchoView: View {
         if index + 1 < unit.steps.count {
             Button(nextTitle) {
                 guard index + 1 < unit.steps.count, !player.busy else { return }
-                shadow?.stop()
                 player.cancel(clear: true)
                 index += 1
                 heard = false

@@ -181,7 +181,6 @@ private struct AdvancedExercise: View {
 
     private func move(_ next: Int) {
         guard !timing, !player.busy, (0..<count).contains(next) else { return }
-        shadow?.stop()
         player.cancel(clear: true)
         index = next
         attempt += 1
@@ -231,13 +230,11 @@ private struct AdvancedExercise: View {
         .onChange(of: timing || player.state != .idle) { _, busy in onBusy(busy) }
         .onChange(of: phase) { _, next in
             if next == .background {
-                shadow?.stop()
                 timing = false
                 player.interrupt()
             }
         }
         .onDisappear {
-            shadow?.stop()
             timing = false
             player.cancel(clear: true)
             onBusy(false)
@@ -252,8 +249,6 @@ struct AdvancedCapture: View {
     let seconds: Int
     var shadow: (any AdvancedShadow)?
     var track: String?
-    @State private var requestedShadow = false
-    @State private var missingVoice = false
 
     var body: some View {
         if player.busy {
@@ -265,16 +260,13 @@ struct AdvancedCapture: View {
             }
             Button(english ? "Cancel" : "Hủy") { player.cancel() }
         } else {
-            if track != nil, shadow != nil {
+            if let track, let shadow {
                 Button(english ? "Record while shadowing" : "Ghi âm và shadowing", systemImage: "headphones") {
-                    missingVoice = false
-                    requestedShadow = true
-                    player.record(seconds: seconds)
+                    player.record(seconds: seconds, shadow: (shadow, track))
                 }
                 .accessibilityIdentifier("advanced.shadow.record")
             }
             Button(english ? "Record my voice" : "Ghi âm giọng tôi", systemImage: "mic.fill") {
-                requestedShadow = false
                 player.record(seconds: seconds)
             }
             .accessibilityIdentifier("advanced.record")
@@ -290,26 +282,13 @@ struct AdvancedCapture: View {
             }
         }
         VoiceNotice(english: english, player: player)
-        if missingVoice {
+        if player.missingShadowVoice {
             Text(english ? "US voice unavailable. Record your voice separately." : "Chưa có giọng Anh Mỹ. Hãy ghi riêng giọng của bạn.")
         }
         Text(english
             ? "Up to \(seconds) s. Only the latest take is kept, until you change steps or leave."
             : "Tối đa \(seconds) giây. Chỉ giữ bản ghi gần nhất đến khi đổi bước hoặc rời bài.")
             .font(.footnote).foregroundStyle(.secondary)
-            .onChange(of: player.state) { _, next in
-                if next == .recording, requestedShadow, let track {
-                    requestedShadow = false
-                    if shadow?.start(track) != true {
-                        missingVoice = true
-                        player.cancel()
-                    }
-                } else if next != .requesting {
-                    shadow?.stop()
-                    requestedShadow = false
-                }
-            }
-            .onDisappear { shadow?.stop() }
     }
 }
 #endif

@@ -1,5 +1,8 @@
 import Foundation
 import SpeaklyCore
+#if canImport(CryptoKit)
+import CryptoKit
+#endif
 
 public struct ReviewSnapshot: Sendable, Equatable {
     public let revision: UUID?
@@ -18,6 +21,11 @@ public actor ReviewSnapshotStore {
         let current: UUID
         let previous: UUID?
     }
+
+    #if canImport(CryptoKit)
+    // Reread the protected file and verify its contents before reusing a decoded generation.
+    private var cache: (id: UUID, digest: SHA256.Digest, study: WebStudyBackup)?
+    #endif
 
     private let directory: URL
     private var manifestURL: URL { directory.appendingPathComponent("index.json") }
@@ -42,8 +50,20 @@ public actor ReviewSnapshotStore {
         let url = file(id)
         let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
         guard let size, size <= WebStudyBackup.maximumBytes else { throw ReviewDataError.fileTooLarge }
-        let study = try WebStudyBackup.read(Data(contentsOf: url), includeProfile: true)
+        let bytes = try Data(contentsOf: url)
+        guard bytes.count <= WebStudyBackup.maximumBytes else { throw ReviewDataError.fileTooLarge }
+        #if canImport(CryptoKit)
+        let digest = SHA256.hash(data: bytes)
+        if let cache, cache.id == id, cache.digest == digest {
+            return ReviewSnapshot(revision: id, study: cache.study, recoveredPrevious: fallback,
+                                  activeGeneration: activeGeneration)
+        }
+        #endif
+        let study = try WebStudyBackup.read(bytes, includeProfile: true)
         guard study.skippedGroupCount == 0 else { throw ReviewDataError.unreadableSnapshot }
+        #if canImport(CryptoKit)
+        cache = (id, digest, study)
+        #endif
         return ReviewSnapshot(revision: id, study: study, recoveredPrevious: fallback,
                               activeGeneration: activeGeneration)
     }
@@ -123,12 +143,17 @@ public actor ReviewSnapshotStore {
         try bytes.write(to: destination, options: options)
         try checkpoint(.staged)
         guard try Data(contentsOf: destination) == bytes else { throw ReviewDataError.unreadableSnapshot }
-        let verified = try load(id, activeGeneration: id, fallback: false)
+        // Only validated groups are written. Drop the import-only metadata as a fresh read would.
+        let study = next.selecting(Set(next.includedGroups))
+        let verified = ReviewSnapshot(revision: id, study: study, recoveredPrevious: false, activeGeneration: id)
         let manifest = Manifest(version: 1, current: id, previous: prior.revision)
         let index = try JSONEncoder().encode(manifest)
         try checkpoint(.beforePublication)
         try index.write(to: manifestURL, options: options)
         published = true
+        #if canImport(CryptoKit)
+        cache = (id, SHA256.hash(data: bytes), study)
+        #endif
         try checkpoint(.afterPublication)
         // Orphans from interrupted writes are never restored. Retain one previous
         // generation and clean up only managed UUID files, not arbitrary app files.

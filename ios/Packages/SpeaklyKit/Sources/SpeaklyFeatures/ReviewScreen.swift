@@ -628,7 +628,7 @@ private struct ReviewProblem: View {
     }
 }
 
-private struct ReviewEditor: View {
+public struct ReviewEditor: View {
     let model: ReviewModel
     let card: ReviewCard
     let english: Bool
@@ -637,7 +637,7 @@ private struct ReviewEditor: View {
     @State private var example: String
     @Environment(\.dismiss) private var dismiss
 
-    init(model: ReviewModel, card: ReviewCard, english: Bool) {
+    public init(model: ReviewModel, card: ReviewCard, english: Bool) {
         self.model = model
         self.card = card
         self.english = english
@@ -651,7 +651,7 @@ private struct ReviewEditor: View {
             || example.utf16.count > 600
     }
 
-    var body: some View {
+    public var body: some View {
         NavigationStack {
             Form {
                 Section {
@@ -660,11 +660,22 @@ private struct ReviewEditor: View {
                     TextField(english ? "Back" : "Mặt sau", text: $back, axis: .vertical)
                         .accessibilityIdentifier("card.back")
                     TextField(english ? "Example" : "Ví dụ", text: $example, axis: .vertical)
+                        .accessibilityIdentifier("card.example")
                 } footer: {
                     Text(english ? "400 characters per side. Up to 600 for the example."
                          : "Mỗi mặt tối đa 400 ký tự. Ví dụ tối đa 600 ký tự.")
                 }
-                if let issue = model.issue { ReviewProblem(issue: issue, english: english) }
+                if model.page?.recovered == true {
+                    ReviewProblem(issue: .recoveryRequired, english: english)
+                } else if let issue = model.issue {
+                    ReviewProblem(issue: issue, english: english)
+                    if model.page == nil {
+                        Button(english ? "Reload collection" : "Tải lại kho thẻ") { model.refresh() }
+                            .disabled(model.saving)
+                    }
+                } else if model.page == nil {
+                    ProgressView(english ? "Opening collection…" : "Đang mở kho thẻ…")
+                }
             }
             .navigationTitle(english ? "Flashcard" : "Thẻ từ")
             .toolbar {
@@ -683,6 +694,10 @@ private struct ReviewEditor: View {
             }
         }
         .interactiveDismissDisabled(model.saving)
+        .task {
+            if model.issue == .duplicateCard { model.clearIssue() }
+            if model.page == nil, !model.saving { model.refresh() }
+        }
     }
 }
 

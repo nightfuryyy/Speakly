@@ -13,6 +13,7 @@ public struct PracticeScreen: View {
     private let onToggleBookmark: (@MainActor () -> Void)?
     private let onShortcut: (@MainActor (PracticeShortcut) -> Void)?
     private let sampleGuideToken: Int
+    @State private var newCard: ReviewCard?
     @State private var sampleHighlighted = false
     @State private var lessonViewport = CGSize(width: 375, height: 550)
     @AccessibilityFocusState(for: .voiceOver) private var sampleFocused: Bool
@@ -56,6 +57,9 @@ public struct PracticeScreen: View {
             }
         }
         .speaklyPage()
+        .sheet(item: $newCard) { card in
+            if let reviewStore { ReviewEditor(model: reviewStore, card: card, english: english) }
+        }
         .task { await model.load() }
         .onChange(of: scenePhase) { _, state in
             // Permission UI can briefly make us inactive. Backgrounding always cancels it.
@@ -75,7 +79,8 @@ public struct PracticeScreen: View {
         return ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: compact ? 8 : 12) {
-                    PracticePageHeader(english: english, widePhone: wide, onShortcut: onShortcut)
+                    PracticePageHeader(english: english, widePhone: wide, onShortcut: onShortcut, compact: compact)
+                        .id("today.start")
                         .disabled(model.mode != .idle)
                     if model.storageWarning {
                         Label(text("Chưa lưu được vị trí. Đừng đóng ứng dụng lúc này. (POSITION_UNAVAILABLE)",
@@ -97,7 +102,13 @@ public struct PracticeScreen: View {
                 else { withAnimation(.easeOut(duration: 0.18)) { scroll.scrollTo("today.sample-group", anchor: .center) } }
                 sampleFocused = true
             }
-            .onChange(of: session.index) { _, _ in sampleHighlighted = false }
+            .onChange(of: session.index) { _, _ in
+                sampleHighlighted = false
+                scroll.scrollTo("today.start", anchor: .top)
+            }
+            .onChange(of: model.shareableTakeID) { _, take in
+                if take != nil { scroll.scrollTo("today.recorder", anchor: .top) }
+            }
         }
         .background {
             SpeaklyViewportSensor { size in
@@ -120,6 +131,7 @@ public struct PracticeScreen: View {
                         .padding(.top, compact ? 9 : 13)
                         .id("today.sample-group")
                     recorder(compact: compact)
+                        .id("today.recorder")
                         .padding(.top, compact ? 9 : 22)
                     OfflineFeedback(prompt: .reference(session.current.english), model: model, english: english,
                                     session: self.session)
@@ -130,6 +142,19 @@ public struct PracticeScreen: View {
                         .padding(.top, 10)
                     navigation(session)
                         .padding(.top, 10)
+                    if reviewStore != nil {
+                        Button {
+                            let line = session.current
+                            newCard = ReviewCard(id: UUID().uuidString.lowercased(), front: line.english,
+                                                 back: line.vietnamese, source: line.id)
+                        } label: {
+                            Label(text("Tạo thẻ từ câu này", "Create flashcard"), systemImage: "rectangle.stack.badge.plus")
+                                .frame(minHeight: 44)
+                        }
+                        .foregroundStyle(SpeaklyWeb.accentDark)
+                        .disabled(model.mode != .idle)
+                        .accessibilityIdentifier("today.card")
+                    }
                 }
                 .padding(.top, compact ? 8 : 16).padding(.bottom, 14)
                 .padding(.horizontal, 14)
@@ -179,7 +204,7 @@ public struct PracticeScreen: View {
     private func prompt(_ line: Prompt, compact: Bool) -> some View {
         VStack(spacing: compact ? 6 : 8) {
             if model.wordPlaybackAvailable {
-                PracticeWordFlow(lineWidth: type > .large ? nil : (compact ? 226 : 236)) {
+                PracticeWordFlow(lineWidth: type > .large ? nil : (compact ? 292 : 236)) {
                     ForEach(Array(PracticeWordToken.inSentence(line.english).enumerated()), id: \.offset) { index, token in
                         if let spoken = token.spoken {
                             Button {
@@ -225,7 +250,7 @@ public struct PracticeScreen: View {
                 .font(.system(.footnote, design: .monospaced))
                 .foregroundStyle(SpeaklyWeb.accentDark)
             Text(verbatim: line.vietnamese).font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
-            if model.wordPlaybackAvailable {
+            if model.wordPlaybackAvailable && !compact {
                 Text(text("Chạm vào một từ để nghe riêng từ đó.", "Tap a word to hear it on its own."))
                     .font(.footnote)
                     .foregroundStyle(SpeaklyWeb.muted)

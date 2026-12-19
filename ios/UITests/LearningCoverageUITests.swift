@@ -162,6 +162,22 @@ final class LearningCoverageUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Correct."].exists)
     }
 
+    func testSongPhrasePrefillsFlashcardFromLibraryShortcut() {
+        let app = launch()
+        tab(1, in: app)
+        tap("library.home.songs", in: app)
+        tap("library.home.song.two-cups-of-tea", in: app)
+        tap("media.song.card.0", in: app)
+
+        let front = element("card.front", in: app)
+        FixtureUI.reach(front, in: app)
+        XCTAssertEqual(front.value as? String, "Can we get ...?")
+        XCTAssertEqual(element("card.back", in: app).value as? String, "Cho bọn mình gọi ... nhé.")
+        XCTAssertEqual(element("card.example", in: app).value as? String, "Can we get two cups of tea?")
+        tap("card.cancel", in: app)
+        FixtureUI.wait(front, until: NSPredicate(format: "exists == false"))
+    }
+
     func testCaptionsEntryIsSeparateFromStartingTheYouTubePlayer() {
         let app = launch()
         tab(1, in: app)

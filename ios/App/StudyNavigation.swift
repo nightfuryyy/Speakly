@@ -822,7 +822,7 @@ struct StudyNavigation: View {
                            makeMedia: {
                                DeviceMediaService(content: root("Media"), history: store,
                                                   onHistoryChange: { review.refresh() })
-                           }, railAccessory: railGuide(width: width))
+                           }, railAccessory: railGuide(width: width), review: review)
             .navigationTitle(t("Kho bài", "Library"))
     }
 
@@ -866,7 +866,7 @@ struct StudyNavigation: View {
                                 audio: soundPracticeAudio(), initialSection: entry)
         case .media:
             MediaPracticeScreen(english: english, service: DeviceMediaService(
-                content: root("Media"), history: store, onHistoryChange: { review.refresh() }))
+                content: root("Media"), history: store, onHistoryChange: { review.refresh() }), review: review)
         case .track:
             LocalMediaScreen(english: english, service: DeviceLocalMediaService())
         case .online:

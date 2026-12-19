@@ -12,7 +12,7 @@ struct PronunciationPage<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) { content }
+            VStack(alignment: .leading, spacing: 12) { content }
                 .frame(maxWidth: 700, alignment: .leading)
                 .padding(14)
                 .frame(maxWidth: .infinity)
@@ -41,6 +41,46 @@ struct PronunciationCard<Content: View>: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .speaklyPanel()
+    }
+}
+
+struct PronunciationGuideHeading: View {
+    let title: String
+    let icon: String
+
+    var body: some View {
+        Label {
+            Text(verbatim: title).font(.headline)
+        } icon: {
+            Image(systemName: icon).foregroundStyle(SpeaklyWeb.accentDark).accessibilityHidden(true)
+        }
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct PronunciationGuideDisclosure<Content: View>: View {
+    let title: String
+    let content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 8) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, 10)
+        } label: {
+            Text(verbatim: title)
+                .font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .padding(.horizontal, 10)
+        .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius))
     }
 }
 

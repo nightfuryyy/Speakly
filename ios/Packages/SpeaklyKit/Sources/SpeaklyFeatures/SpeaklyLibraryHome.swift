@@ -119,6 +119,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
     @State private var showVocabulary = false
     private let makeMedia: @MainActor () -> any MediaPracticeService
     private let railAccessory: (@MainActor () -> AnyView)?
+    private let review: ReviewModel?
     @State private var session: MediaSession?
     @State private var query = ""
     @State private var source: HomeSource = .all
@@ -133,13 +134,14 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                 vocabularyRoute: ((String) -> Route)? = nil,
                 navigationPath: Binding<NavigationPath>,
                 makeMedia: @escaping @MainActor () -> any MediaPracticeService,
-                railAccessory: (@MainActor () -> AnyView)? = nil) {
+                railAccessory: (@MainActor () -> AnyView)? = nil, review: ReviewModel? = nil) {
         self.english = english; self.studio = studio; self.lessons = lessons; self.reading = reading
         self.interview = interview; self.sounds = sounds; self.media = media; self.documents = documents
         self.track = track; self.online = online; self.youtube = youtube; self.makeMedia = makeMedia
         self.searchCards = searchCards; self.sentenceRoute = sentenceRoute; self.vocabularyRoute = vocabularyRoute
         self._navigationPath = navigationPath
         self.railAccessory = railAccessory
+        self.review = review
     }
 
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
@@ -610,14 +612,14 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                 ScrollView { songs(library.songs).padding(14).frame(maxWidth: 760) }.speaklyPage()
                     .navigationTitle(t("Bài hát", "Songs"))
             case .dictation:
-                HomeDictation(library: library, session: session, english: english)
+                HomeDictation(library: library, session: session, english: english, review: review)
             case .film(let id, let line):
                 if let film = library.films.first(where: { $0.id == id }) {
                     MediaFilmScreen(film: film, session: session, english: english, initialLine: line)
                 }
             case .song(let id, let line):
                 if let song = library.songs.first(where: { $0.id == id }) {
-                    MediaSongScreen(song: song, session: session, english: english, initialLine: line)
+                    MediaSongScreen(song: song, session: session, english: english, initialLine: line, review: review)
                 }
             }
         } else { mediaStatus }
@@ -630,12 +632,13 @@ private struct HomeDictation: View {
     let library: MediaLibrary
     let session: MediaSession
     let english: Bool
+    let review: ReviewModel?
     @State private var ready = false
 
     var body: some View {
         Group {
             if ready {
-                MediaDictationScreen(library: library, session: session, english: english)
+                MediaDictationScreen(library: library, session: session, english: english, review: review)
             } else { ProgressView(english ? "Opening dictation…" : "Đang mở bài nghe chép…") }
         }
         .task {

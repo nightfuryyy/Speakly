@@ -157,9 +157,11 @@ public struct MediaPracticeScreen: View {
     @State private var session: MediaSession
     @Environment(\.scenePhase) private var scenePhase
     private let english: Bool
+    private let review: ReviewModel?
 
-    public init(english: Bool, service: any MediaPracticeService) {
+    public init(english: Bool, service: any MediaPracticeService, review: ReviewModel? = nil) {
         self.english = english
+        self.review = review
         _session = State(initialValue: MediaSession(service: service))
     }
 
@@ -189,7 +191,7 @@ public struct MediaPracticeScreen: View {
         List {
             Section {
                 NavigationLink {
-                    MediaDictationScreen(library: library, session: session, english: english)
+                    MediaDictationScreen(library: library, session: session, english: english, review: review)
                 } label: {
                     Label(english ? "Dictation" : "Nghe chép", systemImage: "text.cursor")
                     Text("\(library.dialogues.count)").foregroundStyle(.secondary)
@@ -215,7 +217,7 @@ public struct MediaPracticeScreen: View {
                 NavigationLink {
                     List(library.songs) { song in
                         NavigationLink {
-                            MediaSongScreen(song: song, session: session, english: english)
+                            MediaSongScreen(song: song, session: session, english: english, review: review)
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(song.title).font(.headline)

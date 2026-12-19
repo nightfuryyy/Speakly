@@ -15,6 +15,8 @@ final class PronunciationPlayback {
     private(set) var error: PracticeError?
     private(set) var location: Location = .standard
     private(set) var errorStamp = 0
+    private(set) var missingShadowVoice = false
+    @ObservationIgnored private var activeShadow: (any AdvancedShadow)?
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
 
@@ -39,7 +41,14 @@ final class PronunciationPlayback {
         errorStamp &+= 1
     }
 
+    private func stopShadow() {
+        activeShadow?.stop()
+        activeShadow = nil
+    }
+
     func cancel(clear: Bool = false) {
+        stopShadow()
+        missingShadowVoice = false
         generation &+= 1
         work?.cancel()
         work = nil
@@ -91,16 +100,26 @@ final class PronunciationPlayback {
     }
 
     func record(seconds: Int, at location: Location = .standard, window: RecordingWindow = .sentence,
+                shadow: (voice: any AdvancedShadow, track: String)? = nil,
                 didBegin: (@MainActor () -> Void)? = nil) {
         guard !busy, seconds > 0, seconds <= window.rawValue else { return }
         start(.requesting, at: location) { [weak self] in
             guard let self else { return }
             try await audio.recorder.begin(window: window)
             try Task.checkCancellation()
+            if let shadow {
+                guard shadow.voice.start(shadow.track) else {
+                    audio.recorder.cancel()
+                    missingShadowVoice = true
+                    return
+                }
+                activeShadow = shadow.voice
+            }
             state = .recording
             didBegin?()
             try await Task.sleep(for: .seconds(seconds))
             try Task.checkCancellation()
+            stopShadow()
             state = .saving
             try await audio.recorder.finish()
         }
@@ -108,6 +127,7 @@ final class PronunciationPlayback {
 
     func finish() {
         guard state == .recording else { return }
+        stopShadow()
         generation &+= 1
         let key = generation
         work?.cancel()

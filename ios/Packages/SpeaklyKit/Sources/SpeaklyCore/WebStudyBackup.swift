@@ -16,10 +16,34 @@ public struct WebStudyBackup: Sendable, Equatable {
         "speakly-dictation-mistakes", "speakly-review", "speakly-five-minute",
         "speakly-drills", "speakly-library-filters", flashcards, profile,
     ]
-    private var values: [String: Data] = [:]
+    // Only store validated JSON fragments. A grade replaces the schedule without
+    // decoding or encoding the (potentially 20 MB) array of unchanged cards.
+    private enum Group: Sendable, Equatable {
+        case value(Data)
+        case deck(cards: Data, schedule: Data)
+
+        func append(to output: inout Data) {
+            switch self {
+            case .value(let data):
+                output.append(data)
+            case .deck(let cards, let schedule):
+                output.append(contentsOf: #"{"cards":"#.utf8)
+                output.append(cards)
+                output.append(contentsOf: #","schedule":"#.utf8)
+                output.append(schedule)
+                output.append(contentsOf: "}".utf8)
+            }
+        }
+    }
+
+    private var values: [String: Group] = [:]
     public private(set) var skippedGroupCount = 0
     public private(set) var skippedInterviewProfile = false
     public var includedGroups: [String] { values.keys.sorted() }
+    var reviewCardBytes: Data? {
+        guard case .deck(let cards, _)? = values[Self.flashcards] else { return nil }
+        return cards
+    }
 
     public init() {}
 
@@ -48,13 +72,7 @@ public struct WebStudyBackup: Sendable, Equatable {
                 result.skippedGroupCount += 1
                 continue
             }
-            guard Rules.valid(name, object) else { throw ReviewDataError.invalidGroup(name) }
-            if name == profile, var fields = object as? Object {
-                fields["remember"] = true
-                result.values[name] = try encode(fields)
-            } else {
-                result.values[name] = try encode(object)
-            }
+            result.values[name] = try validatedGroup(name, object)
         }
         guard !result.values.isEmpty else { throw ReviewDataError.emptyBackup }
         return result
@@ -76,20 +94,27 @@ public struct WebStudyBackup: Sendable, Equatable {
 
     /// The profile requires a fresh explicit opt-in at export even when imported earlier.
     public func export(at date: Date = Date(), includeProfile: Bool = false) throws -> Data {
-        var data: Object = [:]
-        for (name, bytes) in values where name != Self.profile || includeProfile {
-            data[name] = try JSONSerialization.jsonObject(with: bytes, options: [.fragmentsAllowed])
+        let groups = includedGroups.filter { $0 != Self.profile || includeProfile }
+        guard !groups.isEmpty else { throw ReviewDataError.emptyBackup }
+        var file = Data(#"{"data":{"#.utf8)
+        for (index, name) in groups.enumerated() {
+            if index > 0 { file.append(contentsOf: ",".utf8) }
+            file.append(try Self.encode(name))
+            file.append(contentsOf: ":".utf8)
+            values[name]?.append(to: &file)
+            guard file.count <= Self.maximumBytes else { throw ReviewDataError.fileTooLarge }
         }
-        guard !data.isEmpty else { throw ReviewDataError.emptyBackup }
-        let file = try Self.encode(["format": "speakly-backup-1",
-                                    "exportedAt": date.ISO8601Format(.init(includingFractionalSeconds: true)),
-                                    "data": data] as Object)
+        file.append(contentsOf: #"},"exportedAt":"#.utf8)
+        file.append(try Self.encode(date.ISO8601Format(.init(includingFractionalSeconds: true))))
+        file.append(contentsOf: #","format":"speakly-backup-1"}"#.utf8)
         guard file.count <= Self.maximumBytes else { throw ReviewDataError.fileTooLarge }
         return file
     }
 
     public func group<T: Decodable>(_ name: String, as type: T.Type) throws -> T? {
-        guard let raw = values[name] else { return nil }
+        guard let group = values[name] else { return nil }
+        var raw = Data()
+        group.append(to: &raw)
         return try JSONDecoder().decode(type, from: raw)
     }
 
@@ -102,13 +127,32 @@ public struct WebStudyBackup: Sendable, Equatable {
         let bytes = try JSONEncoder().encode(value)
         guard bytes.count <= Self.maximumBytes else { throw ReviewDataError.fileTooLarge }
         let object = try JSONSerialization.jsonObject(with: bytes, options: [.fragmentsAllowed])
+        values[name] = try Self.validatedGroup(name, object)
+    }
+
+    private static func validatedGroup(_ name: String, _ object: Any) throws -> Group {
         guard Rules.valid(name, object) else { throw ReviewDataError.invalidGroup(name) }
-        if name == Self.profile, var fields = object as? Object {
-            fields["remember"] = true
-            values[name] = try Self.encode(fields)
-        } else {
-            values[name] = try Self.encode(object)
+        if name == flashcards, let fields = object as? Object,
+           let cards = fields["cards"], let schedule = fields["schedule"] {
+            return .deck(cards: try encode(cards), schedule: try encode(schedule))
         }
+        if name == profile, var fields = object as? Object {
+            fields["remember"] = true
+            return .value(try encode(fields))
+        }
+        return .value(try encode(object))
+    }
+
+    mutating func updateSchedule(_ deck: ReviewDeck) throws {
+        guard let cards = reviewCardBytes else {
+            return try updateDeck(deck) // First grade of a bundled starter.
+        }
+        let bytes = try JSONEncoder().encode(deck.schedule)
+        let schedule = try JSONSerialization.jsonObject(with: bytes)
+        guard Rules.map(Rules.id, Rules.schedule(120))(schedule) else {
+            throw ReviewDataError.invalidGroup(Self.flashcards)
+        }
+        values[Self.flashcards] = .deck(cards: cards, schedule: try Self.encode(schedule))
     }
 
     public func deck() throws -> ReviewDeck {

@@ -61,6 +61,55 @@ final class VoiceConsentUITests: XCTestCase {
         FixtureUI.reach(app.buttons["ai.managedImport"].firstMatch, in: app)
     }
 
+    func testC18ManagedTranscriptCoachingRequiresApprovalAndClearsOnEdit() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-speakly.locale", "en",
+                               "-mockTesterEnrollment", "-mockTranscriptCoach", "-mockRecording"]
+        app.launch()
+        let lesson = app.staticTexts["lesson.prompt"].firstMatch
+        FixtureUI.read(lesson, in: app)
+        tap("settings.open", in: app)
+        tap("settings.ai", in: app)
+        tap("ai.managedEnter", in: app)
+        let code = app.secureTextFields["ai.managedCode"].firstMatch
+        FixtureUI.tap(code, in: app)
+        code.typeText("TESTER_KEY=" + String(repeating: "I", count: 43) + "\n")
+        tap("ai.managedCodeActivate", in: app)
+        tap("ai.managedCodeDone", in: app)
+        let done = app.navigationBars.buttons["Done"].firstMatch
+        if !done.isHittable { FixtureUI.tap(app.navigationBars.firstMatch.buttons.firstMatch, in: app) }
+        FixtureUI.tap(done, in: app)
+        FixtureUI.read(lesson, in: app)
+
+        let preview = app.buttons["transcript.coach.preview"].firstMatch
+        let send = app.buttons["transcript.coach.send"].firstMatch
+        let result = app.staticTexts["transcript.coach.result"].firstMatch
+        tap("audio.record", in: app)
+        tap("audio.finish", in: app)
+        XCTAssertFalse(preview.exists)
+        XCTAssertFalse(app.buttons["recording.review"].exists)
+        tap("compare.transcribe", in: app)
+        FixtureUI.tap(preview, in: app)
+        let draft = app.staticTexts["transcript.coach.draft"].firstMatch
+        FixtureUI.read(draft, in: app)
+        XCTAssertEqual(draft.label, "One offline fixture word.")
+        FixtureUI.read(app.staticTexts["transcript.coach.reference"].firstMatch, in: app)
+        FixtureUI.read(app.staticTexts["Groq fallback is off."].firstMatch, in: app)
+        XCTAssertFalse(result.exists)
+        tap("transcript.coach.edit", in: app)
+        FixtureUI.wait(send, until: NSPredicate(format: "exists == false"))
+        XCTAssertFalse(result.exists)
+
+        FixtureUI.tap(preview, in: app)
+        FixtureUI.tap(send, in: app)
+        FixtureUI.read(result, in: app)
+        XCTAssertEqual(result.label, "Verified text-only coaching receipt.")
+        tap("compare.clear", in: app, towardEnd: false)
+        FixtureUI.wait(result, until: NSPredicate(format: "exists == false"))
+        XCTAssertFalse(preview.exists)
+    }
+
     func testExpiredBetaOffersExplicitPersonalTextOrForgetWithoutSending() {
         continueAfterFailure = false
         for hasPersonalKey in [true, false] {

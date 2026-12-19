@@ -14,6 +14,7 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
     private var player: AVAudioPlayer?
     private var utterance: AVSpeechUtterance?
     private var completed: Bool?
+    private var lastSpeechProgress: ContinuousClock.Instant?
     private var active = false
     private var generation: UInt64 = 0
 
@@ -53,6 +54,7 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
         player?.stop()
         player = nil
         utterance = nil
+        lastSpeechProgress = nil
         completed = nil
         voice.stopSpeaking(at: .immediate)
         if active {
@@ -84,13 +86,17 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
         try session.setActive(true)
         active = true
         let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: .seconds(20))
+        let started = clock.now
+        var timeout: Duration = .seconds(20)
         if let path = sample.clip, let file = audioFile(path) {
             let next = try AVAudioPlayer(contentsOf: file)
             player = next
             next.delegate = self
             next.enableRate = true
             next.rate = rate
+            let duration = next.duration / Double(next.rate)
+            guard duration.isFinite, duration >= 0 else { throw PracticeError.unavailable }
+            timeout = .seconds(max(20, duration + 5))
             guard next.prepareToPlay(), next.play() else { throw PracticeError.unavailable }
         } else {
             guard let selected = AVSpeechSynthesisVoice.speechVoices()
@@ -110,7 +116,10 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
         while completed == nil {
             try await Task.sleep(for: .milliseconds(40))
             guard ticket == generation else { throw CancellationError() }
-            guard clock.now < deadline else { throw PracticeError.unavailable }
+            // Leave long utterances time to finish while their synthesizer is making progress.
+            if completed == nil, clock.now >= (lastSpeechProgress ?? started).advanced(by: timeout) {
+                throw PracticeError.unavailable
+            }
         }
         try Task.checkCancellation()
         guard ticket == generation else { throw CancellationError() }
@@ -140,6 +149,17 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
     public nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
         let identifier = ObjectIdentifier(player)
         Task { @MainActor [weak self] in self?.mark(identifier, success: false) }
+    }
+
+    public nonisolated func speechSynthesizer(
+        _ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString characterRange: NSRange,
+        utterance: AVSpeechUtterance
+    ) {
+        let identifier = ObjectIdentifier(utterance)
+        Task { @MainActor [weak self] in
+            guard let self, let current = self.utterance, ObjectIdentifier(current) == identifier else { return }
+            lastSpeechProgress = ContinuousClock.now
+        }
     }
 
     public nonisolated func speechSynthesizer(

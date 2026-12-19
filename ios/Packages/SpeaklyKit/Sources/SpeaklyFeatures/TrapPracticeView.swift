@@ -62,14 +62,8 @@ struct TrapPracticeView: View {
                     .buttonStyle(PronunciationActionStyle())
                     .accessibilityIdentifier("words.reset")
                 }
-                PronunciationPace(english: english, disabled: player.busy || player.state == .playback)
-            }
-            .disabled(player.busy)
-
-            if rows.indices.contains(index) {
-                let word = rows[index]
-                let info = english ? word.en : word.vi
-                PronunciationCard {
+                if rows.indices.contains(index) {
+                    let word = rows[index]
                     PronunciationSelector(title: english ? "Word \(index + 1)" : "Từ \(index + 1)", current: word.id,
                                           summary: word.word,
                                           groups: [.init(id: "words", title: nil, rows: rows.map {
@@ -91,10 +85,15 @@ struct TrapPracticeView: View {
                         }
                     }
                 }
-                .disabled(player.busy)
+                PronunciationPace(english: english, disabled: player.busy || player.state == .playback)
+            }
+            .disabled(player.busy)
+
+            if rows.indices.contains(index) {
+                let word = rows[index]
+                let info = english ? word.en : word.vi
                 sample(word, info)
                 coaching(word, info)
-                references(word)
             } else {
                 PronunciationCard {
                     Label(english ? "No matching words" : "Không có từ phù hợp", systemImage: "magnifyingglass")
@@ -121,10 +120,12 @@ struct TrapPracticeView: View {
     @ViewBuilder
     private func sample(_ word: PronunciationCatalog.Trap, _ info: PronunciationCatalog.Explanation) -> some View {
         PronunciationCard {
+            PronunciationGuideHeading(title: english ? "Say the word" : "Tạo âm", icon: "waveform")
             VStack(alignment: .leading, spacing: 6) {
                 Text(word.word).font(.title.weight(.bold)).accessibilityIdentifier("words.word")
-                Text("/\(word.ipa)/").font(.title3).accessibilityIdentifier("words.ipa")
-                Text(info.meaning).foregroundStyle(.secondary)
+                Text("/\(word.ipa)/").font(.title3).foregroundStyle(SpeaklyWeb.accentDark)
+                    .accessibilityIdentifier("words.ipa")
+                Text(info.meaning).foregroundStyle(SpeaklyWeb.bodyText)
                 Text(english ? "Stress syllable \(word.stress + 1): /\(word.syllables[word.stress])/"
                              : "Nhấn âm tiết \(word.stress + 1): /\(word.syllables[word.stress])/")
                     .font(.subheadline)
@@ -134,7 +135,7 @@ struct TrapPracticeView: View {
                 .init(id: .phrase, title: english ? "Phrase" : "Cụm từ"),
                 .init(id: .sentence, title: english ? "Sentence" : "Câu"),
             ]
-            PronunciationSelector(title: english ? "Practice example" : "Mẫu luyện", current: part,
+            PronunciationSelector(title: english ? "Practice in a phrase or sentence" : "Ghép câu", current: part,
                                   summary: parts.first { $0.id == part }?.title ?? parts[0].title,
                                   groups: [.init(id: "examples", title: nil, rows: parts)],
                                   english: english, onOpen: pausePlayback) {
@@ -158,7 +159,8 @@ struct TrapPracticeView: View {
 
     @ViewBuilder
     private func coaching(_ word: PronunciationCatalog.Trap, _ info: PronunciationCatalog.Explanation) -> some View {
-        PronunciationCard(english ? "What to listen for" : "Chỗ dễ đọc nhầm") {
+        PronunciationCard {
+            PronunciationGuideHeading(title: english ? "Hear and self-correct" : "Tự sửa", icon: "ear")
             Text(info.trap)
             if let cue = word.vi.reading {
                 VStack(alignment: .leading, spacing: 8) {
@@ -173,25 +175,24 @@ struct TrapPracticeView: View {
                     ? "Possible misreading: \(cue.wrong). Closer Vietnamese cue: \(cue.closer). These are approximations."
                     : "Dễ đọc thành: \(cue.wrong). Gợi âm sát hơn: \(cue.closer). Đây chỉ là gợi âm.")
                 .accessibilityIdentifier("words.reading")
-                DisclosureGroup(english ? "How to read the cues" : "Đọc ký hiệu thế nào?") {
+                PronunciationGuideDisclosure(english ? "How to read the cues" : "Đọc ký hiệu thế nào?") {
                     ForEach(english ? data.reading.en : data.reading.vi, id: \.self) { Text($0) }
                 }
             }
             CoachingStep(title: english ? "Try this" : "Cách luyện", text: info.fix)
             CoachingStep(title: english ? "Self-check" : "Tự kiểm tra", text: info.check)
             if let note = info.note, !note.isEmpty { Text(note).foregroundStyle(.secondary) }
+            references(word)
         }
     }
 
     @ViewBuilder
     private func references(_ word: PronunciationCatalog.Trap) -> some View {
-        PronunciationCard {
-            DisclosureGroup(english ? "Sources" : "Nguồn tham khảo") {
-                Text(english ? word.evidence.noteEn : word.evidence.noteVi)
-                PracticeReference(raw: word.source, english: english)
-                if word.evidence.type != "reference" && word.evidence.url != word.source {
-                    PracticeReference(raw: word.evidence.url, english: english)
-                }
+        PronunciationGuideDisclosure(english ? "Sources" : "Nguồn tham khảo") {
+            Text(english ? word.evidence.noteEn : word.evidence.noteVi)
+            PracticeReference(raw: word.source, english: english)
+            if word.evidence.type != "reference" && word.evidence.url != word.source {
+                PracticeReference(raw: word.evidence.url, english: english)
             }
         }
     }

@@ -37,6 +37,22 @@ private final class PronunciationFakeAudio: PronunciationAudio, PracticeAudio {
 }
 
 @MainActor
+private final class PronunciationFakeShadow: AdvancedShadow {
+    var available = true
+    var playing: String?
+    var attempts = 0
+
+    func start(_ text: String) -> Bool {
+        attempts += 1
+        guard available else { return false }
+        playing = text
+        return true
+    }
+
+    func stop() { playing = nil }
+}
+
+@MainActor
 private func awaitPronunciation(_ player: PronunciationPlayback, _ target: PronunciationPlayback.State) async throws {
     let clock = ContinuousClock()
     let deadline = clock.now.advanced(by: .seconds(3))
@@ -97,6 +113,7 @@ private func awaitPronunciation(_ player: PronunciationPlayback, _ target: Pronu
     player.cancel(clear: true)
     #expect(!player.hasTake)
     #expect(!fake.hasTake)
+    try await checkShadowingFollowsTheRecordingLifecycle()
 }
 
 @MainActor @Test func retellRecorderStartsOnlyAfterPermissionAndStopsBeforeReplay() async throws {
@@ -123,4 +140,37 @@ private func awaitPronunciation(_ player: PronunciationPlayback, _ target: Pronu
     #expect(player.state == .playback)
     try await awaitPronunciation(player, .idle)
     #expect(fake.events == ["begin", "end", "replay"])
+}
+
+@MainActor private func checkShadowingFollowsTheRecordingLifecycle() async throws {
+    let audio = PronunciationFakeAudio()
+    let player = PronunciationPlayback(audio)
+    let shadow = PronunciationFakeShadow()
+    let model = "Hear this model while recording."
+
+    audio.refusal = .microphoneDenied
+    player.record(seconds: 6, shadow: (shadow, model))
+    try await awaitPronunciation(player, .idle)
+    #expect(shadow.attempts == 0)
+
+    audio.refusal = nil
+    player.record(seconds: 6, shadow: (shadow, model))
+    try await awaitPronunciation(player, .recording)
+    #expect(shadow.playing == model)
+    player.finish()
+    #expect(shadow.playing == nil)
+    try await awaitPronunciation(player, .idle)
+    #expect(player.hasTake)
+
+    player.record(seconds: 6, shadow: (shadow, model))
+    try await awaitPronunciation(player, .recording)
+    audio.onInterruption?()
+    #expect(shadow.playing == nil)
+    #expect(player.error == .interrupted)
+
+    shadow.available = false
+    player.record(seconds: 6, shadow: (shadow, model))
+    try await awaitPronunciation(player, .idle)
+    #expect(player.missingShadowVoice)
+    #expect(audio.events == ["begin", "end", "begin", "begin"])
 }

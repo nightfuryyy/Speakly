@@ -56,6 +56,7 @@ public struct ReviewPage: Sendable {
     public let searchIdentity = UUID()
     public let sentences: [ReviewCard]
     public let flashcards: [ReviewCard]
+    private let reviewCardBytes: Data?
     private let sentenceQueue: ReviewQueue
     private let flashcardQueue: ReviewQueue
 
@@ -63,6 +64,7 @@ public struct ReviewPage: Sendable {
         self.catalog = catalog
         self.revision = revision
         self.recovered = recovered
+        reviewCardBytes = study.reviewCardBytes
         deck = try study.deck()
         let ids = deck.cards.map(\.id)
         guard Set(ids).count == ids.count,
@@ -147,7 +149,11 @@ public struct ReviewPage: Sendable {
                 try result.gradeSentence(id: id, value, nowMS: milliseconds)
             case .flashcard:
                 try updated.grade(id: id, value, nowMS: milliseconds, starterIDs: starterIDs)
-                try result.updateDeck(updated)
+                if result.reviewCardBytes == reviewCardBytes {
+                    try result.updateSchedule(updated)
+                } else {
+                    try result.updateDeck(updated)
+                }
             }
         }
         return result

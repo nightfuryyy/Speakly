@@ -10,8 +10,29 @@ private final class SimulatorEnrollmentVault: ManagedTokenVault, @unchecked Send
 }
 
 private actor SimulatorEnrollmentWire: AIHTTPTransport {
+    let transcriptCoach: Bool
     private var used = false
+    private var coached = false
+
+    init(transcriptCoach: Bool) { self.transcriptCoach = transcriptCoach }
+
     func send(_ request: URLRequest) async throws -> AIHTTPReply {
+        if transcriptCoach, request.url?.absoluteString == ManagedTextChannel.origin + "/v1/mobile/text" {
+            struct Input: Decodable { let system: String; let user: String; let allowGroq: Bool }
+            guard !coached else { return AIHTTPReply(status: 400, data: Data()) }
+            coached = true
+            guard used, request.httpMethod == "POST",
+                  request.value(forHTTPHeaderField: "Authorization") == "Bearer " + String(repeating: "A", count: 43),
+                  let body = request.httpBody, let input = try? JSONDecoder().decode(Input.self, from: body),
+                  !input.allowGroq, input.system.contains("You have text only"),
+                  let fields = try? JSONDecoder().decode([String: String].self, from: Data(input.user.utf8)),
+                  Set(fields.keys) == ["draft", "reference"], fields["draft"] == "One offline fixture word.",
+                  let reference = fields["reference"], !reference.isEmpty else {
+                return AIHTTPReply(status: 400, data: Data())
+            }
+            let output = ["text": "Verified text-only coaching receipt.", "provider": "gemini", "model": AIContract.gemini[0]]
+            return AIHTTPReply(status: 200, data: try JSONEncoder().encode(output))
+        }
         guard request.url?.absoluteString == ManagedTextChannel.origin + "/v1/mobile/session",
               request.value(forHTTPHeaderField: "X-Speakly-Enrollment") == ManagedGrant.persistentVersion,
               request.value(forHTTPHeaderField: "Authorization") == nil, request.httpMethod == "POST",
@@ -84,7 +105,7 @@ public actor SimulatorStudioAI: CloudReviewClient {
         guard arguments.contains("-uiTesting"), arguments.contains("-mockTesterEnrollment"),
               let i = arguments.firstIndex(of: "-fixtureRun"), arguments.indices.contains(i + 1),
               UUID(uuidString: arguments[i + 1]) != nil else { return nil }
-        let fake = SimulatorEnrollmentWire()
+        let fake = SimulatorEnrollmentWire(transcriptCoach: arguments.contains("-mockTranscriptCoach"))
         return PersonalAI(transport: fake, managed: ManagedTextChannel(transport: fake, vault: SimulatorEnrollmentVault()))
     }
 

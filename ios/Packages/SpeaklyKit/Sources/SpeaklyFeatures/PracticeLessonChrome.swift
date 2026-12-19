@@ -12,6 +12,7 @@ struct PracticePageHeader: View {
     let english: Bool
     let widePhone: Bool
     let onShortcut: (@MainActor (PracticeShortcut) -> Void)?
+    var compact = false
     @Environment(\.dynamicTypeSize) private var type
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
 
@@ -19,7 +20,7 @@ struct PracticePageHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: widePhone ? 5 : 3) {
-            SpeaklyDisplay(t("Luyện phát âm", "Pronunciation practice"), style: .largeTitle)
+            SpeaklyDisplay(t("Luyện phát âm", "Pronunciation practice"), style: compact ? .headline : .largeTitle)
                 .accessibilityIdentifier("today.heading")
             if let onShortcut {
                 if type.isAccessibilitySize {
@@ -41,7 +42,7 @@ struct PracticePageHeader: View {
                     }
                 } else {
                     actions([.pronunciation, .words, .rhythm], onShortcut, skills: true)
-                    lessonIntro
+                    if !compact { lessonIntro }
                     actions([.studio, .topics, .youtube, .saved], onShortcut, skills: false)
                 }
             } else {

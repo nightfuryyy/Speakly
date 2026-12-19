@@ -8,16 +8,20 @@ struct MediaSongScreen: View {
     let session: MediaSession
     let english: Bool
     let initialLine: Int?
+    let review: ReviewModel?
     @State private var didScrollToLine = false
     @Environment(\.scenePhase) private var phase
     @State private var mode = 0
     @State private var translated = true
     @State private var revealed = Set<Int>()
     @State private var answers: [Int: String] = [:]
+    @State private var cardDraft: ReviewCard?
 
-    init(song: MediaLibrary.Song, session: MediaSession, english: Bool, initialLine: Int? = nil) {
+    init(song: MediaLibrary.Song, session: MediaSession, english: Bool, initialLine: Int? = nil,
+         review: ReviewModel? = nil) {
         self.song = song; self.session = session; self.english = english
         self.initialLine = initialLine.flatMap { song.lines.indices.contains($0) ? $0 : nil }
+        self.review = review
     }
 
     private func lineAnchor(_ index: Int) -> String { "lyric." + song.id + "." + String(index) }
@@ -41,6 +45,9 @@ struct MediaSongScreen: View {
         .navigationTitle(song.level + (english ? " · Songs" : " · Bài hát"))
         .onDisappear { session.stop() }
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
+        .sheet(item: $cardDraft) { draft in
+            if let review { ReviewEditor(model: review, card: draft, english: english) }
+        }
     }
 
     private var songList: some View {
@@ -82,7 +89,22 @@ struct MediaSongScreen: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(phrase.en).font(.headline)
                             Text(phrase.vi).foregroundStyle(.secondary)
-                        }.textSelection(.enabled)
+                        }
+                        .textSelection(.enabled)
+                        if review != nil {
+                            Button {
+                                session.stop()
+                                let prefix = phrase.en.components(separatedBy: "...")[0]
+                                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                                let example = song.lines.first { $0.en.localizedCaseInsensitiveContains(prefix) }?.en
+                                cardDraft = ReviewCard(id: UUID().uuidString.lowercased(), front: phrase.en, back: phrase.vi,
+                                                       example: example, source: (english ? "Song" : "Bài hát") + " · " + song.title)
+                            } label: {
+                                Label(english ? "Create flashcard" : "Tạo thẻ", systemImage: "plus.rectangle.on.rectangle")
+                                    .accessibilityLabel((english ? "Create flashcard for " : "Tạo thẻ cho ") + phrase.en)
+                            }
+                            .accessibilityIdentifier("media.song.card.\(index)")
+                        }
                     }
                     Text(english ? song.promptEN : song.promptVI)
                 }

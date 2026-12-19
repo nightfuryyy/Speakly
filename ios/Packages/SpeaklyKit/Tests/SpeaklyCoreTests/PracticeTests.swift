@@ -422,3 +422,32 @@ func practiceFixtureForReview(_ audioBytes: Data) async throws -> PracticeModel 
     state.transcribe(model, prompt: prompt)
     #expect(!state.reading && audio.transcriptCalls == calledBefore && state.draft.isEmpty)
 }
+
+@MainActor
+@Test func readAlongPreferenceOnlyChecksScriptedTakesOnceWithoutPermissionUI() async throws {
+    let audio = FakeAudio()
+    let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio)
+    await model.load()
+    let state = model.localFeedback
+    let prompt = LocalFeedbackPrompt.reference("Could I get an iced latte, please?")
+    try await recordForLocalFeedback(model)
+    state.transcribe(model, prompt: .freeResponse, automatically: true, readAlongPreference: true)
+    #expect(audio.permissionModes.isEmpty)
+    audio.fixtureTranscript = "Could I get an ice latte please"
+    state.transcribe(model, prompt: prompt, automatically: true, readAlongPreference: true)
+    try await awaitLocal { !state.reading }
+    #expect(!state.edited && state.comparison?.score == 86)
+    state.edit("Could I get an iced latte please please")
+    state.check(prompt)
+    #expect(state.edited && state.comparison?.score == 88)
+    state.transcribe(model, prompt: prompt, automatically: true, readAlongPreference: true)
+    #expect(audio.permissionModes == [false])
+    state.resetPrompt()
+    #expect(!state.edited && state.draft.isEmpty && state.comparison == nil)
+    try await recordForLocalFeedback(model)
+    audio.speechIssue = .permission
+    state.transcribe(model, prompt: prompt, automatically: true, readAlongPreference: true)
+    try await awaitLocal { !state.reading }
+    #expect(audio.permissionModes == [false, false])
+    #expect(state.notice == .permission && model.hasTake)
+}

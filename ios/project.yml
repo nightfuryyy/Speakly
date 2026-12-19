@@ -11,7 +11,7 @@ settings:
     SWIFT_VERSION: "6.0"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     TARGETED_DEVICE_FAMILY: "1"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "105"
     SPEAKLY_SHA: development
 targets:
   Speakly:
@@ -51,7 +51,7 @@ targets:
         # The App catalog includes the web's public/logo.svg on its own opaque background.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
-        MARKETING_VERSION: "0.2.0"
+        MARKETING_VERSION: "0.3.0"
         # Physical iPhone startup headroom; keep the SwiftUI layout fix and
         # leave Simulator and other targets at their ordinary stack settings.
         "OTHER_LDFLAGS[sdk=iphoneos*]": "$(inherited) -Wl,-stack_size,0x800000"

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 /// Local Speech and cloud review are separate, differently authorized actions.
@@ -9,6 +10,9 @@ struct OfflineFeedback: View {
     let english: Bool
     let session: (any AIClient)?
     var suppressAutomatic = false
+    @AppStorage("speakly.readAlong.auto") private var autoReadAlong = false
+    @Environment(ReviewModel.self) private var review: ReviewModel?
+    @State private var card: ReviewCard?
     @State private var cloud = RecordingRequestState()
     @State private var allEdits = false
     @Environment(\.scenePhase) private var phase
@@ -52,12 +56,19 @@ struct OfflineFeedback: View {
                 }
             }
         }
+        .sheet(item: $card) { item in
+            if let review { ReviewEditor(model: review, card: item, english: english) }
+        }
+        .onChange(of: autoReadAlong) { _, enabled in
+            if !enabled { state.setAutomatic(false) }
+        }
         .onDisappear { state.leave(); cloud.stop() }
         .onChange(of: model.shareableTakeID) { _, _ in cloud.stop(clearResult: true); allEdits = false }
         .onChange(of: prompt) { _, _ in state.resetPrompt(); cloud.stop(clearResult: true) }
         .onChange(of: freshIdleTake) { _, take in
             if take != nil, phase == .active, !suppressAutomatic {
-                state.transcribe(model, prompt: prompt, automatically: true)
+                state.transcribe(model, prompt: prompt, automatically: true,
+                                 readAlongPreference: autoReadAlong)
             } else if take == nil { state.cancel() }
         }
         .onChange(of: suppressAutomatic) { _, next in if next && state.automaticRead { state.cancel() } }
@@ -81,7 +92,7 @@ struct OfflineFeedback: View {
                       systemImage: "text.bubble")
                     .frame(minHeight: 44)
             }
-            .buttonStyle(.bordered).disabled(!ready)
+            .buttonStyle(.borderedProminent).tint(SpeaklyWeb.brandFill).disabled(!ready)
             .accessibilityIdentifier("compare.transcribe")
         } else if !state.expanded {
             Button(t("Xem lại bản chép", "View transcript")) { state.expanded = true }
@@ -124,7 +135,16 @@ struct OfflineFeedback: View {
             }
             .buttonStyle(.bordered)
             if let value = state.comparison { differences(value) }
-            if state.canOfferAutomatic {
+            if let session, let take = model.shareableTakeID, !state.draft.isEmpty, ready {
+                TranscriptCoach(session: session, draft: state.draft, reference: prompt.reference, english: english)
+                    .id(take)
+            }
+            if prompt.reference != nil && (state.canOfferAutomatic || autoReadAlong) {
+                Toggle(t("Tự chép mọi câu đọc theo trên máy", "Auto-transcribe all read-along prompts on device"),
+                       isOn: $autoReadAlong)
+                    .accessibilityIdentifier("compare.allPrompts")
+            }
+            if state.canOfferAutomatic && !(autoReadAlong && prompt.reference != nil) {
                 Toggle(t("Tự chép các lần ghi tiếp theo của câu này", "Transcribe future takes of this prompt automatically"),
                        isOn: Binding(get: { state.automatic }, set: { state.setAutomatic($0) }))
                     .accessibilityIdentifier("compare.automatic")
@@ -136,9 +156,26 @@ struct OfflineFeedback: View {
 
     private func summary(_ result: MediaDictation) -> some View {
         let count = "\(result.matchedWordCount)/\(result.referenceWordCount)"
-        return Text(t("Bản chép khớp \(count) từ · \(result.score)%", "Transcript match: \(count) words · \(result.score)%"))
-            .font(.headline)
-            .accessibilityIdentifier("compare.score")
+        let missing = result.edits.filter { $0.kind == .missing }.count
+        let wrong = result.edits.filter { $0.kind == .wrong }.count
+        let extra = result.edits.filter { $0.kind == .extra }.count
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(t("Bản chép khớp \(count) từ · \(result.score)%", "Transcript match: \(count) words · \(result.score)%"))
+                .font(.headline).accessibilityIdentifier("compare.score")
+            ProgressView(value: Double(result.score), total: 100)
+                .tint(SpeaklyWeb.accentDark).accessibilityHidden(true)
+            if missing + wrong + extra > 0 {
+                Text(t("Thiếu \(missing) · Khác \(wrong) · Thừa \(extra)",
+                       "Missing \(missing) · Different \(wrong) · Extra \(extra)"))
+                    .font(.subheadline).accessibilityIdentifier("compare.counts")
+            }
+            if state.edited {
+                Label(t("Tính theo chữ bạn nhập", "Based on your edited text"), systemImage: "pencil")
+                    .font(.footnote)
+            }
+        }
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 12))
     }
 
     @ViewBuilder private func differences(_ result: MediaDictation) -> some View {
@@ -159,6 +196,10 @@ struct OfflineFeedback: View {
                 case .correct: EmptyView()
                 }
             }
+            if let line = model.practice?.current, prompt.reference == line.english,
+               model.wordPlaybackAvailable {
+                correctionActions(edits, line: line)
+            }
             if edits.count > 24 {
                 Button(allEdits ? t("Thu gọn", "Show fewer") : t("Xem tất cả \(edits.count) chỗ cần sửa", "Show all \(edits.count) corrections")) {
                     allEdits.toggle()
@@ -167,9 +208,43 @@ struct OfflineFeedback: View {
         }
     }
 
+    // Only play a word from the lesson. Never persist a learner's transcription in a card.
+    @ViewBuilder private func correctionActions(_ edits: [MediaDictation.Edit], line: Prompt) -> some View {
+        let tokens = PracticeWordToken.inSentence(line.english)
+        let targets = Set(edits.compactMap { $0.expected?.lowercased() })
+        let positions = tokens.indices.filter { targets.contains(tokens[$0].spoken?.lowercased() ?? "") }
+        ForEach(Array(positions.prefix(5)), id: \.self) { i in
+            let word = tokens[i].spoken ?? ""
+            HStack {
+                Button {
+                    if model.playingWordIndex == i { model.interrupt() }
+                    else { model.playWord(at: i, pace: review?.page?.pace ?? .normal) }
+                } label: {
+                    Label(word, systemImage: model.playingWordIndex == i ? "stop.fill" : "speaker.wave.2")
+                        .frame(minHeight: 44)
+                }
+                .disabled(model.mode != .idle && model.playingWordIndex != i)
+                .accessibilityIdentifier("compare.listen.\(i)")
+                Spacer()
+                if review != nil {
+                    Button {
+                        card = ReviewCard(id: UUID().uuidString.lowercased(), front: word, back: "",
+                                          example: line.english, source: line.id)
+                    } label: {
+                        Image(systemName: "rectangle.stack.badge.plus").frame(width: 44, height: 44)
+                    }
+                    .disabled(!ready)
+                    .accessibilityLabel(t("Tạo thẻ cho \(word)", "Make a card for \(word)"))
+                    .accessibilityIdentifier("compare.card.\(i)")
+                }
+            }
+            .foregroundStyle(SpeaklyWeb.accentDark)
+        }
+    }
+
     private func message(_ notice: LocalTakeFeedback.Notice) -> String {
         switch notice {
-        case .permission: t("Chưa có quyền nhận dạng lời nói. Hãy nghe lại và gõ.", "Speech permission is off. Play back and type instead.")
+        case .permission: t("Chưa có quyền nhận dạng. Nhấn Chép để cấp quyền hoặc mở Cài đặt iOS. Bạn vẫn có thể gõ.", "Speech permission is off. Play back and type instead.")
         case .noWords: t("Chưa nhận được từ nào. Hãy ghi lại hoặc tự gõ.", "No words detected. Record again or type what you said.")
         case .timeout: t("Chép lời quá lâu. Hãy thử lại hoặc tự gõ.", "Transcription timed out. Try again or type.")
         case .tooLong: t("Bản thu dài hơn 45 giây. Hãy nghe và gõ, hoặc ghi lại đoạn ngắn hơn.", "This take exceeds 45 seconds. Listen and type, or record a shorter take.")

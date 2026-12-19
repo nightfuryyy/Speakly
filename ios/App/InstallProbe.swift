@@ -2,6 +2,8 @@ import SwiftUI
 #if !INSTALL_A
 import SpeaklyCore
 import SpeaklyFeatures
+import SpeaklyDesign
+import Speech
 #endif
 
 struct InstallProbe: View {
@@ -32,6 +34,7 @@ struct InstallProbe: View {
                 }
                 .accessibilityIdentifier("settings.ai")
             }
+            PronunciationPreferences(english: english)
             ReviewReminderSection(model: reminders, english: english)
             Section(english ? "Progress" : "Tiến độ") {
                 Text(NativeAccountGate.message(english: english)).font(.callout)
@@ -68,6 +71,11 @@ struct InstallProbe: View {
                     .textSelection(.enabled)
             }.font(.footnote)
         }
+        #if !INSTALL_A
+        .scrollContentBackground(.hidden)
+        .speaklyPage()
+        .tint(SpeaklyWeb.accentDark)
+        #endif
         .navigationTitle(english ? "Settings" : "Cài đặt")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -98,3 +106,75 @@ struct InstallValidationSection: View {
         }
     }
 }
+
+#if !INSTALL_A
+private struct PronunciationPreferences: View {
+    let english: Bool
+    @Environment(ReviewModel.self) private var review: ReviewModel?
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.openURL) private var openURL
+    @AppStorage("speakly.readAlong.auto") private var auto = false
+    @State private var permission = SFSpeechRecognizer.authorizationStatus()
+    @State private var supported: Bool?
+    private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
+
+    private var status: String {
+        if supported == false { return t("Chưa hỗ trợ trên máy", "Unavailable on device") }
+        switch permission {
+        case .authorized: return t("Đã cấp quyền", "Allowed")
+        case .restricted: return t("Bị giới hạn", "Restricted")
+        case .denied: return t("Đã tắt", "Off")
+        default: return t("Chưa cấp quyền", "Not requested")
+        }
+    }
+
+    var body: some View {
+        Section {
+            NavigationLink {
+                Form {
+                    Section(t("Nghe mẫu", "Examples")) {
+                        LabeledContent(t("Giọng máy", "Device voice"), value: t("Anh Mỹ", "US English"))
+                        if let review, let page = review.page {
+                            Picker(t("Tốc độ", "Speed"), selection: Binding(
+                                get: { page.pace },
+                                set: { if $0 != page.pace { review.change(.pace($0)) } }
+                            )) {
+                                ForEach(SamplePace.allCases, id: \.self) { pace in
+                                    Text(pace.label).tag(pace)
+                                }
+                            }
+                            .disabled(!review.canEdit)
+                            .accessibilityIdentifier("settings.samplePace")
+                        }
+                        Text(t("Dùng chung cho Hôm nay và luyện âm. Bản ghi của bạn luôn phát ở tốc độ gốc.",
+                               "Shared by Today and sound practice. Your own recording plays at its original speed."))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Section(t("Đọc theo câu mẫu", "Read along")) {
+                        Toggle(t("Tự chép sau khi dừng ghi", "Transcribe after recording"), isOn: $auto)
+                            .accessibilityIdentifier("settings.autoReadAlong")
+                        LabeledContent(t("Nhận dạng tiếng Anh Mỹ", "US English speech"), value: status)
+                        Text(t("Chép trên máy tối đa 45 giây. Lần đầu, nhấn Chép sau khi ghi để cấp quyền. Tỉ lệ khớp so sánh từ với câu mẫu, không đánh giá âm vị.",
+                               "Up to 45 seconds on device. Tap Transcribe after recording to allow speech recognition the first time. Match compares words, not pronunciation."))
+                            .font(.footnote).foregroundStyle(.secondary)
+                        if permission == .denied, let url = URL(string: UIApplication.openSettingsURLString) {
+                            Button(t("Mở Cài đặt iOS", "Open iOS Settings")) { openURL(url) }
+                        }
+                    }
+                }
+                .scrollContentBackground(.hidden)
+                .speaklyPage()
+                .navigationTitle(t("Phát âm", "Pronunciation"))
+                .task(id: phase) {
+                    guard phase == .active else { return }
+                    permission = SFSpeechRecognizer.authorizationStatus()
+                    supported = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))?.supportsOnDeviceRecognition ?? false
+                }
+            } label: {
+                Label(t("Phát âm và chép lời", "Pronunciation and transcription"), systemImage: "waveform.badge.mic")
+            }
+            .accessibilityIdentifier("settings.pronunciation")
+        }
+    }
+}
+#endif
