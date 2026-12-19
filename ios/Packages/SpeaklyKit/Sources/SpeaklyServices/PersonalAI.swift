@@ -46,6 +46,7 @@ public actor PersonalAI: ManagedInviteClient {
     }
 
     public func snapshot() -> AIState {
+        if state.managedReadFailed { restoreManaged() }
         loadOnce()
         expireManagedIfNeeded()
         return state
@@ -55,23 +56,35 @@ public actor PersonalAI: ManagedInviteClient {
         guard !loaded else { return }
         loaded = true
         state.managedBuild = managed != nil
-        if let managed {
-            do {
-                if let bytes = try managed.vault.read(), bytes.count <= 4_096,
-                   let stored = try? JSONDecoder().decode(ManagedStoredGrant.self, from: bytes) {
-                    state.useManagedText = stored.selected
-                    state.managedAllowGroq = stored.allowGroq
-                    if let grant = stored.grant {
-                        try grant.validate(now: clock.now(), allowExpiredAccess: true)
-                        managedGrant = grant
-                        state.managedSessionAvailable = true
-                        state.managedEnrollmentPersistent = grant.isPersistent
-                    }
-                }
-            } catch { state.managedSessionAvailable = false }
-        }
+        restoreManaged()
         guard vault != nil else { return }
         for vendor in AIVendor.allCases { restore(vendor) }
+    }
+
+    private func restoreManaged() {
+        guard let managed else { return }
+        let bytes: Data?
+        do { bytes = try managed.vault.read() }
+        catch {
+            // An unreadable route must never silently select a personal provider.
+            state.managedReadFailed = true
+            state.useManagedText = true
+            return
+        }
+        if state.managedReadFailed {
+            state.managedReadFailed = false
+            state.useManagedText = false
+            state.revision &+= 1
+        }
+        guard let bytes, bytes.count <= 4_096,
+              let stored = try? JSONDecoder().decode(ManagedStoredGrant.self, from: bytes) else { return }
+        state.useManagedText = stored.selected
+        state.managedAllowGroq = stored.allowGroq
+        guard let grant = stored.grant,
+              (try? grant.validate(now: clock.now(), allowExpiredAccess: true)) != nil else { return }
+        managedGrant = grant
+        state.managedSessionAvailable = true
+        state.managedEnrollmentPersistent = grant.isPersistent
     }
 
     private func expireManagedIfNeeded() {
@@ -90,8 +103,9 @@ public actor PersonalAI: ManagedInviteClient {
 
     private func saveManaged(_ stored: ManagedStoredGrant?) throws {
         guard let managed else { throw AIFailure(.settings) }
-        do { try managed.vault.replace(try stored.map { try JSONEncoder().encode($0) }) }
-        catch {
+        do {
+            try managed.vault.replace(try stored.map { try JSONEncoder().encode($0) })
+        } catch {
             invalidateManagedGrant()
             throw AIFailure(.storage)
         }
@@ -99,6 +113,7 @@ public actor PersonalAI: ManagedInviteClient {
 
     public func activateManagedInvite(_ code: AISecret, allowGroq: Bool, revision: UInt64) async throws -> AIState {
         loadOnce()
+        guard !state.managedReadFailed else { throw AIFailure(.storage) }
         guard managed != nil, ManagedInviteFile.valid(code.raw) else { throw AIFailure(.managedInvite) }
         return try await run(revision, mode: .activate) { id in
             try await self.acceptInvite(id, code: code, allowGroq: allowGroq)
@@ -188,6 +203,7 @@ public actor PersonalAI: ManagedInviteClient {
             next.enabled = on
             if !on { next.textFallback = false; next.recordingFallback = false; next.voice = nil }
         case .useManagedText(let on):
+            guard !state.managedReadFailed else { throw AIFailure(.storage) }
             guard let managedGrant, managedGrant.canRenew(at: clock.now()) else {
                 if !on && managed != nil {
                     // An explicit switch away must also work if the grant expired
@@ -212,6 +228,7 @@ public actor PersonalAI: ManagedInviteClient {
             next.managedAllowGroq = allow
         case .forgetManaged:
             try saveManaged(nil)
+            next.managedReadFailed = false
             managedGrant = nil
             next.managedSessionAvailable = false
             next.managedEnrollmentPersistent = false
@@ -307,11 +324,18 @@ public actor PersonalAI: ManagedInviteClient {
             }
             keys.removeAll()
             cursor.removeAll()
-            if managed != nil { try saveManaged(nil); managedGrant = nil }
+            var managedDeleteFailed = false
+            if let managed {
+                do { try managed.vault.replace(nil) }
+                catch { managedDeleteFailed = true }
+                managedGrant = nil
+            }
             next = AIState()
             next.managedBuild = managed != nil
             next.locked = unresolved
-            if !unresolved.isEmpty {
+            // Keep Forget available for retry without re-enabling the old grant.
+            next.useManagedText = managedDeleteFailed
+            if managedDeleteFailed || !unresolved.isEmpty {
                 next.revision = state.revision &+ 1
                 state = next
                 throw AIFailure(.storage)

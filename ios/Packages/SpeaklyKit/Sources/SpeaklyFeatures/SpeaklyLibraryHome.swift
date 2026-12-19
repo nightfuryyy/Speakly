@@ -154,7 +154,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         .task {
             let current = session ?? MediaSession(service: makeMedia())
             if session == nil { session = current }
-            await current.load(includeHistory: false)
+            await current.load()
         }
         // These validated catalogs are immutable and have fixed, disjoint IDs.
         // Rebuild only as each bundled resource arrives, not on every keypress.
@@ -596,7 +596,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         if session?.loadFailed == true {
             VStack(alignment: .leading) {
                 Text(t("Chưa mở được danh mục phim và bài hát.", "Couldn’t open the film and song catalog."))
-                Button(t("Thử lại", "Try again")) { Task { await session?.load(includeHistory: false) } }
+                Button(t("Thử lại", "Try again")) { Task { await session?.load() } }
                     .buttonStyle(SpeaklySecondaryButtonStyle())
             }
         } else { ProgressView(t("Đang mở kho bài…", "Opening the library…")) }
@@ -612,7 +612,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                 ScrollView { songs(library.songs).padding(14).frame(maxWidth: 760) }.speaklyPage()
                     .navigationTitle(t("Bài hát", "Songs"))
             case .dictation:
-                HomeDictation(library: library, session: session, english: english, review: review)
+                MediaDictationScreen(library: library, session: session, english: english, review: review)
             case .film(let id, let line):
                 if let film = library.films.first(where: { $0.id == id }) {
                     MediaFilmScreen(film: film, session: session, english: english, initialLine: line)
@@ -623,29 +623,6 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                 }
             }
         } else { mediaStatus }
-    }
-}
-
-// Browsing the catalog never decodes private practice history. A direct
-// dictation shortcut loads it only when that workspace is explicitly opened.
-private struct HomeDictation: View {
-    let library: MediaLibrary
-    let session: MediaSession
-    let english: Bool
-    let review: ReviewModel?
-    @State private var ready = false
-
-    var body: some View {
-        Group {
-            if ready {
-                MediaDictationScreen(library: library, session: session, english: english, review: review)
-            } else { ProgressView(english ? "Opening dictation…" : "Đang mở bài nghe chép…") }
-        }
-        .task {
-            guard !ready else { return }
-            await session.loadHistory(library: library)
-            if !Task.isCancelled { ready = true }
-        }
     }
 }
 #endif

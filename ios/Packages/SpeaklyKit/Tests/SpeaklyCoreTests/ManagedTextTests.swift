@@ -29,8 +29,22 @@ private final class ManagedVaultFixture: ManagedTokenVault, @unchecked Sendable 
     private let lock = NSLock()
     private var stored: Data?
 
-    func read() throws -> Data? { lock.withLock { stored } }
-    func replace(_ data: Data?) throws { lock.withLock { stored = data } }
+    private var failRead = false
+    private var failDelete = false
+    func failNextRead() { lock.withLock { failRead = true } }
+    func failNextDelete() { lock.withLock { failDelete = true } }
+    func read() throws -> Data? {
+        try lock.withLock {
+            if failRead { failRead = false; throw AIFailure(.storage) }
+            return stored
+        }
+    }
+    func replace(_ data: Data?) throws {
+        try lock.withLock {
+            if data == nil && failDelete { failDelete = false; throw AIFailure(.storage) }
+            stored = data
+        }
+    }
 }
 
 private actor ManagedHTTPFixture: AIHTTPTransport {
@@ -168,7 +182,11 @@ private func syntheticText(_ client: PersonalAI, revision: UInt64) async throws 
     let initial = managedClient(wire, direct: direct, vault: vault, clock: clock)
     _ = try await enroll(initial)
     let second = managedClient(wire, direct: direct, vault: vault, clock: clock)
+    vault.failNextRead()
+    let locked = await second.snapshot()
+    #expect(locked.managedReadFailed && locked.useManagedText && !locked.textReady)
     var reopened = await second.snapshot()
+    #expect(!reopened.managedReadFailed && reopened.revision != locked.revision)
     #expect(reopened.managedSessionAvailable)
     #expect(await wire.recorded().map(\.path) == ["/v1/mobile/session"])
     try await clock.sleep(milliseconds: 901_000)
@@ -203,6 +221,26 @@ private func syntheticText(_ client: PersonalAI, revision: UInt64) async throws 
         }
         #expect(await direct.recorded().isEmpty)
     }
+}
+
+@Test func managedClearAllDisablesPersonalKeysEvenWhenDeleteFails() async throws {
+    let vault = ManagedVaultFixture()
+    let client = managedClient(ManagedHTTPFixture([firstGrant]), direct: ManagedHTTPFixture([]),
+                               vault: vault, clock: AIClockFixture())
+    let active = try await enroll(client)
+    let keyed = try await client.apply(.add(vendor: .gemini, secret: AISecret("AQ.testOnlyFixture"),
+                                            confirmed: true, base: "", model: ""), revision: active.revision)
+    let enabled = try await client.apply(.enabled(true), revision: keyed.revision)
+    #expect(enabled.ready && enabled.textReady)
+    vault.failNextDelete()
+    await #expect(throws: AIFailure(.storage)) {
+        _ = try await client.apply(.clearAll, revision: enabled.revision)
+    }
+    let cleared = await client.snapshot()
+    #expect(!cleared.enabled && !cleared.ready && !cleared.textReady && cleared.keyCounts.isEmpty)
+    #expect(cleared.useManagedText && !cleared.managedSessionAvailable)
+    _ = try await client.apply(.forgetManaged, revision: cleared.revision)
+    #expect(try vault.read() == nil)
 }
 
 @Test func managedForgetClearsGrantAndInvalidatesPriorRevision() async throws {

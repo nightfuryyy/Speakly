@@ -21,6 +21,9 @@ import SpeaklyCore
     #expect(MediaDictation.containsWords(answer))
     #expect(MediaDictation.containsWords("你好"))
     #expect(MediaDictation.containsWords("１２"))
+    let boundary = String(repeating: "é", count: MediaDictation.maximumAnswerBytes / 2)
+    #expect(try MediaDictation.check(["word"], answer: boundary).score == 0)
+    #expect(throws: PracticeError.content) { _ = try MediaDictation.check(["word"], answer: boundary + "a") }
     let comparison = try MediaDictation.check(["I'm re-checking the café at 12."], answer: answer)
     #expect(comparison.score == 100)
 }

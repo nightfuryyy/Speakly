@@ -13,15 +13,18 @@ public struct MediaDictation: Equatable, Sendable {
     public let edits: [Edit]
     public var corrections: [Edit] { edits.filter { $0.kind != .correct } }
 
+    public static let maximumAnswerBytes = 4096
+    private static let wordExpression = try? NSRegularExpression(pattern: #"[\p{L}\p{N}]+(?:['’‘ʼ][\p{L}\p{N}]+)*"#)
+
     /// An empty answer can be compared to reveal a transcript, but is not a submission.
     public static func containsWords(_ text: String) -> Bool {
-        !words(text).isEmpty
+        let normalized = text.precomposedStringWithCompatibilityMapping
+        return wordExpression?.firstMatch(in: normalized, range: NSRange(normalized.startIndex..., in: normalized)) != nil
     }
 
     static func words(_ raw: String) -> [String] {
         let text = raw.precomposedStringWithCompatibilityMapping
-        let pattern = #"[\p{L}\p{N}]+(?:['’‘ʼ][\p{L}\p{N}]+)*"#
-        guard let expression = try? NSRegularExpression(pattern: pattern) else { return [] }
+        guard let expression = wordExpression else { return [] }
         return expression.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap {
             guard let range = Range($0.range, in: text) else { return nil }
             return String(text[range])
@@ -50,7 +53,7 @@ public struct MediaDictation: Equatable, Sendable {
 
     /// Reject oversized paste rather than truncating it into a false perfect answer.
     public static func check(_ reference: [String], answer: String) throws -> Self {
-        guard reference.count <= 16, answer.utf8.count <= 4096,
+        guard reference.count <= 16, answer.utf8.count <= maximumAnswerBytes,
               reference.allSatisfy({ $0.utf8.count <= 2_048 }) else { throw PracticeError.content }
         let expected = reference.flatMap(words)
         let actual = words(answer)

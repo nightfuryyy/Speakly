@@ -26,8 +26,7 @@ private actor SimulatorEnrollmentWire: AIHTTPTransport {
                   let body = request.httpBody, let input = try? JSONDecoder().decode(Input.self, from: body),
                   !input.allowGroq, input.system.contains("You have text only"),
                   let fields = try? JSONDecoder().decode([String: String].self, from: Data(input.user.utf8)),
-                  Set(fields.keys) == ["draft", "reference"], fields["draft"] == "One offline fixture word.",
-                  let reference = fields["reference"], !reference.isEmpty else {
+                  fields == ["draft": "A separate sentence."] else {
                 return AIHTTPReply(status: 400, data: Data())
             }
             let output = ["text": "Verified text-only coaching receipt.", "provider": "gemini", "model": AIContract.gemini[0]]

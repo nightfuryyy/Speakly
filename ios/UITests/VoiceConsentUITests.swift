@@ -90,11 +90,15 @@ final class VoiceConsentUITests: XCTestCase {
         XCTAssertFalse(preview.exists)
         XCTAssertFalse(app.buttons["recording.review"].exists)
         tap("compare.transcribe", in: app)
+        let input = app.textFields["transcript.coach.input"].firstMatch
+        FixtureUI.tap(input, in: app)
+        XCTAssertFalse(preview.isEnabled)
+        input.typeText("A separate sentence.")
         FixtureUI.tap(preview, in: app)
         let draft = app.staticTexts["transcript.coach.draft"].firstMatch
         FixtureUI.read(draft, in: app)
-        XCTAssertEqual(draft.label, "One offline fixture word.")
-        FixtureUI.read(app.staticTexts["transcript.coach.reference"].firstMatch, in: app)
+        XCTAssertEqual(draft.label, "A separate sentence.")
+        XCTAssertFalse(app.staticTexts["transcript.coach.reference"].exists)
         FixtureUI.read(app.staticTexts["Groq fallback is off."].firstMatch, in: app)
         XCTAssertFalse(result.exists)
         tap("transcript.coach.edit", in: app)

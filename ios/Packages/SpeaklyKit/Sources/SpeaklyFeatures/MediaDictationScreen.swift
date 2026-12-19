@@ -21,7 +21,8 @@ struct MediaDictationScreen: View {
     @FocusState private var writing: Bool
     @Environment(\.scenePhase) private var phase
 
-    private var canCheck: Bool { result == nil && MediaDictation.containsWords(answer) }
+    private var exceedsByteLimit: Bool { answer.utf8.count > MediaDictation.maximumAnswerBytes }
+    private var canCheck: Bool { result == nil && !exceedsByteLimit && MediaDictation.containsWords(answer) }
 
     private var lessons: [MediaLibrary.Dialogue] {
         if filter == "single" {
@@ -112,6 +113,8 @@ struct MediaDictationScreen: View {
             history
         }
         .navigationTitle(english ? "Dictation" : "Nghe chép")
+        // Both Library routes can survive a backup restore in another tab.
+        .task { await session.loadHistory(library: library) }
         .onDisappear { session.stop() }
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
         .sheet(item: $cardDraft) { draft in
@@ -190,7 +193,7 @@ struct MediaDictationScreen: View {
             }
             .disabled(!canCheck)
             .accessibilityIdentifier("media.dictation.check")
-            if oversized { Text(english ? "Shorten your answer." : "Hãy rút gọn câu trả lời.") }
+            if exceedsByteLimit || oversized { Text(english ? "Shorten your answer." : "Hãy rút gọn câu trả lời.") }
             if let result {
                 Text((english ? "Text match: " : "Độ khớp văn bản: ") + "\(result.score)%")
                     .font(.headline).accessibilityIdentifier("media.dictation.score")

@@ -117,7 +117,14 @@ public struct AISettingsScreen: View {
 
     private var managed: some View {
         Section(english ? "Private beta · text AI" : "Bản thử riêng · AI văn bản") {
-            if state.managedSessionAvailable {
+            if state.managedReadFailed {
+                Text(english ? "Unlock this iPhone and retry reading beta access."
+                             : "Mở khóa iPhone rồi thử đọc lại quyền thử nghiệm.")
+                Button(english ? "Retry" : "Thử lại") {
+                    Task { state = await session.snapshot() }
+                }
+                .accessibilityIdentifier("ai.managedRetry")
+            } else if state.managedSessionAvailable {
                 if state.managedEnrollmentPersistent {
                     Text(english ? "This iPhone is activated. You don’t need to enter the code again." : "iPhone này đã kích hoạt. Bạn không cần nhập lại mã.")
                         .accessibilityIdentifier("ai.managedPersistent")
@@ -148,18 +155,18 @@ public struct AISettingsScreen: View {
                 Text(english ? "No provider key needed for beta text AI. Use the invitation code sent privately to you."
                              : "Dùng mã mời được gửi riêng để kích hoạt AI văn bản. Bạn không cần khóa API.")
             }
-            if !state.managedSessionAvailable, let enterManagedCode {
+            if !state.managedReadFailed, !state.managedSessionAvailable, let enterManagedCode {
                 Button(english ? "Enter tester code" : "Nhập mã thử nghiệm", action: enterManagedCode)
                     .accessibilityIdentifier("ai.managedEnter")
             }
-            if state.managedSessionAvailable || state.useManagedText {
+            if !state.managedReadFailed && (state.managedSessionAvailable || state.useManagedText) {
                 Button(english ? "Forget beta access on this iPhone" : "Xóa quyền thử nghiệm trên iPhone này",
                        role: .destructive) {
                     apply(.forgetManaged)
                 }
                 .accessibilityIdentifier("ai.managedForget")
             }
-            if let openManagedInvite {
+            if !state.managedReadFailed, let openManagedInvite {
                 Button(english ? "Choose invitation file" : "Chọn tệp mời", action: openManagedInvite)
                     .accessibilityIdentifier("ai.managedImport")
             }

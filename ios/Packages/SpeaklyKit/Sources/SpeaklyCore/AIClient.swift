@@ -97,6 +97,7 @@ public struct AIState: Sendable {
     // Private-test text access is independent of personal provider credentials.
     // Recording, live microphone and TTS continue to require their own BYOK readiness.
     public package(set) var managedBuild = false
+    public package(set) var managedReadFailed = false
     public package(set) var managedSessionAvailable = false
     public package(set) var managedEnrollmentPersistent = false
     public package(set) var useManagedText = false

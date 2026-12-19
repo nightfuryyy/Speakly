@@ -136,7 +136,7 @@ struct OfflineFeedback: View {
             .buttonStyle(.bordered)
             if let value = state.comparison { differences(value) }
             if let session, let take = model.shareableTakeID, !state.draft.isEmpty, ready {
-                TranscriptCoach(session: session, draft: state.draft, reference: prompt.reference, english: english)
+                TranscriptCoach(session: session, english: english)
                     .id(take)
             }
             if prompt.reference != nil && (state.canOfferAutomatic || autoReadAlong) {

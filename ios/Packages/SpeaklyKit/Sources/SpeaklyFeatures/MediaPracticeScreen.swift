@@ -23,15 +23,13 @@ final class MediaSession {
 
     init(service: any MediaPracticeService) { self.service = service }
 
-    func load(includeHistory: Bool = true) async {
+    func load() async {
         guard library == nil, !opening else { return }
         opening = true
         defer { opening = false }
         loadFailed = false
         do {
             let result = try await service.load()
-            try Task.checkCancellation()
-            if includeHistory { await loadHistory(library: result) }
             try Task.checkCancellation()
             library = result
         } catch is CancellationError {
@@ -43,6 +41,9 @@ final class MediaSession {
 
     func loadHistory(library: MediaLibrary) async {
         guard let storage = service as? any MediaDictationPersistence, !historySaving else { return }
+        // A restore may have replaced the entire history since the last appearance.
+        dictation = MediaDictationHistory()
+        historyFailed = false
         let token = historyToken
         do {
             let restored = try await storage.dictationHistory(library: library)
