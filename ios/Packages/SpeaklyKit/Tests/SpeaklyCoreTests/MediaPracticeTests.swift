@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import SpeaklyCore
+@testable import SpeaklyFeatures
 
 @Test func mediaWordComparisonUsesWebNormalization() throws {
     let exact = try MediaDictation.check(["I’m travelling by train."], answer: "im traveling by train!")
@@ -85,4 +86,46 @@ import SpeaklyCore
         let url = try #require(URL(string: raw))
         #expect(!MediaLibrary.permitsExternalLink(url))
     }
+}
+
+
+@Test func bundledDictationTurnSealsGradedAnswerAgainstDuplicateAndLateKeyboardWrites() throws {
+    let reference = ["What can I do for you?", "Well, would you mind if I sat down?"]
+    var draft = DictationTurn()
+    let firstEditor = draft.entryID
+    draft.receive("?!", from: firstEditor)
+    #expect(!draft.canCheck)
+    let punctuation = draft.grade(reference)
+    #expect(punctuation == nil)
+
+    // An oversized paste must not silently fall back to the prior, shorter answer.
+    let submitted = "?! What can I do for you? Synthetic word"
+    draft.receive(submitted, from: firstEditor)
+    draft.receive(String(repeating: "x", count: MediaDictation.maximumAnswerBytes + 1), from: firstEditor)
+    draft.receive(submitted, from: firstEditor)
+    #expect(!draft.canCheck && draft.answer == submitted)
+    draft.receive(submitted + "!", from: firstEditor)
+    let firstResult = draft.grade(reference)
+    let graded = try #require(firstResult)
+    #expect(graded.score == 43)
+    draft.receive(submitted + "!", from: firstEditor) // same-value resign-focus write
+    draft.receive(submitted, from: firstEditor)      // delayed normalization write
+    #expect(draft.result == graded && draft.answer == submitted + "!")
+    let duplicate = draft.grade(reference)
+    #expect(duplicate == nil) // A second tap is not a second persisted submission.
+
+    draft.edit()
+    draft.receive("late text", from: firstEditor)
+    #expect(draft.entryID != firstEditor && draft.answer == submitted + "!" && draft.result == nil)
+    let secondEditor = draft.entryID
+    draft.receive("can I do for you well would you mind if I sat down synthetic", from: secondEditor)
+    let secondResult = draft.grade(reference)
+    let missing = try #require(secondResult)
+    #expect(missing.score == 86)
+    #expect(missing.corrections.compactMap(\.expected) == ["What"])
+    #expect(missing.corrections.contains { $0.kind == .extra && $0.actual == "synthetic" })
+
+    draft = DictationTurn()
+    draft.receive("detached field callback", from: secondEditor)
+    #expect(draft.answer.isEmpty && draft.result == nil && !draft.canCheck)
 }

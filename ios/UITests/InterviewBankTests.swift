@@ -3,10 +3,28 @@ import XCTest
 
 @MainActor
 final class InterviewBankTests: XCTestCase {
+    private func answerExitPrompt(_ app: XCUIApplication, keep: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), file: file, line: line)
+        // Never accept an unrelated system prompt. The interview-specific
+        // destructive action must exist even when testing cancellation.
+        let leave = NSPredicate(format: "identifier == %@ OR label IN %@",
+                                "interview.discard", ["Rời buổi phỏng vấn", "Leave interview"] as NSArray)
+        let stay = NSPredicate(format: "identifier == %@ OR label IN %@",
+                               "interview.keep", ["Tiếp tục phỏng vấn", "Keep practising", "Hủy", "Cancel"] as NSArray)
+        let discard = alert.buttons.matching(leave).firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 5), file: file, line: line)
+        let button = keep ? alert.buttons.matching(stay).firstMatch : discard
+        FixtureUI.wait(button, until: NSPredicate(format: "exists == true AND enabled == true AND hittable == true"),
+                       file: file, line: line)
+        button.tap()
+        FixtureUI.wait(alert, until: NSPredicate(format: "exists == false"), file: file, line: line)
+    }
+
     private func customize(_ app: XCUIApplication) {
         XCTAssertTrue(app.staticTexts["interview.question"].waitForExistence(timeout: 8), "The first question is immediately available.")
         FixtureUI.tap(app.buttons["interview.customize"].firstMatch, in: app, towardEnd: true)
-        FixtureUI.tap(app.buttons["interview.discard"].firstMatch, in: app)
+        answerExitPrompt(app, keep: false)
     }
 
     func testQuickInterviewBackReturnsToLibraryWithoutOpeningSetup() {
@@ -21,10 +39,10 @@ final class InterviewBankTests: XCTestCase {
         XCTAssertTrue(question.waitForExistence(timeout: 8))
         let initial = question.label
         FixtureUI.tap(app.buttons["interview.back"].firstMatch, in: app)
-        FixtureUI.tap(app.buttons["interview.keep"].firstMatch, in: app)
+        answerExitPrompt(app, keep: true)
         XCTAssertEqual(question.label, initial)
         FixtureUI.tap(app.buttons["interview.back"].firstMatch, in: app)
-        FixtureUI.tap(app.buttons["interview.discard"].firstMatch, in: app)
+        answerExitPrompt(app, keep: false)
         XCTAssertTrue(library.waitForExistence(timeout: 8))
         XCTAssertTrue(app.tabBars.buttons.element(boundBy: 1).isSelected)
         XCTAssertFalse(app.buttons["interview.start"].exists)
@@ -79,14 +97,7 @@ final class InterviewBankTests: XCTestCase {
         XCTAssertTrue(notes.isEnabled, "Notes are available for an explicit export, not automatically shared")
 
         FixtureUI.tap(app.buttons["interview.back"].firstMatch, in: app)
-        let confirm = app.alerts.firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 6))
-        let cancel = confirm.buttons.matching(NSPredicate(
-            format: "identifier == %@ OR label == %@ OR label == %@",
-            "interview.keep", "Keep practising", "Cancel"
-        )).firstMatch
-        FixtureUI.tap(cancel, in: app)
-        FixtureUI.wait(confirm, until: NSPredicate(format: "exists == false"))
+        answerExitPrompt(app, keep: true)
         FixtureUI.read(summary, in: app, towardEnd: false)
         XCTAssertTrue(app.staticTexts["Answered: 1/3"].exists)
         let written = app.staticTexts.matching(NSPredicate(
@@ -169,29 +180,12 @@ final class InterviewBankTests: XCTestCase {
         XCTAssertFalse(find("library.audio.stop").exists)
 
         let question = find("interview.question").label
-        func confirm(keep: Bool, file: StaticString = #filePath, line: UInt = #line) {
-            let alert = app.alerts.firstMatch
-            XCTAssertTrue(alert.waitForExistence(timeout: 5), file: file, line: line)
-            // Never accept an unrelated system prompt. The interview-specific
-            // destructive action must exist even when testing cancellation.
-            let leave = NSPredicate(format: "identifier == %@ OR label IN %@",
-                                    "interview.discard", ["Rời buổi phỏng vấn", "Leave interview"] as NSArray)
-            let stay = NSPredicate(format: "identifier == %@ OR label IN %@",
-                                   "interview.keep", ["Tiếp tục phỏng vấn", "Keep practising", "Hủy", "Cancel"] as NSArray)
-            let discard = alert.buttons.matching(leave).firstMatch
-            XCTAssertTrue(discard.waitForExistence(timeout: 5), file: file, line: line)
-            let button = keep ? alert.buttons.matching(stay).firstMatch : discard
-            FixtureUI.wait(button, until: NSPredicate(format: "exists == true AND enabled == true AND hittable == true"),
-                           file: file, line: line)
-            button.tap()
-            FixtureUI.wait(alert, until: NSPredicate(format: "exists == false"), file: file, line: line)
-        }
         tap("interview.back")
-        confirm(keep: true)
+        answerExitPrompt(app, keep: true)
         XCTAssertTrue(find("interview.question").waitForExistence(timeout: 5))
         XCTAssertEqual(find("interview.question").label, question)
         tap("interview.back")
-        confirm(keep: false)
+        answerExitPrompt(app, keep: false)
         XCTAssertTrue(find("interview.start").waitForExistence(timeout: 5))
         XCTAssertFalse(find("interview.question").exists)
     }

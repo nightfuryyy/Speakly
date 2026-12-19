@@ -474,7 +474,7 @@
 
 - PARTIAL: Giữ điểm và vị trí sai. Có thể tạo thẻ từ từ trong bài nghe và tự nhập nghĩa. Cần đối chiếu thêm nguồn có quyền và ghép nhiều câu.
 - Mã: `MediaDictationScreen`, `MediaDictation`, `MediaDictationHistory`, `LocalMediaDictationHistory`
-- U: `dictationUsesReferenceIndicesAndExtraOnlyMistakesStayQueued`, `dictationReviewUsesEditKindsNotRoundedScore`, `dictationStoreKeepsLatestCountsTracksAttemptKindAndNeverPersistsLearnerText`, `dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups`, `dictationOnlyUnsupportedMistakesCannotClearQueueAndAllPublicExercisesMatch`, `mediaWordComparisonUsesWebNormalization`, `mediaWordComparisonPreservesExactWords`, `mediaOversizedInputFailsBeforeAlignment`
+- U: `dictationUsesReferenceIndicesAndExtraOnlyMistakesStayQueued`, `dictationReviewUsesEditKindsNotRoundedScore`, `dictationStoreKeepsLatestCountsTracksAttemptKindAndNeverPersistsLearnerText`, `dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups`, `dictationOnlyUnsupportedMistakesCannotClearQueueAndAllPublicExercisesMatch`, `mediaWordComparisonUsesWebNormalization`, `mediaWordComparisonPreservesExactWords`, `mediaOversizedInputFailsBeforeAlignment`, `bundledDictationTurnSealsGradedAnswerAgainstDuplicateAndLateKeyboardWrites`
 - S: `testBundledDictationRestoresScoreButNeverRestoresDraft`, `testMissedWordCardStartsFromReferenceAndRequiresMeaning`
 
 ### W33 · Bài hát

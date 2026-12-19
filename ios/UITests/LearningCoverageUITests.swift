@@ -149,7 +149,7 @@ final class LearningCoverageUITests: XCTestCase {
         answer.typeText("I heard you the first time")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 6))
         XCTAssertTrue(app.buttons["media.dictation.keyboardListen"].exists)
-        FixtureUI.tap(app.buttons["Check"].firstMatch, in: app)
+        FixtureUI.tap(app.buttons["media.dictation.keyboardCheck"].firstMatch, in: app)
         let result = element("media.dictation.score", in: app)
         FixtureUI.read(result, in: app)
         XCTAssertEqual(result.label, "Text match: 100%")

@@ -1,7 +1,51 @@
-#if os(iOS)
-import Combine
 import Foundation
 import SpeaklyCore
+
+/// The draft is ephemeral; only MediaDictationHistory's numeric projection leaves the screen.
+nonisolated struct DictationTurn {
+    enum InputIssue { case oversizedPaste, cannotCompare }
+
+    private(set) var entryID = UUID()
+    private(set) var answer = ""
+    private(set) var result: MediaDictation?
+    private(set) var inputIssue: InputIssue?
+
+    var canCheck: Bool { result == nil && inputIssue == nil && MediaDictation.containsWords(answer) }
+
+    mutating func receive(_ incoming: String, from entry: UUID) {
+        // UIKit may write the previous input when a field resigns focus or is removed.
+        // An old field cannot edit a newly selected exercise or invalidate a submitted result.
+        guard entry == entryID, result == nil, incoming != answer else { return }
+        guard incoming.utf8.count <= MediaDictation.maximumAnswerBytes else {
+            inputIssue = .oversizedPaste
+            return
+        }
+        answer = incoming
+        inputIssue = nil
+    }
+
+    mutating func grade(_ reference: [String]) -> MediaDictation? {
+        guard canCheck else { return nil }
+        do {
+            let checked = try MediaDictation.check(reference, answer: answer)
+            result = checked
+            return checked
+        } catch {
+            inputIssue = .cannotCompare
+            return nil
+        }
+    }
+
+    mutating func edit() {
+        guard result != nil else { return }
+        entryID = UUID()
+        result = nil
+        inputIssue = nil
+    }
+}
+
+#if os(iOS)
+import Combine
 import SwiftUI
 
 struct MediaDictationScreen: View {
@@ -23,10 +67,10 @@ struct MediaDictationScreen: View {
     @State private var selectedID: String?
     @State private var reviewFocus: [Int]?
     @State private var mastered = false
-    @State private var answer = ""
-    @State private var result: MediaDictation?
+    @State private var turn = DictationTurn()
     @State private var revealed = false
-    @State private var oversized = false
+    @State private var gradedBeforeReveal = false
+    @State private var correctionDetails = false
     @State private var cardDraft: ReviewCard?
     @State private var showingMissedWords = false
     @State private var hintOpen = false
@@ -50,15 +94,9 @@ struct MediaDictationScreen: View {
     }
 
     private var answerBinding: Binding<String> {
-        Binding(get: { answer }, set: { next in
-            result = nil
-            showingMissedWords = false
-            oversized = next.utf8.count > MediaDictation.maximumAnswerBytes
-            // Reject a long paste without publishing its text or scoring a truncated prefix.
-            if !oversized { answer = next }
-        })
+        let entry = turn.entryID
+        return Binding(get: { turn.answer }, set: { turn.receive($0, from: entry) })
     }
-    private var canCheck: Bool { result == nil && !oversized && MediaDictation.containsWords(answer) }
 
     private var lessons: [MediaLibrary.Dialogue] {
         if filter == "single" {
@@ -86,14 +124,14 @@ struct MediaDictationScreen: View {
     }
 
     private func clear() {
+        turn = DictationTurn()
         writing = false
         session.stop()
-        result = nil
-        answer = ""
         showingMissedWords = false
+        correctionDetails = false
         hintOpen = false
-        oversized = false
         revealed = false
+        gradedBeforeReveal = false
         reviewFocus = nil
         mastered = false
     }
@@ -179,8 +217,12 @@ struct MediaDictationScreen: View {
                     }
                     Button(english ? "Start over" : "Làm lại") { clear() }
                 }
+            } else {
+                Section {
+                    historySummary
+                } header: { Text(english ? "Dictation history" : "Lịch sử nghe chép") }
             }
-            history
+            recentAttempts
         }
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
@@ -193,8 +235,11 @@ struct MediaDictationScreen: View {
                         }.accessibilityIdentifier("media.dictation.keyboardListen")
                         Button(english ? "Hint" : "Gợi ý") { hintOpen = true; writing = false }
                         Spacer()
-                        Button(english ? "Check" : "Chấm") { check(item) }.disabled(!canCheck)
+                        Button(english ? "Check" : "Chấm") { check(item) }
+                            .disabled(!turn.canCheck)
+                            .accessibilityIdentifier("media.dictation.keyboardCheck")
                         Button(english ? "Done" : "Xong") { writing = false }
+                            .accessibilityIdentifier("media.dictation.keyboardDone")
                     }
                 }
             }
@@ -223,31 +268,42 @@ struct MediaDictationScreen: View {
         }
     }
 
-    private var history: some View {
-        Section(english ? "Recent dictation results" : "Kết quả nghe chép gần đây") {
-            if session.historyFailed {
-                Text(english ? "Could not read or save history. You can still practice."
-                             : "Chưa đọc hoặc lưu được lịch sử. Bạn vẫn có thể luyện.")
-                    .font(.callout).accessibilityIdentifier("media.dictation.historyError")
-                Button(english ? "Reload history" : "Tải lại lịch sử") {
-                    Task { await session.loadHistory(library: library) }
-                }
-                .disabled(session.historySaving)
+    @ViewBuilder private var historySummary: some View {
+        if session.historyFailed {
+            Text(english ? "Could not read or save history. You can still practice."
+                         : "Chưa đọc hoặc lưu được lịch sử. Bạn vẫn có thể luyện.")
+                .font(.callout).accessibilityIdentifier("media.dictation.historyError")
+            Button(english ? "Reload history" : "Tải lại lịch sử") {
+                Task { await session.loadHistory(library: library) }
             }
-            if let average = session.dictation.average {
-                let count = session.dictation.attempts.count
-                let summary = count == 1 ? "1 attempt" : "\(count) attempts"
-                Text(english ? "Average \(average)% · \(summary)" : "Trung bình \(average)% · \(count) lượt")
-                    .font(.headline).accessibilityIdentifier("media.dictation.history")
-                let recent = Array(session.dictation.attempts.prefix(5))
-                ForEach(recent.indices, id: \.self) { index in
-                    let attempt = recent[index]
-                    Text("\(attempt.score)% · " + (attempt.dialogue
-                        ? (english ? "Dialogue" : "Hội thoại")
-                        : (english ? "Single line" : "Một câu")))
+            .disabled(session.historySaving)
+        }
+        if session.historySaving {
+            ProgressView(english ? "Saving attempt…" : "Đang lưu lượt chấm…")
+        }
+        if let average = session.dictation.average {
+            let count = session.dictation.attempts.count
+            let summary = count == 1 ? "1 attempt" : "\(count) attempts"
+            Text(english ? "Average \(average)% · \(summary)" : "Trung bình \(average)% · \(count) lượt")
+                .font(.callout).accessibilityIdentifier("media.dictation.history")
+        } else if !session.historyFailed && !session.historySaving {
+            Text(english ? "Check an answer to start tracking results." : "Chấm bài đầu tiên để theo dõi kết quả.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var recentAttempts: some View {
+        if !session.dictation.attempts.isEmpty {
+            Section {
+                DisclosureGroup(english ? "Recent dictation results" : "Kết quả nghe chép gần đây") {
+                    let recent = Array(session.dictation.attempts.prefix(5))
+                    ForEach(recent.indices, id: \.self) { index in
+                        let attempt = recent[index]
+                        Text("\(attempt.score)% · " + (attempt.dialogue
+                            ? (english ? "Dialogue" : "Hội thoại")
+                            : (english ? "Single line" : "Một câu")))
+                    }
                 }
-            } else if !session.historyFailed {
-                Text(english ? "Check an answer to start tracking results." : "Chấm bài đầu tiên để theo dõi kết quả.")
             }
         }
     }
@@ -264,10 +320,6 @@ struct MediaDictationScreen: View {
             }
             if reviewFocus != nil {
                 Text(english ? "Reviewing a previous mistake" : "Đang ôn lại lỗi").font(.callout)
-                if mastered {
-                    Text(english ? "Correct on this retry." : "Bạn đã sửa đúng trong lượt này.")
-                        .accessibilityIdentifier("media.dictation.mastered")
-                }
             }
             DisclosureGroup(english ? "Fill-in hint" : "Gợi ý điền từ", isExpanded: $hintOpen) {
                 let hints = MediaDictation.hint(item.lines, focusing: reviewFocus ?? [])
@@ -284,48 +336,79 @@ struct MediaDictationScreen: View {
                 set: { value in session.stop(); session.repeatSample = value }
             ))
             .accessibilityIdentifier("media.dictation.repeat")
-            TextField(english ? "Type what you hear" : "Nhập lời bạn nghe được", text: answerBinding, axis: .vertical)
-                .focused($writing).lineLimit(3...8)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .accessibilityIdentifier("media.dictation.answer")
-            Button(english ? "Check my answer" : "Kiểm tra") {
-                check(item)
-            }
-            .disabled(!canCheck)
-            .accessibilityIdentifier("media.dictation.check")
-            if oversized {
-                Text(english ? "Answer too long. Edit it or paste a shorter passage (up to 4,096 bytes)."
-                             : "Câu trả lời quá dài. Hãy sửa hoặc dán đoạn ngắn hơn (tối đa 4.096 byte).")
-                    .accessibilityIdentifier("media.dictation.tooLong")
-            }
-            if let result {
+            if let result = turn.result {
+                Text(verbatim: turn.answer).lineLimit(3)
+                    .foregroundStyle(.secondary).privacySensitive()
                 Text((english ? "Text match: " : "Độ khớp văn bản: ") + "\(result.score)%")
                     .font(.headline).accessibilityIdentifier("media.dictation.score")
-                ForEach(result.corrections.indices, id: \.self) { index in
-                    Text(feedback(result.corrections[index]))
+                if mastered {
+                    Text(english ? "Correct on this retry." : "Bạn đã sửa đúng trong lượt này.")
+                        .accessibilityIdentifier("media.dictation.mastered")
                 }
-                if review != nil, !revealed { missedWordCards(result, item: item) }
-            }
-            if !revealed && result == nil {
-                Button(english ? "Show transcript" : "Xem lời") { revealed = true }
+                historySummary
+                if review != nil, gradedBeforeReveal { missedWordCards(result, item: item) }
+                Button(english ? "Edit my answer" : "Sửa câu trả lời") {
+                    turn.edit()
+                    gradedBeforeReveal = false
+                    showingMissedWords = false
+                    correctionDetails = false
+                    mastered = false
+                }
+                .accessibilityIdentifier("media.dictation.editAnswer")
+                if !result.corrections.isEmpty {
+                    DisclosureGroup(english ? "Show corrections" : "Xem chi tiết lỗi", isExpanded: $correctionDetails) {
+                        let corrections = result.corrections
+                        ForEach(corrections.indices, id: \.self) { index in
+                            Text(feedback(corrections[index])).privacySensitive()
+                        }
+                    }
+                    .accessibilityIdentifier("media.dictation.corrections")
+                }
             } else {
+                TextField(english ? "Type what you hear" : "Nhập lời bạn nghe được", text: answerBinding, axis: .vertical)
+                    .id(turn.entryID)
+                    .focused($writing).lineLimit(3...8)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .privacySensitive()
+                    .accessibilityIdentifier("media.dictation.answer")
+                Button(english ? "Check my answer" : "Kiểm tra") { check(item) }
+                    .disabled(!turn.canCheck)
+                    .accessibilityIdentifier("media.dictation.check")
+                if let issue = turn.inputIssue {
+                    Text(inputIssue(issue)).accessibilityIdentifier("media.dictation.tooLong")
+                }
+                historySummary
+            }
+
+            if revealed {
                 Text(item.lines.joined(separator: "\n")).textSelection(.enabled)
+            } else {
+                Button(english ? "Show transcript" : "Xem lời") { revealed = true; writing = false }
             }
         } header: { Text("\(index + 1)/\(count)") }
     }
 
     private func check(_ item: MediaLibrary.Dialogue) {
-        guard canCheck else { return }
+        guard let result = turn.grade(item.lines) else { return }
+        // Commit before resigning focus; the outgoing field cannot roll back this turn.
         writing = false
-        do {
-            let checked = try MediaDictation.check(item.lines, answer: answer)
-            result = checked
-            if !revealed {
-                session.mark(item.id, result: checked)
-                mastered = reviewFocus != nil && checked.corrections.isEmpty
-            }
-        } catch {
-            oversized = true
+        hintOpen = false
+        session.stop()
+        gradedBeforeReveal = !revealed
+        if gradedBeforeReveal {
+            session.mark(item.id, result: result)
+            mastered = reviewFocus != nil && result.corrections.isEmpty
+        }
+    }
+
+    private func inputIssue(_ issue: DictationTurn.InputIssue) -> String {
+        switch issue {
+        case .oversizedPaste:
+            return english ? "Answer too long. Edit it or paste a shorter passage (up to 4,096 bytes)."
+                           : "Câu trả lời quá dài. Hãy sửa hoặc dán đoạn ngắn hơn (tối đa 4.096 byte)."
+        case .cannotCompare:
+            return english ? "This answer could not be compared. Shorten it or choose another passage."
+                           : "Không đối chiếu được câu trả lời này. Hãy viết ngắn hơn hoặc chọn đoạn khác."
         }
     }
 
