@@ -337,3 +337,14 @@ private actor DelayedPracticeWrites: ReviewWorkspace {
     #expect(model.issue == .staleRevision)
     #expect(model.page?.stars == ["0-2"])
 }
+
+@Test func aReadingOrInterviewTurnOnlyChangesStudyDays() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let workspace = LocalReviewWorkspace(catalogURL: publicIndex, store: ReviewSnapshotStore(directory: directory))
+    let first = try await workspace.open()
+    let day = SpeakingStats.localDay(Date())
+    let recorded = try await workspace.save(.practice(nil, day), revision: first.revision)
+    #expect(recorded.stats.days[day] == 1)
+    #expect(recorded.stats.done.isEmpty)
+}

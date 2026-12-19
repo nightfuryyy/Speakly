@@ -38,7 +38,7 @@ public struct SpeakingStats: Codable, Sendable {
 public enum ReviewChange: Sendable {
     case pace(SamplePace)
     case toggle(String)
-    case practice(String, String)
+    case practice(String?, String) // optional bundled topic ID; all valid turns count toward their day
     case upsert(ReviewCard)
     case delete(String)
     case grade(ReviewKind, String, ReviewGrade, Double)
@@ -130,10 +130,10 @@ public struct ReviewPage: Sendable {
             else { ids.insert(id, at: 0) }
             try result.setGroup("speakly-stars", value: ids)
         case .practice(let id, let day):
-            guard catalog.rows.contains(where: { $0.id == id }) else { throw ReviewDataError.invalidEntry }
+            if let id, !catalog.rows.contains(where: { $0.id == id }) { throw ReviewDataError.invalidEntry }
             var latest = stats
             latest.days[day, default: 0] += 1
-            if !latest.done.contains(id) { latest.done.append(id) }
+            if let id, !latest.done.contains(id) { latest.done.append(id) }
             try result.setGroup("speakly-stats", value: latest)
         case .upsert(let card):
             try updated.upsert(card)

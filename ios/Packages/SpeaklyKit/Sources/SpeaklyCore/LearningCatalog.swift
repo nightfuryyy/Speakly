@@ -120,6 +120,23 @@ public struct LearningCatalog: Decodable, Sendable {
         return catalog
     }
 
+    public func replyDeck(for topicID: String) -> LearningDeck? {
+        guard decks.contains(where: { $0.kind == .topic && $0.id == topicID }) else { return nil }
+        return decks.first { $0.kind == .reply && $0.id == "reply:" + topicID }
+    }
+
+    public func entryDeck(for kind: LearningKind, progress: LearningProgress, today: String) -> LearningDeck? {
+        let matches = decks.filter { $0.kind == kind && !$0.cards.isEmpty }
+        if let last = matches.first(where: { $0.id == progress.lastDeck && progress.cursor[$0.id] != nil }) {
+            return last
+        }
+        if kind == .routine, let due = matches.filter({ progress.due($0, today: today) })
+            .min(by: { (progress.reviewDates[$0.id] ?? "") < (progress.reviewDates[$1.id] ?? "") }) {
+            return due
+        }
+        return matches.first(where: { progress.cursor[$0.id] != nil }) ?? matches.first
+    }
+
     public func matching(_ kind: LearningKind, goal: String = "", level: String = "",
                          query: String = "") -> [LearningDeck] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)

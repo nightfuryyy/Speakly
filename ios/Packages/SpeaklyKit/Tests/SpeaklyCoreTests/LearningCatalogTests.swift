@@ -192,3 +192,18 @@ private func learningFixture() throws -> LearningCatalog {
     #expect(free.feedbackPrompt(at: 0) == .freeResponse)
     #expect(free.feedbackPrompt(at: -1) == nil)
 }
+
+@Test func directEntryKeepsContextAndResumesTheActualRoutine() throws {
+    let library = try learningFixture()
+    let topics = library.decks.filter { $0.kind == .topic }
+    for topic in topics {
+        #expect(library.replyDeck(for: topic.id)?.id == "reply:" + topic.id)
+    }
+    #expect(library.replyDeck(for: "unavailable-topic") == nil)
+    let routine = try #require(library.decks.last(where: { $0.kind == .routine }))
+    var progress = LearningProgress()
+    progress.select(1, in: routine)
+    let resumed = try #require(library.entryDeck(for: .routine, progress: progress, today: "2026-12-20"))
+    #expect(resumed.id == routine.id)
+    #expect(progress.index(resumed) == 1)
+}

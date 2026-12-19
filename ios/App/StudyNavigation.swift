@@ -39,7 +39,7 @@ struct StudyNavigation: View {
             switch self {
             case .reading: .reading
             case .routine: .routine
-            case .conversation: .roleplay
+            case .conversation: .reply
             case .vocabulary: .vocabulary
             default: .topic
             }
@@ -789,7 +789,7 @@ struct StudyNavigation: View {
                 if index != nil { SimulatorSmoke.ready() }
             }
             #endif
-            .onChange(of: model.recordedCount) { _, _ in
+            .onChange(of: model.completedTurnCount) { _, _ in
                 if let promptID = model.lastRecordedPromptID,
                    let id = LearningCard.webSentenceID(for: promptID) {
                     review.change(.practice(id, SpeakingStats.localDay(Date())))
@@ -833,7 +833,9 @@ struct StudyNavigation: View {
             LearningLibraryScreen(
                 shelf: learningShelf, english: english, savedIDs: review.savedIDs,
                 onBookmark: { id in review.change(.toggle(id)) },
-                initialKind: route.learningKind, initialSentence: route.sentenceID, initialDeck: route.vocabularyDeckID)
+                initialKind: route.learningKind, initialSentence: route.sentenceID, initialDeck: route.vocabularyDeckID,
+                entryTopicID: route == .conversation ? (model.practice?.lesson.id ?? "topic:topic-0") : nil,
+                quickEntry: route == .conversation || route == .routine || route == .reading)
         case .documents:
             StudyDocumentsScreen(english: english, store: documentsStore,
                                  makeAudio: { card, sample in

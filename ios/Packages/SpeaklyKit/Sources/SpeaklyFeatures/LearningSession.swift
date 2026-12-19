@@ -192,8 +192,8 @@ private struct LearningExercise: View {
                                      canReviewOnline: card.webSentenceID != nil && shelf.session != nil,
                                      feedbackPrompt: deck.feedbackPrompt(at: index),
                                      feedbackSession: card.webSentenceID == nil ? nil : shelf.session)
-                        .onChange(of: player.recordedCount) { old, count in
-                            if count > old, let id = card.webSentenceID { shelf.onPractice?(id) }
+                        .onChange(of: player.completedTurnCount) { old, count in
+                            if count > old { shelf.onPractice?(card.webSentenceID) }
                         }
                 }
             }

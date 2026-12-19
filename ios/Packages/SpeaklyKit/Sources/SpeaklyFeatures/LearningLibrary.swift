@@ -8,7 +8,7 @@ import SwiftUI
 @MainActor @Observable
 public final class LearningShelf {
     @ObservationIgnored let store: any LearningStore
-    @ObservationIgnored let onPractice: (@MainActor (String) -> Void)?
+    @ObservationIgnored let onPractice: (@MainActor (String?) -> Void)?
     @ObservationIgnored let routineChanged: (@MainActor (String?) -> Void)?
     @ObservationIgnored let session: (any AIClient)?
     @ObservationIgnored let makeAudio: @MainActor (LearningCard) -> any PracticeAudio
@@ -21,7 +21,7 @@ public final class LearningShelf {
     private(set) var readOnly = false
     private(set) var saveFailed = false
 
-    public init(store: any LearningStore, onPractice: (@MainActor (String) -> Void)? = nil,
+    public init(store: any LearningStore, onPractice: (@MainActor (String?) -> Void)? = nil,
          routineChanged: (@MainActor (String?) -> Void)? = nil,
          session: (any AIClient)? = nil, makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
         self.routineChanged = routineChanged
@@ -102,6 +102,9 @@ public struct LearningLibraryScreen: View {
     private let english: Bool
     private let initialSentence: String?
     private let initialDeck: String?
+    private let entryTopicID: String?
+    private let quickEntry: Bool
+    @State private var showingCatalog = false
     @State private var openedInitialSentence = false
     @State private var entryDeckID: String?
     private let savedIDs: Set<String>
@@ -116,7 +119,7 @@ public struct LearningLibraryScreen: View {
                 savedIDs: Set<String> = [], onBookmark: (@MainActor (String) -> Void)? = nil,
                 initialKind: LearningKind = .topic, initialSentence: String? = nil, initialDeck: String? = nil,
                 routineChanged: (@MainActor (String?) -> Void)? = nil,
-                onPractice: (@MainActor (String) -> Void)? = nil, session: (any AIClient)? = nil,
+                onPractice: (@MainActor (String?) -> Void)? = nil, session: (any AIClient)? = nil,
                 makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
         self.init(shelf: LearningShelf(store: store, onPractice: onPractice,
                                        routineChanged: routineChanged, session: session, makeAudio: makeAudio),
@@ -126,11 +129,14 @@ public struct LearningLibraryScreen: View {
 
     public init(shelf: LearningShelf, english: Bool,
                 savedIDs: Set<String> = [], onBookmark: (@MainActor (String) -> Void)? = nil,
-                initialKind: LearningKind = .topic, initialSentence: String? = nil, initialDeck: String? = nil) {
+                initialKind: LearningKind = .topic, initialSentence: String? = nil, initialDeck: String? = nil,
+                entryTopicID: String? = nil, quickEntry: Bool = false) {
         self.english = english
         _kind = State(initialValue: initialKind)
         self.initialSentence = initialSentence
         self.initialDeck = initialDeck
+        self.entryTopicID = entryTopicID
+        self.quickEntry = quickEntry
         self.savedIDs = savedIDs
         self.onBookmark = onBookmark
         _shelf = State(initialValue: shelf)
@@ -141,9 +147,23 @@ public struct LearningLibraryScreen: View {
     public var body: some View {
         Group {
             if let library = shelf.catalog {
-                if initialSentence != nil || initialDeck != nil {
+                if !showingCatalog && (initialSentence != nil || initialDeck != nil || quickEntry) {
                     if let entryDeckID, let deck = library.decks.first(where: { $0.id == entryDeckID }) {
                         practice(deck)
+                            .toolbar {
+                                if quickEntry {
+                                    ToolbarItem(placement: .secondaryAction) {
+                                        Button(text("Đổi bài", "Change lesson")) { showingCatalog = true }
+                                            .accessibilityIdentifier("library.quick.change")
+                                    }
+                                    if deck.kind == .reply {
+                                        ToolbarItem(placement: .secondaryAction) {
+                                            Button(text("Nhập vai", "Roleplay")) { kind = .roleplay; showingCatalog = true }
+                                                .accessibilityIdentifier("library.quick.roleplay")
+                                        }
+                                    }
+                                }
+                            }
                     } else if openedInitialSentence {
                         ContentUnavailableView(text("Không tìm thấy bài luyện", "Exercise unavailable"), systemImage: "book.closed")
                     } else { ProgressView() }
@@ -174,6 +194,14 @@ public struct LearningLibraryScreen: View {
         .task { await shelf.load() }
         .onChange(of: shelf.catalog != nil, initial: true) { _, loaded in
             guard loaded, !openedInitialSentence else { return }
+            if quickEntry, let catalog = shelf.catalog {
+                openedInitialSentence = true
+                let deck = entryTopicID.map { catalog.replyDeck(for: $0) } ??
+                    catalog.entryDeck(for: kind, progress: shelf.progress, today: today)
+                entryDeckID = deck?.id
+                if entryDeckID == nil { showingCatalog = true }
+                return
+            }
             if let initialDeck {
                 openedInitialSentence = true
                 // Previously opened vocabulary decks keep their own saved position.

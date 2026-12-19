@@ -30,6 +30,10 @@ public final class PracticeModel {
     public private(set) var stoppedAtLimit = false
     public private(set) var loaded = false
     public private(set) var recordedCount = 0
+    /// Counts valid practice turns, not each replacement recording of the same prompt.
+    /// The audio and its transcript never enter the progress store.
+    public private(set) var completedTurnCount = 0
+    private var countedCurrentTurn = false
     /// Capture the sentence when audio finishes, not when a view later reads its count.
     public private(set) var lastRecordedPromptID: String?
     var recordingSource: any PracticeAudio { audio }
@@ -136,6 +140,7 @@ public final class PracticeModel {
     private func clearForNavigation() {
         localFeedback.resetPrompt()
         token &+= 1
+        countedCurrentTurn = false
         audio.clear()
         hasTake = false
         shareableTakeID = nil
@@ -226,6 +231,10 @@ public final class PracticeModel {
         if hasTake {
             lastRecordedPromptID = practice?.current.id
             recordedCount &+= 1
+            if !countedCurrentTurn {
+                countedCurrentTurn = true
+                completedTurnCount &+= 1
+            }
         }
         save()
     }

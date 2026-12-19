@@ -73,6 +73,9 @@ struct InterviewTurn: View {
                 LearningControls(model: model, english: english, canRecord: true, deviceVoice: true,
                                  feedbackPrompt: .freeResponse)
                     .disabled(request != nil)
+                    .onChange(of: model.completedTurnCount) { old, new in
+                        if new > old { reviewStore?.change(.practice(nil, SpeakingStats.localDay(Date()))) }
+                    }
             }
             if let reviewer { reviewPanel(reviewer) }
             else {
