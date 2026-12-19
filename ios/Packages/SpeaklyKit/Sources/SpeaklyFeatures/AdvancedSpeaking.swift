@@ -76,31 +76,53 @@ struct AdvancedRetellView: View {
             if !run.finished {
                 if timing {
                     Button(english ? "Finish this round" : "Kết thúc lượt này") { finish() }
-                        .disabled(elapsed < 1 || player.busy)
-                    Button(english ? "Cancel timer" : "Hủy bấm giờ") {
+                        .disabled(elapsed < 1 || player.state == .requesting || player.state == .saving)
+                        .accessibilityIdentifier("advanced.retell.finish")
+                    if player.state == .idle && elapsed < run.seconds {
+                        Button(english ? "Record the time left" : "Ghi âm thời gian còn lại") {
+                            player.record(seconds: max(1, run.seconds - elapsed), window: run.recordingWindow)
+                        }.accessibilityIdentifier("advanced.retell.remaining")
+                    } else if player.state == .recording {
+                        Button(english ? "Stop recording, keep the timer" : "Dừng ghi, vẫn bấm giờ") { player.finish() }
+                            .accessibilityIdentifier("advanced.retell.stop")
+                    }
+                    Button(english ? "Cancel this round" : "Hủy lượt này") {
                         stopClock()
                         player.cancel()
                     }
+                } else if player.state == .requesting {
+                    ProgressView(english ? "Waiting for microphone…" : "Đang chờ micrô…")
+                    Button(english ? "Cancel" : "Hủy") { player.cancel() }
                 } else {
                     Button(english ? "Start timer" : "Bắt đầu bấm giờ", systemImage: "timer") { start() }
                         .disabled(player.state != .idle)
                         .accessibilityIdentifier("advanced.retell.start")
+                    Button(english ? "Record this round" : "Ghi âm trọn lượt", systemImage: "mic.fill") {
+                        guard !timing, player.state == .idle else { return }
+                        // Start the clock only after permission and the input tap are ready.
+                        player.record(seconds: run.seconds, window: run.recordingWindow) { start() }
+                    }.disabled(player.state != .idle)
+                     .accessibilityIdentifier("advanced.retell.record")
                     Text(english
-                        ? "The timer works without a microphone. Optionally record up to 45 seconds during a round."
-                        : "Bấm giờ không cần micrô. Bạn có thể ghi thử tối đa 45 giây trong mỗi lượt.")
+                        ? "The timer works without a microphone. Recording can cover the full \(time(run.seconds))."
+                        : "Bấm giờ không cần micrô. Bạn có thể ghi trọn lượt \(time(run.seconds)).")
                 }
             }
-            if !run.finished && timing {
-                AdvancedCapture(english: english, player: player, seconds: min(45, run.seconds))
-            } else if player.hasTake || player.busy {
-                if player.hasTake && !player.busy {
-                    Button(english ? "Replay this take" : "Nghe lại lượt này") { player.replay() }
-                }
-                if player.busy {
-                    ProgressView(english ? "Preparing recording" : "Đang xử lý bản ghi")
-                }
-                VoiceNotice(english: english, player: player)
+            if player.hasTake && !timing && !player.busy {
+                Button(english ? "Replay this take" : "Nghe lại lượt này") { player.replay() }
+                    .accessibilityIdentifier("advanced.retell.replay")
             }
+            if player.state == .recording {
+                Label(english ? "Recording locally" : "Đang ghi trên máy", systemImage: "mic.fill")
+                    .accessibilityIdentifier("advanced.retell.recording")
+            } else if player.state == .saving {
+                ProgressView(english ? "Preparing recording…" : "Đang chuẩn bị bản ghi…")
+            }
+            VoiceNotice(english: english, player: player)
+            Text(english
+                ? "Only the latest successful take is held in memory until you change rounds or leave. For replay only; no transcription or upload."
+                : "Chỉ giữ bản ghi thành công gần nhất trong bộ nhớ đến khi đổi lượt hoặc rời bài. Chỉ để nghe lại, không chép lời hoặc gửi đi.")
+                .font(.footnote).foregroundStyle(.secondary)
         }
         .onChange(of: timing) { _, active in
             if !active && !run.finished { stopClock() }
@@ -136,7 +158,7 @@ struct AdvancedRetellView: View {
     }
 
     private func start() {
-        guard !timing, !run.finished, player.state == .idle else { return }
+        guard !timing, !run.finished, player.state == .idle || player.state == .recording else { return }
         elapsed = 0
         timing = true
         let start = ContinuousClock.now

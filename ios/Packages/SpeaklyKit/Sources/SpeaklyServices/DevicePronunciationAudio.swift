@@ -61,7 +61,21 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
         }
     }
 
+    public func source(for sample: PronunciationSample) -> PronunciationSampleSource {
+        // Catalog clip IDs are present even in the device-voice-only build.
+        guard let path = sample.clip, audioFile(path) != nil else { return .deviceUS }
+        return .bundled
+    }
+
     public func play(_ sample: PronunciationSample, slow: Bool) async throws {
+        try await play(sample, rate: slow ? 0.82 : 1)
+    }
+
+    public func play(_ sample: PronunciationSample, pace: SamplePace) async throws {
+        try await play(sample, rate: Float(pace.rawValue))
+    }
+
+    private func play(_ sample: PronunciationSample, rate: Float) async throws {
         try Task.checkCancellation()
         stop()
         let ticket = generation
@@ -76,7 +90,7 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
             player = next
             next.delegate = self
             next.enableRate = true
-            next.rate = slow ? 0.82 : 1
+            next.rate = rate
             guard next.prepareToPlay(), next.play() else { throw PracticeError.unavailable }
         } else {
             guard let selected = AVSpeechSynthesisVoice.speechVoices()
@@ -87,7 +101,8 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
             }
             let next = AVSpeechUtterance(string: sample.text)
             next.voice = selected
-            next.rate = AVSpeechUtteranceDefaultSpeechRate * (slow ? 0.82 : 1)
+            next.rate = min(AVSpeechUtteranceMaximumSpeechRate,
+                            max(AVSpeechUtteranceMinimumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * rate))
             utterance = next
             voice.speak(next)
         }

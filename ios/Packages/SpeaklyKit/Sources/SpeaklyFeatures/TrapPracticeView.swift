@@ -1,5 +1,6 @@
 #if os(iOS)
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 struct TrapPracticeView: View {
@@ -15,8 +16,11 @@ struct TrapPracticeView: View {
     var body: some View {
         let rows = data.matchingWords(query, group: group)
         let index = rows.firstIndex { $0.id == selectedID } ?? 0
-        Form {
-            Section(english ? "\(rows.count) of \(data.words.count) words" : "\(rows.count) trong \(data.words.count) từ") {
+        return PronunciationPage {
+            PronunciationCard(english ? "Find a word" : "Tìm từ") {
+                Text(english ? "\(rows.count) of \(data.words.count) words" : "\(rows.count) trong \(data.words.count) từ")
+                    .foregroundStyle(SpeaklyWeb.muted)
+                    .accessibilityIdentifier("words.count")
                 TextField(english ? "Search by word or meaning" : "Tìm từ hoặc nghĩa", text: Binding(
                     get: { query }, set: { query = $0; select("") }
                 ))
@@ -25,50 +29,66 @@ struct TrapPracticeView: View {
                 .focused($searching)
                 .submitLabel(.search)
                 .onSubmit { searching = false }
+                .padding(.horizontal, 10)
+                .frame(minHeight: 44)
+                .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: 4))
                 .accessibilityIdentifier("words.search")
-                Picker(english ? "Category" : "Nhóm", selection: Binding(
-                    get: { group }, set: { group = $0; select("") }
-                )) {
-                    Text(english ? "All words" : "Tất cả").tag("")
-                    Text(english ? "Stress and rhythm" : "Nhịp và trọng âm").tag("rhythm")
-                    Text(english ? "Silent letters" : "Chữ câm").tag("silent")
-                    Text(english ? "Unexpected spelling" : "Không đọc theo mặt chữ").tag("spelling")
-                    Text(english ? "Ending sounds" : "Âm cuối").tag("endings")
-                    Text(english ? "At work" : "Công việc").tag("workplace")
+
+                let categories: [PronunciationOption<String>] = [
+                    .init(id: "", title: english ? "All words" : "Tất cả"),
+                    .init(id: "rhythm", title: english ? "Stress and rhythm" : "Nhịp và trọng âm"),
+                    .init(id: "silent", title: english ? "Silent letters" : "Chữ câm"),
+                    .init(id: "spelling", title: english ? "Unexpected spelling" : "Không đọc theo mặt chữ"),
+                    .init(id: "endings", title: english ? "Ending sounds" : "Âm cuối"),
+                    .init(id: "workplace", title: english ? "At work" : "Công việc"),
+                ]
+                PronunciationSelector(title: english ? "Category" : "Nhóm", current: group,
+                                      summary: categories.first { $0.id == group }?.title ?? categories[0].title,
+                                      groups: [.init(id: "groups", title: nil, rows: categories)],
+                                      english: english, onOpen: pausePlayback) {
+                    if group != $0 {
+                        group = $0
+                        select("")
+                    }
                 }
+                .accessibilityIdentifier("words.category")
                 if !query.isEmpty || !group.isEmpty {
-                    Button(english ? "Reset filters" : "Xóa bộ lọc") {
+                    Button(english ? "Reset filters" : "Xóa bộ lọc", systemImage: "arrow.counterclockwise") {
                         searching = false
                         query = ""
                         group = ""
                         select("")
                     }
+                    .buttonStyle(PronunciationActionStyle())
                     .accessibilityIdentifier("words.reset")
                 }
+                PronunciationPace(english: english, disabled: player.busy || player.state == .playback)
             }
             .disabled(player.busy)
 
             if rows.indices.contains(index) {
                 let word = rows[index]
                 let info = english ? word.en : word.vi
-                Section {
-                    Picker(english ? "Word \(index + 1)" : "Từ \(index + 1)", selection: Binding(
-                        get: { word.id }, set: { select($0) }
-                    )) {
-                        ForEach(rows) { item in Text(item.word).tag(item.id) }
+                PronunciationCard {
+                    PronunciationSelector(title: english ? "Word \(index + 1)" : "Từ \(index + 1)", current: word.id,
+                                          summary: word.word,
+                                          groups: [.init(id: "words", title: nil, rows: rows.map {
+                                              .init(id: $0.id, title: $0.word, detail: "/\($0.ipa)/")
+                                          })], english: english, onOpen: pausePlayback) {
+                        if word.id != $0 { select($0) }
                     }
-                    .pickerStyle(.navigationLink)
+                    .accessibilityIdentifier("words.choose")
                     if rows.count > 1 {
-                        HStack {
+                        PronunciationPairLayout {
                             Button(english ? "Previous" : "Từ trước", systemImage: "chevron.backward") {
                                 select(rows[(index + rows.count - 1) % rows.count].id)
                             }
-                            Spacer()
+                            .buttonStyle(PronunciationActionStyle())
                             Button(english ? "Next" : "Từ sau", systemImage: "chevron.forward") {
                                 select(rows[(index + 1) % rows.count].id)
                             }
+                            .buttonStyle(PronunciationActionStyle())
                         }
-                        .buttonStyle(.borderless)
                     }
                 }
                 .disabled(player.busy)
@@ -76,17 +96,20 @@ struct TrapPracticeView: View {
                 coaching(word, info)
                 references(word)
             } else {
-                HStack {
-                    Image(systemName: "magnifyingglass").accessibilityHidden(true)
-                    Text(english ? "No matching words" : "Không có từ phù hợp")
+                PronunciationCard {
+                    Label(english ? "No matching words" : "Không có từ phù hợp", systemImage: "magnifyingglass")
                         .font(.headline)
                         .accessibilityIdentifier("words.empty")
                 }
             }
         }
-        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(english ? "Tricky words" : "Từ dễ nhầm")
         .modifier(PracticeLifecycle(player: player))
+    }
+
+    private func pausePlayback() {
+        searching = false
+        if player.state == .playback { player.cancel() }
     }
 
     private func select(_ id: String) {
@@ -97,7 +120,7 @@ struct TrapPracticeView: View {
 
     @ViewBuilder
     private func sample(_ word: PronunciationCatalog.Trap, _ info: PronunciationCatalog.Explanation) -> some View {
-        Section {
+        PronunciationCard {
             VStack(alignment: .leading, spacing: 6) {
                 Text(word.word).font(.title.weight(.bold)).accessibilityIdentifier("words.word")
                 Text("/\(word.ipa)/").font(.title3).accessibilityIdentifier("words.ipa")
@@ -106,14 +129,19 @@ struct TrapPracticeView: View {
                              : "Nhấn âm tiết \(word.stress + 1): /\(word.syllables[word.stress])/")
                     .font(.subheadline)
             }
-            Picker(english ? "Practice" : "Mẫu luyện", selection: Binding(
-                get: { part }, set: { if part != $0 { player.cancel(clear: true); part = $0 } }
-            )) {
-                Text(english ? "Word" : "Từ").tag(PhrasePart.word)
-                Text(english ? "Phrase" : "Cụm từ").tag(PhrasePart.phrase)
-                Text(english ? "Sentence" : "Câu").tag(PhrasePart.sentence)
+            let parts: [PronunciationOption<PhrasePart>] = [
+                .init(id: .word, title: english ? "Word" : "Từ"),
+                .init(id: .phrase, title: english ? "Phrase" : "Cụm từ"),
+                .init(id: .sentence, title: english ? "Sentence" : "Câu"),
+            ]
+            PronunciationSelector(title: english ? "Practice example" : "Mẫu luyện", current: part,
+                                  summary: parts.first { $0.id == part }?.title ?? parts[0].title,
+                                  groups: [.init(id: "examples", title: nil, rows: parts)],
+                                  english: english, onOpen: pausePlayback) {
+                if part != $0 { player.cancel(clear: true); part = $0 }
             }
             .disabled(player.busy)
+            .accessibilityIdentifier("words.part")
             if part != .word || word.nounContext {
                 if part == .word && word.nounContext {
                     Text(english ? "Listen in a phrase to hear the noun stress." : "Nghe trong cụm để nhận ra trọng âm danh từ.")
@@ -130,7 +158,7 @@ struct TrapPracticeView: View {
 
     @ViewBuilder
     private func coaching(_ word: PronunciationCatalog.Trap, _ info: PronunciationCatalog.Explanation) -> some View {
-        Section(english ? "What to listen for" : "Chỗ dễ đọc nhầm") {
+        PronunciationCard(english ? "What to listen for" : "Chỗ dễ đọc nhầm") {
             Text(info.trap)
             if let cue = word.vi.reading {
                 VStack(alignment: .leading, spacing: 8) {
@@ -157,7 +185,7 @@ struct TrapPracticeView: View {
 
     @ViewBuilder
     private func references(_ word: PronunciationCatalog.Trap) -> some View {
-        Section {
+        PronunciationCard {
             DisclosureGroup(english ? "Sources" : "Nguồn tham khảo") {
                 Text(english ? word.evidence.noteEn : word.evidence.noteVi)
                 PracticeReference(raw: word.source, english: english)

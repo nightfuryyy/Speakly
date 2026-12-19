@@ -14,7 +14,7 @@ private final class Observers {
 @MainActor
 public final class DeviceAudio: PracticeAudio {
     public var onInterruption: (@MainActor () -> Void)?
-    public var hasTake: Bool { lastGood != nil }
+    public var hasTake: Bool { completedTake != nil }
     public var reachedLimit: Bool { capture?.full == true }
 
     private let root: URL
@@ -24,7 +24,10 @@ public final class DeviceAudio: PracticeAudio {
     private var capture: Take?
     private var player: AVAudioPlayer?
     private var playbackEnd: DevicePlaybackEnd?
-    private var lastGood: Data?
+    // Only normal completed takes may enter existing ASR / approved-review routes.
+    // Retell audio is replay-only, even when the user stops early.
+    private var completedTake: CompletedPracticeTake?
+    private var lastGood: Data? { completedTake?.ordinaryBytes }
     private var generation: UInt64 = 0
     private var activated = false
 
@@ -92,7 +95,7 @@ public final class DeviceAudio: PracticeAudio {
 
     public func clear() {
         cancel()
-        lastGood = nil
+        completedTake = nil
     }
 
     public func playSample(_ path: String) async throws {
@@ -106,14 +109,16 @@ public final class DeviceAudio: PracticeAudio {
         try await play(sample)
     }
 
-    public func localTranscript() async throws -> String {
+    public func localTranscript() async throws -> String { try await localTranscript(requestPermission: true) }
+
+    public func localTranscript(requestPermission: Bool) async throws -> String {
         guard let take = lastGood else { throw LocalTranscriptError.noResult }
-        return try await DeviceTranscript().read(take)
+        return try await DeviceTranscript().read(take, requestPermission: requestPermission)
     }
 
     public func replay() async throws {
-        guard let lastGood else { throw PracticeError.unavailable }
-        try await play(AVAudioPlayer(data: lastGood))
+        guard let audio = completedTake?.replayBytes else { throw PracticeError.unavailable }
+        try await play(AVAudioPlayer(data: audio))
     }
 
     private func play(_ audio: AVAudioPlayer) async throws {
@@ -188,7 +193,8 @@ public final class DeviceAudio: PracticeAudio {
         let bytes = try await take.wav()
         try Task.checkCancellation()
         guard ticket == generation else { throw CancellationError() }
-        lastGood = bytes
+        // A denied/silent/cancelled replacement never discards the prior take.
+        completedTake = CompletedPracticeTake(bytes, replayOnly: take.replayOnly)
     }
 }
 

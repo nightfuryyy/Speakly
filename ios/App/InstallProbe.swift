@@ -10,7 +10,6 @@ struct InstallProbe: View {
     let ai: any AIClient
     let diagnostics: SessionDiagnostics
     #endif
-    @AppStorage("speakly.install.probe.v1") private var marker = 0
     @AppStorage("speakly.locale") private var language = "vi"
     private var english: Bool { language == "en" }
 
@@ -48,19 +47,14 @@ struct InstallProbe: View {
                 LabeledContent(english ? "Version" : "Phiên bản",
                                value: value("CFBundleShortVersionString"))
                 LabeledContent("Build", value: value("CFBundleVersion"))
+                #if INSTALL_A
                 LabeledContent("Git SHA", value: String(value("SpeaklyCommit").prefix(12)))
                 LabeledContent("Bundle ID", value: Bundle.main.bundleIdentifier ?? "?")
+                #endif
             }
-            Section(english ? "Update check" : "Kiểm tra cập nhật") {
-                Stepper(value: $marker, in: 0...99) {
-                    Text(english ? "Test number: \(marker)" : "Số kiểm tra: \(marker)")
-                        .accessibilityIdentifier("probe.marker")
-                }
-                Text(english
-                     ? "Choose a number. After updating, check that it is the same."
-                     : "Chọn một số rồi cài bản cập nhật. Mở lại để kiểm tra số này còn nguyên.")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
+            #if INSTALL_A
+            InstallValidationSection(english: english, showBuildDetails: false)
+            #endif
             Section(english ? "Credits and sources" : "Giấy phép và nguồn") {
                 Text("Required Notice: Copyright (c) 2026 QuanNDbk98")
                 if let profile = URL(string: "https://www.linkedin.com/in/nguyenquan3007/") {
@@ -76,5 +70,31 @@ struct InstallProbe: View {
         }
         .navigationTitle(english ? "Settings" : "Cài đặt")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Shared by the installation-only app and the full app's diagnostic screen.
+/// Keep the original preference key so a learner can still verify an A → B update.
+struct InstallValidationSection: View {
+    let english: Bool
+    let showBuildDetails: Bool
+    @AppStorage("speakly.install.probe.v1") private var marker = 0
+
+    var body: some View {
+        Section(english ? "Update check" : "Kiểm tra cập nhật") {
+            if showBuildDetails {
+                let commit = Bundle.main.object(forInfoDictionaryKey: "SpeaklyCommit") as? String ?? "?"
+                LabeledContent("Git SHA", value: String(commit.prefix(12)))
+                LabeledContent("Bundle ID", value: Bundle.main.bundleIdentifier ?? "?")
+            }
+            Stepper(value: $marker, in: 0...99) {
+                Text(english ? "Test number: \(marker)" : "Số kiểm tra: \(marker)")
+                    .accessibilityIdentifier("probe.marker")
+            }
+            Text(english
+                 ? "Choose a number. After updating, check that it is the same."
+                 : "Chọn một số rồi cài bản cập nhật. Mở lại để kiểm tra số này còn nguyên.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
     }
 }

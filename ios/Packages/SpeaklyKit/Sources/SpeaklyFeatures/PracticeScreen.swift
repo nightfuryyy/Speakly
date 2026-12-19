@@ -121,13 +121,13 @@ public struct PracticeScreen: View {
                         .id("today.sample-group")
                     recorder(compact: compact)
                         .padding(.top, compact ? 9 : 22)
-                    practiceNotes(session)
-                        .padding(.top, 10)
-                    OfflineFeedback(reference: session.current.english, model: model, english: english,
+                    OfflineFeedback(prompt: .reference(session.current.english), model: model, english: english,
                                     session: self.session)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .id(session.current.id + ":" + String(model.recordedCount))
-                        .padding(.top, 12)
+                        .id(session.current.id)
+                        .padding(.top, 6)
+                    practiceNotes(session)
+                        .padding(.top, 10)
                     navigation(session)
                         .padding(.top, 10)
                 }

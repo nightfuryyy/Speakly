@@ -152,4 +152,35 @@ final class RecordingRegressionTests: XCTestCase {
         XCTAssertFalse(transcript.exists)
         XCTAssertFalse(app.buttons["recording.review"].exists)
     }
+
+    func testFastLocalMatchEditsReplayAndOptInOnlyOnTheSamePrompt() {
+        let app = launch()
+        let original = app.staticTexts["lesson.prompt"].label
+        let score = element("compare.score", in: app)
+        let draft = element("compare.draft", in: app)
+        record(in: app)
+        XCTAssertFalse(score.exists)
+        tap("compare.transcribe", in: app) // Replay and this action are siblings, no disclosure step.
+        expectText("words · ", in: score)
+        XCTAssertFalse(score.label.contains("100%"))
+        tap("compare.clear", in: app)
+        FixtureUI.tap(draft, in: app)
+        draft.typeText(original)
+        tap("compare.check", in: app)
+        expectText("100%", in: score)
+        tap("compare.section", in: app)
+        tap("audio.replay", in: app)
+        tap("compare.reopen", in: app)
+        expectText("100%", in: score)
+        XCTAssertEqual(draft.value as? String, original)
+        FixtureUI.setSwitch("compare.automatic", on: true, in: app)
+        record(in: app)
+        expectText("words · ", in: score)
+        XCTAssertFalse(score.label.contains("100%"), "The new take must not reuse the user's edit.")
+        tap("lesson.next", in: app)
+        record(in: app)
+        XCTAssertFalse(score.exists)
+        XCTAssertFalse(app.switches["compare.automatic"].exists)
+    }
+
 }

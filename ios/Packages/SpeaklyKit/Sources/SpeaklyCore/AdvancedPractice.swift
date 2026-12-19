@@ -213,9 +213,13 @@ public struct AdvancedRetell: Sendable {
     public let gentle: Bool
     public private(set) var index = 0
     public private(set) var results = [Result]()
-    public var limits: [Int] { gentle ? [30, 30, 30] : [240, 180, 120, 120] }
-    public var seconds: Int { limits[index] }
-    public var transfer: Bool { index == limits.count - 1 }
+    private static let standard: [RecordingWindow] = [.retellFour, .retellThree, .retellTwo, .retellTwo]
+    private static let shorter: [RecordingWindow] = [.retellGentle, .retellGentle, .retellGentle]
+    private var windows: [RecordingWindow] { gentle ? Self.shorter : Self.standard }
+    public var recordingWindow: RecordingWindow { windows[index] }
+    public var limits: [Int] { windows.map(\.rawValue) }
+    public var seconds: Int { recordingWindow.rawValue }
+    public var transfer: Bool { index == windows.count - 1 }
     public var finished: Bool { results.count > index }
     public init(gentle: Bool = false) { self.gentle = gentle }
 

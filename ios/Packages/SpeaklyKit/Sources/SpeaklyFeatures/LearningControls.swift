@@ -9,6 +9,8 @@ struct LearningControls: View {
     let canRecord: Bool
     let deviceVoice: Bool
     var canReviewOnline = false
+    var feedbackPrompt: LocalFeedbackPrompt? = nil
+    var feedbackSession: (any AIClient)? = nil
 
     private func text(_ vi: String, _ en: String) -> String { english ? en : vi }
 
@@ -26,6 +28,11 @@ struct LearningControls: View {
             }
             if canRecord {
                 recordingControls
+                if feedbackPrompt != nil && model.maxRecordingSeconds > 45 && !model.localFeedback.expanded {
+                    Text(text("Để chép trên máy, hãy dừng ghi trong 45 giây. Bản thu dài hơn vẫn nghe lại được.",
+                              "For on-device transcription, stop within 45 seconds. Longer takes can still be replayed."))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 Text(canReviewOnline
                      ? text("Tối đa \(model.maxRecordingSeconds) giây. Chỉ gửi khi bạn xác nhận. Bản thu trên máy mất khi rời câu.",
                             "Up to \(model.maxRecordingSeconds) seconds. Send only after confirming. Leaving this sentence clears the local take.")
@@ -61,6 +68,10 @@ struct LearningControls: View {
                 model.play(own: true)
             }
             .disabled(model.mode != .idle)
+        }
+        if let feedbackPrompt {
+            OfflineFeedback(prompt: feedbackPrompt, model: model, english: english, session: feedbackSession)
+                .id(model.practice?.current.id)
         }
     }
 

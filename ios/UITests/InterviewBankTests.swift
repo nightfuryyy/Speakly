@@ -71,6 +71,46 @@ final class InterviewBankTests: XCTestCase {
         FixtureUI.read(skipped, in: app, towardEnd: true)
     }
 
+    func testTypedCriteriaRequirePreviewBeforeGeneratedRoundAndAdaptiveFollowUp() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-mockStudio", "-speakly.locale", "en"]
+        app.launch()
+        func node(_ id: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: id).firstMatch
+        }
+        FixtureUI.tap(app.tabBars.buttons.element(boundBy: 1), in: app)
+        FixtureUI.tap(node("library.interview"), in: app, towardEnd: true)
+        FixtureUI.tap(node("interview.generate.open"), in: app, towardEnd: true)
+        let preview = node("interview.generate.preview")
+        FixtureUI.read(preview, in: app, towardEnd: true)
+        XCTAssertFalse(preview.isEnabled)
+        let role = node("interview.generate.role")
+        FixtureUI.tap(role, in: app, towardEnd: false)
+        role.typeText("Release engineer")
+        let keyboardDone = app.buttons["Done"].firstMatch
+        if keyboardDone.exists && keyboardDone.isHittable { keyboardDone.tap() }
+        FixtureUI.tap(preview, in: app, towardEnd: true)
+        XCTAssertTrue(app.staticTexts["api.groq.com"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["Release engineer"].exists)
+        FixtureUI.tap(node("interview.generate.edit"), in: app, towardEnd: true)
+        XCTAssertFalse(node("interview.question").exists)
+        FixtureUI.tap(preview, in: app, towardEnd: true)
+        FixtureUI.tap(node("interview.generate.send"), in: app, towardEnd: true)
+        let question = node("interview.question")
+        FixtureUI.wait(question, until: NSPredicate(format: "exists == true AND label == %@", "Which release step 1 would you verify?"))
+        let answer = node("interview.answer")
+        FixtureUI.tap(answer, in: app, towardEnd: true)
+        answer.typeText("I tested rollback.")
+        let done = app.buttons["Done"].firstMatch
+        if done.exists && done.isHittable { done.tap() }
+        FixtureUI.tap(node("interview.review"), in: app, towardEnd: true)
+        FixtureUI.tap(app.buttons["Send for review"].firstMatch, in: app)
+        FixtureUI.tap(app.buttons["Answer follow-up"].firstMatch, in: app, towardEnd: true)
+        FixtureUI.wait(question, until: NSPredicate(format: "exists == true AND label == %@", "How did you verify rollback?"))
+        XCTAssertEqual(node("interview.counter").label, "Follow-up · 1/3")
+    }
+
     func testBankOpensBilinguallyWithoutSendingAnAnswer() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -63,6 +63,16 @@ struct SupportPanel: View {
             Button(t("Xóa danh sách trong app", "Clear in-app list"), role: .destructive) { log.clear() }
                 .disabled(log.report.isEmpty)
                 .accessibilityIdentifier("support.clear")
+            Section {
+                NavigationLink {
+                    Form { InstallValidationSection(english: english, showBuildDetails: true) }
+                        .navigationTitle(t("Kiểm tra cập nhật", "Update check"))
+                        .navigationBarTitleDisplayMode(.inline)
+                } label: {
+                    Label(t("Kiểm tra cập nhật", "Update check"), systemImage: "arrow.clockwise")
+                }
+                .accessibilityIdentifier("support.updateCheck")
+            }
         }
         .navigationTitle(t("Chẩn đoán", "Diagnostics"))
         .navigationBarTitleDisplayMode(.inline)

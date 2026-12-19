@@ -29,7 +29,9 @@ final class SupportAndWatchTests: XCTestCase {
         tap("audio.record", in: app)
         FixtureUI.wait(item("audio.issue", in: app),
                        until: NSPredicate(format: "exists == true AND label CONTAINS 'MIC_DENIED'"))
+        XCTAssertEqual(item("settings.open", in: app).label, "Settings")
         tap("settings.open", in: app)
+        XCTAssertFalse(item("probe.marker", in: app).exists)
         tap("settings.diagnostics", in: app)
         let preview = item("support.preview", in: app)
         FixtureUI.wait(preview, until: NSPredicate(format: "exists == true AND label CONTAINS 'MIC_DENIED'"))
@@ -47,6 +49,8 @@ final class SupportAndWatchTests: XCTestCase {
         FixtureUI.wait(preview, until: NSPredicate(format: "exists == true AND NOT (label CONTAINS 'MIC_DENIED')"))
         XCTAssertFalse(item("support.clear", in: app).isEnabled)
         XCTAssertTrue(preview.label.hasPrefix("Speakly "))
+        tap("support.updateCheck", in: app)
+        FixtureUI.read(item("probe.marker", in: app), in: app)
     }
 
     func testW34WatchFiltersResetAndRejectedHandoffPreservesTheLesson() {

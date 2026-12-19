@@ -86,5 +86,9 @@ public final class StudyDocumentAudio: NSObject, PracticeAudio {
     public func begin(window: RecordingWindow) async throws { try await local.begin(window: window) }
     public func finish() async throws { try await local.finish() }
     public func replay() async throws { try await local.replay() }
+    public func localTranscript() async throws -> String { try await local.localTranscript() }
+    public func localTranscript(requestPermission: Bool) async throws -> String {
+        try await local.localTranscript(requestPermission: requestPermission)
+    }
 }
 #endif

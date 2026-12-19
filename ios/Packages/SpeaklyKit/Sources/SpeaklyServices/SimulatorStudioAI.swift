@@ -164,6 +164,19 @@ public actor SimulatorStudioAI: CloudReviewClient {
             // A contextual preamble would make this synthetic provider fail, rather than give a false pass.
             guard !system.contains("Current page:") else { throw AIFailure(.schema) }
             reply = ["answer": "Resilient means able to recover after setbacks.", "ipa": "/rɪˈzɪliənt/"]
+        } else if system.contains("distinct English job interview questions") {
+            // Require the exact approved synthetic payload; reject extra saved fields.
+            guard let fields = try JSONSerialization.jsonObject(with: Data(user.utf8)) as? [String: Any],
+                  Set(fields.keys) == ["count", "targetRole"], fields["targetRole"] as? String == "Release engineer",
+                  let count = fields["count"] as? Int, [3, 6].contains(count) else { throw AIFailure(.schema) }
+            reply = ["questions": (1...count).map { ["en": "Which release step \($0) would you verify?",
+                      "vi": "Bạn sẽ kiểm tra bước nào?", "tip": "Nêu một ví dụ cụ thể."] }]
+        } else if system.contains("Review one typed interview answer") {
+            guard let fields = try? JSONDecoder().decode([String: String].self, from: Data(user.utf8)),
+                  fields == ["question": "Which release step 1 would you verify?", "typedAnswer": "I tested rollback."]
+            else { throw AIFailure(.schema) }
+            reply = ["content": "You named the check.", "usage": "", "suggestion": "",
+                     "reply": "How did you verify rollback?", "translation": "Bạn kiểm tra việc quay lại ra sao?", "hint": "Nêu dấu hiệu."]
         } else if system.contains("exactly 8 distinct terms") {
             reply = ["title": "Fixture work idioms", "titleVi": "Thành ngữ công việc mẫu",
                      "payload": ["items": Self.idioms]]

@@ -189,14 +189,12 @@ private struct LearningExercise: View {
                     LearningControls(model: player, english: english,
                                      canRecord: !(deck.kind == .routine && index == 0),
                                      deviceVoice: card.bundledClip == nil,
-                                     canReviewOnline: card.webSentenceID != nil && shelf.session != nil)
+                                     canReviewOnline: card.webSentenceID != nil && shelf.session != nil,
+                                     feedbackPrompt: deck.feedbackPrompt(at: index),
+                                     feedbackSession: card.webSentenceID == nil ? nil : shelf.session)
                         .onChange(of: player.recordedCount) { old, count in
                             if count > old, let id = card.webSentenceID { shelf.onPractice?(id) }
                         }
-                    if card.webSentenceID != nil {
-                        OfflineFeedback(reference: card.text, model: player, english: english, session: shelf.session)
-                            .id(card.id + ":" + String(player.recordedCount))
-                    }
                 }
             }
             actions

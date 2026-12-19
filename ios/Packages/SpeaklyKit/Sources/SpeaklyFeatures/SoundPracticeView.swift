@@ -1,5 +1,6 @@
 #if os(iOS)
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 enum DrillMode: String, CaseIterable {
@@ -30,6 +31,7 @@ struct SoundPracticeView: View {
     let english: Bool
     let player: PronunciationPlayback
     let mode: DrillMode
+    @Environment(ReviewModel.self) private var review: ReviewModel?
     @State private var level = ""
     @State private var selectedID = ""
     @State private var session = SentencePractice()
@@ -40,22 +42,31 @@ struct SoundPracticeView: View {
         let group = data.drills.filter { $0.mode == mode.rawValue }
         let rows = group.filter { level.isEmpty || $0.level == level }
         let index = rows.firstIndex { $0.id == selectedID } ?? 0
-        Form {
-            Section {
-                Picker(english ? "Level" : "Trình độ", selection: Binding(
-                    get: { level }, set: { level = $0; select("") }
-                )) {
-                    Text(english ? "All levels" : "Tất cả").tag("")
-                    ForEach(Set(group.map(\.level)).sorted(), id: \.self) { Text($0).tag($0) }
-                }
-                if rows.indices.contains(index) {
-                    Picker(english ? "Sentence \(index + 1)/\(rows.count)" : "Câu \(index + 1)/\(rows.count)", selection: Binding(
-                        get: { rows[index].id }, set: { select($0) }
-                    )) {
-                        ForEach(rows) { item in Text(item.phrase).tag(item.id) }
+        PronunciationPage {
+            PronunciationCard(english ? "Choose an exercise" : "Chọn bài luyện") {
+                let levels: [PronunciationOption<String>] = [.init(id: "", title: english ? "All levels" : "Tất cả")]
+                    + Set(group.map(\.level)).sorted().map { .init(id: $0, title: $0) }
+                PronunciationSelector(title: english ? "Level" : "Trình độ", current: level,
+                                      summary: level.isEmpty ? levels[0].title : level,
+                                      groups: [.init(id: "levels", title: nil, rows: levels)],
+                                      english: english, onOpen: pausePlayback) {
+                    if level != $0 {
+                        level = $0
+                        select("")
                     }
-                    .pickerStyle(.navigationLink)
                 }
+                .accessibilityIdentifier("sounds.level")
+                if rows.indices.contains(index) {
+                    PronunciationSelector(title: english ? "Sentence \(index + 1)/\(rows.count)" : "Câu \(index + 1)/\(rows.count)",
+                                          current: rows[index].id, summary: rows[index].phrase,
+                                          groups: [.init(id: "sentences", title: nil, rows: rows.map {
+                                              .init(id: $0.id, title: $0.phrase)
+                                          })], english: english, onOpen: pausePlayback) {
+                        if rows[index].id != $0 { select($0) }
+                    }
+                    .accessibilityIdentifier("sounds.choose")
+                }
+                PronunciationPace(english: english, disabled: player.busy || player.state == .playback)
             }
             .disabled(player.busy)
 
@@ -69,7 +80,7 @@ struct SoundPracticeView: View {
                 } else {
                     choices(row, info)
                 }
-                Section(english ? "Say the whole sentence" : "Đọc cả câu") {
+                PronunciationCard(english ? "Say the whole sentence" : "Đọc cả câu") {
                     Text(row.phrase).font(.headline)
                     SelfComparison(english: english, player: player,
                                    sample: PronunciationSample(text: row.phrase, clip: row.clip), seconds: 12)
@@ -79,6 +90,12 @@ struct SoundPracticeView: View {
         }
         .navigationTitle(mode.title(english))
         .modifier(PracticeLifecycle(player: player))
+    }
+
+    private var pace: SamplePace { review?.page?.pace ?? .normal }
+
+    private func pausePlayback() {
+        if player.state == .playback { player.cancel() }
     }
 
     private func select(_ id: String) {
@@ -105,7 +122,7 @@ struct SoundPracticeView: View {
 
     @ViewBuilder
     private func prompt(_ row: Drill, _ info: Drill.PromptInfo, answered: Bool) -> some View {
-        Section(row.level + " · " + mode.title(english)) {
+        PronunciationCard(row.level + " · " + mode.title(english)) {
             Text(marked(row, answered: answered)).font(.title3)
                 .accessibilityLabel(row.phrase)
                 .accessibilityIdentifier("sounds.sentence")
@@ -116,16 +133,18 @@ struct SoundPracticeView: View {
                     .font(.footnote)
             }
             Button(english ? "Listen" : "Nghe cả câu", systemImage: "speaker.wave.2") {
-                player.play(PronunciationSample(text: row.phrase, clip: row.clip))
+                player.play(PronunciationSample(text: row.phrase, clip: row.clip), pace: pace, at: .quiz)
             }
+            .buttonStyle(PronunciationActionStyle(primary: true))
             .disabled(player.busy)
-            if player.error != nil { VoiceNotice(english: english, player: player) }
+            PronunciationSourceNote(source: player.source(for: PronunciationSample(text: row.phrase, clip: row.clip)), english: english)
+            PronunciationStatus(english: english, player: player, location: .quiz)
         }
     }
 
     @ViewBuilder
     private func choices(_ row: Drill, _ info: Drill.PromptInfo) -> some View {
-        Section {
+        PronunciationCard(english ? "Your choice" : "Lựa chọn của bạn") {
             if mode == .stress, let word = row.word {
                 Text(english ? "Which syllable is stressed in “\(word)”?" : "Trong “\(word)”, bạn nhấn âm tiết nào?")
             } else {
@@ -136,6 +155,7 @@ struct SoundPracticeView: View {
                     pendingRevealFocus = row.id
                     session.choose(option.value, for: row)
                 }
+                .buttonStyle(PronunciationActionStyle())
                 .accessibilityIdentifier("sounds.choice.\(option.value)")
             }
         }
@@ -144,7 +164,7 @@ struct SoundPracticeView: View {
 
     @ViewBuilder
     private func feedback(_ row: Drill, _ info: Drill.PromptInfo, chosen: Int) -> some View {
-        Section {
+        PronunciationCard {
             let right = chosen == row.answer
             let result = right ? (english ? "Correct" : "Đúng rồi") : (english ? "Compare the two" : "So sánh hai lựa chọn")
             let target = row.options.first(where: { $0.value == row.answer })
@@ -179,9 +199,13 @@ struct SoundPracticeView: View {
             if let drill = info.drill { Text(drill) }
             if let focus = row.focusText {
                 Button((english ? "Hear: " : "Nghe riêng: ") + focus, systemImage: "speaker.wave.2") {
-                    player.play(PronunciationSample(text: focus, clip: row.focusClip), slow: true)
+                    player.play(PronunciationSample(text: focus, clip: row.focusClip),
+                                pace: pace == .half ? .half : .relaxed, at: .coaching)
                 }
+                .buttonStyle(PronunciationActionStyle())
                 .disabled(player.busy)
+                PronunciationSourceNote(source: player.source(for: PronunciationSample(text: focus, clip: row.focusClip)), english: english)
+                PronunciationStatus(english: english, player: player, location: .coaching)
             }
             if let source = row.source { PracticeReference(raw: source, english: english) }
         }
@@ -191,13 +215,14 @@ struct SoundPracticeView: View {
     private func progress(_ rows: [Drill], index: Int) -> some View {
         let answered = rows.filter { session.answers[$0.id] != nil }.count
         let right = rows.filter { session.answers[$0.id] == $0.answer }.count
-        Section {
+        PronunciationCard(english ? "Progress" : "Tiến độ luyện") {
             Text(english ? "Answered \(answered)/\(rows.count) · \(right) correct"
                          : "Đã chọn \(answered)/\(rows.count) · Đúng \(right) câu")
                 .accessibilityIdentifier("sounds.progress")
             if let next = session.next(in: rows, after: index) {
                 if next != rows[index].id {
                     Button(english ? "Next unanswered sentence" : "Câu tiếp theo chưa làm") { select(next) }
+                        .buttonStyle(PronunciationActionStyle(primary: true))
                         .accessibilityIdentifier("sounds.next")
                 }
             } else {
@@ -205,6 +230,7 @@ struct SoundPracticeView: View {
                     session.clear(rows)
                     select("")
                 }
+                .buttonStyle(PronunciationActionStyle())
             }
         }
         .disabled(player.busy)

@@ -1,16 +1,20 @@
 #if os(iOS)
 import Observation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 @MainActor
 @Observable
 final class PronunciationPlayback {
     enum State: Equatable { case idle, playback, requesting, recording, saving }
+    enum Location: Equatable { case standard, example, quiz, comparison, coaching }
     private let audio: any PronunciationAudio
     private(set) var state: State = .idle
     private(set) var hasTake = false
     private(set) var error: PracticeError?
+    private(set) var location: Location = .standard
+    private(set) var errorStamp = 0
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
 
@@ -22,8 +26,17 @@ final class PronunciationPlayback {
 
     func interrupt() {
         guard state != .idle else { return }
+        let lastLocation = location
         cancel()
-        error = .interrupted
+        location = lastLocation
+        fail(.interrupted)
+    }
+
+    func source(for sample: PronunciationSample) -> PronunciationSampleSource { audio.source(for: sample) }
+
+    private func fail(_ issue: PracticeError) {
+        error = issue
+        errorStamp &+= 1
     }
 
     func cancel(clear: Bool = false) {
@@ -35,10 +48,12 @@ final class PronunciationPlayback {
         hasTake = audio.recorder.hasTake
         state = .idle
         error = nil
+        location = .standard
     }
 
-    private func start(_ mode: State, _ operation: @escaping @MainActor () async throws -> Void) {
+    private func start(_ mode: State, at location: Location, _ operation: @escaping @MainActor () async throws -> Void) {
         cancel()
+        self.location = location
         let key = generation
         audio.recorder.onInterruption = { [weak self] in self?.interrupt() }
         state = mode
@@ -47,7 +62,7 @@ final class PronunciationPlayback {
             do { try await operation() }
             catch is CancellationError {}
             catch {
-                if generation == key { self.error = (error as? PracticeError) ?? .unavailable }
+                if generation == key { self.fail((error as? PracticeError) ?? .unavailable) }
             }
             if generation == key {
                 state = .idle
@@ -57,11 +72,12 @@ final class PronunciationPlayback {
         }
     }
 
-    func play(_ sample: PronunciationSample, slow: Bool = false, thenTake: Bool = false,
-              complete: (@MainActor () -> Void)? = nil) {
+    func play(_ sample: PronunciationSample, slow: Bool = false, pace: SamplePace? = nil, thenTake: Bool = false,
+              at location: Location = .standard, complete: (@MainActor () -> Void)? = nil) {
         guard !busy else { return }
-        start(.playback) { [audio] in
-            try await audio.play(sample, slow: slow)
+        start(.playback, at: location) { [audio] in
+            if let pace { try await audio.play(sample, pace: pace) }
+            else { try await audio.play(sample, slow: slow) }
             try Task.checkCancellation()
             if thenTake { try await audio.recorder.replay() }
             try Task.checkCancellation()
@@ -69,18 +85,20 @@ final class PronunciationPlayback {
         }
     }
 
-    func replay() {
+    func replay(at location: Location = .standard) {
         guard !busy, hasTake else { return }
-        start(.playback) { [audio] in try await audio.recorder.replay() }
+        start(.playback, at: location) { [audio] in try await audio.recorder.replay() }
     }
 
-    func record(seconds: Int) {
-        guard !busy else { return }
-        start(.requesting) { [weak self] in
+    func record(seconds: Int, at location: Location = .standard, window: RecordingWindow = .sentence,
+                didBegin: (@MainActor () -> Void)? = nil) {
+        guard !busy, seconds > 0, seconds <= window.rawValue else { return }
+        start(.requesting, at: location) { [weak self] in
             guard let self else { return }
-            try await audio.recorder.begin()
+            try await audio.recorder.begin(window: window)
             try Task.checkCancellation()
             state = .recording
+            didBegin?()
             try await Task.sleep(for: .seconds(seconds))
             try Task.checkCancellation()
             state = .saving
@@ -98,7 +116,7 @@ final class PronunciationPlayback {
             guard let self, !Task.isCancelled, key == generation else { return }
             do { try await audio.recorder.finish() }
             catch {
-                if key == generation { self.error = (error as? PracticeError) ?? .unavailable }
+                if key == generation { self.fail((error as? PracticeError) ?? .unavailable) }
             }
             if key == generation {
                 hasTake = audio.recorder.hasTake
@@ -152,6 +170,8 @@ public struct PronunciationScreen: View {
             }
         }
         .navigationTitle(sectionTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .speaklyPage()
         .task(id: attempt) {
             guard catalog == nil else { return }
             do { catalog = try await library.catalog() }
@@ -170,47 +190,79 @@ public struct PronunciationScreen: View {
     }
 
     private func index(_ catalog: PronunciationCatalog) -> some View {
-        List {
+        PronunciationPage {
             if initialSection == nil {
-                Section {
-                    NavigationLink {
-                        ContrastPracticeView(data: catalog, english: english, player: player)
-                    } label: {
-                        Label(english ? "IPA • Sound pairs" : "Luyện IPA", systemImage: "ear")
-                            .badge(catalog.pairs.count)
-                    }
-                    .accessibilityIdentifier("pronunciation.ipa")
-                    NavigationLink {
-                        TrapPracticeView(data: catalog, english: english, player: player)
-                    } label: {
-                        Label(english ? "Tricky words" : "Từ dễ nhầm", systemImage: "text.word.spacing")
-                            .badge(catalog.words.count)
-                    }
-                    .accessibilityIdentifier("pronunciation.words")
+                SpeaklyEyebrow(english ? "Offline practice" : "Luyện ngoại tuyến")
+                SpeaklyDisplay(english ? "Pronunciation" : "Phát âm", style: .title)
+                Text(english ? "Choose a skill, listen to an example, then try it yourself."
+                             : "Chọn kỹ năng, nghe mẫu rồi tự luyện theo.")
+                    .foregroundStyle(SpeaklyWeb.muted)
+                NavigationLink {
+                    ContrastPracticeView(data: catalog, english: english, player: player)
+                } label: {
+                    route(english ? "IPA · Sound pairs" : "Luyện IPA",
+                          detail: english ? "\(catalog.pairs.count) sound pairs · Listen and repeat"
+                                          : "\(catalog.pairs.count) cặp âm · Nghe và nói theo",
+                          icon: "ear")
                 }
-            }
-            Section(english ? "Rhythm and sounds" : "Nhịp và âm") {
-                ForEach(DrillMode.allCases, id: \.self) { mode in
-                    NavigationLink {
-                        SoundPracticeView(data: catalog, english: english, player: player, mode: mode)
-                    } label: {
-                        Label(mode.title(english), systemImage: mode.icon)
-                            .badge(catalog.drills.filter { $0.mode == mode.rawValue }.count)
-                    }
-                    .accessibilityIdentifier("pronunciation." + mode.rawValue)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pronunciation.ipa")
+                NavigationLink {
+                    TrapPracticeView(data: catalog, english: english, player: player)
+                } label: {
+                    route(english ? "Tricky words" : "Từ dễ nhầm",
+                          detail: english ? "\(catalog.words.count) words · IPA, examples and common mistakes"
+                                          : "\(catalog.words.count) từ · IPA, mẫu nghe và lỗi dễ mắc",
+                          icon: "text.word.spacing")
                 }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pronunciation.words")
             }
-            Section {
-                Text(english
-                    ? "Only listening and multiple-choice answers are checked. You can compare your own recording; this is not a pronunciation score."
-                    : "Chỉ chấm lựa chọn và câu nghe phân biệt. Bạn tự so sánh bản thu, không chấm điểm phát âm.")
-                Text(english
-                    ? "Examples use a bundled clip when available or the US English voice installed on this device."
-                    : "Dùng bản thu đi kèm nếu có, hoặc giọng Anh Mỹ đã cài trên máy.")
-                Text(catalog.notice).font(.footnote)
+            SpeaklyDisplay(english ? "Rhythm and sounds" : "Nhịp và âm", style: .title3)
+            ForEach(DrillMode.allCases, id: \.self) { mode in
+                let count = catalog.drills.filter { $0.mode == mode.rawValue }.count
+                NavigationLink {
+                    SoundPracticeView(data: catalog, english: english, player: player, mode: mode)
+                } label: {
+                    route(mode.title(english), detail: english ? "\(count) exercises" : "\(count) bài luyện", icon: mode.icon)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pronunciation." + mode.rawValue)
             }
-            .foregroundStyle(.secondary)
+            PronunciationCard(english ? "How feedback works" : "Kết quả có ý nghĩa gì?") {
+                Text(english
+                     ? "The app checks the listening and multiple-choice answers. Compare recordings yourself; this does not grade your voice."
+                     : "Ứng dụng chấm bài nghe phân biệt và câu hỏi lựa chọn. Bản thu để tự so sánh, không chấm điểm giọng nói.")
+                Text(english
+                     ? "Each example shows its audio source. Device examples require an installed US English voice."
+                     : "Nguồn giọng được ghi cạnh mẫu nghe. Mẫu giọng máy cần giọng Anh–Mỹ đã cài.")
+                    .foregroundStyle(SpeaklyWeb.muted)
+                Text(catalog.notice).font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+            }
         }
+    }
+
+    private func route(_ title: String, detail: String, icon: String) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: icon)
+                .foregroundStyle(SpeaklyWeb.accentDark)
+                .frame(width: 38, height: 38)
+                .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(verbatim: title).font(.headline).foregroundStyle(SpeaklyWeb.ink)
+                Text(verbatim: detail).font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").foregroundStyle(SpeaklyWeb.muted).accessibilityHidden(true)
+        }
+        .multilineTextAlignment(.leading)
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .speaklyPanel()
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -227,13 +279,15 @@ struct PracticeLifecycle: ViewModifier {
     }
 }
 
+/// Also used by the existing Advanced exercises, which preserve their original
+/// layout and playback rate. New pages use the action-scoped PronunciationStatus.
 struct VoiceNotice: View {
     let english: Bool
     let player: PronunciationPlayback
 
     var body: some View {
         if let error = player.error {
-            Text(message(error))
+            Text(Self.message(error, english: english))
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("pronunciation.error")
         }
@@ -242,7 +296,7 @@ struct VoiceNotice: View {
         }
     }
 
-    private func message(_ error: PracticeError) -> String {
+    static func message(_ error: PracticeError, english: Bool) -> String {
         switch error {
         case .microphoneDenied:
             english ? "Enable the microphone in Settings to record." : "Bật micrô trong Cài đặt nếu muốn ghi âm."
@@ -252,7 +306,7 @@ struct VoiceNotice: View {
             english ? "No speech detected. Try closer to the microphone." : "Chưa nghe rõ. Thử nói gần micrô hơn."
         default:
             english ? "Audio unavailable. Check the installed US voice or continue with text."
-                : "Chưa phát được. Kiểm tra giọng Anh Mỹ trên máy hoặc tiếp tục bằng chữ."
+                    : "Chưa phát được. Kiểm tra giọng Anh Mỹ trên máy hoặc tiếp tục bằng chữ."
         }
     }
 }
@@ -262,39 +316,69 @@ struct SelfComparison: View {
     let player: PronunciationPlayback
     let sample: PronunciationSample
     let seconds: Int
+    @Environment(ReviewModel.self) private var review: ReviewModel?
+
+    private var pace: SamplePace { review?.page?.pace ?? .normal }
 
     var body: some View {
-        switch player.state {
-        case .requesting, .recording, .saving:
-            if player.state == .requesting {
-                Text(english ? "Waiting for microphone permission…" : "Đang chờ quyền micrô…")
-            } else if player.state == .recording {
-                Button(english ? "Stop recording" : "Dừng ghi", systemImage: "stop.circle.fill") { player.finish() }
-                    .tint(.red)
-                    .accessibilityIdentifier("pronunciation.finish")
-            } else {
-                ProgressView(english ? "Preparing playback" : "Đang xử lý bản ghi")
-            }
-            Button(english ? "Cancel" : "Hủy") { player.cancel() }
-        default:
-            Button(english ? "Play sample" : "Nghe mẫu", systemImage: "speaker.wave.2.fill") { player.play(sample) }
-                .accessibilityIdentifier("pronunciation.sample")
-            Button(english ? "Play slowly" : "Nghe chậm", systemImage: "tortoise") { player.play(sample, slow: true) }
-                .accessibilityIdentifier("pronunciation.slow")
-            Button(english ? (player.hasTake ? "Record again" : "Record") : (player.hasTake ? "Ghi lại" : "Ghi âm"),
-                   systemImage: "mic.fill") { player.record(seconds: seconds) }
+        VStack(alignment: .leading, spacing: 8) {
+            PronunciationSourceNote(source: player.source(for: sample), english: english)
+            switch player.state {
+            case .requesting, .recording, .saving:
+                if player.state == .requesting {
+                    Text(english ? "Waiting for microphone permission…" : "Đang chờ quyền micrô…")
+                } else if player.state == .recording {
+                    Button(english ? "Stop recording" : "Dừng ghi", systemImage: "stop.circle.fill") { player.finish() }
+                        .buttonStyle(PronunciationActionStyle(primary: true))
+                        .accessibilityIdentifier("pronunciation.finish")
+                } else {
+                    ProgressView(english ? "Preparing playback" : "Đang xử lý bản ghi")
+                }
+                Button(english ? "Cancel" : "Hủy") { player.cancel() }
+                    .buttonStyle(PronunciationActionStyle())
+            default:
+                PronunciationPairLayout {
+                    Button(english ? "Play sample" : "Nghe mẫu", systemImage: "speaker.wave.2.fill") {
+                        player.play(sample, pace: pace, at: .comparison)
+                    }
+                    .buttonStyle(PronunciationActionStyle())
+                    .accessibilityIdentifier("pronunciation.sample")
+                    if pace != .half {
+                        let slow: SamplePace = pace == .relaxed ? .half : .relaxed
+                        Button((english ? "Play slowly · " : "Nghe chậm · ") + slow.label, systemImage: "tortoise") {
+                            player.play(sample, pace: slow, at: .comparison)
+                        }
+                        .buttonStyle(PronunciationActionStyle())
+                        .accessibilityIdentifier("pronunciation.slow")
+                    }
+                }
+                Button(english ? (player.hasTake ? "Record again" : "Record") : (player.hasTake ? "Ghi lại" : "Ghi âm"),
+                       systemImage: "mic.fill") {
+                    player.record(seconds: seconds, at: .comparison)
+                }
+                .buttonStyle(PronunciationActionStyle(primary: !player.hasTake))
                 .accessibilityIdentifier("pronunciation.record")
-            if player.hasTake {
-                Button(english ? "My recording" : "Bản thu của tôi", systemImage: "waveform") { player.replay() }
-                    .accessibilityIdentifier("pronunciation.replay")
-                Button(english ? "Sample then me" : "Mẫu rồi bản thu") { player.play(sample, slow: true, thenTake: true) }
+                if player.hasTake {
+                    PronunciationPairLayout {
+                        Button(english ? "My recording" : "Bản thu của tôi", systemImage: "waveform") {
+                            player.replay(at: .comparison)
+                        }
+                        .buttonStyle(PronunciationActionStyle(primary: true))
+                        .accessibilityIdentifier("pronunciation.replay")
+                        Button(english ? "Sample then me" : "Mẫu rồi bản thu", systemImage: "headphones") {
+                            player.play(sample, pace: pace, thenTake: true, at: .comparison)
+                        }
+                        .buttonStyle(PronunciationActionStyle())
+                        .accessibilityIdentifier("pronunciation.compare")
+                    }
+                }
             }
+            PronunciationStatus(english: english, player: player, location: .comparison)
+            Text(english
+                 ? "Up to \(seconds) s. Compare for yourself. Your recording is deleted when you change targets or close the lesson."
+                 : "Tối đa \(seconds) giây. Tự so sánh, không chấm điểm. Bản thu chỉ ở máy này và bị xóa khi đổi nội dung hoặc đóng bài.")
+                .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
         }
-        VoiceNotice(english: english, player: player)
-        Text(english
-            ? "Up to \(seconds) s. Compare for yourself. Your take stays here until you change targets or leave."
-            : "Tối đa \(seconds) giây. Tự so sánh, không chấm điểm. Bản thu chỉ ở máy này, xóa khi đổi nội dung hoặc đóng.")
-            .font(.footnote).foregroundStyle(.secondary)
     }
 }
 #endif

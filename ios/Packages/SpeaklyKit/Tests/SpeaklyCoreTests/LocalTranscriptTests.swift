@@ -9,7 +9,7 @@ import Testing
     #expect(mismatch.map(\.kind) == [.correct, .missing, .correct, .correct, .wrong])
     #expect(mismatch.last?.expected == "coffee")
     #expect(mismatch.last?.actual == "tea")
-    for invalid in ["  ", "...", String(repeating: "à", count: 801)] {
+    for invalid in ["  ", "...", String(repeating: "à", count: LocalComparison.maximumDraftUnits + 1)] {
         #expect(throws: PracticeError.content) { try LocalComparison.compare(reference: "hi", draft: invalid) }
     }
 }
@@ -30,5 +30,37 @@ import Testing
     }
     for truncated in [Data(), Data(bytes.prefix(44)), Data(bytes.dropLast())] {
         #expect(throws: LocalTranscriptError.invalidAudio) { try CapturedSpeech(wav: truncated) }
+    }
+}
+
+@Test func localMatchReportsReferenceCountAndPenalizesExtraWords() throws {
+    let exact = try LocalComparison.result(reference: "I’m travelling today!", draft: "I'm traveling today")
+    #expect(exact.matchedWordCount == 3 && exact.referenceWordCount == 3 && exact.score == 100)
+    let extra = try LocalComparison.result(reference: "a small coffee", draft: "a small coffee please")
+    #expect(extra.matchedWordCount == 3 && extra.referenceWordCount == 3 && extra.score == 75)
+    #expect(extra.corrections.map(\.kind) == [.extra])
+    let replace = try LocalComparison.result(reference: "a small coffee", draft: "a hot coffee")
+    #expect(replace.matchedWordCount == 2 && replace.score == 67)
+    #expect(replace.corrections.first?.actual == "hot" && replace.corrections.first?.expected == "small")
+    let missing = try LocalComparison.result(reference: "a small coffee", draft: "a coffee")
+    #expect(missing.matchedWordCount == 2 && missing.corrections.map(\.kind) == [.missing])
+}
+
+@Test func localASRAcceptsFortyFiveSecondsButNeverTruncatesALongerTake() throws {
+    func wav(_ frames: Int) -> Data {
+        var data = Data()
+        func le<T: FixedWidthInteger>(_ number: T) {
+            var little = number.littleEndian
+            withUnsafeBytes(of: &little) { data.append(contentsOf: $0) }
+        }
+        data.append(contentsOf: "RIFF".utf8); le(UInt32(36 + 2 * frames))
+        data.append(contentsOf: "WAVEfmt ".utf8); le(UInt32(16)); le(UInt16(1)); le(UInt16(1))
+        le(UInt32(8_000)); le(UInt32(16_000)); le(UInt16(2)); le(UInt16(16))
+        data.append(contentsOf: "data".utf8); le(UInt32(2 * frames)); data.append(Data(count: 2 * frames))
+        return data
+    }
+    #expect(try CapturedSpeech(wav: wav(45 * 8_000)).frames == 45 * 8_000)
+    for frames in [45 * 8_000 + 1, 90 * 8_000] {
+        #expect(throws: LocalTranscriptError.tooLong) { try CapturedSpeech(wav: wav(frames)) }
     }
 }

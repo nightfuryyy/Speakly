@@ -86,7 +86,8 @@ import Testing
     #expect(run.index == 1 && run.extraCount == 1 && run.answered == 2 && run.reviewed == 1)
     let notes = run.report(english: true)
     #expect(!notes.contains(profile.preferences))
-    #expect(notes.contains("Recording only; no transcript."))
+    #expect(notes.contains("Recording made; transcript not kept in notes."))
+    #expect(run.report(english: false).contains("Đã ghi âm; ghi chú không lưu bản chép lời."))
     let unsupported = Data(#"{"pronunciation":"No audio"}"#.utf8)
     #expect(throws: InterviewError.invalidReview) { _ = try InterviewReview.decode(unsupported) }
 }

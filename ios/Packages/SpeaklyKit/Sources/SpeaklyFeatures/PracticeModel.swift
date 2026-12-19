@@ -44,6 +44,8 @@ public final class PracticeModel {
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var token: UInt64 = 0
 
+    // Ephemeral: shared by the replay control and the local editor for this model only.
+    let localFeedback = LocalTakeFeedback()
     private let window: RecordingWindow
     public var maxRecordingSeconds: Int { window.rawValue }
 
@@ -100,6 +102,7 @@ public final class PracticeModel {
     }
 
     public func interrupt() {
+        localFeedback.cancel()
         let wasActive = mode != .idle
         token &+= 1
         action?.cancel()
@@ -131,6 +134,7 @@ public final class PracticeModel {
     }
 
     private func clearForNavigation() {
+        localFeedback.resetPrompt()
         token &+= 1
         audio.clear()
         hasTake = false
@@ -171,14 +175,14 @@ public final class PracticeModel {
         }
     }
 
-    public func localTranscript() async throws -> String {
-        guard mode == .idle, hasTake, let id = practice?.current.id else {
+    public func localTranscript(requestPermission: Bool = true) async throws -> String {
+        guard mode == .idle, hasTake, let take = shareableTakeID, let id = practice?.current.id else {
             throw LocalTranscriptError.noResult
         }
         let ticket = token
-        let value = try await audio.localTranscript()
+        let value = try await audio.localTranscript(requestPermission: requestPermission)
         try Task.checkCancellation()
-        guard token == ticket, mode == .idle, hasTake, practice?.current.id == id else {
+        guard token == ticket, mode == .idle, shareableTakeID == take, practice?.current.id == id else {
             throw CancellationError()
         }
         return value
@@ -186,6 +190,7 @@ public final class PracticeModel {
 
     public func record() {
         guard mode == .idle, practice != nil else { return }
+        localFeedback.newTake()
         shareableTakeID = nil
         perform(.requesting) { model in
             try await model.audio.begin(window: model.window)

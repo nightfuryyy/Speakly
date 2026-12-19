@@ -1,7 +1,7 @@
 import CaptureBuffer
 import Foundation
 import SpeaklyCore
-import SpeaklyFeatures
+@testable import SpeaklyFeatures
 import SpeaklyServices
 import Testing
 
@@ -103,10 +103,23 @@ private final class FakeAudio: ReviewTakeSource {
     var startedWindow: RecordingWindow?
     var transcriptCalls = 0
     var delayed = false
+    var speechIssue: LocalTranscriptError?
+    var fixtureTranscript = "A small coffee."
+    var permissionModes = [Bool]()
+    var delayUntilReleased = false
+    var releaseASR: CheckedContinuation<String, any Error>?
+    func localTranscript(requestPermission: Bool) async throws -> String {
+        permissionModes.append(requestPermission)
+        return try await localTranscript()
+    }
     func localTranscript() async throws -> String {
         transcriptCalls += 1
         if delayed { try await Task.sleep(for: .milliseconds(120)) }
-        return "A small coffee."
+        if let speechIssue { throw speechIssue }
+        if delayUntilReleased {
+            return try await withCheckedThrowingContinuation { releaseASR = $0 }
+        }
+        return fixtureTranscript
     }
 
     func playSample(_ path: String) async throws {}
@@ -301,4 +314,111 @@ func practiceFixtureForReview(_ audioBytes: Data) async throws -> PracticeModel 
     model.stop()
     try await settle(model, .idle)
     return model
+}
+
+@MainActor private func awaitLocal(_ condition: () -> Bool) async throws {
+    for _ in 0..<400 {
+        if condition() { return }
+        try await Task.sleep(for: .milliseconds(3))
+    }
+    throw PracticeError.unavailable
+}
+
+@MainActor private func recordForLocalFeedback(_ model: PracticeModel) async throws {
+    model.record()
+    try await settle(model, .recording)
+    model.stop()
+    try await settle(model, .idle)
+}
+
+@MainActor
+@Test func localAnswerRemainsEditableAfterDenialSilenceAndReplay() async throws {
+    let audio = FakeAudio()
+    let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio, window: .longAnswer)
+    await model.load()
+    let feedback = model.localFeedback
+    let reference = LocalFeedbackPrompt.reference("A small coffee")
+    try await recordForLocalFeedback(model)
+    feedback.transcribe(model, prompt: reference, automatically: true)
+    #expect(audio.permissionModes.isEmpty && !feedback.reading)
+    audio.speechIssue = .permission
+    feedback.transcribe(model, prompt: reference)
+    try await awaitLocal { !feedback.reading }
+    #expect(feedback.notice == .permission && feedback.comparison == nil && model.hasTake)
+    feedback.edit("A small coffee.")
+    feedback.check(reference)
+    #expect(feedback.comparison?.score == 100)
+    model.play(own: true)
+    try await settle(model, .idle)
+    #expect(feedback.draft == "A small coffee." && feedback.comparison?.score == 100)
+    feedback.edit("A hot coffee.")
+    #expect(feedback.comparison == nil)
+    feedback.check(reference)
+    #expect(feedback.comparison?.score == 67)
+    feedback.leave()
+    #expect(model.localFeedback.draft == "A hot coffee." && !feedback.automatic)
+    try await recordForLocalFeedback(model)
+    #expect(feedback.draft.isEmpty && feedback.comparison == nil)
+    audio.speechIssue = nil
+    audio.fixtureTranscript = "   ..."
+    feedback.transcribe(model, prompt: reference)
+    try await awaitLocal { !feedback.reading }
+    #expect(feedback.notice == .noWords && feedback.comparison == nil)
+    audio.fixtureTranscript = "My own proposed answer."
+    feedback.transcribe(model, prompt: .freeResponse)
+    try await awaitLocal { !feedback.reading }
+    #expect(feedback.draft == audio.fixtureTranscript && feedback.comparison == nil)
+    feedback.edit("A different valid answer.")
+    feedback.check(.freeResponse)
+    #expect(feedback.draft == "A different valid answer." && feedback.comparison == nil)
+}
+
+@MainActor
+@Test func localAutoUsesPriorConsentAndIgnoresRetakesClosedViewsAndOldPlayers() async throws {
+    let audio = FakeAudio()
+    let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio)
+    await model.load()
+    let state = model.localFeedback
+    let prompt = LocalFeedbackPrompt.reference("A small coffee.")
+    try await recordForLocalFeedback(model)
+    state.setAutomatic(true)
+    #expect(!state.automatic && !state.canOfferAutomatic)
+    state.transcribe(model, prompt: prompt)
+    try await awaitLocal { !state.reading }
+    #expect(state.comparison?.score == 100 && state.canOfferAutomatic)
+    state.setAutomatic(true)
+    try await recordForLocalFeedback(model)
+    state.transcribe(model, prompt: prompt, automatically: true)
+    try await awaitLocal { !state.reading }
+    state.transcribe(model, prompt: prompt, automatically: true)
+    #expect(audio.permissionModes == [true, false] && state.comparison?.score == 100)
+    // Delay the service *after* the take is snapshotted; it deliberately ignores cancellation.
+    audio.delayUntilReleased = true
+    try await recordForLocalFeedback(model)
+    state.transcribe(model, prompt: prompt, automatically: true)
+    try await awaitLocal { audio.releaseASR != nil }
+    let first = try #require(audio.releaseASR); audio.releaseASR = nil
+    try await recordForLocalFeedback(model)
+    audio.delayUntilReleased = false
+    audio.fixtureTranscript = "The new take."
+    state.transcribe(model, prompt: prompt, automatically: true)
+    try await awaitLocal { !state.reading }
+    first.resume(returning: "stale result from previous take")
+    await Task.yield()
+    #expect(state.draft == "The new take.")
+    // A late result must not be published even if the same take remains playable.
+    try await recordForLocalFeedback(model)
+    audio.delayUntilReleased = true
+    state.transcribe(model, prompt: prompt, automatically: true)
+    try await awaitLocal { audio.releaseASR != nil }
+    state.leave()
+    audio.releaseASR?.resume(returning: "late result after close"); audio.releaseASR = nil
+    await Task.yield()
+    #expect(!state.automatic && state.draft.isEmpty && state.comparison == nil)
+    audio.failFinish = true
+    try await recordForLocalFeedback(model)
+    #expect(model.hasTake && model.shareableTakeID == nil)
+    let calledBefore = audio.transcriptCalls
+    state.transcribe(model, prompt: prompt)
+    #expect(!state.reading && audio.transcriptCalls == calledBefore && state.draft.isEmpty)
 }

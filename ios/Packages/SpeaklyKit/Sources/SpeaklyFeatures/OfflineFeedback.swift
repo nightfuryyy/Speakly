@@ -2,39 +2,44 @@
 import SpeaklyCore
 import SwiftUI
 
-/// Comparing text and giving feedback on pronunciation are distinct actions.
-/// The draft is view-local and does not enter backups, statistics or AI prompts.
+/// Local Speech and cloud review are separate, differently authorized actions.
 struct OfflineFeedback: View {
-    let reference: String
+    let prompt: LocalFeedbackPrompt
     let model: PracticeModel
     let english: Bool
     let session: (any AIClient)?
-    @State private var draft = ""
+    var suppressAutomatic = false
     @State private var cloud = RecordingRequestState()
-    @State private var edits: [MediaDictation.Edit]?
-    @State private var notice: String?
-    @State private var open = false
-    @State private var reading: Task<Void, Never>?
-    @State private var version = UUID()
+    @State private var allEdits = false
     @Environment(\.scenePhase) private var phase
     @FocusState private var focus: Bool
 
+    private var state: LocalTakeFeedback { model.localFeedback }
+    private var ready: Bool { model.mode == .idle && model.shareableTakeID != nil }
+    private var freshIdleTake: UUID? { ready ? model.shareableTakeID : nil }
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Button {
-                open.toggle()
-            } label: {
-                Label(t("Đối chiếu từng từ", "Compare word by word"),
-                      systemImage: open ? "chevron.up" : "chevron.down")
-                    .frame(minHeight: 44)
+            if model.shareableTakeID != nil {
+                quickControl
             }
-            .accessibilityValue(open ? t("Đã mở", "Expanded") : t("Đã thu", "Collapsed"))
-            .accessibilityIdentifier("compare.section")
-            if open {
+            if prompt.reference != nil || model.shareableTakeID != nil {
+                Button {
+                    state.expanded.toggle()
+                    if !state.expanded { state.cancel(); focus = false }
+                } label: {
+                    Label(prompt.reference != nil ? t("Đối chiếu từng từ", "Compare word by word")
+                                                  : t("Lời bạn vừa nói", "What you said"),
+                          systemImage: state.expanded ? "chevron.up" : "chevron.down")
+                        .frame(minHeight: 44)
+                }
+                .accessibilityValue(state.expanded ? t("Đã mở", "Expanded") : t("Đã thu", "Collapsed"))
+                .accessibilityIdentifier("compare.section")
+            }
+            if state.expanded {
                 panel
-            } else if model.hasTake, model.mode == .idle, reading == nil, let session {
+            } else if let reference = prompt.reference, model.hasTake, model.mode == .idle, let session {
                 if let takeID = model.shareableTakeID {
                     AIRecordingReviewView(english: english, session: session, target: reference,
                                           model: model, takeID: takeID, state: cloud)
@@ -47,76 +52,102 @@ struct OfflineFeedback: View {
                 }
             }
         }
-        .onDisappear { cancel(); cloud.stop() }
-        .onChange(of: model.shareableTakeID) { _, _ in cloud.stop(clearResult: true) }
-        .onChange(of: reference) { _, _ in cloud.stop(clearResult: true) }
-        .onChange(of: open) { _, showing in if !showing { cancel() } }
-        .onChange(of: model.mode) { _, mode in if mode != .idle { cancel() } }
-        .onChange(of: phase) { _, value in if value == .background { cancel() } }
+        .onDisappear { state.leave(); cloud.stop() }
+        .onChange(of: model.shareableTakeID) { _, _ in cloud.stop(clearResult: true); allEdits = false }
+        .onChange(of: prompt) { _, _ in state.resetPrompt(); cloud.stop(clearResult: true) }
+        .onChange(of: freshIdleTake) { _, take in
+            if take != nil, phase == .active, !suppressAutomatic {
+                state.transcribe(model, prompt: prompt, automatically: true)
+            } else if take == nil { state.cancel() }
+        }
+        .onChange(of: suppressAutomatic) { _, next in if next && state.automaticRead { state.cancel() } }
+        .onChange(of: phase) { _, next in if next == .background { state.leave() } }
+    }
+
+    @ViewBuilder private var quickControl: some View {
+        if state.reading {
+            HStack {
+                ProgressView()
+                Button(t("Hủy chép lời", "Cancel transcription")) { state.cancel() }
+                    .frame(minHeight: 44).accessibilityIdentifier("compare.cancel")
+            }
+        } else if state.draft.isEmpty {
+            Button {
+                focus = false
+                state.transcribe(model, prompt: prompt)
+            } label: {
+                Label(prompt.reference == nil ? t("Chép lời trên máy", "Transcribe on device")
+                                               : t("Chép và đối chiếu trên máy", "Transcribe and compare on device"),
+                      systemImage: "text.bubble")
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.bordered).disabled(!ready)
+            .accessibilityIdentifier("compare.transcribe")
+        } else if !state.expanded {
+            Button(t("Xem lại bản chép", "View transcript")) { state.expanded = true }
+                .frame(minHeight: 44).accessibilityIdentifier("compare.reopen")
+        }
     }
 
     private var panel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(t("Nghe lại và gõ lời vừa nói. Chỉ so sánh chữ, không chấm phát âm.",
-                   "Listen back and type what you said. This checks words, not pronunciation."))
-            if model.hasTake {
-                Text(t("Hoặc dùng nhận dạng tiếng Anh trên máy. Kết quả có thể sai; hãy kiểm tra và sửa trước khi đối chiếu.",
-                       "Or use on-device English recognition. Review and edit any errors before comparing."))
-                if reading == nil {
-                    Button(t("Chép bản ghi trên máy", "Transcribe on device")) { read() }
-                        .disabled(model.mode != .idle || !draft.isEmpty)
-                        .accessibilityIdentifier("compare.transcribe")
-                } else {
-                    HStack {
-                        ProgressView()
-                        Button(t("Hủy chép lời", "Cancel transcription")) { cancel() }
-                    }
-                }
+        VStack(alignment: .leading, spacing: 9) {
+            Text(prompt.reference == nil
+                 ? t("Đây là câu trả lời tự do, không chấm % theo câu hỏi. Bạn có thể sửa bản chép.",
+                     "This is your own answer. No match percentage is assigned. You can edit the transcript.")
+                 : t("So lời bạn nói với câu mẫu. Máy có thể nghe nhầm; đây không phải điểm phát âm.",
+                     "Compare what you said with the reference. Recognition can mishear; this is not a pronunciation score."))
+                .font(.footnote).foregroundStyle(.secondary)
+            if model.maxRecordingSeconds > 45 {
+                Text(t("Chép trên máy tối đa 45 giây. Bạn có thể ghi đến \(model.maxRecordingSeconds) giây; bản dài hơn vẫn nghe lại hoặc tự gõ được.",
+                       "Local transcription supports up to 45 seconds. You can record up to \(model.maxRecordingSeconds) seconds; play back or type longer takes."))
+                    .font(.footnote).accessibilityIdentifier("compare.limit")
             }
-            TextField(t("Lời bạn vừa nói", "What you said"), text: $draft, axis: .vertical)
-                .textFieldStyle(.roundedBorder).lineLimit(2...6)
+            if let notice = state.notice {
+                Text(message(notice)).accessibilityIdentifier("compare.notice")
+            }
+            if let result = state.comparison { summary(result) }
+            TextField(t("Lời bạn vừa nói", "What you said"), text: Binding(get: { state.draft }, set: { state.edit($0) }),
+                      axis: .vertical)
+                .textFieldStyle(.roundedBorder).lineLimit(1...6)
                 .autocorrectionDisabled().textInputAutocapitalization(.never)
-                .focused($focus)
-                .disabled(reading != nil)
+                .focused($focus).disabled(state.reading)
                 .accessibilityIdentifier("compare.draft")
-                .onChange(of: draft) { _, _ in
-                    edits = nil
-                    notice = nil
-                }
             HStack {
-                Button(t("Đối chiếu", "Compare")) {
-                    focus = false
-                    do {
-                        edits = try LocalComparison.compare(reference: reference, draft: draft)
-                    } catch {
-                        notice = t("Nhập từ tiếng Anh, tối đa 800 ký tự.", "Type English words, up to 800 characters.")
-                    }
+                if prompt.reference != nil {
+                    Button(t("Đối chiếu", "Compare")) { focus = false; state.check(prompt) }
+                        .disabled(state.draft.isEmpty || state.reading).accessibilityIdentifier("compare.check")
                 }
-                .disabled(draft.isEmpty || reading != nil)
-                .accessibilityIdentifier("compare.check")
-                if !draft.isEmpty {
-                    Button(t("Xóa", "Clear")) { draft = "" }
+                if !state.draft.isEmpty {
+                    Button(t("Xóa", "Clear")) { state.edit(""); allEdits = false }
+                        .disabled(state.reading).accessibilityIdentifier("compare.clear")
                 }
             }
             .buttonStyle(.bordered)
-            if let notice {
-                Text(notice).accessibilityIdentifier("compare.notice")
-            }
-            if let edits {
-                comparison(edits)
+            if let value = state.comparison { differences(value) }
+            if state.canOfferAutomatic {
+                Toggle(t("Tự chép các lần ghi tiếp theo của câu này", "Transcribe future takes of this prompt automatically"),
+                       isOn: Binding(get: { state.automatic }, set: { state.setAutomatic($0) }))
+                    .accessibilityIdentifier("compare.automatic")
             }
         }
-        .padding(.top, 12)
+        .padding(.top, 4)
         .font(.callout)
     }
 
-    @ViewBuilder
-    private func comparison(_ edits: [MediaDictation.Edit]) -> some View {
-        if edits.allSatisfy({ $0.kind == .correct }) {
+    private func summary(_ result: MediaDictation) -> some View {
+        let count = "\(result.matchedWordCount)/\(result.referenceWordCount)"
+        return Text(t("Bản chép khớp \(count) từ · \(result.score)%", "Transcript match: \(count) words · \(result.score)%"))
+            .font(.headline)
+            .accessibilityIdentifier("compare.score")
+    }
+
+    @ViewBuilder private func differences(_ result: MediaDictation) -> some View {
+        let edits = result.corrections
+        if edits.isEmpty {
             Label(t("Khớp với câu mẫu.", "Matches the reference."), systemImage: "checkmark.circle")
                 .accessibilityIdentifier("compare.match")
         } else {
-            ForEach(edits.indices, id: \.self) { i in
+            ForEach(0..<(allEdits ? edits.count : min(24, edits.count)), id: \.self) { i in
                 let edit = edits[i]
                 switch edit.kind {
                 case .missing:
@@ -125,44 +156,28 @@ struct OfflineFeedback: View {
                     Label(t("Từ thừa: ", "Extra: ") + (edit.actual ?? ""), systemImage: "minus.circle")
                 case .wrong:
                     Label((edit.actual ?? "") + " → " + (edit.expected ?? ""), systemImage: "arrow.triangle.2.circlepath")
-                case .correct:
-                    EmptyView()
+                case .correct: EmptyView()
                 }
+            }
+            if edits.count > 24 {
+                Button(allEdits ? t("Thu gọn", "Show fewer") : t("Xem tất cả \(edits.count) chỗ cần sửa", "Show all \(edits.count) corrections")) {
+                    allEdits.toggle()
+                }.frame(minHeight: 44)
             }
         }
     }
 
-    private func read() {
-        guard reading == nil, draft.isEmpty, model.hasTake else { return }
-        focus = false
-        notice = nil
-        let token = UUID()
-        version = token
-        reading = Task { @MainActor in
-            defer { if version == token { reading = nil } }
-            do {
-                let result = try await model.localTranscript()
-                try Task.checkCancellation()
-                if token == version && draft.isEmpty { draft = result }
-            } catch is CancellationError {
-                return
-            } catch {
-                guard !Task.isCancelled, version == token else { return }
-                if (error as? LocalTranscriptError) == .permission {
-                    notice = t("Chưa có quyền nhận dạng lời nói. Bạn vẫn có thể nghe lại và gõ.",
-                               "Speech permission unavailable. You can still play back and type.")
-                } else {
-                    notice = t("Không chép được trên máy. Hãy nghe và gõ lại. Không gửi bản ghi lên mạng.",
-                               "On-device transcription unavailable. Listen and type. No recording uploaded.")
-                }
-            }
+    private func message(_ notice: LocalTakeFeedback.Notice) -> String {
+        switch notice {
+        case .permission: t("Chưa có quyền nhận dạng lời nói. Hãy nghe lại và gõ.", "Speech permission is off. Play back and type instead.")
+        case .noWords: t("Chưa nhận được từ nào. Hãy ghi lại hoặc tự gõ.", "No words detected. Record again or type what you said.")
+        case .timeout: t("Chép lời quá lâu. Hãy thử lại hoặc tự gõ.", "Transcription timed out. Try again or type.")
+        case .tooLong: t("Bản thu dài hơn 45 giây. Hãy nghe và gõ, hoặc ghi lại đoạn ngắn hơn.", "This take exceeds 45 seconds. Listen and type, or record a shorter take.")
+        case .textLimit: t("Bản chép tối đa 1.800 ký tự.", "Use up to 1,800 characters in the transcript.")
+        case .comparisonLimit: t("Đoạn này vượt giới hạn so từng từ. Bản chép vẫn còn để bạn tự đối chiếu.", "This passage exceeds the word-comparison limit. Your transcript is still here for manual review.")
+        case .unavailable: t("Không chép được tiếng Anh (Mỹ) trên máy. Hãy nghe và gõ lại. Không gửi bản ghi lên mạng.",
+                             "On-device US English recognition is unavailable. Listen and type. No recording was uploaded.")
         }
-    }
-
-    private func cancel() {
-        version = UUID()
-        reading?.cancel()
-        reading = nil
     }
 }
 #endif

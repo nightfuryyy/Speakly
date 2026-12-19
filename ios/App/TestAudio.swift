@@ -21,6 +21,9 @@ enum SimulatorSmoke {
 final class TestAudio: PracticeAudio {
     var onInterruption: (@MainActor () -> Void)?
     private(set) var hasTake = false
+    private let expectedWindow: RecordingWindow?
+
+    init(expectedWindow: RecordingWindow? = nil) { self.expectedWindow = expectedWindow }
 
     func playSample(_ path: String) async throws { try await Task.sleep(for: .milliseconds(120)) }
     func replay() async throws { try await Task.sleep(for: .milliseconds(120)) }
@@ -28,6 +31,16 @@ final class TestAudio: PracticeAudio {
         if ProcessInfo.processInfo.arguments.contains("-denyMic") {
             throw PracticeError.microphoneDenied
         }
+    }
+    func begin(window: RecordingWindow) async throws {
+        if let expectedWindow, window != expectedWindow { throw PracticeError.unavailable }
+        try await begin()
+    }
+    func localTranscript(requestPermission: Bool) async throws -> String {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-localSpeechDenied") { throw LocalTranscriptError.permission }
+        guard hasTake, args.contains("-localSpeechFixture") else { throw LocalTranscriptError.unavailable }
+        return "My own answer."
     }
     func finish() async throws { hasTake = true }
     func cancel() {}
@@ -51,14 +64,18 @@ final class SimulatorTodayWordAudio: PracticeWordAudio {
 /// but no system audio session, Speech recognizer or mic is ever opened.
 @MainActor
 final class SimulatorPronunciationAudio: PronunciationAudio {
-    let recorder: any PracticeAudio = TestAudio()
+    let recorder: any PracticeAudio
     private var first = true
 
-    static func make(_ args: [String]) -> SimulatorPronunciationAudio? {
+    private init(expectedWindow: RecordingWindow?) {
+        recorder = TestAudio(expectedWindow: expectedWindow)
+    }
+
+    static func make(_ args: [String], expectedWindow: RecordingWindow? = nil) -> SimulatorPronunciationAudio? {
         guard args.contains("-uiTesting"), args.contains("-exerciseSpeech"),
               let slot = args.firstIndex(of: "-fixtureRun"), args.indices.contains(slot + 1),
               UUID(uuidString: args[slot + 1]) != nil else { return nil }
-        return SimulatorPronunciationAudio()
+        return SimulatorPronunciationAudio(expectedWindow: expectedWindow)
     }
 
     func play(_ sample: PronunciationSample, slow: Bool) async throws {
@@ -108,6 +125,7 @@ final class SimulatorRecordingAudio: ReviewTakeSource {
         try Task.checkCancellation()
         return "One offline fixture word."
     }
+    func localTranscript(requestPermission: Bool) async throws -> String { try await localTranscript() }
 
     func begin() async throws {
         guard attempt < 8 else { throw PracticeError.unavailable }

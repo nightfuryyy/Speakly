@@ -157,10 +157,10 @@
 
 ### W12 · Phỏng vấn
 
-- PARTIAL: Cấu hình, gợi ý, hồ sơ, câu phụ, ý định rời và ở lại. Chưa thử xuất vào Files, gửi hồ sơ thật hay sinh câu động. Có ca bộ Kỹ sư phần mềm với câu bỏ qua, tổng kết cả buổi và hủy thao tác rời tổng kết.
-- Mã: `InterviewScreen`, `InterviewTurn`, `InterviewNotes`, `InterviewProfiles`, `InterviewBank`, `InterviewProfileStore`, `InterviewSession`, `InterviewTextReviewer`
-- U: `interviewProfilePinsQuestionOrderAcrossAllSettings`, `unavailableInterviewTrackPreservesTheSavedSelection`, `generatedInterviewQuestionsRequireCountVisibilityAndUniqueness`, `interviewReviewOnlyConsumesConfirmedTextAndOptionalOneLevelFollowUp`, `interviewPrivacyAndStaleProfileProtection`, `interviewTypedOnlyLeavesProfileAndPreviousAnswersOnDevice`, `interviewTypedReviewerRejectsChangedSettingsBeforeOrDuringRequest`, `interviewTypedReviewerEnforcesTheDisclosedFallbackAndTextResponse`
-- S: `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testSoftwareInterviewCountsSkippedTurnsAndKeepsSummaryWhenExitIsCancelled`
+- PARTIAL: Bộ có sẵn hoạt động ngoại tuyến. Người học có thể nhập tiêu chí riêng, xem đúng nơi nhận và nội dung rồi duyệt tạo 3/6 câu; câu nối bám câu trả lời đã duyệt. Có kiểm thử giả cho schema, chặn hồ sơ, đích ngoài phạm vi, lỗi và đổi cài đặt. Cần chạy UI trên Simulator, kiểm dịch vụ thật với dữ liệu được cho phép và xuất Files.
+- Mã: `InterviewScreen`, `InterviewTurn`, `InterviewNotes`, `InterviewProfiles`, `InterviewBank`, `InterviewProfileStore`, `InterviewSession`, `InterviewTextReviewer`, `InterviewQuestionGenerator`, `InterviewTextRoute`, `InterviewQuestionSetup`
+- U: `interviewProfilePinsQuestionOrderAcrossAllSettings`, `unavailableInterviewTrackPreservesTheSavedSelection`, `generatedInterviewQuestionsRequireCountVisibilityAndUniqueness`, `interviewReviewOnlyConsumesConfirmedTextAndOptionalOneLevelFollowUp`, `interviewPrivacyAndStaleProfileProtection`, `interviewTypedOnlyLeavesProfileAndPreviousAnswersOnDevice`, `interviewTypedReviewerRejectsChangedSettingsBeforeOrDuringRequest`, `interviewTypedReviewerEnforcesTheDisclosedFallbackAndTextResponse`, `interviewSetSendsOnlyTypedFieldsAndRunsAllThreeOrSixQuestions`, `interviewSetRejectsEmptyHiddenAndOversizeCriteriaWithoutImplicitProfile`, `interviewSetRequiresVisibleCriteriaButPreservesVietnameseCombiningMarks`, `interviewSetRejectsExpiredApprovalUnexpectedProviderAndInvalidSets`
+- S: `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testSoftwareInterviewCountsSkippedTurnsAndKeepsSummaryWhenExitIsCancelled`, `testTypedCriteriaRequirePreviewBeforeGeneratedRoundAndAdaptiveFollowUp`
 
 ### W13 · Buổi năm phút
 
@@ -248,15 +248,15 @@
 
 ### W20 · IPA và nghe phân biệt
 
-- PARTIAL: Kiểm dữ liệu, đổi lựa chọn, chặn chấm lặp và dừng thu bằng bộ phát thử. Chưa xác nhận 26 cặp và toàn bộ audio bằng tai trên thiết bị. Ca nghe lỗi kiểm việc khóa đáp án và đổi cặp.
-- Mã: `PronunciationScreen`, `ContrastPracticeView`, `PronunciationSession`, `PronunciationCatalog`, `BundlePronunciationLibrary`, `DevicePronunciationAudio`
+- PARTIAL: Kiểm dữ liệu, đổi lựa chọn, chặn chấm lặp và dừng thu bằng bộ phát thử. Nút nghe ghi nguồn; ca nghe lỗi kiểm việc khóa đáp án và đổi cặp, còn bốn tốc độ dùng chung với trình phát. Cần kiểm nguồn loa, bộ đọc thiết bị và 26 cặp trên iPhone.
+- Mã: `PronunciationScreen`, `ContrastPracticeView`, `PronunciationControls`, `PronunciationSession`, `PronunciationCatalog`, `BundlePronunciationLibrary`, `DevicePronunciationAudio`
 - U: `frozenPronunciationLessonsDecode`, `malformedPronunciationDataDoesNotExposeInvalidSelection`, `ipaRequiresTheCurrentWordAndOnlyCountsOnce`
-- S: `testPronunciationAndMediaOpenInTheLibrary`, `voiceFailuresAndCancellationNeverUnlockAnswers`, `pronunciationRecordingIsOptInBoundedAndClearedOnChange`, `testSoundPairFailedListenKeepsQuizLockedThenNewPairResetsIt`
+- S: `testPronunciationAndMediaOpenInTheLibrary`, `voiceFailuresAndCancellationNeverUnlockAnswers`, `pronunciationRecordingIsOptInBoundedAndClearedOnChange`, `testSoundPairFailedListenKeepsQuizLockedThenNewPairResetsIt`, `testRepeatResultRestoresExactWordAndOnlyClearsChangedTake`
 
 ### W21 · Từ dễ nhầm
 
 - PARTIAL: Kiểm nội dung đóng gói và lối vào, không coi mở màn hình là bằng chứng cho hết bộ lọc và 130 từ. Có ca tìm từ bằng gợi ý tiếng Việt và đặt lại bản thu giả.
-- Mã: `TrapPracticeView`, `PronunciationCatalog`
+- Mã: `TrapPracticeView`, `PronunciationControls`, `PronunciationCatalog`
 - U: `frozenPronunciationLessonsDecode`, `malformedPronunciationDataDoesNotExposeInvalidSelection`
 - S: `testPronunciationAndMediaOpenInTheLibrary`, `testWordSearchUsesVietnameseCuesAndClearsTheTakeOnReset`
 
@@ -270,7 +270,7 @@
 ### W23 · Trọng âm, âm cuối và nối âm
 
 - PARTIAL: Kiểm dữ liệu, ID đáp án khi lọc và thử lại; cần nghe mẫu và kiểm khả năng khôi phục qua khởi động. Kiểm từng dạng hiển thị và xóa đáp án khi sang câu.
-- Mã: `SoundPracticeView`, `PronunciationSession`, `PronunciationCatalog`
+- Mã: `SoundPracticeView`, `PronunciationControls`, `PronunciationSession`, `PronunciationCatalog`
 - U: `frozenPronunciationLessonsDecode`, `drillOptionsKeepTokenIDsWhenFilteringAndRetrying`, `drillFeedbackNamesTheWordWithoutChangingSentencePunctuation`
 - S: `testPronunciationAndMediaOpenInTheLibrary`, `testEverySoundModeRevealsTheExactTargetAndClearsItOnAdvance`
 
@@ -297,10 +297,10 @@
 
 ### W27 · Kể lại và tìm thông tin
 
-- PARTIAL: Kiểm nhánh trả lời, thử lại và đổi vai; cần kiểm đếm giờ khi khóa máy.
-- Mã: `AdvancedSpeaking`, `AdvancedPractice`
-- U: `allGapBranchesRequireAValidAgreementInBothRoles`, `retellBothPacesAndOptionalNotes`
-- S: `testAllAdvancedModesOpenWithoutPermission`, `testInformationGapRetriesThenReversesRoles`
+- PARTIAL: Giữ bấm giờ không cần mic. Có thể ghi đủ 240/180/120 giây và lượt chuyển, hoặc 30 giây ở nhịp ngắn; bản ghi gần nhất chỉ ở RAM để nghe lại, không đưa vào chép lời/AI. Đã có ca PCM đa tốc độ và kiểm thử giao diện; cần đo mic, Bluetooth, nghe lại, khóa máy và áp lực bộ nhớ trên iPhone.
+- Mã: `AdvancedSpeaking`, `AdvancedPractice`, `RetellBuffer`, `RetellTake`
+- U: `allGapBranchesRequireAValidAgreementInBothRoles`, `retellBothPacesAndOptionalNotes`, `retellEveryRoundProducesExactlyItsDurationAndBoundsReplayMemory`, `retellEarlyStopRetainsFractionTimingAndRejectsEmptyOrSilentCapture`
+- S: `testAllAdvancedModesOpenWithoutPermission`, `testInformationGapRetriesThenReversesRoles`, `testRetellOffersFullFourMinuteRecordingButTimerNeverRequestsMicrophone`, `retellRecorderStartsOnlyAfterPermissionAndStopsBeforeReplay`
 
 ### C08 · Đánh giá âm vị
 
@@ -332,10 +332,10 @@
 
 ### C10 · So câu trên thiết bị
 
-- PARTIAL: Thiếu nhận dạng vẫn gõ và tự nghe được. Không chứng minh Speech hoạt động ngoại tuyến trên mọi máy.
-- Mã: `LocalTranscript`, `DeviceTranscript`, `OfflineFeedback`
-- U: `localFeedbackComparesWordsAndRefusesAnEmptyOrOversizedDraft`, `onlyCompleteBoundedPCMFromTheRecorderIsEligibleForLocalSpeech`, `transcriptionRequiresAnExplicitActionAndNeverAttachesToTheNextSentence`
-- S: `testLocalSpeechUnavailableKeepsTypingAndPlayback`
+- PARTIAL: Sau khi ghi, chép trên máy hoặc tự gõ; chỉ câu mẫu mới có số từ và % khớp. Tự chép lượt kế tiếp phải bật riêng cho câu hiện tại. Không chứng minh Speech hoạt động ngoại tuyến trên mọi máy.
+- Mã: `LocalTranscript`, `DeviceTranscript`, `OfflineFeedback`, `LocalTakeFeedback`
+- U: `localFeedbackComparesWordsAndRefusesAnEmptyOrOversizedDraft`, `onlyCompleteBoundedPCMFromTheRecorderIsEligibleForLocalSpeech`, `transcriptionRequiresAnExplicitActionAndNeverAttachesToTheNextSentence`, `localMatchReportsReferenceCountAndPenalizesExtraWords`, `localASRAcceptsFortyFiveSecondsButNeverTruncatesALongerTake`, `localMatchUsesOnlyScriptedLinesIncludingDraftsAndRoutineShadowing`, `localAnswerRemainsEditableAfterDenialSilenceAndReplay`, `localAutoUsesPriorConsentAndIgnoresRetakesClosedViewsAndOldPlayers`
+- S: `testLocalSpeechUnavailableKeepsTypingAndPlayback`, `testFastLocalMatchEditsReplayAndOptInOnlyOnTheSamePrompt`, `testQuickReplyRehydratesAnEditableTranscriptWithoutScoringTheQuestion`, `testDocumentAdapterTranscribesShadowButDoesNotGradeFreeResponse`
 
 ### W28 · Cấu hình nhà cung cấp
 

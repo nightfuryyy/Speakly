@@ -117,4 +117,31 @@ final class StudyDocumentsTests: XCTestCase {
         FixtureUI.reach(original, in: app, towardEnd: true)
         XCTAssertFalse(parser.exists)
     }
+
+    func testDocumentAdapterTranscribesShadowButDoesNotGradeFreeResponse() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-studyDocumentFixture", "-localSpeechFixture",
+                               "-fixtureRun", UUID().uuidString, "-speakly.locale", "en"]
+        app.launch()
+        FixtureUI.tap(app.tabBars.buttons.element(boundBy: 1), in: app)
+        func item(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+        func tap(_ id: String) { FixtureUI.tap(item(id), in: app) }
+        tap("library.documents")
+        tap("documents.lesson.item-l6qqb8-0")
+        tap("library.audio.record")
+        tap("library.audio.stop")
+        tap("compare.transcribe")
+        FixtureUI.wait(item("compare.score"), until: NSPredicate(format: "exists == true AND label CONTAINS 'words'"))
+        tap("documents.practice.tryAnswer")
+        XCTAssertFalse(item("compare.score").exists)
+        XCTAssertFalse(item("library.audio.replay").exists)
+        tap("library.audio.record")
+        tap("library.audio.stop")
+        tap("compare.transcribe")
+        FixtureUI.wait(item("compare.draft"), until: NSPredicate(format: "exists == true AND value == %@", "My own answer."))
+        XCTAssertFalse(item("compare.score").exists)
+        XCTAssertFalse(item("compare.check").exists)
+    }
+
 }

@@ -206,9 +206,24 @@ public protocol PronunciationLibrary: Sendable {
     func catalog() async throws -> PronunciationCatalog
 }
 
+public enum PronunciationSampleSource: Sendable, Equatable {
+    case bundled, deviceUS, unspecified
+}
+
 @MainActor
 public protocol PronunciationAudio: AnyObject {
     var recorder: any PracticeAudio { get }
+    /// The legacy 0.82× slow example is kept for the Review and Advanced adapters.
     func play(_ sample: PronunciationSample, slow: Bool) async throws
+    func play(_ sample: PronunciationSample, pace: SamplePace) async throws
+    func source(for sample: PronunciationSample) -> PronunciationSampleSource
     func stop()
+}
+
+public extension PronunciationAudio {
+    func play(_ sample: PronunciationSample, pace: SamplePace) async throws {
+        try await play(sample, slow: pace.rawValue < 1)
+    }
+
+    func source(for sample: PronunciationSample) -> PronunciationSampleSource { .unspecified }
 }

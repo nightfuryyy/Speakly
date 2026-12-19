@@ -14,13 +14,13 @@ Trên repo công khai, CI chỉ tạo và kiểm chứng IPA tạm trên runner.
 ## Phiếu nghiệm thu (chưa thực hiện)
 
 - [ ] Model máy, bản iOS 17.x, ngày thử, SHA, build A và B, bundle ID sau ký.
-- [ ] Số kiểm tra còn nguyên sau cập nhật A → B; app mở sau gia hạn thủ công.
+- [ ] Số kiểm tra còn nguyên sau cập nhật A → B; trong bản B, xem Cài đặt → Chẩn đoán → Kiểm tra cập nhật. App mở sau gia hạn thủ công.
 - [ ] Đã thử thiếu Wi-Fi/VPN, khôi phục thành công; không mất dữ liệu.
 - [ ] Nếu cập nhật lỗi: giữ app đang cài; dùng bản cuối đã xác nhận và cùng danh tính ký. Không xóa dữ liệu để “sửa” lỗi.
 
 ## Bản B · Tự luyện ngoại tuyến
 
-Bản **A** (0.1.0) chỉ hiện số kiểm tra, thông tin bản cài và ngôn ngữ. Bản **B** (0.2.0) mở thẳng “Tại quán cà phê”; bấm bánh răng để xem lại số kiểm tra. Đóng gói A và B trong cùng lần chạy để so sánh cùng nguồn và cùng bundle ID. Bản A không sử dụng microphone.
+Bản **A** (0.1.0) chỉ hiện số kiểm tra, thông tin bản cài và ngôn ngữ. Bản **B** (0.2.0) mở thẳng “Tại quán cà phê”; vào **Cài đặt → Chẩn đoán → Kiểm tra cập nhật** để xem lại số kiểm tra. Đóng gói A và B trong cùng lần chạy để so sánh cùng nguồn và cùng bundle ID. Bản A không sử dụng microphone.
 
 - [ ] Cài B rồi bật chế độ máy bay trước lần mở đầu. Có đủ 8 câu, nghĩa, IPA và lời nhắc. Kiểm từng MP3 khớp câu. Đổi ngôn ngữ, kiểm VoiceOver, Dark Mode và chữ lớn.
 - [ ] Bấm **Nghe mẫu → Ghi âm → Dừng ghi → Nghe bản của tôi**. Không có yêu cầu cấp mic trước lúc bấm ghi. Thử từ chối, tiếp tục nghe và chuyển câu; sau đó cấp lại quyền trong Cài đặt iOS.
@@ -28,7 +28,7 @@ Bản **A** (0.1.0) chỉ hiện số kiểm tra, thông tin bản cài và ngô
 - [ ] Đến câu 3, nghe mẫu, đóng rồi mở lại. Thử cài đè bản B cùng danh tính ký với build cao hơn, kiểm tra lại vị trí. Không lưu giọng nói dài hạn: nếu đang chờ nghe lại thì khi mở lạnh sẽ trở về bước ghi cùng câu.
 - [ ] Đi đến câu 8, kết thúc và luyện lại từ đầu. Nếu thao tác bị lỗi, chỉ gửi mã lỗi, SHA, build và thao tác tái hiện; không gửi âm thanh hay dữ liệu Apple Account.
 
-- [ ] Khi chưa có bản thu, thử **Đối chiếu từng từ** bằng cách gõ. Sau khi ghi, thử **Chép bản ghi trên máy** ở chế độ máy bay. Lần lượt kiểm tra từ chối, cấp quyền, máy thiếu hỗ trợ và đổi câu giữa lúc đang chép. Không gửi âm thanh qua mạng; nếu không chép được, bản ghi vẫn nghe được.
+- [ ] Khi chưa có bản thu, thử **Đối chiếu từng từ** bằng cách gõ. Sau khi ghi, thử **Chép và đối chiếu trên máy** ở chế độ máy bay; đối chiếu bản chép trước/sau khi sửa, thử lượt ghi mới và câu trả lời mở không có %. Lần lượt kiểm tra từ chối, cấp quyền, máy thiếu hỗ trợ và đổi câu giữa lúc đang chép. Không gửi âm thanh qua mạng; nếu không chép được, bản ghi vẫn nghe được.
 - [ ] Dùng bài và thẻ giả để [chuyển dữ liệu](review-transfer-qa.md), thử [nhắc ôn cục bộ](review-reminders.md), kiểm tra tắt AI rồi cập nhật bằng cùng danh tính ký. Nếu đã chọn Keychain, thử trạng thái không mở được khóa sau đổi chữ ký mà không xuất bí mật.
 
 Đừng dựa vào bản thử như bản lưu duy nhất. Bản sao lưu chỉ gồm những nhóm được liệt kê, không phải toàn bộ dữ liệu app. Xem [phạm vi và nguồn](parity.md).

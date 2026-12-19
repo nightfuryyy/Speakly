@@ -70,7 +70,8 @@ struct InterviewTurn: View {
                     failed = false
                 }
             if let model {
-                LearningControls(model: model, english: english, canRecord: true, deviceVoice: true)
+                LearningControls(model: model, english: english, canRecord: true, deviceVoice: true,
+                                 feedbackPrompt: .freeResponse)
                     .disabled(request != nil)
             }
             if let reviewer { reviewPanel(reviewer) }
@@ -99,7 +100,7 @@ struct InterviewTurn: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { cancel() }
-            if phase == .background || (phase == .inactive && model?.mode != .requesting) {
+            if phase == .background || (phase == .inactive && model?.mode != .requesting && model?.mode != .idle) {
                 model?.interrupt()
             }
         }

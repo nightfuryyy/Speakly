@@ -50,12 +50,13 @@ final class StudyTests: XCTestCase {
     // Device recognition is intentionally absent in TestAudio. Check the
     // recoverable state without requesting TCC permission or sending audio.
     func testLocalSpeechUnavailableKeepsTypingAndPlayback() {
-        let app = launch()
+        let app = launch(["-localSpeechDenied", "-speakly.locale", "en"])
         tap("audio.record", in: app)
         tap("audio.finish", in: app)
-        tap("compare.section", in: app)
         tap("compare.transcribe", in: app)
         XCTAssertTrue(app.staticTexts["compare.notice"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["compare.notice"].label.contains("permission"))
+        XCTAssertFalse(app.staticTexts["compare.score"].exists)
         XCTAssertTrue(app.buttons["audio.replay"].exists)
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "compare.draft").firstMatch.isEnabled)
         XCTAssertFalse(app.alerts.firstMatch.exists)

@@ -137,6 +137,10 @@ public struct InterviewScreen: View {
                 Text(t("Chỉ lưu bối cảnh khi bạn bấm lưu. Câu trả lời và bản ghi không nằm trong hồ sơ.",
                        "Only save context by pressing Save. Answers and recordings are not part of the profile."))
             }
+            InterviewQuestionSetup(english: english, count: profile.bounded.size, client: client) { count, generated in
+                guard active == nil, profile.bounded.size == count else { return }
+                active = try InterviewRun(profile: profile, tracks: tracks, generated: generated)
+            }
             if problem {
                 Label(t("Có lỗi khi mở hoặc lưu hồ sơ. Hãy mở lại màn hình trước khi lưu tiếp.",
                         "Could not load or save the profile. Reopen this screen before saving again."),
@@ -193,7 +197,8 @@ private struct InterviewRound: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(run.track.name(english) + " · " + run.profile.level.title(english))
+                Text(run.isGenerated ? t("Bộ câu hỏi phỏng vấn AI", "AI interview questions")
+                     : run.track.name(english) + " · " + run.profile.level.title(english))
                     .font(.headline)
                 if let question = run.question {
                     let number = "\(run.index + 1)/\(run.questions.count)"

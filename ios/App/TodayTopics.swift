@@ -73,6 +73,9 @@ final class TodayPracticeAudio: ReviewTakeSource {
     func finish() async throws { try await device.finish() }
     func replay() async throws { try await device.replay() }
     func localTranscript() async throws -> String { try await device.localTranscript() }
+    func localTranscript(requestPermission: Bool) async throws -> String {
+        try await device.localTranscript(requestPermission: requestPermission)
+    }
     func takeForApprovedReview() throws -> Data { try device.takeForApprovedReview() }
 
     func cancel() {

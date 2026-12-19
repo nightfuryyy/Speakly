@@ -116,10 +116,21 @@ public protocol LessonRepository: Sendable {
     func save(_ position: Position) async throws
 }
 
-/// Match the two v60 limits, keeping arbitrary durations out of the audio callback.
+/// Fixed capture contracts. Retells use a separate, replay-only PCM buffer.
 public enum RecordingWindow: Int, Sendable, CaseIterable {
     case sentence = 45
     case longAnswer = 90
+    case retellGentle = 30
+    case retellTwo = 120
+    case retellThree = 180
+    case retellFour = 240
+
+    public var isRetell: Bool {
+        switch self {
+        case .sentence, .longAnswer: false
+        case .retellGentle, .retellTwo, .retellThree, .retellFour: true
+        }
+    }
 
     public func frameLimit(sampleRate: Double) throws -> UInt32 {
         guard sampleRate.isFinite, (8_000...192_000).contains(sampleRate) else {
@@ -145,6 +156,8 @@ public protocol PracticeAudio: AnyObject {
     var hasTake: Bool { get }
     var reachedLimit: Bool { get }
     func localTranscript() async throws -> String
+    /// Automatic retries must never open the operating system permission sheet.
+    func localTranscript(requestPermission: Bool) async throws -> String
     func playSample(_ path: String) async throws
     func playSample(_ path: String, pace: SamplePace) async throws
     func replay() async throws
@@ -159,4 +172,8 @@ public extension PracticeAudio {
     func playSample(_ path: String, pace: SamplePace) async throws { try await playSample(path) }
     func begin(window: RecordingWindow) async throws { try await begin() }
     func localTranscript() async throws -> String { throw LocalTranscriptError.unavailable }
+    func localTranscript(requestPermission: Bool) async throws -> String {
+        guard requestPermission else { throw LocalTranscriptError.permission }
+        return try await localTranscript()
+    }
 }

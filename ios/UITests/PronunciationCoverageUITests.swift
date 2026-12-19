@@ -31,6 +31,16 @@ final class PronunciationCoverageUITests: XCTestCase {
     func testSoundPairFailedListenKeepsQuizLockedThenNewPairResetsIt() {
         let app = launch(denyMic: true)
         tap("pronunciation.ipa", in: app)
+        let left = item("ipa.example.0", in: app)
+        let right = item("ipa.example.1", in: app)
+        for example in [left, right] {
+            FixtureUI.reach(example, in: app)
+            XCTAssertTrue(example.isHittable)
+            XCTAssertGreaterThanOrEqual(example.frame.height, 43.5)
+        }
+        FixtureUI.tap(item("ipa.pairs", in: app), in: app, towardEnd: false)
+        FixtureUI.read(item("pronunciation.group.vowel", in: app), in: app)
+        FixtureUI.tap(app.navigationBars.buttons["Close"].firstMatch, in: app)
         let choice = app.buttons["ipa.choice.0"].firstMatch
         FixtureUI.reach(choice, in: app)
         XCTAssertEqual(choice.label, "ship")
@@ -39,6 +49,7 @@ final class PronunciationCoverageUITests: XCTestCase {
         let error = app.staticTexts["pronunciation.error"].firstMatch
         FixtureUI.read(error, in: app)
         XCTAssertTrue(error.label.contains("unavailable"))
+        XCTAssertEqual(app.staticTexts.matching(identifier: "pronunciation.error").count, 1)
         XCTAssertFalse(choice.isEnabled)
         tap("ipa.listen", in: app)
         FixtureUI.wait(choice, until: NSPredicate(format: "exists == true AND enabled == true"))
@@ -53,14 +64,65 @@ final class PronunciationCoverageUITests: XCTestCase {
         tap("ipa.next", in: app)
         FixtureUI.wait(choice, until: NSPredicate(format: "label == 'sit' AND enabled == false"))
         XCTAssertFalse(result.exists)
+        FixtureUI.tap(item("ipa.mode.repeat", in: app), in: app, towardEnd: false)
+        XCTAssertFalse(choice.exists)
         tap("pronunciation.record", in: app)
         let denied = app.staticTexts.matching(NSPredicate(
             format: "identifier == 'pronunciation.error' AND label CONTAINS 'microphone'"
         )).firstMatch
         FixtureUI.read(denied, in: app)
+        XCTAssertEqual(app.staticTexts.matching(identifier: "pronunciation.error").count, 1)
         XCTAssertFalse(app.buttons["pronunciation.replay"].exists)
         FixtureUI.read(item("ipa.bridge", in: app), in: app)
         XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
+    func testRepeatResultRestoresExactWordAndOnlyClearsChangedTake() {
+        let app = launch()
+        tap("pronunciation.ipa", in: app)
+        tap("ipa.listen", in: app)
+        FixtureUI.read(item("pronunciation.error", in: app), in: app)
+        tap("ipa.listen", in: app)
+        let choice = app.buttons["ipa.choice.0"].firstMatch
+        FixtureUI.wait(choice, until: NSPredicate(format: "exists == true AND enabled == true"))
+        FixtureUI.tap(choice, in: app)
+        let result = item("ipa.result", in: app)
+        FixtureUI.read(result, in: app)
+        let pickedShip = result.label.contains("Correct: ship")
+        XCTAssertTrue(pickedShip || result.label.contains("You heard: sheep"))
+        let expectedWord = pickedShip ? "ship" : "sheep"
+
+        // Navigate away from the revealed word without changing rounds or answers.
+        let otherExample = item(pickedShip ? "ipa.example.1" : "ipa.example.0", in: app)
+        FixtureUI.tap(otherExample, in: app, towardEnd: false)
+        FixtureUI.tap(item("ipa.mode.repeat", in: app), in: app, towardEnd: false)
+        let part = item("ipa.part", in: app)
+        FixtureUI.tap(part, in: app)
+        FixtureUI.tap(app.buttons["Phrase"].firstMatch, in: app)
+        FixtureUI.wait(part, until: NSPredicate(format: "exists == true AND value == %@", "Phrase"))
+
+        let replay = item("pronunciation.replay", in: app)
+        func recordTake() {
+            tap("pronunciation.record", in: app)
+            tap("pronunciation.finish", in: app)
+            FixtureUI.reach(replay, in: app)
+        }
+        func repeatResult() {
+            FixtureUI.tap(item("ipa.mode.listen", in: app), in: app, towardEnd: false)
+            FixtureUI.tap(app.buttons["Repeat this word"].firstMatch, in: app)
+            FixtureUI.wait(part, until: NSPredicate(format: "exists == true AND value == %@", expectedWord))
+        }
+
+        recordTake()
+        repeatResult()
+        // That take was for the other sound and a phrase, not this word.
+        FixtureUI.reach(item("pronunciation.record", in: app), in: app)
+        XCTAssertFalse(replay.exists)
+
+        recordTake()
+        repeatResult()
+        // Visiting the quiz again does not discard a take for the same word.
+        FixtureUI.reach(replay, in: app)
     }
 
     func testWordSearchUsesVietnameseCuesAndClearsTheTakeOnReset() {

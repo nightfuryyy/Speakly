@@ -176,7 +176,7 @@ struct StudyNavigation: View {
 
     private func advancedTab(width: CGFloat) -> some View {
         NavigationStack {
-            AdvancedPracticeScreen(english: english, audio: DevicePronunciationAudio(root: root("Pronunciation")),
+            AdvancedPracticeScreen(english: english, audio: advancedPracticeAudio(),
                                    shadow: DeviceAdvancedShadow(), onBusy: { advancedBusy = $0 })
                 .toolbar(.hidden, for: .navigationBar)
                 .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .advanced, width: width) }
@@ -457,11 +457,11 @@ struct StudyNavigation: View {
             Button { settings = true } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "gearshape").imageScale(.large)
-                    if settingsText { Text(t("Cài đặt AI", "AI settings")) }
+                    if settingsText { Text(t("Cài đặt", "Settings")) }
                 }
                 .studyChip(font: SpeaklyWeb.headerLabel)
             }
-            .accessibilityLabel(t("Cài đặt AI và ứng dụng", "AI and app settings"))
+            .accessibilityLabel(t("Cài đặt", "Settings"))
             .accessibilityIdentifier("settings.open")
             .disabled(!controlsAvailable)
             if tab == .today && shortLandscape { contextMenu }
@@ -837,8 +837,14 @@ struct StudyNavigation: View {
         case .documents:
             StudyDocumentsScreen(english: english, store: documentsStore,
                                  makeAudio: { card, sample in
-                                     StudyDocumentAudio(card: card, sample: sample,
-                                                        device: DeviceAudio(content: root("Lesson")))
+                                     #if DEBUG && targetEnvironment(simulator)
+                                     if SimulatorReviewReminder.isolated, ProcessInfo.processInfo.arguments.contains("-localSpeechFixture") {
+                                         // Keep the production document adapter. Only replace its recorder.
+                                         return StudyDocumentAudio(card: card, sample: sample, device: TestAudio())
+                                     }
+                                     #endif
+                                     return StudyDocumentAudio(card: card, sample: sample,
+                                                               device: DeviceAudio(content: root("Lesson")))
                                  })
             #if DEBUG && targetEnvironment(simulator)
             .environment(\.studySimulatedPickerURL, lessonFixtures?.selection)
@@ -875,6 +881,18 @@ struct StudyNavigation: View {
             StudioRoute(english: english, client: ai, shelf: studio, context: nil,
                         mediaRoot: root("Media"))
         }
+    }
+
+    private func advancedPracticeAudio() -> any PronunciationAudio {
+        #if DEBUG && targetEnvironment(simulator)
+        let args = ProcessInfo.processInfo.arguments
+        // A deliberate retell fixture fails if the UI opens any other window.
+        if args.contains("-exerciseRoutineAudio"),
+           let fixture = SimulatorPronunciationAudio.make(args, expectedWindow: .retellFour) {
+            return fixture
+        }
+        #endif
+        return DevicePronunciationAudio(root: root("Pronunciation"))
     }
 
     private func soundPracticeAudio() -> any PronunciationAudio {

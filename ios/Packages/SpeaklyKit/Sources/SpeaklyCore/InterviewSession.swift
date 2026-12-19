@@ -201,7 +201,7 @@ public struct InterviewEntry: Identifiable, Sendable {
     public var answered: Bool { recorded || !answer.isEmpty }
 
     public func summary(_ english: Bool) -> String {
-        let status = recorded ? (english ? "Recording only; no transcript." : "Đã ghi âm, không có bản chép lời.")
+        let status = recorded ? (english ? "Recording made; transcript not kept in notes." : "Đã ghi âm; ghi chú không lưu bản chép lời.")
                               : (english ? "Skipped" : "Đã bỏ qua")
         let hint = english ? question.tipEN ?? question.tip : question.tip
         return [question.en, question.vi, answer.isEmpty ? status : answer,
@@ -216,6 +216,7 @@ public struct InterviewRun: Sendable, Identifiable {
     public let profile: InterviewProfile
     public let track: InterviewTrack
     public let questions: [InterviewPrompt]
+    public let isGenerated: Bool
     public private(set) var index = 0
     public private(set) var followUp: InterviewPrompt?
     public private(set) var entries = [InterviewEntry]()
@@ -226,6 +227,7 @@ public struct InterviewRun: Sendable, Identifiable {
         let chosen = try InterviewTrack.select(config.trackId, in: tracks)
         self.profile = config
         self.track = chosen
+        isGenerated = generated != nil
         if let generated {
             self.questions = try InterviewPrompt.generated(generated, count: config.size)
         } else {

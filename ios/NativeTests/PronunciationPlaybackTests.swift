@@ -9,14 +9,24 @@ private final class PronunciationFakeAudio: PronunciationAudio, PracticeAudio {
     var onInterruption: (@MainActor () -> Void)?
     var hasTake = false
     var events = [String]()
+    var windows = [RecordingWindow]()
+    var paces = [SamplePace]()
     var refusal: PracticeError?
     func play(_ sample: PronunciationSample, slow: Bool) async throws {
         if let refusal { throw refusal }
         events.append("sample")
     }
+    func play(_ sample: PronunciationSample, pace: SamplePace) async throws {
+        paces.append(pace)
+        try await play(sample, slow: false)
+    }
     func begin() async throws {
         if let refusal { throw refusal }
         events.append("begin")
+    }
+    func begin(window: RecordingWindow) async throws {
+        windows.append(window)
+        try await begin()
     }
     func finish() async throws { hasTake = true; events.append("end") }
     func replay() async throws { events.append("replay") }
@@ -40,18 +50,24 @@ private func awaitPronunciation(_ player: PronunciationPlayback, _ target: Pronu
     let sample = PronunciationSample(text: "ship")
     var unlocked = false
     fake.refusal = .unavailable
-    player.play(sample) { unlocked = true }
+    player.play(sample, at: .quiz) { unlocked = true }
     try await awaitPronunciation(player, .idle)
     #expect(player.error == .unavailable)
+    #expect(player.location == .quiz)
+    let stamp = player.errorStamp
+    #expect(stamp == 1)
     #expect(!unlocked)
     fake.refusal = nil
     player.play(sample) { unlocked = true }
     player.cancel(clear: true)
     await Task.yield()
     #expect(!unlocked)
-    player.play(sample) { unlocked = true }
+    player.play(sample, pace: .brisk, at: .example) { unlocked = true }
     try await awaitPronunciation(player, .idle)
     #expect(unlocked)
+    #expect(player.errorStamp == stamp)
+    #expect(fake.paces == [.brisk])
+    #expect(player.location == .example)
     #expect(fake.events == ["sample"])
 }
 
@@ -81,4 +97,30 @@ private func awaitPronunciation(_ player: PronunciationPlayback, _ target: Pronu
     player.cancel(clear: true)
     #expect(!player.hasTake)
     #expect(!fake.hasTake)
+}
+
+@MainActor @Test func retellRecorderStartsOnlyAfterPermissionAndStopsBeforeReplay() async throws {
+    let fake = PronunciationFakeAudio()
+    let player = PronunciationPlayback(fake)
+    let round = AdvancedRetell()
+    var clockStarts = 0
+    fake.refusal = .microphoneDenied
+    player.record(seconds: round.seconds, window: round.recordingWindow) { clockStarts += 1 }
+    try await awaitPronunciation(player, .idle)
+    #expect(player.error == .microphoneDenied)
+    #expect(clockStarts == 0 && !player.hasTake)
+
+    fake.refusal = nil
+    player.record(seconds: round.seconds, window: round.recordingWindow) { clockStarts += 1 }
+    try await awaitPronunciation(player, .recording)
+    #expect(fake.windows == [.retellFour, .retellFour])
+    #expect(clockStarts == 1)
+    player.finish()
+    #expect(player.state == .saving)
+    try await awaitPronunciation(player, .idle)
+    #expect(player.hasTake)
+    player.replay()
+    #expect(player.state == .playback)
+    try await awaitPronunciation(player, .idle)
+    #expect(fake.events == ["begin", "end", "replay"])
 }

@@ -167,3 +167,28 @@ private func learningFixture() throws -> LearningCatalog {
     #expect(throws: PracticeError.content) { _ = try LearningCatalog.decode(Data(altered.utf8)) }
     #expect(throws: PracticeError.content) { _ = try LearningCatalog.decode(Data(count: 1_000_001)) }
 }
+
+@Test func localMatchUsesOnlyScriptedLinesIncludingDraftsAndRoutineShadowing() throws {
+    let library = try learningFixture()
+    for deck in library.decks {
+        for (index, card) in deck.cards.enumerated() {
+            let expected: LocalFeedbackPrompt?
+            switch deck.kind {
+            case .routine:
+                if index == 1 { expected = .reference(card.text) }
+                else if index == 2 { expected = .freeResponse }
+                else { expected = nil }
+            case .reply, .roleplay: expected = .freeResponse
+            case .reading, .speaking:
+                expected = card.answer == nil ? .reference(card.text) : .freeResponse
+            default: expected = .reference(card.text)
+            }
+            #expect(deck.feedbackPrompt(at: index) == expected)
+        }
+    }
+    let target = try #require(LearningDraft.reading("I read aloud. Second line."))
+    #expect(target.feedbackPrompt(at: 0) == .reference("I read aloud. Second line."))
+    let free = try #require(LearningDraft.roleplay(goal: "Test", role: "Visitor", opening: "How are you?"))
+    #expect(free.feedbackPrompt(at: 0) == .freeResponse)
+    #expect(free.feedbackPrompt(at: -1) == nil)
+}

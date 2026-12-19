@@ -4,10 +4,12 @@ import XCTest
 /// tests. These checks must never record or require a US voice on CI.
 @MainActor
 final class AdvancedNavigationTests: XCTestCase {
-    private func launch() -> XCUIApplication {
+    private func launch(denyMic: Bool = true, retellFixture: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-denyMic"]
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString]
+        if denyMic { app.launchArguments.append("-denyMic") }
+        if retellFixture { app.launchArguments += ["-exerciseSpeech", "-exerciseRoutineAudio"] }
         app.launch()
         let tab = app.tabBars.buttons.element(boundBy: 4)
         XCTAssertTrue(tab.waitForExistence(timeout: 10))
@@ -46,6 +48,37 @@ final class AdvancedNavigationTests: XCTestCase {
             if mode == "sound-transfer" { XCTAssertFalse(app.buttons["advanced.contrast.pick.0"].exists) }
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
+    }
+
+    func testRetellOffersFullFourMinuteRecordingButTimerNeverRequestsMicrophone() {
+        let denied = launch(retellFixture: true)
+        show("advanced.retell-432", in: denied).tap()
+        let clock = denied.staticTexts["advanced.retell.clock"].firstMatch
+        FixtureUI.read(clock, in: denied, towardEnd: true)
+        XCTAssertEqual(clock.label, "4:00")
+        show("advanced.retell.record", in: denied).tap()
+        FixtureUI.read(denied.staticTexts["pronunciation.error"].firstMatch, in: denied)
+        XCTAssertEqual(clock.label, "4:00", "A denied mic must not start the clock")
+        XCTAssertFalse(denied.staticTexts["advanced.retell.recording"].exists)
+        show("advanced.retell.start", in: denied).tap()
+        XCTAssertTrue(show("advanced.retell.remaining", in: denied).isEnabled)
+        XCTAssertFalse(denied.staticTexts["advanced.retell.recording"].exists)
+        XCTAssertFalse(denied.alerts.firstMatch.exists)
+        denied.terminate()
+
+        let app = launch(denyMic: false, retellFixture: true)
+        show("advanced.retell-432", in: app).tap()
+        show("advanced.retell.record", in: app).tap()
+        // The recorder fixture only accepts .retellFour. A wrong window cannot
+        // reach the recording label even if the displayed clock says 4:00.
+        FixtureUI.read(app.staticTexts["advanced.retell.recording"].firstMatch, in: app)
+        show("advanced.retell.stop", in: app).tap()
+        let finish = app.buttons["advanced.retell.finish"].firstMatch
+        FixtureUI.wait(finish, until: NSPredicate(format: "exists == true AND enabled == true"))
+        show("advanced.retell.finish", in: app).tap()
+        show("advanced.retell.replay", in: app).tap()
+        XCTAssertTrue(show("advanced.retell.next", in: app).isEnabled)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 
     func testInformationGapRetriesThenReversesRoles() {

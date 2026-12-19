@@ -20,10 +20,10 @@ final class LearningLibraryTests: XCTestCase {
         item.tap()
     }
 
-    private func open(_ vi: String? = nil, _ en: String? = nil) -> XCUIApplication {
+    private func open(_ vi: String? = nil, _ en: String? = nil, args: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString]
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString] + args
         app.launch()
         let tab = app.tabBars.buttons.element(boundBy: 1)
         XCTAssertTrue(tab.waitForExistence(timeout: 10))
@@ -41,6 +41,22 @@ final class LearningLibraryTests: XCTestCase {
         let item = element("library.prompt", app)
         XCTAssertTrue(item.waitForExistence(timeout: 6))
         return item.label
+    }
+
+    func testQuickReplyRehydratesAnEditableTranscriptWithoutScoringTheQuestion() {
+        let app = open("Hỏi đáp theo chủ đề", "Quick replies", args: ["-exerciseRoutineAudio", "-localSpeechFixture", "-speakly.locale", "en"])
+        tap("library.deck.reply:topic:topic-0", app)
+        tap("library.audio.record", app)
+        tap("library.audio.stop", app)
+        tap("compare.transcribe", app)
+        let draft = element("compare.draft", app)
+        FixtureUI.wait(draft, until: NSPredicate(format: "exists == true AND value == %@", "My own answer."))
+        XCTAssertFalse(element("compare.score", app).exists)
+        XCTAssertFalse(element("compare.check", app).exists)
+        tap("compare.section", app)
+        tap("library.audio.replay", app)
+        tap("compare.reopen", app)
+        XCTAssertEqual(draft.value as? String, "My own answer.")
     }
 
     func testTopicMovesBetweenCardsAndBackWithoutAudio() {

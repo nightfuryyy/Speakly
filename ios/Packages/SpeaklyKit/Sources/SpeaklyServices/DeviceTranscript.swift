@@ -11,8 +11,7 @@ private final class SpeechInput: @unchecked Sendable {
 
     private init(_ chunks: [AVAudioPCMBuffer]) { self.chunks = chunks }
 
-    @concurrent static func make(_ wav: Data) async throws -> SpeechInput {
-        let audio = try CapturedSpeech(wav: wav)
+    @concurrent static func make(_ audio: CapturedSpeech) async throws -> SpeechInput {
         guard let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Double(audio.rate),
                                          channels: 1, interleaved: false) else {
             throw LocalTranscriptError.invalidAudio
@@ -57,11 +56,17 @@ final class DeviceTranscript {
     private var timeout: Task<Void, Never>?
     private var pending: CheckedContinuation<String, any Error>?
 
-    func read(_ data: Data) async throws -> String {
+    func read(_ data: Data, requestPermission: Bool) async throws -> String {
         try Task.checkCancellation()
+        // Reject oversize/invalid WAV before requesting permission or making buffers.
+        let audio = try CapturedSpeech(wav: data)
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
-              recognizer.supportsOnDeviceRecognition else { throw LocalTranscriptError.unavailable }
+              recognizer.locale.identifier.replacingOccurrences(of: "_", with: "-").lowercased() == "en-us",
+              recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
+            throw LocalTranscriptError.unavailable
+        }
         if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
+            guard requestPermission else { throw LocalTranscriptError.permission }
             let granted: Bool = await withCheckedContinuation { reply in
                 SFSpeechRecognizer.requestAuthorization { @Sendable status in
                     reply.resume(returning: status == .authorized)
@@ -73,7 +78,7 @@ final class DeviceTranscript {
         guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
             throw LocalTranscriptError.permission
         }
-        let input = try await SpeechInput.make(data)
+        let input = try await SpeechInput.make(audio)
         try Task.checkCancellation()
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = true
@@ -95,7 +100,7 @@ final class DeviceTranscript {
                         : nil
                     guard transcript != nil || error != nil else { return }
                     Task { @MainActor [weak self] in
-                        if let transcript, !transcript.isEmpty, transcript.utf16.count <= 800 {
+                        if let transcript, !transcript.isEmpty, transcript.utf16.count <= LocalComparison.maximumDraftUnits {
                             self?.finish(.success(transcript))
                         } else {
                             self?.finish(.failure(LocalTranscriptError.noResult))

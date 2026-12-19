@@ -9,11 +9,21 @@ import AVFoundation
 // acquire/release and never overwrites a published frame. Capturing this
 // wrapper, not the service, keeps the allocation alive until the tap returns.
 final class Take: @unchecked Sendable {
-    private let memory: OpaquePointer
+    private let memory: OpaquePointer?
+    private let retell: RetellTake?
+    var replayOnly: Bool { retell != nil }
     let rate: UInt32
 
     init(sampleRate: Double, window: RecordingWindow) throws {
         let frames = try window.frameLimit(sampleRate: sampleRate)
+        if window.isRetell {
+            let bounded = try RetellTake(inputRate: UInt32(sampleRate.rounded()), window: window)
+            memory = nil
+            retell = bounded
+            rate = bounded.rate
+            return
+        }
+        retell = nil
         guard let memory = sp_allocate(frames) else {
             throw PracticeError.unavailable
         }
@@ -21,7 +31,7 @@ final class Take: @unchecked Sendable {
         rate = UInt32(sampleRate.rounded())
     }
 
-    deinit { sp_release(memory) }
+    deinit { if let memory { sp_release(memory) } }
 
     #if os(iOS)
     func append(_ input: AVAudioPCMBuffer) {
@@ -33,13 +43,16 @@ final class Take: @unchecked Sendable {
     // The audio callback and the synthetic CI input use the same single-writer
     // buffer. No allocations or access to the mic are needed by this method.
     @inline(__always) func append(_ channel: UnsafePointer<Float>?, frames: UInt32, stride: UInt32) {
-        sp_push(memory, channel, frames, stride)
+        if let retell { retell.append(channel, frames: frames, stride: stride) }
+        else if let memory { sp_push(memory, channel, frames, stride) }
     }
 
-    var full: Bool { sp_is_full(memory) != 0 }
+    var full: Bool { if let retell { return retell.full }; return memory.map { sp_is_full($0) != 0 } ?? false }
 
     // Run outside UI and realtime audio callbacks. WAV stays in memory.
     @concurrent func wav() async throws -> Data {
+        if let retell { return try await retell.wav() }
+        guard let memory else { throw PracticeError.unavailable }
         let count = Int(sp_count(memory))
         guard count >= Int(rate) / 4, let samples = sp_samples(memory) else {
             throw PracticeError.silent

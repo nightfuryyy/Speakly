@@ -143,7 +143,8 @@ private struct StudyDocumentTurn: View {
             }
             if let player {
                 LearningControls(model: player, english: english, canRecord: mode != .dictation,
-                                 deviceVoice: sample == nil)
+                                 deviceVoice: sample == nil,
+                                 feedbackPrompt: mode == .shadow ? .reference(item.text) : .freeResponse)
             }
             if mode != .shadow {
                 TextField(mode == .dictation ? t("Gõ những gì bạn nghe được", "Type what you hear")
@@ -187,7 +188,7 @@ private struct StudyDocumentTurn: View {
         }
         .onChange(of: player?.mode) { _, next in playing = next != nil && next != .idle }
         .onChange(of: scenePhase) { _, state in
-            if state == .background || (state == .inactive && player?.mode != .requesting) { player?.interrupt() }
+            if state == .background || (state == .inactive && player?.mode != .requesting && player?.mode != .idle) { player?.interrupt() }
         }
         .onDisappear { player?.interrupt(); player = nil; playing = false; draft = "" }
         .toolbar {

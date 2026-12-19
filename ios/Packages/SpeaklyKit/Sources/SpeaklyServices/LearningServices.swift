@@ -174,6 +174,9 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
     public func finish() async throws { try await device.finish() }
     public func replay() async throws { try await device.replay() }
     public func localTranscript() async throws -> String { try await device.localTranscript() }
+    public func localTranscript(requestPermission: Bool) async throws -> String {
+        try await device.localTranscript(requestPermission: requestPermission)
+    }
 }
 
 extension LearningAudio: ReviewTakeSource {
