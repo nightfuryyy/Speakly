@@ -1,3 +1,4 @@
+import { createMobileAPI } from './mobile.mjs';
 import { gateway } from './gateway.mjs';
 import { installLive, liveTicket } from './live.mjs';
 import { createServer } from "node:http";
@@ -112,7 +113,9 @@ async function nativeCaptions(req,res) {
   return send(res,status,body,status===429?{"Retry-After":String(Math.ceil((captionNext-Date.now())/1000))}:{});
 }
 
+const mobile = createMobileAPI();
 async function handler(req,res) {
+  if(req.url?.startsWith('/v1/mobile/'))return mobile(req,res,send);
   if(req.url==="/gateway/captions")return nativeCaptions(req,res);
   if(req.url==="/gateway")return gateway(req,res,send,authorised);
   if(req.url==="/gateway/live-ticket")return liveTicket(req,res,send,authorised);
