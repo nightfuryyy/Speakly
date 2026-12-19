@@ -44,6 +44,7 @@ private actor ManagedHTTPFixture: AIHTTPTransport {
         let access: Bool
         let refresh: Bool
         let next: Bool
+        let versioned: Bool
         let anonymous: Bool
         let inviteOnly: Bool
         let emptyBody: Bool
@@ -70,6 +71,7 @@ private actor ManagedHTTPFixture: AIHTTPTransport {
             access: authorization == "Bearer " + fixtureAccess,
             refresh: authorization == "Bearer " + fixtureRefresh,
             next: authorization == "Bearer " + fixtureNext,
+            versioned: request.value(forHTTPHeaderField: "X-Speakly-Enrollment") == ManagedGrant.persistentVersion,
             anonymous: authorization == nil,
             inviteOnly: object?.count == 1 && object?["code"] as? String == fixtureInvite,
             emptyBody: object?.isEmpty == true,
@@ -135,7 +137,8 @@ private func syntheticText(_ client: PersonalAI, revision: UInt64) async throws 
     let calls = await wire.recorded()
     #expect(calls.map(\.path) == ["/v1/mobile/session", "/v1/mobile/text"])
     #expect(calls.allSatisfy { $0.pinned && $0.method == "POST" && $0.json && $0.noCookie && $0.noProviderKey })
-    #expect(calls.first?.anonymous == true && calls.first?.inviteOnly == true)
+    #expect(calls.first?.anonymous == true && calls.first?.inviteOnly == true && calls.first?.versioned == true)
+    #expect(calls.last?.versioned == false)
     #expect(calls.last?.access == true && calls.last?.syntheticTextOnly == true && calls.last?.allowGroq == false)
     #expect(await direct.recorded().isEmpty)
 }
@@ -321,4 +324,64 @@ private func syntheticText(_ client: PersonalAI, revision: UInt64) async throws 
     #expect(!personal.useManagedText && !personal.managedSessionAvailable && !personal.textReady)
     #expect(await direct.recorded().isEmpty)
     #expect(await wire.recorded().map(\.path) == ["/v1/mobile/session"])
+}
+
+@Test func enteredTesterCodeRestoresAfterLongIdleAndTransientFailureWithoutRepeatingEnrollment() async throws {
+    let vault = ManagedVaultFixture(), direct = ManagedHTTPFixture([]), clock = AIClockFixture()
+    let durable = managedReply(200, ["token": fixtureAccess, "expiresAt": 1_700_000_900,
+                                     "refreshToken": fixtureRefresh, "enrollment": "tester-v1"])
+    let later = 1_700_000_000 + 400 * 86_400
+    let wire = ManagedHTTPFixture([durable, managedReply(503), managedReply(200, ["token": fixtureNext, "expiresAt": later + 86_400]),
+                                   managedReply(200, ["token": fixtureNext, "expiresAt": later + 900]),
+                                   geminiText, managedReply(401)])
+    let initial = managedClient(wire, direct: direct, vault: vault, clock: clock)
+    let before = await initial.snapshot()
+    let code = try ManagedInviteFile.entered(" \t" + fixtureInvite + "\r\n")
+    let active = try await initial.activateManagedInvite(code, allowGroq: false, revision: before.revision)
+    #expect(active.textReady && active.managedEnrollmentPersistent && !active.ready)
+    #expect(CloudApproval(state: active, confirmed: true) == nil)
+    let saved = try #require(try vault.read())
+    #expect(saved.range(of: Data(fixtureInvite.utf8)) == nil)
+    try await clock.sleep(milliseconds: 400 * 86_400_000)
+    let reopened = managedClient(wire, direct: direct, vault: vault, clock: clock)
+    let idle = await reopened.snapshot()
+    #expect(idle.textReady && idle.managedEnrollmentPersistent && idle.useManagedText)
+    #expect(await wire.recorded().map(\.path) == ["/v1/mobile/session"])
+    await #expect(throws: AIFailure(.unavailable, status: 503)) { _ = try await syntheticText(reopened, revision: idle.revision) }
+    #expect((await reopened.snapshot()).managedSessionAvailable)
+    await #expect(throws: AIFailure(.schema)) { _ = try await syntheticText(reopened, revision: idle.revision) }
+    #expect((await reopened.snapshot()).managedSessionAvailable)
+    let result = try await syntheticText(reopened, revision: idle.revision)
+    #expect(result.provider == .gemini)
+    try await clock.sleep(milliseconds: 901_000)
+    await #expect(throws: AIFailure(.managedInvite, status: 401)) { _ = try await syntheticText(reopened, revision: idle.revision) }
+    let revoked = await reopened.snapshot()
+    #expect(!revoked.textReady && !revoked.managedEnrollmentPersistent && revoked.useManagedText)
+    let afterRelaunch = await managedClient(wire, direct: direct, vault: vault, clock: clock).snapshot()
+    #expect(afterRelaunch.useManagedText && !afterRelaunch.textReady)
+    let tombstone = try #require(try vault.read())
+    #expect(tombstone.range(of: Data(fixtureRefresh.utf8)) == nil)
+    #expect(await wire.recorded().map(\.path) == ["/v1/mobile/session","/v1/mobile/refresh","/v1/mobile/refresh",
+                                                   "/v1/mobile/refresh","/v1/mobile/text","/v1/mobile/refresh"])
+    #expect(await direct.recorded().isEmpty)
+}
+
+@Test func missingOrAmbiguousEnrollmentDoesNotBecomePermanentAndTypedSecretsStayLocal() async throws {
+    for raw in ["", String(repeating: "I", count: 42), fixtureInvite + "x", "https://example.invalid/" + fixtureInvite,
+                fixtureInvite + "\u{200b}", fixtureInvite + " " + fixtureInvite, String(repeating: " ", count: 125) + fixtureInvite] {
+        #expect(throws: AIFailure(.managedInvite)) { _ = try ManagedInviteFile.entered(raw) }
+    }
+    #expect(String(reflecting: try ManagedInviteFile.entered(fixtureInvite)) == "<redacted>")
+    let base: [String: any Sendable] = ["token": fixtureAccess, "expiresAt": 1_700_000_900, "refreshToken": fixtureRefresh]
+    let variants: [[String: any Sendable]] = [[:], ["enrollment": "unknown"], ["enrollment": "tester-v1", "refreshExpiresAt": 1_700_604_800],
+                                             ["enrollment": "tester-v1", "expiresAt": 1_700_086_400]]
+    for fields in variants {
+        let wire = ManagedHTTPFixture([managedReply(200, base.merging(fields) { _, new in new })])
+        let vault = ManagedVaultFixture(), direct = ManagedHTTPFixture([])
+        let client = managedClient(wire, direct: direct, vault: vault, clock: AIClockFixture())
+        await #expect(throws: (any Error).self) { _ = try await enroll(client) }
+        #expect(!(await client.snapshot()).textReady)
+        #expect(try vault.read() == nil)
+        #expect(await direct.recorded().isEmpty)
+    }
 }

@@ -30,10 +30,37 @@ final class SecondaryWebHierarchyUITests: XCTestCase {
         FixtureUI.tap(button, in: app, towardEnd: false)
     }
 
-    private func railContainsCenter(_ control: XCUIElement, rail: XCUIElement) -> Bool {
+    private func railContainsCenter(_ control: XCUIElement, viewport: CGRect) -> Bool {
         guard control.exists else { return false }
         let frame = control.frame
-        return !frame.isEmpty && !frame.isInfinite && rail.frame.contains(CGPoint(x: frame.midX, y: frame.midY))
+        return !frame.isEmpty && !frame.isInfinite && viewport.contains(CGPoint(x: frame.midX, y: frame.midY))
+    }
+
+    private func reachRailTarget(_ target: XCUIElement, rail: XCUIElement, in app: XCUIApplication,
+                                 file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<8 {
+            let screen = app.frame
+            let viewport = rail.frame.intersection(screen)
+            guard viewport.width >= 44, viewport.height >= 20, !viewport.isEmpty else { break }
+            if railContainsCenter(target, viewport: viewport), target.isHittable { return }
+            let targetFrame = target.exists ? target.frame : .null
+            let backwards = !targetFrame.isEmpty && !targetFrame.isInfinite && targetFrame.midX < viewport.minX
+            // UIKit may expose a scroll container's full content frame.
+            // Start and finish inside the actually visible horizontal rail.
+            func point(_ fraction: CGFloat) -> XCUICoordinate {
+                let x = viewport.minX + fraction * viewport.width
+                return app.coordinate(withNormalizedOffset: CGVector(
+                    dx: (x - screen.minX) / screen.width,
+                    dy: (viewport.midY - screen.minY) / screen.height))
+            }
+            let left = point(0.32), right = point(0.75)
+            let start = backwards ? left : right
+            let finish = backwards ? right : left
+            start.press(forDuration: 0.05, thenDragTo: finish, withVelocity: .slow, thenHoldForDuration: 0.12)
+        }
+        let viewport = rail.frame.intersection(app.frame)
+        XCTAssertTrue(railContainsCenter(target, viewport: viewport), "Category not visible in the horizontal rail",
+                      file: file, line: line)
     }
 
     func testLibraryRailAndProgressUseWebOrderingAndRealLocalMetrics() {
@@ -46,16 +73,9 @@ final class SecondaryWebHierarchyUITests: XCTestCase {
         var previous: CGRect?
         for target in nav {
             if scrolls {
-                // At accessibility sizes, reach each target before checking it. A short
-                // left drag advances the rail without skipping a nearby category.
-                for _ in 0..<6 {
-                    if railContainsCenter(target, rail: rail) { break }
-                    let start = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.77, dy: 0.5))
-                    let finish = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.5))
-                    start.press(forDuration: 0.05, thenDragTo: finish, withVelocity: .slow, thenHoldForDuration: 0.12)
-                    previous = nil // Screen coordinates changed after the pan.
-                }
-                XCTAssertTrue(railContainsCenter(target, rail: rail))
+                let alreadyVisible = railContainsCenter(target, viewport: rail.frame.intersection(app.frame))
+                reachRailTarget(target, rail: rail, in: app)
+                if !alreadyVisible { previous = nil } // A pan changed the screen coordinates.
             }
             FixtureUI.wait(target, until: NSPredicate(format: "exists == true AND enabled == true"))
             XCTAssertTrue(target.isHittable)
@@ -98,19 +118,29 @@ final class SecondaryWebHierarchyUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["review.front"].exists, "Never show a starter card in saved sentences")
         let flashcards = app.buttons["review.startFlashcards"].firstMatch
         let routine = app.buttons["review.openRoutine"].firstMatch
-        FixtureUI.reach(routine, in: app, towardEnd: false)
-        XCTAssertTrue(flashcards.exists)
-        if abs(routine.frame.midY - flashcards.frame.midY) < 2 {
-            XCTAssertLessThan(routine.frame.midX, flashcards.frame.midX)
+        // Read and reach both real actions, even when Dynamic Type stacks
+        // them below the initial viewport rather than above the empty card.
+        FixtureUI.reach(routine, in: app)
+        XCTAssertEqual(routine.label, "Luyện 5 phút")
+        XCTAssertGreaterThanOrEqual(routine.frame.width, 100)
+        if !flashcards.exists || flashcards.frame.isEmpty { FixtureUI.reach(flashcards, in: app) }
+        let left = routine.frame, right = flashcards.frame
+        XCTAssertFalse(left.isEmpty || right.isEmpty)
+        if left.maxX <= right.minX + 1 {
+            XCTAssertLessThan(left.midX, right.midX)
+            XCTAssertTrue(left.minY < right.maxY && right.minY < left.maxY, "Paired actions share a row")
         } else {
-            XCTAssertLessThanOrEqual(routine.frame.maxY, flashcards.frame.minY + 1, "Stacked actions keep the same order")
+            XCTAssertLessThanOrEqual(left.maxY, right.minY + 1, "Stacked actions keep the same order")
         }
+        FixtureUI.reach(flashcards, in: app)
+        XCTAssertEqual(flashcards.label, "Ôn flashcard")
+        XCTAssertGreaterThanOrEqual(flashcards.frame.width, 100)
         FixtureUI.tap(flashcards, in: app)
         FixtureUI.wait(app.staticTexts["review.front"].firstMatch,
                        until: NSPredicate(format: "exists == true AND label == %@", first))
         FixtureUI.tap(app.buttons["review.sentences"].firstMatch, in: app, towardEnd: false)
         FixtureUI.read(empty, in: app)
-        FixtureUI.tap(routine, in: app, towardEnd: false)
+        FixtureUI.tap(routine, in: app)
         let deck = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "library.deck.routine:")).firstMatch
         FixtureUI.reach(deck, in: app, towardEnd: true)
         // On a clean launch there is no Library history, so this is a Library

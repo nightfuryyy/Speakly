@@ -16,6 +16,7 @@ struct StudyNavigation: View {
     let studio: any StudioShelf
     let learningStore: LearningFileStore
     let learningShelf: LearningShelf
+    let loadBundledSearchRows: @Sendable () async throws -> [ReviewCard]
     let english: Bool
 
     private enum Tab: Int, CaseIterable { case today, library, review, progress, advanced }
@@ -79,6 +80,7 @@ struct StudyNavigation: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var libraryPath = NavigationPath()
+    @State private var bundledSearchRows: [ReviewCard] = []
     @State private var advancedBusy = false
     @State private var diagnostics = SessionDiagnostics()
     @State private var aiEpoch: UInt64 = 0
@@ -260,6 +262,11 @@ struct StudyNavigation: View {
         .task {
             if review.page == nil { review.refresh() }
             await learningShelf.load()
+        }
+        .task {
+            guard bundledSearchRows.isEmpty, let rows = try? await loadBundledSearchRows(),
+                  !Task.isCancelled else { return }
+            bundledSearchRows = rows
         }
         .onChange(of: nextReviewDate, initial: true) { _, next in
             reminders.updateDeadline(next, english: english)
@@ -810,8 +817,9 @@ struct StudyNavigation: View {
         SpeaklyLibraryHome(english: english, studio: LibraryRoute.studio, lessons: .lessons, reading: .reading,
                            interview: .interview, sounds: .sounds, media: .media, documents: .documents,
                            track: .track, online: .online, youtube: .youtube,
-                           searchCards: review.page?.catalog.rows ?? [], sentenceRoute: { .sentence($0) },
+                           searchCards: bundledSearchRows, sentenceRoute: { .sentence($0) },
                            vocabularyRoute: { .vocabulary($0) },
+                           navigationPath: $libraryPath,
                            makeMedia: {
                                DeviceMediaService(content: root("Media"), history: store,
                                                   onHistoryChange: { review.refresh() })

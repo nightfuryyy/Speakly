@@ -98,6 +98,7 @@ public struct AIState: Sendable {
     // Recording, live microphone and TTS continue to require their own BYOK readiness.
     public package(set) var managedBuild = false
     public package(set) var managedSessionAvailable = false
+    public package(set) var managedEnrollmentPersistent = false
     public package(set) var useManagedText = false
     public package(set) var managedAllowGroq = false
     public var textReady: Bool { useManagedText ? managedSessionAvailable : ready }

@@ -11,11 +11,20 @@ public actor LocalReviewWorkspace: ReviewWorkspace {
         database = store
     }
 
+    /// Library search reads only the immutable catalog. A missing, unreadable or
+    /// recovered personal snapshot must not determine which public sentences exist.
+    public func bundledSearchRows() throws -> [ReviewCard] { try catalog().rows }
+
+    private func catalog() throws -> ReviewCatalog {
+        if let cache { return cache }
+        let catalog = try ReviewCatalog.decode(Data(contentsOf: url))
+        cache = catalog
+        return catalog
+    }
+
     private func page(_ snapshot: ReviewSnapshot) throws -> ReviewPage {
-        if cache == nil { cache = try ReviewCatalog.decode(Data(contentsOf: url)) }
-        guard let cache else { throw ReviewDataError.invalidDocument }
-        return try ReviewPage(snapshot.study, catalog: cache, revision: snapshot.revision,
-                              recovered: snapshot.recoveredPrevious)
+        try ReviewPage(snapshot.study, catalog: catalog(), revision: snapshot.revision,
+                       recovered: snapshot.recoveredPrevious)
     }
 
     public func open() async throws -> ReviewPage { try page(await database.read()) }

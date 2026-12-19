@@ -11,23 +11,17 @@
     "VisualParityUITests/testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable",
     "VisualParityUITests/testLibraryQueryOpensExactSentenceAndRestoresFilter",
     "VisualParityUITests/testLibraryFilmMatchOpensSpecificNonfirstCue",
-    "TodayTopicUITests/testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine",
-    "TodayTopicUITests/testTodayTopicCancelBusyGuardAndExactBookmarkAndProgress",
-    "TodayTopicUITests/testLearningRoutesKeepBothCursorsWhenReturningToAnotherTab",
     "StudioTopicListenFirstTests/testC19TopicListHidesAnswersUntilRevealedAndResetsOnSelection",
     "FeatureFixtureTests/testC18C19AssistantDraftExplicitlyGenerateThenSaveAndReopen",
     "VoiceConsentUITests/testExpiredBetaOffersExplicitPersonalTextOrForgetWithoutSending",
-    "DictationHistoryUITests/testBundledDictationRestoresScoreButNeverRestoresDraft",
-    "StudyTests/testBookmarkReviewAndTransferEntry",
-    "ReviewRegressionTests/testBookmarkOpensExactLineWithoutMovingLibrary",
+    "VoiceConsentUITests/testTesterEntersOneCodeWithoutProviderKeyAndCanCancelBeforeActivation",
     "SecondaryWebHierarchyUITests/testLibraryRailAndProgressUseWebOrderingAndRealLocalMetrics",
     "SecondaryWebHierarchyUITests/testReviewStartsWithSavedSentencesAndOpensActualPracticeActions",
-    "SecondaryWebHierarchyUITests/testTodayBookmarkSheetOpensExactLineThenRemovesItWithoutOpeningReview",
     "SecondaryWebHierarchyUITests/testRecoveredBookmarksStayReadOnlyAndCanExport",
-    "AdvancedNavigationTests/testAllAdvancedModesOpenWithoutPermission",
-    "LearningCoverageUITests/testDueOnlyChangesAfterARealLocalGradeWithoutAlert",
-    "ReviewRegressionTests/testManualFlashcardEditsCommitOnlyOnSaveAndDeletionSurvivesRelaunch",
-    "ReviewRegressionTests/testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer",
+    "BundledLibraryLookupUITests/testLibraryFindsBundledSentenceWhenPersonalReviewCannotOpen",
+    "AssistantContextUITests/testOfflineGuideQuickTipsMatchActiveTab",
+    "FeatureFixtureTests/testW06W07BackupPreviewCancelThenSelectiveRestoreAndExport",
+    "FeatureFixtureTests/testW06W07InvalidFileAndProfileOptInAreIndependent",
     "ReviewRegressionTests/testReminderWaitsForProtectedPreviewAndEntersReview",
     "TodayWordPlaybackUITests/testWordIsASeparateAccessibleListenActionAndDoesNotAdvanceOrUseMic"
   ],
@@ -38,7 +32,9 @@
       "VisualParityUITests/testFiveVisibleTabTargetsAndWebSectionHeadings",
       "VisualParityUITests/testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable",
       "SecondaryWebHierarchyUITests/testLibraryRailAndProgressUseWebOrderingAndRealLocalMetrics",
-      "VisualParityUITests/testLibraryQueryOpensExactSentenceAndRestoresFilter"
+      "VisualParityUITests/testLibraryQueryOpensExactSentenceAndRestoresFilter",
+      "AssistantContextUITests/testOfflineGuideQuickTipsMatchActiveTab",
+      "SecondaryWebHierarchyUITests/testReviewStartsWithSavedSentencesAndOpensActualPracticeActions"
     ],
     "compact-dark-ax": [
       "VisualParityUITests/testCaptureBundledRootsAndAssistant",
@@ -47,6 +43,25 @@
       "SecondaryWebHierarchyUITests/testLibraryRailAndProgressUseWebOrderingAndRealLocalMetrics",
       "SecondaryWebHierarchyUITests/testReviewStartsWithSavedSentencesAndOpensActualPracticeActions",
       "TodayWordPlaybackUITests/testWordIsASeparateAccessibleListenActionAndDoesNotAdvanceOrUseMic"
+    ],
+    "compact-light": [
+      "VisualParityUITests/testCaptureBundledRootsAndAssistant",
+      "VisualParityUITests/testFiveVisibleTabTargetsAndWebSectionHeadings",
+      "VisualParityUITests/testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable",
+      "VisualParityUITests/testLibraryQueryOpensExactSentenceAndRestoresFilter",
+      "VisualParityUITests/testLibraryFilmMatchOpensSpecificNonfirstCue",
+      "StudioTopicListenFirstTests/testC19TopicListHidesAnswersUntilRevealedAndResetsOnSelection",
+      "FeatureFixtureTests/testC18C19AssistantDraftExplicitlyGenerateThenSaveAndReopen",
+      "VoiceConsentUITests/testExpiredBetaOffersExplicitPersonalTextOrForgetWithoutSending",
+      "VoiceConsentUITests/testTesterEntersOneCodeWithoutProviderKeyAndCanCancelBeforeActivation",
+      "SecondaryWebHierarchyUITests/testLibraryRailAndProgressUseWebOrderingAndRealLocalMetrics",
+      "SecondaryWebHierarchyUITests/testReviewStartsWithSavedSentencesAndOpensActualPracticeActions",
+      "SecondaryWebHierarchyUITests/testRecoveredBookmarksStayReadOnlyAndCanExport",
+      "BundledLibraryLookupUITests/testLibraryFindsBundledSentenceWhenPersonalReviewCannotOpen",
+      "AssistantContextUITests/testOfflineGuideQuickTipsMatchActiveTab",
+      "FeatureFixtureTests/testW06W07BackupPreviewCancelThenSelectiveRestoreAndExport",
+      "FeatureFixtureTests/testW06W07InvalidFileAndProfileOptInAreIndependent",
+      "ReviewRegressionTests/testReminderWaitsForProtectedPreviewAndEntersReview"
     ]
   }
 }

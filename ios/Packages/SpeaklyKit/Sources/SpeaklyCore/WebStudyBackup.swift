@@ -3,7 +3,7 @@ import Foundation
 
 /// A validated projection of the web's eleven backup groups. Not a device snapshot
 /// and never a /progress request. Do not use a general preferences dictionary here.
-public struct WebStudyBackup: Sendable {
+public struct WebStudyBackup: Sendable, Equatable {
     private typealias Object = [String: Any]
     private typealias Rules = WebBackupRules
     public static let interviewProfileGroup = "speakly-interview-profile"

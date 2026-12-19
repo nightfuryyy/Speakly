@@ -44,6 +44,37 @@ private var publicIndex: URL {
     #expect(reopened.deck.schedule["starter-0-0"]?.days == 3)
 }
 
+@Test func bundledSearchRowsRemainReadableWithoutAPersonalReviewPage() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = ReviewSnapshotStore(directory: directory)
+    let healthy = LocalReviewWorkspace(catalogURL: publicIndex, store: store)
+    let normalPage = try await healthy.open()
+    let normalRows = try await healthy.bundledSearchRows()
+    #expect(normalRows == normalPage.catalog.rows)
+    #expect(normalRows.count == 176)
+    let expected = try #require(normalRows.first(where: { $0.id == "0-1" }))
+    #expect(expected.front == "What sizes do you have?")
+    #expect(expected.back == "Quán có những cỡ nào ạ?")
+    #expect(normalPage.revision == nil)
+
+    let folder = directory.appendingPathComponent("SpeaklyReview-v1", isDirectory: true)
+    let manifest = folder.appendingPathComponent("index.json")
+    let unsupported = try JSONSerialization.data(withJSONObject: ["version": 2, "current": UUID().uuidString])
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try unsupported.write(to: manifest)
+    let cold = LocalReviewWorkspace(catalogURL: publicIndex, store: store)
+    await #expect(throws: ReviewDataError.unsupportedVersion) { _ = try await cold.open() }
+
+    let offlineRows = try await cold.bundledSearchRows()
+    #expect(offlineRows == normalRows)
+    await #expect(throws: ReviewDataError.unsupportedVersion) { _ = try await cold.open() }
+    let preserved = try Data(contentsOf: manifest)
+    let files = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+    #expect(preserved == unsupported)
+    #expect(files == ["index.json"])
+}
+
 @Test func missingRemoteRowsAreKeptButNeverMatchedToLocalSlots() throws {
     let index = try ReviewCatalog.decode(Data(contentsOf: publicIndex))
     var imported = WebStudyBackup()

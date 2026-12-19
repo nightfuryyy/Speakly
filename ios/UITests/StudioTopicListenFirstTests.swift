@@ -103,7 +103,9 @@ final class StudioTopicListenFirstTests: XCTestCase {
         choose(2, label: "2. on the same page")
         at(2)
         read("We are on the same page now.") // text mode follows the selected item
-        FixtureUI.setSwitch("studio.topic.listenFirst", on: true, in: app)
+        // The answer is below the picker. After reading it, the List may
+        // virtualize the earlier switch until we scroll toward the start.
+        FixtureUI.setSwitch("studio.topic.listenFirst", on: true, in: app, towardEnd: false)
         noSpoiler("on the same page")
         tap("studio.topic.reveal")
         read("hiểu và thống nhất với nhau")

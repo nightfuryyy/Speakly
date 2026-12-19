@@ -241,15 +241,112 @@ public struct NativeAssistantScreen: View {
         .speaklyPanel()
     }
 
+    private struct QuickTip {
+        let key: String
+        let title: String
+        let icon: String
+        let reply: String
+        var id: String { "assistant.tip." + key }
+    }
+
+    private var isSpeakingPage: Bool { context?.page == .today || context?.page == .speaking }
+
     private var suggestion: String {
-        if context?.page == .today || context?.page == .speaking {
+        if isSpeakingPage {
             return copy(
-                "Nếu có 5 phút, mở Kho bài, chọn mục luyện nói và Buổi 5 phút: nghe mẫu, nói lại rồi tự đáp một câu không nhìn mẫu.",
-                "If you have five minutes, open speaking in the Library and select Five-minute practice. Listen, repeat, then answer without looking."
+                "Nếu có 5 phút, vào Ôn tập → Luyện 5 phút: nghe mẫu, nói lại rồi tự đáp một câu không nhìn mẫu.",
+                "If you have five minutes, open Review → Practise for 5 minutes. Listen, repeat, then answer without looking."
             )
         }
-        return copy("Chọn một câu hỏi bên dưới, hoặc cho mình biết bạn muốn luyện gì.",
-                    "Choose a question below, or tell me what you’d like to practise.")
+        return tips.first.reply
+    }
+
+    private var tips: (first: QuickTip, second: QuickTip) {
+        // Every quick tip uses fixed, local text. A tab name or a tap here must
+        // never be turned into an AI request or start playback/recording.
+        switch context?.page {
+        case .today, .speaking:
+            return (
+                QuickTip(key: "locate", title: copy("Nghe mẫu", "Listen to sample"), icon: "location.viewfinder",
+                         reply: copy("Trong Luyện nói, chọn một câu rồi bấm Nghe mẫu ngay dưới câu tiếng Anh.",
+                                     "In Speaking, select a sentence, then choose Listen to example below it.")),
+                QuickTip(key: "words", title: copy("Luyện từng từ thế nào?", "How do I practise words?"), icon: "questionmark.circle",
+                         reply: copy("Nghe câu mẫu một lượt. Thử nói chậm từ khó, sau đó ghép từ đó vào cả câu và nghe lại bản thu.",
+                                     "Listen to the full sentence once. Say the difficult word slowly, then use it in the full sentence and play back your take."))
+            )
+        case .library:
+            return (
+                QuickTip(key: "library.find", title: copy("Tìm và lọc bài", "Find and filter lessons"), icon: "magnifyingglass",
+                         reply: copy("Dùng ô Tìm trong thư viện để tìm theo câu tiếng Anh, nghĩa tiếng Việt, chủ đề hoặc tên bài.",
+                                     "Use Search the library to find a lesson by English text, Vietnamese meaning, topic, or title.")),
+                QuickTip(key: "library.contents", title: copy("Kho bài có gì?", "What’s in the Library?"), icon: "questionmark.circle",
+                         reply: copy("Kho bài có bài luyện nói, hội thoại, bài đọc, phim, bài hát và nghe chép. Hãy chọn một nhóm rồi mở một bài.",
+                                     "The Library has speaking lessons, conversations, reading, films, songs and dictation. Choose a group, then open an exercise."))
+            )
+        case .review:
+            return (
+                QuickTip(key: "review.start", title: copy("Ôn câu đã lưu", "Review saved sentences"), icon: "bookmark",
+                         reply: copy("Chọn Ôn câu đã lưu. Đọc nghĩa tiếng Việt, thử nhớ câu tiếng Anh rồi mới bấm Xem đáp án.",
+                                     "Choose Review saved sentences. Read the Vietnamese meaning, recall the English, then reveal the answer.")),
+                QuickTip(key: "review.schedule", title: copy("Khi nào cần ôn lại?", "When should I review?"), icon: "questionmark.circle",
+                         reply: copy("Ôn các câu và thẻ đã đến hạn trước. Sau khi xem đáp án, chọn mức độ để Speakly cập nhật lịch ôn.",
+                                     "Review due sentences and cards first. After revealing an answer, grade it to update the next review date."))
+            )
+        case .progress:
+            return (
+                QuickTip(key: "progress.stats", title: copy("Thống kê", "Statistics"), icon: "chart.bar",
+                         reply: copy("Tiến độ cho thấy Ngày liên tiếp, Lượt ghi âm và Câu đã luyện. Chạm một chủ đề để tiếp tục bài.",
+                                     "Progress shows your day streak, recordings and sentences practised. Tap a topic to resume practising.")),
+                QuickTip(key: "progress.streak", title: copy("Chuỗi ngày tính thế nào?", "How is my streak counted?"), icon: "questionmark.circle",
+                         reply: copy("Chuỗi dựa trên số ngày luyện nói liên tiếp theo giờ địa phương. Nếu hôm nay chưa luyện, chuỗi đến hôm qua vẫn hiện.",
+                                     "A streak counts consecutive local days of speaking practice. If you haven’t practised today, the streak through yesterday still appears."))
+            )
+        case .advanced:
+            return (
+                QuickTip(key: "advanced.start", title: copy("Bài luyện nâng cao", "Advanced exercises"), icon: "list.bullet",
+                         reply: copy("Trong Nâng cao, chọn một thẻ ở Luyện nghe hoặc Luyện nói. Thử Nghe chép chỗ dễ sót để bắt đầu.",
+                                     "In Advanced, select a Listening or Speaking card. Try Catch missing words to start.")),
+                QuickTip(key: "advanced.contents", title: copy("Bài luyện nâng cao có gì?", "What’s in Advanced?"), icon: "questionmark.circle",
+                         reply: copy("Có ba bài nghe: nghe chép chỗ dễ sót, nghe ý chính và chi tiết, phân biệt âm. Ba bài nói là nhắc theo cụm và Shadowing, kể lại 4–3–2, và hội thoại tìm thông tin thiếu.",
+                                     "Three listening exercises cover missing words, main ideas and details, and sound contrasts. Speaking offers echo and shadow, retell 4–3–2, and finding missing information."))
+            )
+        case .studio:
+            return (
+                QuickTip(key: "studio.choose", title: copy("Chọn dạng bài", "Choose an exercise type"), icon: "list.bullet",
+                         reply: copy("Chọn dạng bài, chủ đề và trình độ. Xem lại yêu cầu trước khi bấm Tạo bài.",
+                                     "Choose the exercise type, topic and level. Check the request before selecting Generate.")),
+                QuickTip(key: "studio.draft", title: copy("Bản nháp là gì?", "What is a draft?"), icon: "questionmark.circle",
+                         reply: copy("Bản nháp chỉ chuẩn bị yêu cầu để bạn xem lại. Mở bản nháp không gửi yêu cầu tạo bài.",
+                                     "A draft prepares the request for your review. Opening it does not send a generation request."))
+            )
+        case .pronunciation:
+            return (
+                QuickTip(key: "pronunciation.ipa", title: copy("Luyện IPA", "Practise IPA"), icon: "waveform",
+                         reply: copy("Chọn một cặp âm trong Luyện IPA. Nghe phân biệt rồi đọc từng từ để tự so sánh.",
+                                     "Choose a pair in IPA practice. Listen for the difference, then say each word and compare.")),
+                QuickTip(key: "pronunciation.words", title: copy("Từ dễ nhầm", "Tricky words"), icon: "questionmark.circle",
+                         reply: copy("Mở Từ dễ nhầm để nghe một từ trong cụm và trong câu. Nghe lại âm hoặc trọng âm bạn hay nhầm.",
+                                     "Open Tricky words to hear a word in a phrase and a sentence. Replay the sound or stress you mix up."))
+            )
+        case .settings:
+            return (
+                QuickTip(key: "settings.ai", title: copy("Cài đặt AI", "AI settings"), icon: "gearshape",
+                         reply: copy("Các bài có sẵn không cần bật AI. Nếu muốn dùng AI, xem nhà cung cấp và các lựa chọn trong Cài đặt AI.",
+                                     "Built-in lessons work without AI. If you want AI, review the provider and options in AI settings.")),
+                QuickTip(key: "settings.privacy", title: copy("Khi nào dữ liệu được gửi?", "When is data sent?"), icon: "questionmark.circle",
+                         reply: copy("Hướng dẫn có sẵn không gửi dữ liệu. Đọc thông báo đích gửi trước khi dùng AI; chỉ gửi bản thu sau khi bạn xác nhận.",
+                                     "Built-in help sends nothing. Check the destination before using AI, and confirm separately before sending a recording."))
+            )
+        case nil:
+            return (
+                QuickTip(key: "general.help", title: copy("Cách dùng Speakly", "Using Speakly"), icon: "book",
+                         reply: copy("Kho bài có các bài luyện có sẵn. Ôn tập giữ câu bạn đã lưu và thẻ luyện.",
+                                     "The Library contains built-in practice. Review holds your saved sentences and cards.")),
+                QuickTip(key: "general.offline", title: copy("Dùng không cần AI", "Use without AI"), icon: "questionmark.circle",
+                         reply: copy("Bạn vẫn có thể nghe mẫu, luyện nói và ôn tập bằng các bài có sẵn trên máy.",
+                                     "You can still listen to examples, practise speaking and review lessons stored on the device."))
+            )
+        }
     }
 
     private var examples: some View {
@@ -259,10 +356,9 @@ public struct NativeAssistantScreen: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
                     : AnyLayout(HStackLayout(alignment: .center, spacing: 5))
                 row {
-                    tipChip(copy("Nghe mẫu", "Listen to sample"), icon: "location.viewfinder",
-                            id: "assistant.tip.locate", action: locateSample)
-                    tipChip(copy("Luyện từng từ thế nào?", "How do I practise words?"), icon: "questionmark.circle",
-                            id: "assistant.tip.words", action: explainWords)
+                    let shortcuts = tips
+                    tipChip(shortcuts.first)
+                    tipChip(shortcuts.second)
                     Button { showExamples.toggle() } label: {
                         Image(systemName: showExamples ? "chevron.up" : "ellipsis")
                             .foregroundStyle(SpeaklyWeb.accentDark)
@@ -287,9 +383,16 @@ public struct NativeAssistantScreen: View {
         .disabled(pending != nil)
     }
 
-    private func tipChip(_ title: String, icon: String, id: String, action: @escaping @MainActor () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: icon)
+    private func tipChip(_ tip: QuickTip) -> some View {
+        Button {
+            if tip.key == "locate", isSpeakingPage, let onLocateSample {
+                editing = false
+                onLocateSample()
+            } else {
+                showLocalTip(query: tip.title, tip: tip.reply)
+            }
+        } label: {
+            Label(tip.title, systemImage: tip.icon)
                 .font(.caption.weight(.semibold))
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -302,24 +405,7 @@ public struct NativeAssistantScreen: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(id)
-    }
-
-    private func locateSample() {
-        if let onLocateSample {
-            editing = false
-            onLocateSample()
-        } else {
-            showLocalTip(query: copy("Nghe mẫu", "Listen to sample"),
-                         tip: copy("Mở Hôm nay → Luyện nói rồi bấm Nghe mẫu dưới câu tiếng Anh.",
-                                   "Open Today → Speaking, then select Listen to example below the English sentence."))
-        }
-    }
-
-    private func explainWords() {
-        showLocalTip(query: copy("Luyện từng từ thế nào?", "How do I practise words?"),
-                     tip: copy("Nghe câu mẫu một lượt. Thử nói chậm từ khó, sau đó ghép từ đó vào cả câu và nghe lại bản thu.",
-                               "Listen to the full sentence once. Say the difficult word slowly, then use it in the full sentence and play back your take."))
+        .accessibilityIdentifier(tip.id)
     }
 
     private func showLocalTip(query: String, tip: String) {
@@ -353,7 +439,9 @@ public struct NativeAssistantScreen: View {
                 }
             }
             HStack(alignment: .bottom, spacing: 8) {
-                TextField(copy("Bạn cần giúp gì?", "What can I help with?"), text: $question, axis: .vertical)
+                let placeholder = copy("Bạn cần giúp gì?", "What can I help with?")
+                TextField(placeholder, text: $question,
+                          prompt: Text(placeholder).foregroundColor(SpeaklyWeb.muted), axis: .vertical)
                     .lineLimit(1...3)
                     .focused($editing)
                     .disabled(pending != nil)
@@ -449,6 +537,7 @@ public struct NativeAssistantScreen: View {
                 case .local(_, let text):
                     Text(copy("Hướng dẫn có sẵn", "Built-in help")).font(.system(.caption, design: .monospaced)).foregroundStyle(SpeaklyWeb.muted)
                     Text(verbatim: text)
+                        .accessibilityIdentifier("assistant.reply.local")
                 case .draft(_, let draft):
                     Text(copy("Đã soạn bản nháp, chưa gửi yêu cầu tạo bài.", "Draft prepared. Nothing was sent to generate it."))
                     let kind = draft.mode.title(english: english)

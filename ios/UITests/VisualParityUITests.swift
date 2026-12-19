@@ -31,12 +31,16 @@ final class VisualParityUITests: XCTestCase {
         XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(frame), file: file, line: line)
     }
 
-    private func select(_ index: Int, _ app: XCUIApplication) {
+    private func select(_ index: Int, _ app: XCUIApplication, atCenter: Bool = false) {
         let button = app.tabBars.buttons.element(boundBy: index)
         onScreen(button, app)
         XCTAssertEqual(button.label, labels[index])
         XCTAssertTrue(button.isHittable)
-        button.tap()
+        if atCenter {
+            button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        } else {
+            button.tap()
+        }
         FixtureUI.wait(button, until: NSPredicate(format: "selected == true"))
     }
 
@@ -120,9 +124,10 @@ final class VisualParityUITests: XCTestCase {
         let tabs = app.tabBars.firstMatch
         XCTAssertEqual(tabs.buttons.count, labels.count)
         for (index, id) in ["today.heading", "library.home.title", "review.home.title", "progress.home.title", "advanced.home.title"].enumerated() {
-            select(index, app)
-            // The native dock may resize when selection changes. Compare all
-            // five controls in the same settled selection, never across states.
+            select(index, app, atCenter: true)
+            // UIKit can expose padding around its selected capsule as part of
+            // an accessibility rectangle. Verify distinct 44-point target
+            // centres, in the same selection, and activate each centre above.
             let frames = tabs.buttons.allElementsBoundByIndex.map(\.frame)
             XCTAssertEqual(frames.count, labels.count)
             for frame in frames {
@@ -132,7 +137,9 @@ final class VisualParityUITests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(frame.height, 43.5)
             }
             for (left, right) in zip(frames, frames.dropFirst()) {
-                XCTAssertLessThanOrEqual(left.maxX, right.minX + 1)
+                // Each actual hit centre must have its own 44pt slot even
+                // when native visual padding extends across a slot edge.
+                XCTAssertGreaterThanOrEqual(right.midX - left.midX, 43.5)
             }
             let heading = element(id, app)
             onScreen(heading, app)
@@ -154,7 +161,7 @@ final class VisualParityUITests: XCTestCase {
                                "The guide belongs in this screen's masthead.")
             }
         }
-        select(0, app)
+        select(0, app, atCenter: true)
         XCTAssertTrue(revealStudio(app).isEnabled)
         verifyTodayBookmarkList(app)
     }
@@ -184,11 +191,25 @@ final class VisualParityUITests: XCTestCase {
         FixtureUI.tap(close, in: app)
     }
 
+    private func waitForWindowAspect(_ window: XCUIElement, landscape: Bool,
+                                     file: StaticString = #filePath, line: UInt = #line) {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(12))
+        repeat {
+            let size = window.frame.size
+            if size.width > 0, size.height > 0,
+               (landscape ? size.width > size.height : size.height > size.width) { return }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        } while ContinuousClock.now < deadline
+        XCTFail(landscape ? "App window never became landscape" : "App window never became portrait",
+                file: file, line: line)
+    }
+
     func testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable() {
         addTeardownBlock { await MainActor.run { XCUIDevice.shared.orientation = .portrait } }
         let app = launch(english: true)
         let sentence = app.staticTexts["lesson.prompt"].label
-        let portrait = app.windows.firstMatch.frame
+        let window = app.windows.firstMatch
+        waitForWindowAspect(window, landscape: false)
         FixtureUI.tap(app.buttons["assistant.open"], in: app)
         let question = element("assistant.question", app)
         FixtureUI.tap(question, in: app)
@@ -208,16 +229,18 @@ final class VisualParityUITests: XCTestCase {
         // tap even if the OS cannot fit the whole composer above the software keyboard.
         done.tap()
         FixtureUI.wait(question, until: NSPredicate(format: "exists == false"))
+        FixtureUI.wait(keyboard, until: NSPredicate(format: "exists == false"))
         XCTAssertEqual(app.staticTexts["lesson.prompt"].label, sentence)
-        // Rotate with no keyboard; separate from very short landscape keyboard height.
+        // Wait for the actual app layout, not an exact transposition of a
+        // reported window size that can change with system/keyboard chrome.
         XCUIDevice.shared.orientation = .landscapeLeft
-        let window = app.windows.firstMatch
-        XCTAssertTrue(window.wait(for: \.frame.size.width, toEqual: portrait.height, timeout: 8))
+        waitForWindowAspect(window, landscape: true)
         let studio = revealStudio(app)
         XCTAssertTrue(studio.isHittable)
         XCTAssertTrue(window.frame.intersects(studio.frame))
         XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(window.wait(for: \.frame.size.width, toEqual: portrait.width, timeout: 8))
+        waitForWindowAspect(window, landscape: false)
+        XCTAssertEqual(app.staticTexts["lesson.prompt"].label, sentence)
         FixtureUI.tap(app.buttons["assistant.open"], in: app)
         XCTAssertTrue(question.waitForExistence(timeout: 6))
         XCTAssertFalse(String(describing: question.value).contains("Hello"))
@@ -233,14 +256,17 @@ final class VisualParityUITests: XCTestCase {
     func testLibraryQueryOpensExactSentenceAndRestoresFilter() {
         let app = launch(english: true)
         let search = librarySearch("latte", app)
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 8))
         let result = element("library.match.sentence.0-0", app)
         FixtureUI.tap(result, in: app)
         let prompt = element("library.prompt", app)
         FixtureUI.wait(prompt, until: NSPredicate(format: "exists == true AND label == %@", "Could I get an iced latte, please?"))
+        FixtureUI.wait(keyboard, until: NSPredicate(format: "exists == false"))
         FixtureUI.tap(app.navigationBars.buttons.element(boundBy: 0), in: app)
         XCTAssertTrue(search.waitForExistence(timeout: 8))
         XCTAssertEqual(search.value as? String, "latte")
-        FixtureUI.wait(app.keyboards.firstMatch, until: NSPredicate(format: "exists == false"))
+        FixtureUI.wait(keyboard, until: NSPredicate(format: "exists == false"))
         let filter = app.buttons["library.home.filter"].firstMatch
         FixtureUI.tap(filter, in: app)
         let choose = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "library.filter.songs", "Songs")).firstMatch

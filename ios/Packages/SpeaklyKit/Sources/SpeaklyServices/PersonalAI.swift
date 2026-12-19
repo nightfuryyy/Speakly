@@ -61,9 +61,12 @@ public actor PersonalAI: ManagedInviteClient {
                    let stored = try? JSONDecoder().decode(ManagedStoredGrant.self, from: bytes) {
                     state.useManagedText = stored.selected
                     state.managedAllowGroq = stored.allowGroq
-                    try stored.grant.validate(now: clock.now(), allowExpiredAccess: true)
-                    managedGrant = stored.grant
-                    state.managedSessionAvailable = true
+                    if let grant = stored.grant {
+                        try grant.validate(now: clock.now(), allowExpiredAccess: true)
+                        managedGrant = grant
+                        state.managedSessionAvailable = true
+                        state.managedEnrollmentPersistent = grant.isPersistent
+                    }
                 }
             } catch { state.managedSessionAvailable = false }
         }
@@ -72,7 +75,7 @@ public actor PersonalAI: ManagedInviteClient {
     }
 
     private func expireManagedIfNeeded() {
-        if let grant = managedGrant, Int64(clock.now().timeIntervalSince1970) >= grant.refreshExpiresAt {
+        if let grant = managedGrant, !grant.canRenew(at: clock.now()) {
             invalidateManagedGrant()
         }
     }
@@ -80,6 +83,7 @@ public actor PersonalAI: ManagedInviteClient {
     private func invalidateManagedGrant() {
         managedGrant = nil
         state.managedSessionAvailable = false
+        state.managedEnrollmentPersistent = false
         state.revision &+= 1
         // Keep an expired selected route fail-closed, never silently send through BYOK.
     }
@@ -110,6 +114,7 @@ public actor PersonalAI: ManagedInviteClient {
         managedGrant = grant
         state.useManagedText = true
         state.managedSessionAvailable = true
+        state.managedEnrollmentPersistent = grant.isPersistent
         state.managedAllowGroq = allowGroq
         state.revision &+= 1
         return state
@@ -183,13 +188,14 @@ public actor PersonalAI: ManagedInviteClient {
             next.enabled = on
             if !on { next.textFallback = false; next.recordingFallback = false; next.voice = nil }
         case .useManagedText(let on):
-            guard let managedGrant, managedGrant.refreshExpiresAt > Int64(clock.now().timeIntervalSince1970) else {
+            guard let managedGrant, managedGrant.canRenew(at: clock.now()) else {
                 if !on && managed != nil {
                     // An explicit switch away must also work if the grant expired
                     // while Settings was open, before its next snapshot.
                     try saveManaged(nil)
                     self.managedGrant = nil
                     next.managedSessionAvailable = false
+                    next.managedEnrollmentPersistent = false
                     next.useManagedText = false
                     next.managedAllowGroq = false
                     break
@@ -208,6 +214,7 @@ public actor PersonalAI: ManagedInviteClient {
             try saveManaged(nil)
             managedGrant = nil
             next.managedSessionAvailable = false
+            next.managedEnrollmentPersistent = false
             next.useManagedText = false
             next.managedAllowGroq = false
         case .remember(let vendor, let on):
@@ -382,14 +389,21 @@ public actor PersonalAI: ManagedInviteClient {
         do {
             let updated = try await channel.renew(grant, now: clock.now())
             try check(id)
+            // The original Keychain entry still authorizes renewal if a transient write fails.
+            // Saving the short token prevents another refresh immediately after reopening.
+            if let bytes = try? JSONEncoder().encode(ManagedStoredGrant(grant: updated, selected: state.useManagedText,
+                                                                         allowGroq: state.managedAllowGroq)) {
+                try? channel.vault.replace(bytes)
+            }
             managedGrant = updated
             return updated
         } catch let failure as AIFailure {
             try check(id)
             if failure.status == 401 || failure.kind == .managedInvite {
                 invalidateManagedGrant()
-                // Delete a rejected refresh grant rather than trying again on relaunch.
-                try? channel.vault.replace(nil)
+                // Never retry a rejected credential or silently switch destinations on relaunch.
+                do { try saveManaged(ManagedStoredGrant(grant: nil, selected: state.useManagedText, allowGroq: false)) }
+                catch { try? channel.vault.replace(nil) }
             }
             throw failure
         }

@@ -198,9 +198,11 @@ public struct ReviewScreen: View {
 
     private func quickStart(_ page: ReviewPage) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8))
-                : AnyLayout(HStackLayout(spacing: 8))
-            layout {
+            // Give both actions an equal, full column. A prioritized flexible
+            // HStack child otherwise starves the flashcard label of width.
+            let count = typeSize >= .xxLarge || onOpenRoutine == nil ? 1 : 2
+            let columns = Array(repeating: GridItem(.flexible(minimum: 44), spacing: 8), count: count)
+            LazyVGrid(columns: columns, spacing: 8) {
                 if let onOpenRoutine {
                     Button(action: onOpenRoutine) {
                         HStack(spacing: 10) {
@@ -209,6 +211,7 @@ public struct ReviewScreen: View {
                                 .background(SpeaklyWeb.brandFill, in: RoundedRectangle(cornerRadius: 4))
                                 .accessibilityHidden(true)
                             Text(t("Luyện 5 phút", "Practise for 5 minutes"))
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.horizontal, 8).padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 54)
@@ -221,13 +224,13 @@ public struct ReviewScreen: View {
                         .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("review.openRoutine")
-                    .layoutPriority(1)
                 }
                 Button { sentences = false } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "plus.square.on.square")
                             .foregroundStyle(SpeaklyWeb.accentDark).accessibilityHidden(true)
                         Text(t("Ôn flashcard", "Review flashcards"))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.horizontal, 8).padding(.vertical, 6)
                     .frame(maxWidth: .infinity, minHeight: 54)
