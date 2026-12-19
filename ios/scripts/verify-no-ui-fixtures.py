@@ -37,6 +37,8 @@ MARKERS = (
     b"-exerciseRoutineAudio",
     b"-exerciseVoiceControls",
     b"-mockTesterEnrollment",
+    b"-mockTranscriptCoach",
+    b"Verified text-only coaching receipt.",
     b"SimulatorEnrollmentWire",
     b"SimulatorRecordingFallback",
     b"-exerciseAudioRecovery",

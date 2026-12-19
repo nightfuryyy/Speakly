@@ -21,8 +21,15 @@ struct MediaDictationScreen: View {
     @FocusState private var writing: Bool
     @Environment(\.scenePhase) private var phase
 
-    private var exceedsByteLimit: Bool { answer.utf8.count > MediaDictation.maximumAnswerBytes }
-    private var canCheck: Bool { result == nil && !exceedsByteLimit && MediaDictation.containsWords(answer) }
+    private var answerBinding: Binding<String> {
+        Binding(get: { answer }, set: { next in
+            result = nil
+            oversized = next.utf8.count > MediaDictation.maximumAnswerBytes
+            // Reject a long paste without publishing its text or scoring a truncated prefix.
+            if !oversized { answer = next }
+        })
+    }
+    private var canCheck: Bool { result == nil && !oversized && MediaDictation.containsWords(answer) }
 
     private var lessons: [MediaLibrary.Dialogue] {
         if filter == "single" {
@@ -172,10 +179,9 @@ struct MediaDictationScreen: View {
             MediaControls(session: session, english: english)
             MediaPlay(session: session, id: item.id, source: .speak(item.lines.joined(separator: "\n")),
                       label: english ? "Listen with device voice" : "Nghe bằng giọng máy", english: english)
-            TextField(english ? "Type what you hear" : "Nhập lời bạn nghe được", text: $answer, axis: .vertical)
+            TextField(english ? "Type what you hear" : "Nhập lời bạn nghe được", text: answerBinding, axis: .vertical)
                 .focused($writing).lineLimit(3...8)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .onChange(of: answer) { _, _ in result = nil; oversized = false }
                 .accessibilityIdentifier("media.dictation.answer")
             Button(english ? "Check my answer" : "Kiểm tra") {
                 guard canCheck else { return }
@@ -193,7 +199,11 @@ struct MediaDictationScreen: View {
             }
             .disabled(!canCheck)
             .accessibilityIdentifier("media.dictation.check")
-            if exceedsByteLimit || oversized { Text(english ? "Shorten your answer." : "Hãy rút gọn câu trả lời.") }
+            if oversized {
+                Text(english ? "Answer too long. Edit it or paste a shorter passage (up to 4,096 bytes)."
+                             : "Câu trả lời quá dài. Hãy sửa hoặc dán đoạn ngắn hơn (tối đa 4.096 byte).")
+                    .accessibilityIdentifier("media.dictation.tooLong")
+            }
             if let result {
                 Text((english ? "Text match: " : "Độ khớp văn bản: ") + "\(result.score)%")
                     .font(.headline).accessibilityIdentifier("media.dictation.score")

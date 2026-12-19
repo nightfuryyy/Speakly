@@ -18,6 +18,7 @@ public struct MediaDictation: Equatable, Sendable {
 
     /// An empty answer can be compared to reveal a transcript, but is not a submission.
     public static func containsWords(_ text: String) -> Bool {
+        guard text.utf8.count <= maximumAnswerBytes else { return false }
         let normalized = text.precomposedStringWithCompatibilityMapping
         return wordExpression?.firstMatch(in: normalized, range: NSRange(normalized.startIndex..., in: normalized)) != nil
     }

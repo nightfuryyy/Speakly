@@ -40,7 +40,11 @@ final class MediaSession {
     }
 
     func loadHistory(library: MediaLibrary) async {
-        guard let storage = service as? any MediaDictationPersistence, !historySaving else { return }
+        guard let storage = service as? any MediaDictationPersistence else { return }
+        // Let an in-flight write finish before reading the current snapshot.
+        await historyWork?.value
+        guard !Task.isCancelled, !historySaving else { return }
+        historyToken &+= 1
         // A restore may have replaced the entire history since the last appearance.
         dictation = MediaDictationHistory()
         historyFailed = false
@@ -70,9 +74,11 @@ final class MediaSession {
             await previous?.value
             do {
                 let saved = try await storage.recordDictation(submission, library: library)
+                guard self?.historyToken == token else { return }
                 self?.dictation = saved
                 self?.historyFailed = false
             } catch {
+                guard self?.historyToken == token else { return }
                 self?.historyFailed = true
             }
             if self?.historyToken == token {

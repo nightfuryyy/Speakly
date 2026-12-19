@@ -8,6 +8,7 @@ import SwiftUI
 struct TranscriptCoach: View {
     let session: any AIClient
     @State private var draft = ""
+    @State private var oversized = false
     let english: Bool
 
     private nonisolated struct Message: Encodable, Equatable {
@@ -64,23 +65,28 @@ struct TranscriptCoach: View {
                     Text(t("Bản chép ở lại trên máy. Nhập câu riêng để nhận góp ý AI.",
                            "Your transcript stays on this device. Type a separate sentence for AI coaching."))
                         .font(.footnote)
-                    TextField(t("Câu cho AI", "Sentence for AI"), text: $draft)
+                    TextField(t("Câu cho AI", "Sentence for AI"), text: Binding(
+                        get: { draft }, set: { value in
+                            clear()
+                            oversized = value.utf8.count > 4096
+                            if !oversized { draft = value }
+                        }))
                         .textFieldStyle(.roundedBorder)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .privacySensitive().disabled(request != nil)
                         .accessibilityIdentifier("transcript.coach.input")
-                    if draft.utf8.count > 4096 {
+                    if oversized {
                         Text(t("Hãy rút gọn câu muốn gửi.", "Shorten your sentence before sending."))
                             .font(.footnote)
                     }
                     if request == nil {
                         Button(t("Xem lại văn bản để nhận góp ý AI", "Review text for AI coaching")) {
-                            guard phase == .active else { return }
+                            guard phase == .active, !oversized else { return }
                             clear()
                             approval = Approval(message: message, route: route)
                         }
                         .buttonStyle(PronunciationActionStyle())
-                        .disabled(draft.utf8.count > 4096 || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(oversized || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("transcript.coach.preview")
                     } else {
                         ProgressView(t("Đang nhận góp ý…", "Getting coaching…"))
@@ -154,7 +160,7 @@ struct TranscriptCoach: View {
     }
 
     private func send(_ item: Approval) {
-        guard phase == .active, request == nil, approval?.id == item.id,
+        guard phase == .active, !oversized, request == nil, approval?.id == item.id,
               message == item.message, route == item.route else { clear(); return }
         approval = nil
         let key = UUID()

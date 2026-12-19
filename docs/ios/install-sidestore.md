@@ -33,9 +33,9 @@ Bản **A** (0.1.0) chỉ hiện số kiểm tra, thông tin bản cài và ngô
 
 Đừng dựa vào bản thử như bản lưu duy nhất. Bản sao lưu chỉ gồm những nhóm được liệt kê, không phải toàn bộ dữ liệu app. Xem [phạm vi và nguồn](parity.md).
 
-## 0.3.0 (105) · bản thử riêng
+## 0.3.0 (106) · bản thử riêng
 
-- Nền ứng dụng d719206, cùng bundle ID com.nightfuryyy.speakly. Gói B chưa ký. Dùng lại cùng tài khoản, cấu hình ký và ID ứng dụng khi cập nhật. Sao lưu trước, không xóa ứng dụng cũ để thử cài đè.
+- Nền ứng dụng d719206, tích hợp 3b872bd, cùng bundle ID com.nightfuryyy.speakly. Gói B chưa ký. Dùng lại cùng tài khoản, cấu hình ký và ID ứng dụng khi cập nhật. Sao lưu trước, không xóa ứng dụng cũ để thử cài đè.
 - Hôm nay → ghi → dừng → Chép và đối chiếu trên máy. Cấp quyền Speech nếu muốn. Cài đặt → Phát âm và chép lời có tốc độ và tùy chọn tự chép các câu đọc theo. Mặc định tắt. Câu tự do không chấm theo câu hỏi. Tỉ lệ khớp phản ánh bản chép, không phải điểm âm vị.
-- AI văn bản tùy chọn. Nhập mã mời riêng hoặc mở tệp mời. Xem và xác nhận bản nháp trước khi gửi. Không có khóa nhà cung cấp trong IPA. AI nghe bản thu và giọng đọc trực tuyến cần cấu hình cá nhân. Quyền máy chủ hiện tại có thời hạn.
+- AI văn bản tùy chọn. Nhập mã mời riêng hoặc mở tệp mời. Bản chép Speech và câu mẫu không được điền vào ô AI. Chỉ câu nhập riêng mới được gửi khi bạn xem trước và xác nhận. Không có khóa nhà cung cấp trong IPA. AI nghe bản thu và giọng đọc trực tuyến cần cấu hình cá nhân. Quyền máy chủ hiện tại có thời hạn.
 - Chưa xác nhận bằng iPhone thật. Cần kiểm cài đè giữ dữ liệu, mở lại khi mất mạng, quyền Speech và mic, tai nghe, gián đoạn khi thu, nghe đối chiếu, ghi dài, chuyển câu khi đang xử lý, thẻ tạo từ lỗi, nâng cỡ chữ, VoiceOver và kích hoạt qua máy chủ thật.

@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: speakly-tester-simulator-${{ github.ref }}
+  group: speakly-tester-simulator-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[review-regression]') }}
   cancel-in-progress: true
 jobs:
   verify:
@@ -47,7 +47,36 @@ jobs:
         run: bash ios/scripts/ci.sh compile
       - name: Smoke test offline launch
         run: bash ios/scripts/ci.sh smoke
+      # A follow-up review build can isolate affected paths while the previous
+      # full suite is running. This does not replace the full PR merge check.
+      - name: Verify consent, enrollment recovery, local speech and dictation (review only)
+        if: contains(github.event.head_commit.message, '[review-regression]')
+        timeout-minutes: 22
+        run: |
+          set -euo pipefail
+          cd ios
+          device="$(xcrun simctl list devices available -j | python3 scripts/select-simulator.py "$SPEAKLY_SIM_RUNTIME")"
+          cases=(
+            VoiceConsentUITests/testC18ManagedTranscriptCoachingRequiresApprovalAndClearsOnEdit
+            VoiceConsentUITests/testExpiredBetaOffersExplicitPersonalTextOrForgetWithoutSending
+            DictationHistoryUITests/testBundledDictationRestoresScoreButNeverRestoresDraft
+            DictationHistoryUITests/testMissedWordCardStartsFromReferenceAndRequiresMeaning
+            RecordingRegressionTests/testFastLocalMatchEditsReplayAndOptInOnlyOnTheSamePrompt
+            ProductionLaunchUITests/testProductionAppColdLaunchAndRelaunchShowBundledToday
+          )
+          flags=()
+          for method in "${cases[@]}"; do flags+=("-only-testing:SpeaklyUITests/$method"); done
+          xcodebuild -project Speakly.xcodeproj -scheme Speakly -configuration Debug \
+            -destination "platform=iOS Simulator,arch=arm64,id=$device" -derivedDataPath "$RUNNER_TEMP/ui" \
+            SPEAKLY_SHA="$GITHUB_SHA" -parallel-testing-enabled NO -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 240 \
+            "${flags[@]}" test-without-building 2>&1 | python3 -u scripts/report-simulator.py --stream | tee "$RUNNER_TEMP/review.log"
+          for method in "${cases[@]}"; do
+            grep -F "XCTest ${method/\//.}: passed (" "$RUNNER_TEMP/review.log" >/dev/null
+          done
       - name: Exercise full Simulator suite with isolated fixtures
+        if: "!contains(github.event.head_commit.message, '[review-regression]')"
         run: bash ios/scripts/ci.sh simulator
       - name: Check every mapped test on the exact build
+        if: "!contains(github.event.head_commit.message, '[review-regression]')"
         run: python3 ios/scripts/check-functional-coverage.py --full
