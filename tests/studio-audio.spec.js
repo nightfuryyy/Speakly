@@ -31,6 +31,7 @@ test('AI Studio creates playable dictation and a local original song without an 
     }
   })
   await page.goto(origin)
+  await page.getByRole('button', { name: 'Công cụ', exact: true }).click()
   await page.getByRole('button', { name: 'Tạo bài luyện với AI' }).click()
   const dialog = page.getByRole('dialog', { name: 'Tạo bài luyện với AI' })
   const type = dialog.getByLabel('Dạng bài')

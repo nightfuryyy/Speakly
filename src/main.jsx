@@ -1704,6 +1704,8 @@ function App() {
   const sync = useProgressSync()
   const [roleplay, role] = useState(false)
   const [screen, navigate] = useState(screenFromHash)
+  // Dictation has two destinations on the same mounted exercise.
+  const [focusDictationReview, setFocusDictationReview] = useState(() => location.hash === reviewDictationRoute)
   // The routine has its own history entry, but lives under Today → Speaking.
   const inRoutine = screen === fiveMinuteScreen
   const inAdvanced = screen === advancedScreen
@@ -2102,15 +2104,20 @@ function App() {
       }
       else if (hash !== location.hash) window.history.replaceState(null, '', url)
     } catch {}
+    setFocusDictationReview(hash === reviewDictationRoute)
     showScreen(page, topicId, sentence)
-    scrollToStart()
+    if (hash !== reviewDictationRoute) scrollToStart()
   }
   function openSong(songId, line = 0) {
     go(10, id, 0, '#bai-hat/' + songId + (line ? '/' + (line + 1) : ''))
   }
   const restoreScreen = useEffectEvent((event) => {
     if (location.hash === '#main-content') return
-    scrollToStart()
+    const review = location.hash === reviewDictationRoute
+    setFocusDictationReview(review)
+    // A history traversal may emit both popstate and hashchange. Never scroll
+    // away from the just-focused review list on the second notification.
+    if (!review) scrollToStart()
     const page = screenFromHash()
     // Study and Songs pick their own subview on mount. History traversals
     // can fire both events; don't remount these twice for one navigation.
@@ -2399,7 +2406,7 @@ function App() {
                       key={label}
                       className="navPage"
                       aria-current={navScreen === i ? 'page' : undefined}
-                      onClick={() => i === screen ? scrollToStart() : go(i)}
+                      onClick={() => i === screen && !focusDictationReview ? scrollToStart() : go(i)}
                     >
                       <Icon aria-hidden="true" />
                       {ui(i === 7 ? 'Ôn câu đã lưu' : label)}
@@ -2429,7 +2436,7 @@ function App() {
             )}
           </div>
           {screen === 0 ? (
-            <SpeakingActions topic={topicPicker} studio={studioButton} youtube={youtubeButton}
+            <SpeakingActions topic={topicPicker} studio={studioButton} youtube={youtubeButton} micInUse={micInUse}
               saved={<button className="bordered saved" aria-haspopup="dialog" onClick={openDialog('saved')}>
                 <Bookmark />{ui("Câu đã lưu")}{saved.length > 0 && <b>{saved.length}</b>}
               </button>} />
@@ -2527,7 +2534,7 @@ function App() {
           <Dictation
             key={localMovie?.id ?? 'builtin'}
             {...{ localMovie, rate, setRate, results, saveResults, settings, open }}
-            focusReviewList={location.hash === reviewDictationRoute}
+            focusReviewList={focusDictationReview}
             preferredSource={dictationSource === 'local' && !localMovie ? null : dictationSource}
             onSpeak={(movie, index) => {
               setPosition({

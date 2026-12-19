@@ -517,6 +517,7 @@ function MistakeReview({ mistakes, exercises, selected, onReview, mastered, focu
     // Only a deliberate entry from the due queue (or its deep link) should
     // move focus; ordinary Dictation always opens at the exercise.
     if (focusReviewList) heading.current?.focus()
+    else if (document.activeElement === heading.current) document.getElementById('main-content')?.focus({ preventScroll: true })
   }, [focusReviewList])
   const ui = useUiText()
   const ready = mistakes.filter(({ key }) => exercises.has(key))

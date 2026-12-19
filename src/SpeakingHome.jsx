@@ -19,12 +19,15 @@ function watchCompact(notify) {
   return () => query.removeEventListener('change', notify)
 }
 
-export function SpeakingActions({ topic, studio, youtube, saved }) {
+export function SpeakingActions({ topic, studio, youtube, saved, micInUse }) {
   const ui = useUiText()
   const compact = useSyncExternalStore(watchCompact, isCompact, () => false)
   const [expanded, setExpanded] = useState(false)
   const trigger = useRef(null)
   const id = useId()
+  // Keep Stop in the same place while capturing. Tools can still be opened
+  // explicitly during a take to see why Studio is unavailable.
+  useEffect(() => { if (micInUse) setExpanded(false) }, [micInUse])
   if (!compact) return <div className="speakingActions">{studio}{topic}{youtube}{saved}</div>
   return (
     <div className="speakingActions speakingActionsCompact" onKeyDown={event => {
