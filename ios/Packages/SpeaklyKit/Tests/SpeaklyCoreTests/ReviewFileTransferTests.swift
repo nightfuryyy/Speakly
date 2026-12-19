@@ -273,3 +273,130 @@ private func sampleImport(_ directory: URL) throws -> URL {
     let after = try await workspace.save(.toggle("0-1"), revision: repaired.revision)
     #expect(!after.recovered && after.revision != repaired.revision)
 }
+
+@Test func staleReviewExportRejectsChangedAndDeletedProfileAtBothBoundaries() async throws {
+    let directory = try transferScratch()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = ReviewSnapshotStore(directory: directory)
+    let profiles = InterviewProfiles(store: store)
+    let profileGroup = WebStudyBackup.interviewProfileGroup
+    let groups: Set<String> = ["speakly-stars", profileGroup]
+
+    var profile = InterviewProfile()
+    profile.currentJob = "Synthetic profile one"
+    profile.remember = true
+    var study = WebStudyBackup()
+    try study.setGroup("speakly-stars", value: ["0-1"])
+    try study.setGroup(profileGroup, value: profile, includeProfile: true)
+    let original = try await store.commit(study, replacing: nil)
+    let oldPreview = try await ReviewFileTransfer.prepareExport(kind: .study, store: store)
+    let oldHandoff = try await oldPreview.prepareTransfer(selecting: groups, includeProfile: true)
+    let oldBytes = try await oldHandoff.bytesForTransfer()
+    #expect(try WebStudyBackup.read(oldBytes, includeProfile: true).group(profileGroup, as: InterviewProfile.self) == profile)
+
+    profile.currentJob = "Synthetic profile two"
+    let changed = try await profiles.replace(profile, expected: original.revision)
+    await #expect(throws: ReviewDataError.staleRevision) {
+        _ = try await oldPreview.export(selecting: groups, includeProfile: true)
+    }
+    await #expect(throws: ReviewDataError.staleRevision) { _ = try await oldHandoff.bytesForTransfer() }
+
+    let freshPreview = try await ReviewFileTransfer.prepareExport(kind: .study, store: store)
+    let defaultBytes = try await freshPreview.export(selecting: groups)
+    #expect(try WebStudyBackup.read(defaultBytes, includeProfile: true).includedGroups == ["speakly-stars"])
+    let freshHandoff = try await freshPreview.prepareTransfer(selecting: groups, includeProfile: true)
+    let freshBytes = try await freshHandoff.bytesForTransfer()
+    #expect(try WebStudyBackup.read(freshBytes, includeProfile: true).group(profileGroup, as: InterviewProfile.self) == profile)
+
+    _ = try await profiles.replace(nil, expected: changed.revision)
+    await #expect(throws: ReviewDataError.staleRevision) {
+        _ = try await freshPreview.export(selecting: groups, includeProfile: true)
+    }
+    await #expect(throws: ReviewDataError.staleRevision) { _ = try await freshHandoff.bytesForTransfer() }
+    let afterDeletion = try await ReviewFileTransfer.prepareExport(kind: .study, store: store)
+    #expect(afterDeletion.availableGroups == ["speakly-stars"])
+}
+
+@Test func staleReviewExportRejectsRecoveryTransitionsAndChangedActiveGeneration() async throws {
+    let directory = try transferScratch()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = ReviewSnapshotStore(directory: directory)
+    let groups: Set<String> = ["speakly-stars"]
+    let folder = directory.appendingPathComponent("SpeaklyReview-v1")
+    let manifest = folder.appendingPathComponent("index.json")
+    let unreadable = Data("{}".utf8)
+
+    var base = WebStudyBackup()
+    try base.setGroup("speakly-stars", value: ["0-1"])
+    let first = try await store.commit(base, replacing: nil)
+    let healthyPreview = try await ReviewFileTransfer.prepareExport(kind: .study, store: store)
+    let healthyHandoff = try await healthyPreview.prepareTransfer(selecting: groups)
+
+    var second = base
+    try second.setGroup("speakly-stars", value: ["0-2"])
+    let next = try await store.commit(second, replacing: first.revision)
+    let nextFile = folder.appendingPathComponent(try #require(next.revision).uuidString + ".json")
+    try unreadable.write(to: nextFile, options: .atomic)
+    let recovered = try await store.read()
+    #expect(recovered.recoveredPrevious && recovered.revision == first.revision)
+    await #expect(throws: ReviewDataError.staleRevision) { _ = try await healthyPreview.export(selecting: groups) }
+    await #expect(throws: ReviewDataError.staleRevision) { _ = try await healthyHandoff.bytesForTransfer() }
+
+    let firstFallback = try await ReviewFileTransfer.prepareExport(kind: .study, store: store)
+    let firstFallbackHandoff = try await firstFallback.prepareTransfer(selecting: groups)
+    let fallbackBytes = try await firstFallbackHandoff.bytesForTransfer()
+    #expect(firstFallback.recoveredPrevious)
+    #expect(try WebStudyBackup.read(fallbackBytes).group("speakly-stars", as: [String].self) == ["0-1"])
+
+    let importURL = try sampleImport(directory)
+    let restoration = try await ReviewFileTransfer.prepareImport(url: importURL, kind: .study, store: store)
+    let replaced = try await store.commitTransfer(restoration, selecting: groups)
+    let replacedFile = folder.appendingPathComponent(try #require(replaced.revision).uuidString + ".json")
+    try unreadable.write(to: replacedFile, options: .atomic)
+    let recoveredAgain = try await store.read()
+    #expect(recoveredAgain.recoveredPrevious && recoveredAgain.revision == recovered.revision)
+    #expect(recoveredAgain.study == recovered.study)
+    await #expect(throws: ReviewDataError.staleRevision) { _ = try await firstFallback.export(selecting: groups) }
+    await #expect(throws: ReviewDataError.staleRevision) { _ = try await firstFallbackHandoff.bytesForTransfer() }
+
+    let secondFallback = try await ReviewFileTransfer.prepareExport(kind: .study, store: store)
+    let confirmed = try await secondFallback.prepareTransfer(selecting: groups)
+    let currentBytes = try await confirmed.bytesForTransfer()
+    #expect(try WebStudyBackup.read(currentBytes).group("speakly-stars", as: [String].self) == ["0-1"])
+    let fallbackFile = folder.appendingPathComponent(try #require(first.revision).uuidString + ".json")
+    try unreadable.write(to: fallbackFile, options: .atomic)
+    let manifestBytes = try Data(contentsOf: manifest)
+    await #expect(throws: ReviewDataError.staleRevision) { _ = try await confirmed.bytesForTransfer() }
+    await #expect(throws: ReviewDataError.invalidDocument) {
+        _ = try await ReviewFileTransfer.prepareImport(url: importURL, kind: .study, store: store)
+    }
+    #expect(try Data(contentsOf: manifest) == manifestBytes)
+    #expect(try Data(contentsOf: replacedFile) == unreadable)
+    #expect(try Data(contentsOf: fallbackFile) == unreadable)
+}
+
+@Test func staleReviewExportRejectsChangedContentsUnderTheSameRevision() async throws {
+    let directory = try transferScratch()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = ReviewSnapshotStore(directory: directory)
+    let groups: Set<String> = ["speakly-stars"]
+    var study = WebStudyBackup()
+    try study.setGroup("speakly-stars", value: ["0-1"])
+    let snapshot = try await store.commit(study, replacing: nil)
+    let preview = try await ReviewFileTransfer.prepareExport(kind: .study, store: store)
+    let handoff = try await preview.prepareTransfer(selecting: groups)
+
+    // Synthetic local-file replacement with a still-decodable snapshot.
+    let current = directory.appendingPathComponent("SpeaklyReview-v1")
+        .appendingPathComponent(try #require(snapshot.revision).uuidString + ".json")
+    try study.setGroup("speakly-stars", value: ["0-2"])
+    try study.export().write(to: current, options: .atomic)
+    let changed = try await store.read()
+    #expect(changed.revision == snapshot.revision && !changed.recoveredPrevious)
+    await #expect(throws: ReviewDataError.staleRevision) { _ = try await preview.export(selecting: groups) }
+    await #expect(throws: ReviewDataError.staleRevision) { _ = try await handoff.bytesForTransfer() }
+
+    let fresh = try await ReviewFileTransfer.prepareExport(kind: .study, store: store)
+    let bytes = try await fresh.export(selecting: groups)
+    #expect(try WebStudyBackup.read(bytes).group("speakly-stars", as: [String].self) == ["0-2"])
+}

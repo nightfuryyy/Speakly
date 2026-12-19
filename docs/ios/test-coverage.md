@@ -82,7 +82,7 @@
 
 - PARTIAL: Nhóm được phép, hồ sơ tự chọn, lượt nhập hủy và xuất kiểm tra ngược. Không đồng nhất với sao lưu toàn bộ web hoặc iCloud.
 - Mã: `ReviewTransferScreen`, `SimulatorReviewFiles`, `ReviewFileTransfer`, `WebStudyBackup`
-- U: `reviewWireRoundTrip`, `reviewReturnedFromWeb`, `rejectsInvalidOrOverbroadStudyImports`, `filesPreviewDoesNotChangeStateAndOnlyChosenGroupsRestore`, `recoveredReviewRejectsRoutineWritesAndAllowsConfirmedStudyRestore`, `filesExportRequiresExplicitProfileConsentEvenAfterOptedInImport`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `aFiveMinuteShadowCopyIsNotOfferedAsLiveTrainingProgress`, `samplePaceRoundTripsThroughWebBackupsWithoutTouchingBookmarks`, `dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups`
+- U: `reviewWireRoundTrip`, `reviewReturnedFromWeb`, `rejectsInvalidOrOverbroadStudyImports`, `filesPreviewDoesNotChangeStateAndOnlyChosenGroupsRestore`, `recoveredReviewRejectsRoutineWritesAndAllowsConfirmedStudyRestore`, `staleReviewExportRejectsChangedAndDeletedProfileAtBothBoundaries`, `staleReviewExportRejectsRecoveryTransitionsAndChangedActiveGeneration`, `staleReviewExportRejectsChangedContentsUnderTheSameRevision`, `filesExportRequiresExplicitProfileConsentEvenAfterOptedInImport`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `aFiveMinuteShadowCopyIsNotOfferedAsLiveTrainingProgress`, `samplePaceRoundTripsThroughWebBackupsWithoutTouchingBookmarks`, `dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups`
 - S: `testW06W07BackupPreviewCancelThenSelectiveRestoreAndExport`, `testW06W07InvalidFileAndProfileOptInAreIndependent`, `testW06W07EmptyRestoreSelectionBlocksReplacementAndCancelPreservesBookmark`, `testW06FlashcardsMergeNotReplaceAndReimportIsNoOp`
 
 ### W07 · Khôi phục an toàn
@@ -171,10 +171,10 @@
 
 ### W14 · Tìm và mở nội dung
 
-- PARTIAL: Nguồn có sẵn, kho công khai và điểm vào cá nhân. Chưa có tìm kiếm liên nguồn tương đương toàn web. Có ca tìm kiếm và mở bộ nhớ đệm sau lỗi làm mới bằng nhà cung cấp thử. Có kiểm tra giao nhau giữa truy vấn tiếng Việt, cấp và mục tiêu trong kho cài sẵn.
-- Mã: `LearningLibrary`, `LearningServices`, `PublicCurriculumScreen`, `SimulatorLessonFixtures`
-- U: `nativeLearningProjectionAndWebBookmarkIDs`, `learningCatalogRejectsDuplicateIDsAndOversize`, `publicPagingSkipsDamagedRowsAndPreservesStableIDs`, `publicFailedRefreshNeverDiscardsTheLastGoodSnapshot`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `publicLateTransportCannotPublishAfterCancelAndUnsupportedKindsNeverFetch`, `librarySearchIntersectsGoalLevelAndVietnameseText`
-- S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testPublicCatalogStartsOnBundledLessonsUntilUserFetches`, `testMyDocumentsEntryDoesNotAutomaticallyOpenFiles`, `testRefreshFailureKeepsLastGoodLessonsOpenable`, `testLibraryQueryOpensExactSentenceAndRestoresFilter`, `testLibraryFilmMatchOpensSpecificNonfirstCue`
+- PARTIAL: Nguồn có sẵn, kho công khai và điểm vào cá nhân. Chưa có tìm kiếm liên nguồn tương đương toàn web. Có ca tìm kiếm và mở bộ nhớ đệm sau lỗi làm mới bằng nhà cung cấp thử. Có kiểm tra giao nhau giữa truy vấn tiếng Việt, cấp và mục tiêu trong kho cài sẵn. Tìm câu ngoại tuyến vẫn mở đúng ID khi bản lưu Ôn tập không đọc được; không ghi hay che lỗi bản lưu.
+- Mã: `LearningLibrary`, `LearningServices`, `PublicCurriculumScreen`, `SimulatorLessonFixtures`, `LocalReviewWorkspace`, `SimulatorReviewFiles`
+- U: `nativeLearningProjectionAndWebBookmarkIDs`, `learningCatalogRejectsDuplicateIDsAndOversize`, `publicPagingSkipsDamagedRowsAndPreservesStableIDs`, `publicFailedRefreshNeverDiscardsTheLastGoodSnapshot`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `publicLateTransportCannotPublishAfterCancelAndUnsupportedKindsNeverFetch`, `librarySearchIntersectsGoalLevelAndVietnameseText`, `bundledSearchRowsRemainReadableWithoutAPersonalReviewPage`
+- S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testPublicCatalogStartsOnBundledLessonsUntilUserFetches`, `testMyDocumentsEntryDoesNotAutomaticallyOpenFiles`, `testRefreshFailureKeepsLastGoodLessonsOpenable`, `testLibraryQueryOpensExactSentenceAndRestoresFilter`, `testLibraryFilmMatchOpensSpecificNonfirstCue`, `testLibraryFindsBundledSentenceWhenPersonalReviewCannotOpen`
 
 ### W15 · Đọc đoạn và từng câu
 
@@ -402,10 +402,10 @@
 
 ### W29 · Trợ lý hướng dẫn
 
-- PARTIAL: Hướng dẫn có sẵn, IPA và chỉ dùng ngữ cảnh khi cần. Không đánh giá độ đúng của câu trả lời thật.
+- PARTIAL: Hướng dẫn có sẵn, IPA và chỉ dùng ngữ cảnh khi cần. Kiểm gợi ý trên máy đổi theo năm tab, không gửi câu hỏi khi chạm. Chưa đánh giá độ đúng của câu trả lời thật.
 - Mã: `NativeAssistantScreen`, `StudioGuide`
 - U: `assistantSeparatesOfflineHelpAndDraftsFromLanguageRequests`, `assistantDoesNotInventScreenStateOrIPA`, `assistantUsesObservedStepsAndDoesNotGuessWhenContextIsMissing`
-- S: `testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending`, `testW02C18AssistantEnglishIPADoesNotInventPageContext`, `testCaptureBundledRootsAndAssistant`, `testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable`
+- S: `testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending`, `testW02C18AssistantEnglishIPADoesNotInventPageContext`, `testCaptureBundledRootsAndAssistant`, `testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable`, `testOfflineGuideQuickTipsMatchActiveTab`
 
 ### C18 · Từ yêu cầu đến bản nháp
 

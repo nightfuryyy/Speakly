@@ -28,6 +28,7 @@ MARKERS = (
     b"-reviewFilesFixture",
     b"-reviewFixtureLargeText",
     b"-reviewFixtureRecoveredBookmarks",
+    b"-reviewFixtureUnreadableSnapshot",
     b"-fixtureRun",
     b"-preflightSmoke",
     b"speakly-ready-",

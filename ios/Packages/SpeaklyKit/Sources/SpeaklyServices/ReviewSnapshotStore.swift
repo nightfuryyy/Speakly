@@ -1,10 +1,12 @@
 import Foundation
 import SpeaklyCore
 
-public struct ReviewSnapshot: Sendable {
+public struct ReviewSnapshot: Sendable, Equatable {
     public let revision: UUID?
     public let study: WebStudyBackup
     public let recoveredPrevious: Bool
+    /// The manifest's current generation, which can differ from the loaded fallback.
+    let activeGeneration: UUID?
 }
 
 /// One instance per local library, injected by the app. The private directory holds
@@ -36,13 +38,14 @@ public actor ReviewSnapshotStore {
         directory.appendingPathComponent(id.uuidString + ".json")
     }
 
-    private func load(_ id: UUID, fallback: Bool) throws -> ReviewSnapshot {
+    private func load(_ id: UUID, activeGeneration: UUID, fallback: Bool) throws -> ReviewSnapshot {
         let url = file(id)
         let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
         guard let size, size <= WebStudyBackup.maximumBytes else { throw ReviewDataError.fileTooLarge }
         let study = try WebStudyBackup.read(Data(contentsOf: url), includeProfile: true)
         guard study.skippedGroupCount == 0 else { throw ReviewDataError.unreadableSnapshot }
-        return ReviewSnapshot(revision: id, study: study, recoveredPrevious: fallback)
+        return ReviewSnapshot(revision: id, study: study, recoveredPrevious: fallback,
+                              activeGeneration: activeGeneration)
     }
 
     public func read() throws -> ReviewSnapshot {
@@ -50,15 +53,16 @@ public actor ReviewSnapshotStore {
         do {
             raw = try Data(contentsOf: manifestURL)
         } catch CocoaError.fileReadNoSuchFile {
-            return ReviewSnapshot(revision: nil, study: WebStudyBackup(), recoveredPrevious: false)
+            return ReviewSnapshot(revision: nil, study: WebStudyBackup(), recoveredPrevious: false,
+                                  activeGeneration: nil)
         }
         let manifest = try JSONDecoder().decode(Manifest.self, from: raw)
         guard manifest.version == 1 else { throw ReviewDataError.unsupportedVersion }
         do {
-            return try load(manifest.current, fallback: false)
+            return try load(manifest.current, activeGeneration: manifest.current, fallback: false)
         } catch {
             guard let previous = manifest.previous else { throw error }
-            return try load(previous, fallback: true)
+            return try load(previous, activeGeneration: manifest.current, fallback: true)
         }
     }
 
@@ -119,7 +123,7 @@ public actor ReviewSnapshotStore {
         try bytes.write(to: destination, options: options)
         try checkpoint(.staged)
         guard try Data(contentsOf: destination) == bytes else { throw ReviewDataError.unreadableSnapshot }
-        let verified = try load(id, fallback: false)
+        let verified = try load(id, activeGeneration: id, fallback: false)
         let manifest = Manifest(version: 1, current: id, previous: prior.revision)
         let index = try JSONEncoder().encode(manifest)
         try checkpoint(.beforePublication)

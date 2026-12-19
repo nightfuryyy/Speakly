@@ -154,6 +154,7 @@ struct SpeaklyApp: App {
     @State private var review: ReviewModel
     @State private var learningShelf: LearningShelf
     private let learningStore: LearningFileStore
+    private let loadBundledSearchRows: @Sendable () async throws -> [ReviewCard]
     private let store: ReviewSnapshotStore
     private let folder: URL
     private let ai: any AIClient
@@ -182,6 +183,7 @@ struct SpeaklyApp: App {
                 directory = directory.appendingPathComponent(run.uuidString)
             }
             SimulatorReviewFiles.installRecoveredBookmarks(in: directory)
+            SimulatorReviewFiles.installUnreadableSnapshot(in: directory)
             fixtureAudio = SimulatorRecordingAudio.make(arguments: arguments) ?? TestAudio()
             wordAudio = arguments.contains("-showTodayWords") ? SimulatorTodayWordAudio() : nil
         } else {
@@ -208,6 +210,7 @@ struct SpeaklyApp: App {
         studio = LocalStudioShelf(directory: directory)
         let index = Bundle.main.bundleURL.appendingPathComponent("Review/index.json")
         let workspace = LocalReviewWorkspace(catalogURL: index, store: database)
+        loadBundledSearchRows = { try await workspace.bundledSearchRows() }
         let reviewModel = ReviewModel(storage: workspace)
         _review = State(initialValue: reviewModel)
         _learningShelf = State(initialValue: LearningShelf(store: learning, onPractice: { id in
@@ -231,7 +234,7 @@ struct SpeaklyApp: App {
             StudyNavigation(model: model, review: review, reminders: delegate.reminders,
                             store: store, directory: folder, ai: ai, studio: studio,
                             learningStore: learningStore, learningShelf: learningShelf,
-                            english: language == "en")
+                            loadBundledSearchRows: loadBundledSearchRows, english: language == "en")
                 .onChange(of: phase) { _, state in
                     if state == .background { Task { await ai.cancel() } }
                 }

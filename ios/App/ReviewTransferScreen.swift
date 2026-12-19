@@ -9,11 +9,14 @@ import UniformTypeIdentifiers
 
 /// Export only validated JSON, without handing the system an internal snapshot file or a sandbox path.
 private nonisolated struct ReviewJSONExport: Transferable {
-    let bytes: Data
+    let prepared: ReviewPreparedExport
     let filename: String
+    #if DEBUG && targetEnvironment(simulator) && !INSTALL_A
+    let fixtureSummary: String?
+    #endif
 
     static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .json) { $0.bytes }
+        DataRepresentation(exportedContentType: .json) { try await $0.prepared.bytesForTransfer() }
     }
 }
 
@@ -369,11 +372,23 @@ struct ReviewTransferScreen: View {
         let day = String(Date().ISO8601Format().prefix(10))
         let filename = "speakly-" + (value.kind == .study ? "backup-" : "cards-") + day
         run(.preparing) {
-            try await value.export(selecting: groups, includeProfile: include)
-        } then: { bytes in
-            exportItem = ReviewJSONExport(bytes: bytes, filename: filename)
+            let prepared = try await value.prepareTransfer(selecting: groups, includeProfile: include)
             #if DEBUG && targetEnvironment(simulator) && !INSTALL_A
+            let summary: String?
             if SimulatorReviewFiles.run != nil {
+                let bytes = try await prepared.bytesForTransfer()
+                summary = (try? SimulatorReviewFiles.outputSummary(bytes)) ?? "Invalid synthetic export"
+            } else {
+                summary = nil
+            }
+            return ReviewJSONExport(prepared: prepared, filename: filename, fixtureSummary: summary)
+            #else
+            return ReviewJSONExport(prepared: prepared, filename: filename)
+            #endif
+        } then: { item in
+            exportItem = item
+            #if DEBUG && targetEnvironment(simulator) && !INSTALL_A
+            if item.fixtureSummary != nil {
                 fixtureExporter = true
                 return
             }
@@ -388,9 +403,16 @@ struct ReviewTransferScreen: View {
         case .success:
             clearPreview()
             notice(copy("Đã lưu tệp.", "File saved."))
-        case .failure:
-            notice(copy("Không lưu được tệp. Thử chọn thư mục khác trong Tệp.",
-                        "Could not save the file. Try a different folder in Files."))
+        case .failure(let error):
+            if (error as? ReviewDataError) == .staleRevision {
+                showError(error, for: .preparing)
+            } else {
+                // Files can wrap errors from the transfer callback. Never let a
+                // failed handoff silently reuse an older selection or its profile opt-in.
+                clearPreview()
+                notice(copy("Không lưu được tệp. Hãy chọn lại nhóm dữ liệu và thử lại.",
+                            "Could not save the file. Choose the data groups again and retry."))
+            }
         }
     }
 
@@ -493,22 +515,33 @@ struct ReviewTransferScreen: View {
     private var fixtureExportScreen: some View {
         NavigationStack {
             List {
-                if let item = exportItem {
-                    Text((try? SimulatorReviewFiles.outputSummary(item.bytes)) ?? "Invalid synthetic export")
-                        .accessibilityIdentifier("review.fixture.export.summary")
+                if let item = exportItem, let summary = item.fixtureSummary {
+                    Text(summary).accessibilityIdentifier("review.fixture.export.summary")
                     Button("Save synthetic fixture") {
-                        do { exported(.success(try SimulatorReviewFiles.write(item.bytes))) }
-                        catch { exported(.failure(error)) }
-                        fixtureExporter = false
-                    }.accessibilityIdentifier("review.fixture.export.save")
+                        run(.preparing) {
+                            do {
+                                let bytes = try await item.prepared.bytesForTransfer()
+                                return Result<URL, any Error>.success(try SimulatorReviewFiles.write(bytes))
+                            } catch {
+                                return Result<URL, any Error>.failure(error)
+                            }
+                        } then: { result in
+                            exported(result)
+                            fixtureExporter = false
+                        }
+                    }
+                    .disabled(work != nil)
+                    .accessibilityIdentifier("review.fixture.export.save")
                 }
                 Button("Cancel synthetic export", role: .cancel) {
+                    cancelWork(announce: false)
                     canceledExport()
                     fixtureExporter = false
                 }.accessibilityIdentifier("review.fixture.export.cancel")
             }
             .navigationTitle("Speakly test exporter")
         }
+        .interactiveDismissDisabled(work != nil)
     }
     #endif
 
@@ -523,9 +556,16 @@ struct ReviewTransferScreen: View {
     private func showError(_ error: any Error, for work: Work) {
         switch error as? ReviewDataError {
         case .staleRevision:
-            clearPreview()
-            notice(copy("Dữ liệu đã đổi từ lúc xem trước. Hãy chọn và xem lại tệp trước khi áp dụng.",
-                        "The data changed after previewing. Choose the file again to review it before applying."))
+            if case .exporting = preview {
+                clearPreview()
+                exportItem = nil
+                notice(copy("Dữ liệu đã đổi. Hãy xem lại và chọn lại các nhóm trước khi xuất.",
+                            "The data changed. Review and choose the groups again before exporting."))
+            } else {
+                clearPreview()
+                notice(copy("Dữ liệu đã đổi từ lúc xem trước. Hãy chọn và xem lại tệp trước khi áp dụng.",
+                            "The data changed after previewing. Choose the file again to review it before applying."))
+            }
         case .recoveryRequired:
             clearPreview()
             notice(copy("Bản lưu trước chỉ đọc. Hãy khôi phục từ tệp sao lưu dữ liệu học trước khi nhập thẻ.",

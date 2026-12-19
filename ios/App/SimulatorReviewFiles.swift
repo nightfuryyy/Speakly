@@ -44,6 +44,23 @@ enum SimulatorReviewFiles {
         }
     }
 
+    /// Exercise the production snapshot-open error without touching any other learner directory.
+    static func installUnreadableSnapshot(in studyDirectory: URL) {
+        guard let run, ProcessInfo.processInfo.arguments.contains("-reviewFixtureUnreadableSnapshot"),
+              studyDirectory.lastPathComponent == run.uuidString,
+              studyDirectory.deletingLastPathComponent().lastPathComponent == "Smoke" else { return }
+        let folder = studyDirectory.appendingPathComponent("SpeaklyReview-v1", isDirectory: true)
+        let manager = FileManager.default
+        guard !manager.fileExists(atPath: folder.path) else { return }
+        do {
+            try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+            let index = try JSONSerialization.data(withJSONObject: ["version": 2, "current": run.uuidString])
+            try index.write(to: folder.appendingPathComponent("index.json"), options: .atomic)
+        } catch {
+            // The test must observe the real open failure, not simulate success if seeding failed.
+        }
+    }
+
     private static func directory() throws -> URL {
         guard let run else { throw ReviewDataError.invalidDocument }
         let sandbox = FileManager.default.temporaryDirectory

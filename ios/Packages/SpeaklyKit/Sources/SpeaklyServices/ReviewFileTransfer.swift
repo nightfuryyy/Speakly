@@ -80,6 +80,37 @@ public struct ReviewImportPreview: Sendable {
     }
 }
 
+fileprivate struct ReviewExportSource: Sendable {
+    let store: ReviewSnapshotStore
+    let snapshot: ReviewSnapshot
+
+    func requireCurrent() async throws {
+        try Task.checkCancellation()
+        let current: ReviewSnapshot
+        do { current = try await store.read() }
+        catch {
+            try Task.checkCancellation()
+            throw ReviewDataError.staleRevision
+        }
+        try Task.checkCancellation()
+        // Equality covers the manifest's active generation, loaded revision,
+        // recovery status and canonical data, not just the fallback UUID.
+        guard current == snapshot else { throw ReviewDataError.staleRevision }
+    }
+}
+
+/// Validated data is held privately until the OS asks for bytes. An old Files
+/// picker cannot hand out a snapshot which changed after the learner confirmed it.
+public struct ReviewPreparedExport: Sendable {
+    fileprivate let source: ReviewExportSource
+    fileprivate let payload: Data
+
+    public func bytesForTransfer() async throws -> Data {
+        try await source.requireCurrent()
+        return payload
+    }
+}
+
 public struct ReviewExportPreview: Sendable {
     public let kind: ReviewTransferKind
     public let availableGroups: [String]
@@ -88,8 +119,10 @@ public struct ReviewExportPreview: Sendable {
     public let recoveredPrevious: Bool
     private let backup: WebStudyBackup
     private let deck: ReviewDeck?
+    private let source: ReviewExportSource
 
-    init(kind: ReviewTransferKind, snapshot: ReviewSnapshot) throws {
+    init(kind: ReviewTransferKind, snapshot: ReviewSnapshot, store: ReviewSnapshotStore) throws {
+        source = ReviewExportSource(store: store, snapshot: snapshot)
         self.kind = kind
         self.recoveredPrevious = snapshot.recoveredPrevious
         self.backup = try MediaDictationHistory.transferProjection(snapshot.study.selecting(activeStudyGroups))
@@ -109,16 +142,21 @@ public struct ReviewExportPreview: Sendable {
         }
     }
 
-    public func export(selecting groups: Set<String>, includeProfile: Bool = false,
-                       at date: Date = Date()) async throws -> Data {
-        try Task.checkCancellation()
+    public func prepareTransfer(selecting groups: Set<String>, includeProfile: Bool = false,
+                                at date: Date = Date()) async throws -> ReviewPreparedExport {
+        try await source.requireCurrent()
         let data = try await ReviewFileTransfer.inBackground {
             if let deck { return try deck.cardFile() }
             guard groups.isSubset(of: availableGroups) else { throw ReviewDataError.invalidEntry }
             return try backup.selecting(groups).export(at: date, includeProfile: includeProfile)
         }
-        try Task.checkCancellation()
-        return data
+        try await source.requireCurrent()
+        return ReviewPreparedExport(source: source, payload: data)
+    }
+
+    public func export(selecting groups: Set<String>, includeProfile: Bool = false,
+                       at date: Date = Date()) async throws -> Data {
+        try await prepareTransfer(selecting: groups, includeProfile: includeProfile, at: date).payload
     }
 }
 
@@ -149,7 +187,7 @@ public enum ReviewFileTransfer {
         -> ReviewExportPreview {
         let snapshot = try await store.read()
         try Task.checkCancellation()
-        return try await inBackground { try ReviewExportPreview(kind: kind, snapshot: snapshot) }
+        return try await inBackground { try ReviewExportPreview(kind: kind, snapshot: snapshot, store: store) }
     }
 
     // Files providers may block while fetching a selected file. Do not wait synchronously on SwiftUI
