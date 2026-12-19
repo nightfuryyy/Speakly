@@ -1,0 +1,16 @@
+{
+  "mode": "focused",
+  "lanes": [
+    "compact-light",
+    "large-light",
+    "compact-dark-ax"
+  ],
+  "only": [
+    "VisualParityUITests/testCaptureBundledRootsAndAssistant",
+    "VisualParityUITests/testFiveVisibleTabTargetsAndWebSectionHeadings",
+    "VisualParityUITests/testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable",
+    "VisualParityUITests/testLibraryQueryOpensExactSentenceAndRestoresFilter",
+    "VisualParityUITests/testLibraryFilmMatchOpensSpecificNonfirstCue"
+  ],
+  "before": true
+}

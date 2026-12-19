@@ -1,0 +1,118 @@
+name: iOS visual QA (isolated)
+on:
+  push:
+    branches: ["qa/ios-web-mobile-parity"]
+permissions:
+  contents: read
+concurrency:
+  group: speakly-ui-parity-qa
+  cancel-in-progress: true
+jobs:
+  plan:
+    if: github.repository == 'nightfuryyy/Speakly' && github.ref == 'refs/heads/qa/ios-web-mobile-parity'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      lanes: ${{ steps.scope.outputs.lanes }}
+      candidate: ${{ steps.scope.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ui/ios-web-mobile-parity
+          path: candidate-reference
+          sparse-checkout: ios/project.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Validate trace inventory and QA harness
+        run: |
+          python3 ios/scripts/check-functional-coverage.py
+          python3 ios/scripts/test-functional-coverage.py
+          python3 ios/scripts/test-ui-parity-qa.py
+      - id: scope
+        run: |
+          set -euo pipefail
+          app=$(python3 ios/scripts/ui-parity-qa.py source candidate-reference)
+          echo "candidate=$app" >> "$GITHUB_OUTPUT"
+          echo "lanes=$(python3 ios/scripts/ui-parity-qa.py plan)" >> "$GITHUB_OUTPUT"
+          echo "App/source: $app. Isolated QA: $GITHUB_SHA. Entire trees match apart from the four explicit QA files." >> "$GITHUB_STEP_SUMMARY"
+      - name: Run ordinary Swift core and model tests (not Simulator evidence)
+        run: swift test --package-path ios/Packages/SpeaklyKit
+  visual:
+    needs: plan
+    name: QA · ${{ matrix.stage }} · ${{ matrix.lane }}
+    runs-on: macos-15
+    timeout-minutes: ${{ matrix.stage == 'final' && 90 || 45 }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes) }}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      SPEAKLY_SIM_RUNTIME: '26-2'
+      APP_SHA: ${{ needs.plan.outputs.candidate }}
+      SUBJECT: ${{ matrix.stage == 'before' && 'before-code' || 'qa-code' }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          path: qa-code
+          persist-credentials: false
+      - if: matrix.stage == 'before'
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: 7781a18af8ca78f6b88271684cfe3ed612b93bea
+          path: before-code
+          persist-credentials: false
+      - if: matrix.stage == 'before'
+        name: Overlay only portable XCTest on the previous device build source
+        run: cp qa-code/ios/UITests/VisualParityUITests.swift before-code/ios/UITests/
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22.22.0'
+          package-manager-cache: false
+      - name: Use the reviewed, pinned Apple toolchain
+        run: |
+          set -euo pipefail
+          test -x "$DEVELOPER_DIR/usr/bin/xcodebuild"
+          xcodebuild -version
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o xcodegen.zip
+          echo '85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip' | shasum -a 256 -c -
+          unzip -q xcodegen.zip
+          test -x "$RUNNER_TEMP/xcodegen/bin/xcodegen"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Prepare bundle and run only selected Simulator cases
+        if: matrix.stage != 'final'
+        env:
+          STAGE: ${{ matrix.stage }}
+          LANE: ${{ matrix.lane }}
+        run: |
+          set -euo pipefail
+          (cd "$SUBJECT" && bash ios/scripts/check-content.sh && cd ios && xcodegen generate --spec project.yml)
+          python3 qa-code/ios/scripts/ui-parity-qa.py run "$SUBJECT" "$STAGE" "$LANE"
+      - name: Full unfiltered Simulator once; verify every Swift and Simulator identity
+        if: matrix.stage == 'final'
+        working-directory: qa-code
+        run: |
+          set -euo pipefail
+          export GITHUB_SHA="$APP_SHA"
+          bash ios/scripts/ci.sh prepare
+          bash ios/scripts/ci.sh compile
+          bash ios/scripts/ci.sh smoke
+          bash ios/scripts/ci.sh simulator
+          python3 ios/scripts/check-functional-coverage.py --full
+      - name: Select six explicit, synthetic PNGs only; never export raw results
+        if: matrix.take
+        env:
+          RESULT_BUNDLE: ${{ matrix.stage == 'final' && 'Speakly.xcresult' || 'visual.xcresult' }}
+        run: python3 qa-code/ios/scripts/ui-parity-qa.py export "$RUNNER_TEMP/$RESULT_BUNDLE" "$RUNNER_TEMP/approved-png"
+      - if: matrix.take
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: synthetic-parity-${{ matrix.stage }}-${{ matrix.lane }}
+          path: ${{ runner.temp }}/approved-png/*.png
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
