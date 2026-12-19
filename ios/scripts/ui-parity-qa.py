@@ -15,6 +15,9 @@ REPO = Path(__file__).resolve().parents[2]
 BASE = "7781a18af8ca78f6b88271684cfe3ed612b93bea"
 SCOPE = REPO / ".github/speakly-visual-qa.json"
 CAPTURE = "VisualParityUITests/testCaptureBundledRootsAndAssistant"
+PRODUCTION_LAUNCH = "ProductionLaunchUITests/testProductionAppColdLaunchAndRelaunchShowBundledToday"
+RELEASE_LANE = "release-ios27"
+RELEASE_RUNTIME = "com.apple.CoreSimulator.SimRuntime.iOS-27-0"
 NAMES = {"today", "library", "review", "progress", "advanced", "assistant"}
 LANES = {
     "compact-light": ("iPhone SE (3rd generation)", "light", "large"),
@@ -43,6 +46,9 @@ def selectors_for(data, lane):
 
 def selection(data, known):
     require(isinstance(data, dict), "Invalid QA scope")
+    if data == {"mode": "release-smoke"}:
+        require(PRODUCTION_LAUNCH in known, "Missing production launch test")
+        return [{"stage": "startup", "lane": RELEASE_LANE, "take": False}]
     if data == {"mode": "full"}:
         return [{"stage": "final", "lane": "standard", "take": True}]
     required = {"mode", "lanes", "only", "before"}
@@ -97,24 +103,27 @@ def content_commit(candidate):
 
 
 def provision(lane):
-    model, style, size = LANES[lane]
+    release = lane == RELEASE_LANE
+    runtime, version = (RELEASE_RUNTIME, "27.0") if release else (RUNTIME, "26.2")
+    model, style, size = ("iPhone 17", "light", "large") if release else LANES[lane]
     devices = json.loads(result("xcrun", "simctl", "list", "devices", "available", "-j"))["devices"]
-    require(RUNTIME in devices, "Pinned iOS 26.2 runtime unavailable")
-    found = [d for d in devices[RUNTIME] if d["isAvailable"] and d["name"] == model]
-    if found:
+    require(runtime in devices, f"Pinned iOS {version} runtime unavailable")
+    found = [d for d in devices[runtime] if d["isAvailable"] and d["name"] == model]
+    if found and not release:
         uuid = sorted(d["udid"] for d in found)[0]
     else:
+        # Production launch starts with no installed app, preferences or user data.
         choices = json.loads(result("xcrun", "simctl", "list", "devicetypes", "-j"))["devicetypes"]
         ids = [d["identifier"] for d in choices if d["name"] == model]
         require(len(ids) == 1, "Required model unavailable, do not silently substitute")
-        uuid = result("xcrun", "simctl", "create", "Speakly QA " + lane, ids[0], RUNTIME)
+        uuid = result("xcrun", "simctl", "create", "Speakly QA " + lane, ids[0], runtime)
     require(re.fullmatch("[A-Fa-f0-9-]{36}", uuid), "Unexpected simulator identifier")
     run("xcrun", "simctl", "bootstatus", uuid, "-b", timeout=360, stdout=sp.DEVNULL)
     run("xcrun", "simctl", "ui", uuid, "appearance", style)
     run("xcrun", "simctl", "ui", uuid, "content_size", size)
     run("xcrun", "simctl", "status_bar", uuid, "override", "--time", "9:41",
         "--batteryState", "charged", "--batteryLevel", "100")
-    print(f"Configured {model}, iOS 26.2, {style}, system text: {size}", flush=True)
+    print(f"Configured {model}, iOS {version}, {style}, system text: {size}", flush=True)
     return uuid
 
 
@@ -138,7 +147,13 @@ def focused(root, stage, lane):
     data = config()
     require(any(row["stage"] == stage and row["lane"] == lane for row in selection(data, cases())),
             "Lane not enabled by QA scope")
-    selected = [CAPTURE] if stage == "before" else selectors_for(data, lane)
+    if stage == "startup":
+        selected = [PRODUCTION_LAUNCH]
+    elif stage == "before":
+        selected = [CAPTURE]
+    else:
+        selected = selectors_for(data, lane)
+    configuration = "Release" if stage == "startup" else "Debug"
     if stage == "before":
         require(result("git", "-C", root, "rev-parse", "HEAD") == BASE, "Wrong before source")
     ios = root / "ios"
@@ -148,11 +163,17 @@ def focused(root, stage, lane):
     run("defaults", "write", "com.apple.iphonesimulator", "ConnectHardwareKeyboard", "-bool", "false")
     udid = provision(lane)
     dd, bundle = temp / "visual-derived", temp / "visual.xcresult"
-    opts = ["xcodebuild", "-project", "Speakly.xcodeproj", "-scheme", "Speakly", "-configuration", "Debug",
+    opts = ["xcodebuild", "-project", "Speakly.xcodeproj", "-scheme", "Speakly", "-configuration", configuration,
             "-destination", "platform=iOS Simulator,arch=arm64,id=" + udid, "-derivedDataPath", str(dd),
             "SPEAKLY_SHA=" + (BASE if stage == "before" else os.environ["APP_SHA"])]
     run(*opts, "build-for-testing", "-quiet", cwd=ios)
-    run(sys.executable, ios / "scripts/smoke-simulator.py", udid, dd / "Build/Products/Debug-iphonesimulator/Speakly.app")
+    product = dd / f"Build/Products/{configuration}-iphonesimulator/Speakly.app"
+    if stage == "startup":
+        executable = (product / "Speakly").read_bytes()
+        require(b"-uiTesting" not in executable and b"-preflightSmoke" not in executable,
+                "Release startup gate must not contain fixture entry points")
+    else:
+        run(sys.executable, ios / "scripts/smoke-simulator.py", udid, product)
     opts += ["-resultBundlePath", str(bundle), "-test-timeouts-enabled", "YES",
              "-default-test-execution-time-allowance", "180", "-maximum-test-execution-time-allowance", "240",
              "-parallel-testing-enabled", "NO"]
@@ -167,7 +188,7 @@ def focused(root, stage, lane):
         require(build.wait() == 0, "XCTest failed")
     summary = json.loads(result("xcrun", "xcresulttool", "get", "test-results", "summary", "--path", bundle))
     verify_focused(safe, summary, selected)
-    print(f"{stage}/{lane}: exactly {len(selected)} synthetic UI cases passed")
+    print(f"{stage}/{lane}: exactly {len(selected)} {configuration} Simulator cases passed")
 
 
 def safe_png(data):
@@ -229,8 +250,8 @@ def main():
     source.add_argument("candidate", type=Path)
     test = modes.add_parser("run")
     test.add_argument("root", type=Path)
-    test.add_argument("stage", choices=["candidate", "before"])
-    test.add_argument("lane", choices=LANES)
+    test.add_argument("stage", choices=["candidate", "before", "startup"])
+    test.add_argument("lane", choices=[*LANES, RELEASE_LANE])
     export = modes.add_parser("export")
     export.add_argument("bundle", type=Path)
     export.add_argument("output", type=Path)

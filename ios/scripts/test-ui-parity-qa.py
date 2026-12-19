@@ -28,6 +28,18 @@ class ParityGuard(unittest.TestCase):
         with self.assertRaises(ValueError):
             selection({"mode": "full", "only": []}, set())
 
+    def test_release_smoke_requires_exact_launch_identity_and_never_takes_screenshots(self):
+        production = subject["PRODUCTION_LAUNCH"]
+        self.assertEqual(selection({"mode": "release-smoke"}, {identity, production}),
+                         [{"stage": "startup", "lane": "release-ios27", "take": False}])
+        with self.assertRaises(ValueError):
+            selection({"mode": "release-smoke"}, {identity})
+        with self.assertRaises(ValueError):
+            selection({"mode": "release-smoke", "only": [identity]}, {identity, production})
+        with self.assertRaises(ValueError):
+            selection({"mode": "focused", "lanes": ["release-ios27"], "only": [production], "before": False},
+                      {production})
+
     def test_focus_only_known_methods_with_valid_lanes(self):
         data = {"mode": "focused", "lanes": ["compact-light"], "only": [identity], "before": True}
         self.assertEqual([x["stage"] for x in selection(data, {identity})], ["candidate", "before"])

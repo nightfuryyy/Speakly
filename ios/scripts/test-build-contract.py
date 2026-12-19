@@ -6,10 +6,12 @@ import os
 import plistlib
 import runpy
 import shutil
+import struct
 import subprocess
 import sys
 import unittest
 import zipfile
+import zlib
 
 scripts = Path(__file__).resolve().parent
 lesson = scripts.parent / "Generated/Lesson"
@@ -17,8 +19,19 @@ root = "Payload/Speakly.app/"
 
 
 class BuildContract(unittest.TestCase):
-    def check_archive(self, *, valid=False, info=None, extra=None):
+    @staticmethod
+    def png(side):
+        def chunk(kind, body):
+            return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+        header = struct.pack(">IIBBBBB", side, side, 8, 2, 0, 0, 0)
+        pixels = (b"\0" + bytes((171, 67, 45)) * side) * side
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+                + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+
+    def check_archive(self, *, valid=False, info=None, extra=None, omit=(), reason=None):
         metadata = {"CFBundleShortVersionString": "0.2.0", "CFBundleVersion": "7",
+                    "CFBundleIcons": {"CFBundlePrimaryIcon": {"CFBundleIconName": "AppIcon",
+                                                               "CFBundleIconFiles": ["AppIcon60x60"]}},
                     "SpeaklyCommit": "fixture", "CFBundleIdentifier": "com.nightfuryyy.speakly",
                     "CFBundleExecutable": "Speakly", "CFBundleSupportedPlatforms": ["iPhoneOS"],
                     "MinimumOSVersion": "17.0", "NSMicrophoneUsageDescription": "Record",
@@ -36,8 +49,11 @@ class BuildContract(unittest.TestCase):
             files[bundle + relative] = (design / relative).read_bytes()
         files[bundle + "Info.plist"] = plistlib.dumps({"CFBundlePackageType": "BNDL"})
         files.update({"Speakly": bytes(12000), "PrivacyInfo.xcprivacy": plistlib.dumps({}),
-                      "Info.plist": plistlib.dumps(metadata)})
+                      "Info.plist": plistlib.dumps(metadata), "Assets.car": b"fixture-catalog",
+                      "AppIcon60x60@2x.png": self.png(120)})
         files.update(extra or {})
+        for name in omit:
+            del files[name]
         with TemporaryDirectory() as folder:
             archive = Path(folder) / "test.zip"
             with zipfile.ZipFile(archive, "w") as z:
@@ -49,6 +65,8 @@ class BuildContract(unittest.TestCase):
             self.assertEqual(result.returncode == 0, valid, result.stderr)
             if not valid:
                 self.assertIn("ValueError", result.stderr)
+                if reason:
+                    self.assertIn(reason, result.stderr)
 
     def test_allowed_layout(self):
         self.check_archive(valid=True)
@@ -71,14 +89,51 @@ class BuildContract(unittest.TestCase):
         self.check_archive(extra={"Learning/library.json": b"{}"})
         self.check_archive(extra={"Pronunciation/catalog.json": b"{}"})
 
-    def test_image_only_catalog_does_not_require_an_app_icon(self):
+    def test_single_opaque_iphone_app_icon_belongs_to_app_target(self):
         ios = scripts.parent
         catalog = ios / "App/PracticeArt.xcassets"
         self.assertTrue((catalog / "SpeaklyCafeHero.imageset/Contents.json").is_file())
-        if not list((ios / "App").rglob("AppIcon.appiconset")):
-            config = (ios / "project.yml").read_text().split("  Speakly:\n", 1)[1]
-            app_target = config.split("  SpeaklyPlaybackTests:", 1)[0]
-            self.assertIn('        ASSETCATALOG_COMPILER_APPICON_NAME: ""', app_target)
+        app_icon = catalog / "AppIcon.appiconset"
+        self.assertEqual(list((ios / "App").rglob("AppIcon.appiconset")), [app_icon])
+        images = json.loads((app_icon / "Contents.json").read_text())["images"]
+        self.assertEqual(images, [{"filename": "AppIcon-1024.png", "idiom": "universal",
+                                   "platform": "ios", "size": "1024x1024"}])
+        blob = (app_icon / images[0]["filename"]).read_bytes()
+        self.assertEqual(blob[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(blob[12:16], b"IHDR")
+        self.assertEqual(struct.unpack_from(">IIBB", blob, 16), (1024, 1024, 8, 2))  # RGB, not RGBA
+        offset, kinds = 8, []
+        while offset + 12 <= len(blob):
+            kinds.append(blob[offset + 4:offset + 8])
+            offset += 12 + int.from_bytes(blob[offset:offset + 4], "big")
+        self.assertEqual(offset, len(blob))
+        self.assertIn(b"IDAT", kinds)
+        self.assertEqual(kinds[-1], b"IEND")
+        self.assertNotIn(b"tRNS", kinds)  # no keyed transparency either
+        config = (ios / "project.yml").read_text()
+        target = config.split("targets:\n  Speakly:\n", 1)[1].split("  SpeaklyPlaybackTests:", 1)[0]
+        self.assertIn("      - path: App\n", target)
+        base = target.split("    settings:\n      base:\n", 1)[1].split("      configs:", 1)[0]
+        self.assertIn("        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon\n", base)
+        self.assertEqual(config.count("ASSETCATALOG_COMPILER_APPICON_NAME"), 1)
+
+    def test_device_package_requires_both_icon_metadata_and_image(self):
+        name = "AppIcon60x60@2x.png"
+        self.check_archive(info={"CFBundleIcons": {}}, reason="Missing iPhone primary AppIcon")
+        invalid = [
+            ({"CFBundleIconName": "OldIcon", "CFBundleIconFiles": ["AppIcon60x60"]}, "primary AppIcon"),
+            ({"CFBundleIconName": "AppIcon"}, "primary iPhone icon filenames"),
+            ({"CFBundleIconName": "AppIcon", "CFBundleIconFiles": ["wrong"]}, "primary iPhone icon filenames"),
+        ]
+        for primary, reason in invalid:
+            self.check_archive(info={"CFBundleIcons": {"CFBundlePrimaryIcon": primary}}, reason=reason)
+        self.check_archive(omit=(name,), reason="Missing packaged iPhone Home Screen icon PNG")
+        self.check_archive(omit=("Assets.car",), reason="Missing compiled asset catalog")
+        self.check_archive(extra={name: self.png(60)}, reason="Invalid packaged iPhone icon or dimensions")
+        self.check_archive(extra={name: b"not a PNG"}, reason="Invalid packaged iPhone icon or dimensions")
+        self.check_archive(extra={"AppIcon-unreviewed.png": self.png(60)}, reason="Unreviewed file")
+        # @3x can be present instead of (or in addition to) @2x.
+        self.check_archive(valid=True, omit=(name,), extra={"AppIcon60x60@3x.png": self.png(180)})
 
     def test_design_bundle_is_not_an_open_resources_allowlist(self):
         bundle = "SpeaklyKit_SpeaklyDesign.bundle/"

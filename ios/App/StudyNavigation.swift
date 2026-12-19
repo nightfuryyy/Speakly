@@ -62,8 +62,6 @@ struct StudyNavigation: View {
         }
     }
 
-    private nonisolated static let viewportSpace = "speakly.study.viewport"
-
     #if DEBUG && targetEnvironment(simulator)
     @State private var lessonFixtures = SimulatorLessonFixtures.make()
     #endif
@@ -71,7 +69,7 @@ struct StudyNavigation: View {
     @State private var assistantHandoff: AssistantHandoff?
     @State private var sampleGuideToken = 0
     @State private var keyboardVisible = false
-    @State private var dockTop: CGFloat?
+    @State private var shellWidth: CGFloat = 375
     @AccessibilityFocusState private var focusedGuide: Tab?
     @State private var selected: Tab = .today
     @State private var settings = false
@@ -116,7 +114,7 @@ struct StudyNavigation: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .today, width: width) }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.today) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.today, width: width) }
         .studyTab(t("Hôm nay", "Today"), icon: "mic", tag: Tab.today)
     }
 
@@ -129,7 +127,7 @@ struct StudyNavigation: View {
                     destination(route).toolbar(.visible, for: .navigationBar)
                 }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.library) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.library, width: width) }
         .studyTab(t("Kho bài", "Library"), icon: "books.vertical", tag: Tab.library)
     }
 
@@ -142,7 +140,7 @@ struct StudyNavigation: View {
                     reviewDestination(route).toolbar(.visible, for: .navigationBar)
                 }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.review) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.review, width: width) }
         .onChange(of: reviewPath) { _, route in
             if route.last != .transfer { transferActive = false }
         }
@@ -172,7 +170,7 @@ struct StudyNavigation: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .progress, width: width) }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.progress) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.progress, width: width) }
         .studyTab(t("Tiến độ", "Progress"), icon: "chart.bar.xaxis", tag: Tab.progress)
     }
 
@@ -183,26 +181,36 @@ struct StudyNavigation: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .advanced, width: width) }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.advanced) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.advanced, width: width) }
         .studyTab(t("Nâng cao", "Advanced"), icon: "trophy", tag: Tab.advanced)
     }
 
     private var viewport: some View {
-        GeometryReader { geometry in
-            tabs(width: geometry.size.width)
-                .accessibilityHidden(assistant)
-                .allowsHitTesting(!assistant)
-                .overlay(alignment: .bottomTrailing) {
-                    if assistant { assistantOverlay(size: geometry.size) }
+        // The native tab host is the root of every navigation stack. Observe
+        // only its settled, independent width, never an inset it lays out.
+        tabs(width: shellWidth)
+            .background {
+                SpeaklyViewportSensor { size in
+                    if shellWidth != size.width { shellWidth = size.width }
                 }
-        }
-        .coordinateSpace(name: Self.viewportSpace)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            keyboardVisible = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
-            keyboardVisible = false
-        }
+            }
+            .accessibilityHidden(assistant)
+            .allowsHitTesting(!assistant)
+            .overlay {
+                if assistant {
+                    // Only the opened modal needs a rectangle to fit into.
+                    // It never contributes to the size of the native tab host.
+                    GeometryReader { geometry in
+                        assistantOverlay(size: geometry.size)
+                    }
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                keyboardVisible = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+                keyboardVisible = false
+            }
     }
 
     private var presentedViewport: some View {
@@ -563,31 +571,24 @@ struct StudyNavigation: View {
         .disabled(!controlsAvailable)
     }
 
-    @ViewBuilder private func dockStripe(_ tab: Tab) -> some View {
+    @ViewBuilder private func dockStripe(_ tab: Tab, width: CGFloat) -> some View {
         if !keyboardVisible {
-            GeometryReader { geometry in
-                let slot = geometry.size.width / CGFloat(Tab.allCases.count)
-                Rectangle()
-                    .fill(SpeaklyWeb.surface)
-                    .overlay(alignment: .top) { Rectangle().fill(SpeaklyWeb.lineStrong).frame(height: 1) }
-                    .overlay(alignment: .topLeading) {
-                        if tab == selected {
-                            let mark = min(slot * 0.64, 54)
-                            UnevenRoundedRectangle(bottomLeadingRadius: 3, bottomTrailingRadius: 3)
-                                .fill(SpeaklyWeb.accent)
-                                .frame(width: mark, height: 3)
-                                .offset(x: slot * CGFloat(tab.rawValue) + (slot - mark) / 2)
-                        }
+            let slot = width / CGFloat(Tab.allCases.count)
+            Rectangle()
+                .fill(SpeaklyWeb.surface)
+                .frame(height: 3)
+                .overlay(alignment: .top) { Rectangle().fill(SpeaklyWeb.lineStrong).frame(height: 1) }
+                .overlay(alignment: .topLeading) {
+                    if tab == selected {
+                        let mark = min(slot * 0.64, 54)
+                        UnevenRoundedRectangle(bottomLeadingRadius: 3, bottomTrailingRadius: 3)
+                            .fill(SpeaklyWeb.accent)
+                            .frame(width: mark, height: 3)
+                            .offset(x: slot * CGFloat(tab.rawValue) + (slot - mark) / 2)
                     }
-            }
-            .frame(height: 3)
-            .onGeometryChange(for: CGFloat.self) {
-                $0.frame(in: .named(Self.viewportSpace)).minY
-            } action: { y in
-                if tab == selected { dockTop = y }
-            }
-            .accessibilityHidden(true)
-            .allowsHitTesting(false)
+                }
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
         }
     }
 
@@ -619,9 +620,7 @@ struct StudyNavigation: View {
     }
 
     private func assistantOverlay(size: CGSize) -> some View {
-        let recoveredDock = dockTop.map { size.height - $0 } ?? 0
-        let validDock = (CGFloat(30)...CGFloat(109)).contains(recoveredDock)
-        let dock = keyboardVisible ? 0 : (validDock ? recoveredDock : SpeaklyWeb.webDockHeight)
+        let dock = keyboardVisible ? 0 : SpeaklyWeb.webDockHeight
         let available = max(0, size.height - dock)
         let margin: CGFloat = available < 170 ? 4 : 8
         return ZStack(alignment: .bottomTrailing) {

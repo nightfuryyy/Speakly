@@ -4,8 +4,53 @@ import json
 import hashlib
 import sys
 import stat
+import struct
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
+
+
+def home_icon_files(ipa, root, info):
+    # Xcode merges actool's partial Info.plist into the app; check the result, not the source plist.
+    icons = info.get("CFBundleIcons")
+    primary = icons.get("CFBundlePrimaryIcon") if isinstance(icons, dict) else None
+    if not isinstance(primary, dict) or primary.get("CFBundleIconName") != "AppIcon":
+        raise ValueError("Missing iPhone primary AppIcon")
+    stems = primary.get("CFBundleIconFiles")
+    points = {f"AppIcon{side}x{side}": side for side in (20, 29, 40, 60)}
+    if (not isinstance(stems, list) or "AppIcon60x60" not in stems or
+            any(not isinstance(stem, str) or stem not in points for stem in stems)):
+        raise ValueError("Unexpected primary iPhone icon filenames")
+    names = set(ipa.namelist())
+    catalog = root + "Assets.car"
+    if catalog not in names or not ipa.getinfo(catalog).file_size:
+        raise ValueError("Missing compiled asset catalog")
+
+    # In this iPhone-only, unthinned device IPA actool also emits a named 60pt fallback.
+    # Other scales may live in Assets.car. Do not wildcard-allow unrelated PNGs.
+    found = set()
+    home = False
+    for stem in stems:
+        for scale in (2, 3):
+            for suffix in ("", "~iphone"):
+                name = f"{stem}@{scale}x{suffix}.png"
+                if root + name not in names:
+                    continue
+                blob = ipa.read(root + name)
+                offset = 8
+                if blob[12:16] == b"CgBI":  # Apple's optimized PNG may prefix IHDR with CgBI.
+                    offset += 12 + int.from_bytes(blob[8:12], "big")
+                pixels = points[stem] * scale
+                header = b"\x00\x00\x00\x0dIHDR" + struct.pack(">II", pixels, pixels)
+                if (not blob.startswith(b"\x89PNG\r\n\x1a\n") or
+                        blob[offset:offset + len(header)] != header or
+                        not blob.endswith(b"\x00\x00\x00\x00IEND\xaeB\x60\x82")):
+                    raise ValueError("Invalid packaged iPhone icon or dimensions")
+                home |= points[stem] == 60
+                found.add(name)
+    if not home:
+        raise ValueError("Missing packaged iPhone Home Screen icon PNG")
+    return found
+
 
 file, version, number, sha = sys.argv[1:]
 if not 0 < Path(file).stat().st_size <= 10_000_000:
@@ -37,6 +82,7 @@ with ZipFile(file) as ipa:
         raise ValueError("Unexpected build identity or deployment target")
     if "iPhoneOS" not in info.get("CFBundleSupportedPlatforms", []):
         raise ValueError("Need a device build, not a simulator build")
+    icon_files = home_icon_files(ipa, root, info)
     if ipa.getinfo(root + "Speakly").file_size < 10000 or not ipa.read(root + "PrivacyInfo.xcprivacy"):
         raise ValueError("Missing binary or privacy manifest")
     if not info.get("NSMicrophoneUsageDescription") or "NSAppTransportSecurity" in info:
@@ -55,7 +101,7 @@ with ZipFile(file) as ipa:
     expected_files.add(lesson + "content-manifest.json")
     actual_files = {name for name in names if name.startswith(lesson) and not name.endswith("/")}
     allowed_app = {"Speakly", "Info.plist", "PkgInfo", "PrivacyInfo.xcprivacy",
-                   "en.lproj/InfoPlist.strings", "vi.lproj/InfoPlist.strings", "Assets.car"}
+                   "en.lproj/InfoPlist.strings", "vi.lproj/InfoPlist.strings", "Assets.car"} | icon_files
     # Only the source-controlled design atlas, typefaces and their notices.
     # SwiftPM bundle metadata may exist; unrelated archives/sidecars may not.
     design_bundle = "SpeaklyKit_SpeaklyDesign.bundle/"

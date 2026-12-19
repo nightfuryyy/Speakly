@@ -14,6 +14,7 @@ public struct PracticeScreen: View {
     private let onShortcut: (@MainActor (PracticeShortcut) -> Void)?
     private let sampleGuideToken: Int
     @State private var sampleHighlighted = false
+    @State private var lessonViewport = CGSize(width: 375, height: 550)
     @AccessibilityFocusState(for: .voiceOver) private var sampleFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -66,38 +67,41 @@ public struct PracticeScreen: View {
     }
 
     private func lesson(_ session: Practice) -> some View {
-        GeometryReader { viewport in
-            // The website switches at a 720px full viewport. The native viewport has
-            // already given the status bar, two masthead rows and dock their safe areas.
-            let compact = viewport.size.height <= 550 && !type.isAccessibilitySize
-            let wide = viewport.size.width > 420
-            let width = min(704, viewport.size.width * 0.932)
-            ScrollViewReader { scroll in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: compact ? 8 : 12) {
-                        PracticePageHeader(english: english, widePhone: wide, onShortcut: onShortcut)
-                            .disabled(model.mode != .idle)
-                        if model.storageWarning {
-                            Label(text("Chưa lưu được vị trí. Đừng đóng ứng dụng lúc này. (POSITION_UNAVAILABLE)",
-                                       "Could not save your place. Please keep the app open. (POSITION_UNAVAILABLE)"),
-                                  systemImage: "exclamationmark.triangle")
-                                .font(.callout).foregroundStyle(SpeaklyWeb.danger)
-                        }
-                        if session.step == .complete { completion(session) }
-                        else { exercise(session, compact: compact) }
+        // The website switches at a 720px full viewport. The native viewport has
+        // already given the status bar, two masthead rows and dock their safe areas.
+        let compact = lessonViewport.height <= 550 && !type.isAccessibilitySize
+        let wide = lessonViewport.width > 420
+        let width = min(704, lessonViewport.width * 0.932)
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: compact ? 8 : 12) {
+                    PracticePageHeader(english: english, widePhone: wide, onShortcut: onShortcut)
+                        .disabled(model.mode != .idle)
+                    if model.storageWarning {
+                        Label(text("Chưa lưu được vị trí. Đừng đóng ứng dụng lúc này. (POSITION_UNAVAILABLE)",
+                                   "Could not save your place. Please keep the app open. (POSITION_UNAVAILABLE)"),
+                              systemImage: "exclamationmark.triangle")
+                            .font(.callout).foregroundStyle(SpeaklyWeb.danger)
                     }
-                    .frame(width: width, alignment: .leading)
-                    .padding(.top, compact ? 4 : 8).padding(.bottom, 24)
-                    .frame(maxWidth: .infinity)
+                    if session.step == .complete { completion(session) }
+                    else { exercise(session, compact: compact) }
                 }
-                .scrollDismissesKeyboard(.interactively)
-                .onChange(of: sampleGuideToken) { _, _ in
-                    sampleHighlighted = true
-                    if reduceMotion { scroll.scrollTo("today.sample-group", anchor: .center) }
-                    else { withAnimation(.easeOut(duration: 0.18)) { scroll.scrollTo("today.sample-group", anchor: .center) } }
-                    sampleFocused = true
-                }
-                .onChange(of: session.index) { _, _ in sampleHighlighted = false }
+                .frame(width: width, alignment: .leading)
+                .padding(.top, compact ? 4 : 8).padding(.bottom, 24)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: sampleGuideToken) { _, _ in
+                sampleHighlighted = true
+                if reduceMotion { scroll.scrollTo("today.sample-group", anchor: .center) }
+                else { withAnimation(.easeOut(duration: 0.18)) { scroll.scrollTo("today.sample-group", anchor: .center) } }
+                sampleFocused = true
+            }
+            .onChange(of: session.index) { _, _ in sampleHighlighted = false }
+        }
+        .background {
+            SpeaklyViewportSensor { size in
+                if lessonViewport != size { lessonViewport = size }
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: session.index)

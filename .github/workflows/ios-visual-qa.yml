@@ -49,14 +49,14 @@ jobs:
   visual:
     needs: plan
     name: QA · ${{ matrix.stage }} · ${{ matrix.lane }}
-    runs-on: macos-15
+    runs-on: ${{ matrix.stage == 'startup' && 'xcode-27' || 'macos-15' }}
     timeout-minutes: ${{ matrix.stage == 'final' && 90 || 45 }}
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix: ${{ fromJSON(needs.plan.outputs.lanes) }}
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      DEVELOPER_DIR: ${{ matrix.stage == 'startup' && '/Applications/Xcode_27.0.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
       SPEAKLY_SIM_RUNTIME: '26-2'
       APP_SHA: ${{ needs.plan.outputs.candidate }}
       SUBJECT: ${{ matrix.stage == 'before' && 'before-code' || 'qa-code' }}
