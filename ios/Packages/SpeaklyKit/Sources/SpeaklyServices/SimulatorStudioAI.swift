@@ -4,7 +4,7 @@ import SpeaklyCore
 
 /// XCTest fixture only. It does not instantiate a URLSession, key store or real provider.
 public actor SimulatorStudioAI: CloudReviewClient {
-    private var state = AIState()
+    private var state: AIState
     private let failFirst: Bool
     private let waitForCancel: Bool
     private let recordingFixture: Bool
@@ -23,28 +23,33 @@ public actor SimulatorStudioAI: CloudReviewClient {
             && arguments.contains("-mockStudio") && arguments.contains("-mockKeyRemoval")
             && !arguments.contains("-mockRecording")
         let fixture = arguments.contains("-uiTesting") && arguments.contains("-mockStudio")
-        voiceControlsFixture = fixture && isolated && arguments.contains("-exerciseVoiceControls")
+        let voiceControls = fixture && isolated && arguments.contains("-exerciseVoiceControls")
             && !arguments.contains("-mockRecording")
+        let recording: Bool
         if let offset = arguments.firstIndex(of: "-fixtureRun"), arguments.indices.contains(offset + 1),
            UUID(uuidString: arguments[offset + 1]) != nil {
-            recordingFixture = arguments.contains("-uiTesting") && arguments.contains("-mockRecording")
+            recording = arguments.contains("-uiTesting") && arguments.contains("-mockRecording")
         } else {
-            recordingFixture = false
+            recording = false
         }
-        state.primary = .groq
-        state.enabled = recordingFixture || (fixture && !arguments.contains("-mockStudioNoKey"))
-        state.keyCounts = state.enabled ? [.groq: 1] : [:]
-        if fixture && isolated && !recordingFixture && arguments.contains("-mockExpiredManagedText") {
+        var initial = AIState()
+        initial.primary = .groq
+        initial.enabled = recording || (fixture && !arguments.contains("-mockStudioNoKey"))
+        initial.keyCounts = initial.enabled ? [.groq: 1] : [:]
+        if fixture && isolated && !recording && arguments.contains("-mockExpiredManagedText") {
             // Reproduce the selected-but-unavailable route. Counts only; no grant or key material.
-            state.managedBuild = true
-            state.useManagedText = true
-            state.managedAllowGroq = true
+            initial.managedBuild = true
+            initial.useManagedText = true
+            initial.managedAllowGroq = true
         }
-        if voiceControlsFixture {
-            state.primary = .gemini
-            state.enabled = true
-            state.keyCounts = [.groq: 1, .gemini: 2]
+        if voiceControls {
+            initial.primary = .gemini
+            initial.enabled = true
+            initial.keyCounts = [.groq: 1, .gemini: 2]
         }
+        state = initial
+        voiceControlsFixture = voiceControls
+        recordingFixture = recording
         failFirst = fixture && arguments.contains("-mockStudio503")
         waitForCancel = fixture && arguments.contains("-mockStudioSlow")
     }
