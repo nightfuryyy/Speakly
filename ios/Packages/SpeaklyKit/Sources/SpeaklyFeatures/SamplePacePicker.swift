@@ -1,5 +1,6 @@
 #if os(iOS)
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 /// Change only the example voice. Never time-stretch a learner’s take,
@@ -7,13 +8,16 @@ import SwiftUI
 struct SamplePacePicker: View {
     let model: PracticeModel
     let english: Bool
+    var compact = false
     @Environment(ReviewModel.self) private var review: ReviewModel?
 
     var body: some View {
         if let review, let page = review.page {
             HStack {
-                Text(english ? "Sample speed" : "Tốc độ nghe mẫu")
-                Spacer()
+                if !compact {
+                    Text(english ? "Sample speed" : "Tốc độ nghe mẫu")
+                    Spacer()
+                }
                 Menu {
                     ForEach(SamplePace.allCases, id: \.self) { choice in
                         Button {
@@ -24,8 +28,21 @@ struct SamplePacePicker: View {
                         }
                     }
                 } label: {
-                    Label(page.pace.label, systemImage: "speedometer")
-                        .frame(minWidth: 64, minHeight: 44)
+                    if compact {
+                        HStack(spacing: 5) {
+                            Text(page.pace.label)
+                            Image(systemName: "chevron.down").font(.caption2)
+                        }
+                        .font(.system(.footnote, design: .monospaced, weight: .semibold))
+                        .padding(.horizontal, 8)
+                        .frame(minWidth: 62, minHeight: 44)
+                        .foregroundStyle(SpeaklyWeb.ink)
+                        .background(SpeaklyWeb.surface, in: RoundedRectangle(cornerRadius: 4))
+                        .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(SpeaklyWeb.line) }
+                    } else {
+                        Label(page.pace.label, systemImage: "speedometer")
+                            .frame(minWidth: 64, minHeight: 44)
+                    }
                 }
                 .accessibilityLabel(english ? "Sample speed" : "Tốc độ nghe mẫu")
                 .accessibilityValue(page.pace.label)

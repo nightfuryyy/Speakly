@@ -1,0 +1,213 @@
+#if targetEnvironment(simulator)
+import CoreGraphics
+import Foundation
+import XCTest
+
+/// Only fresh, local fixture data. Screenshot observations are not a pixel-match or device gate.
+@MainActor
+final class VisualParityUITests: XCTestCase {
+    private let labels = ["Hôm nay", "Kho bài", "Ôn tập", "Tiến độ", "Nâng cao"]
+
+    private func launch(english: Bool = false) -> XCUIApplication {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-speakly.locale", english ? "en" : "vi"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["lesson.prompt"].waitForExistence(timeout: 12))
+        return app
+    }
+
+    private func element(_ id: String, _ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    // Visible without scrolling: an element can "exist" in an offscreen SwiftUI stack.
+    private func onScreen(_ item: XCUIElement, _ app: XCUIApplication,
+                          file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(item.waitForExistence(timeout: 8), file: file, line: line)
+        let frame = item.frame
+        XCTAssertFalse(frame.isEmpty || frame.isInfinite, file: file, line: line)
+        XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(frame), file: file, line: line)
+    }
+
+    private func select(_ index: Int, _ app: XCUIApplication) {
+        let button = app.tabBars.buttons.element(boundBy: index)
+        onScreen(button, app)
+        XCTAssertEqual(button.label, labels[index])
+        XCTAssertTrue(button.isHittable)
+        button.tap()
+        FixtureUI.wait(button, until: NSPredicate(format: "selected == true"))
+    }
+
+    // Only app-window images at fixed synthetic states; do not attach the system screen,
+    // raw logs, an accessibility tree, a live reply or typed user data.
+    private func capture(_ name: String, _ app: XCUIApplication) {
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        let shot = XCTAttachment(data: app.windows.firstMatch.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+        shot.name = "speakly-parity-" + name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    // This test uses ONLY legacy selectors. It can be overlaid, unchanged, on the exact
+    // previous IPA source to obtain real "before" images on the very same Simulator.
+    func testCaptureBundledRootsAndAssistant() {
+        let app = launch()
+        let sentence = app.staticTexts["lesson.prompt"].label
+        XCTAssertFalse(sentence.isEmpty)
+        capture("today", app)
+        let helper = app.buttons["assistant.open"]
+        XCTAssertEqual(helper.label, "Trợ lý ảo")
+        FixtureUI.tap(helper, in: app)
+        XCTAssertTrue(element("assistant.question", app).waitForExistence(timeout: 8))
+        capture("assistant", app)
+        FixtureUI.tap(app.buttons["Xong"].firstMatch, in: app)
+        for (index, name) in ["library", "review", "progress", "advanced"].enumerated() {
+            select(index + 1, app)
+            // Verify an actual destination, not just highlighted bottom chrome.
+            switch name {
+            case "library":
+                XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["library.home.title", "library.studio"])).firstMatch.waitForExistence(timeout: 8))
+                if element("library.home.title", app).exists {
+                    // On the candidate, this entry is disabled while the bundled media index loads.
+                    // Wait in place: scrolling to a readiness probe would alter the reference frame.
+                    FixtureUI.wait(element("library.nav.films", app), until: NSPredicate(format: "exists == true AND enabled == true"))
+                }
+            case "review":
+                XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 8))
+            case "progress":
+                let label = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Câu đã luyện")).firstMatch
+                XCTAssertTrue(label.waitForExistence(timeout: 8))
+            default: XCTAssertTrue(element("advanced.micro-dictation", app).waitForExistence(timeout: 8))
+            }
+            capture(name, app)
+        }
+        select(0, app)
+        XCTAssertEqual(app.staticTexts["lesson.prompt"].label, sentence)
+    }
+
+    private func revealStudio(_ app: XCUIApplication) -> XCUIElement {
+        let disclosure = app.buttons["today.shortcuts.disclosure"]
+        // AX collapses the shortcuts. Activate the real control, never a test-only route.
+        if disclosure.exists && !app.buttons["today.shortcuts.studio"].exists {
+            FixtureUI.tap(disclosure, in: app)
+        }
+        let studio = app.buttons["today.shortcuts.studio"]
+        FixtureUI.reach(studio, in: app)
+        return studio
+    }
+
+    func testFiveVisibleTabTargetsAndWebSectionHeadings() {
+        let app = launch()
+        let tabs = app.tabBars.firstMatch
+        XCTAssertEqual(tabs.buttons.count, labels.count)
+        var previous: CGRect?
+        for (index, id) in ["today.heading", "library.home.title", "review.home.title", "progress.home.title", "advanced.home.title"].enumerated() {
+            select(index, app)
+            let target = tabs.buttons.element(boundBy: index).frame
+            // Native tab controls are in physical left-to-right order and are not covered
+            // by their neighbours. Also reject a visually tiny activation surface.
+            if let previous {
+                XCTAssertLessThanOrEqual(previous.maxX, target.minX + 1)
+            }
+            previous = target
+            XCTAssertGreaterThanOrEqual(target.width, 43.5)
+            XCTAssertGreaterThanOrEqual(target.height, 43.5)
+            let heading = element(id, app)
+            onScreen(heading, app)
+            XCTAssertFalse(heading.label.isEmpty)
+            XCTAssertLessThanOrEqual(heading.frame.maxY, tabs.frame.minY + 1)
+            let helper = app.buttons["assistant.open"]
+            onScreen(helper, app)
+            XCTAssertTrue(helper.isHittable)
+            XCTAssertEqual(helper.label, "Trợ lý ảo")
+        }
+        select(0, app)
+        XCTAssertTrue(revealStudio(app).isEnabled)
+    }
+
+    func testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable() {
+        addTeardownBlock { await MainActor.run { XCUIDevice.shared.orientation = .portrait } }
+        let app = launch(english: true)
+        let sentence = app.staticTexts["lesson.prompt"].label
+        let portrait = app.windows.firstMatch.frame
+        FixtureUI.tap(app.buttons["assistant.open"], in: app)
+        let question = element("assistant.question", app)
+        FixtureUI.tap(question, in: app)
+        question.typeText("Hello")
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 6))
+        XCTAssertTrue(String(describing: question.value).contains("Hello"))
+        let done = app.navigationBars.buttons["Done"].firstMatch
+        onScreen(done, app)
+        XCTAssertTrue(done.isHittable)
+        XCTAssertLessThanOrEqual(done.frame.maxY, keyboard.frame.minY + 1)
+        let send = app.buttons["assistant.ask"].firstMatch
+        FixtureUI.reach(send, in: app)
+        XCTAssertTrue(send.isEnabled)
+        if keyboard.exists { XCTAssertLessThan(send.frame.midY, keyboard.frame.minY) }
+        // On small/AX phones editing must not strand the learner. Return via a real
+        // tap even if the OS cannot fit the whole composer above the software keyboard.
+        done.tap()
+        FixtureUI.wait(question, until: NSPredicate(format: "exists == false"))
+        XCTAssertEqual(app.staticTexts["lesson.prompt"].label, sentence)
+        // Rotate with no keyboard; separate from very short landscape keyboard height.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let window = app.windows.firstMatch
+        XCTAssertTrue(window.wait(for: \.frame.size.width, toEqual: portrait.height, timeout: 8))
+        let studio = revealStudio(app)
+        XCTAssertTrue(studio.isHittable)
+        XCTAssertTrue(window.frame.intersects(studio.frame))
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(window.wait(for: \.frame.size.width, toEqual: portrait.width, timeout: 8))
+        FixtureUI.tap(app.buttons["assistant.open"], in: app)
+        XCTAssertTrue(question.waitForExistence(timeout: 6))
+        XCTAssertFalse(String(describing: question.value).contains("Hello"))
+    }
+    private func librarySearch(_ query: String, _ app: XCUIApplication) -> XCUIElement {
+        FixtureUI.tap(app.tabBars.buttons["Library"], in: app)
+        let search = element("library.home.search", app)
+        FixtureUI.tap(search, in: app)
+        search.typeText(query)
+        return search
+    }
+
+    func testLibraryQueryOpensExactSentenceAndRestoresFilter() {
+        let app = launch(english: true)
+        let search = librarySearch("latte", app)
+        let result = element("library.match.sentence.0-0", app)
+        FixtureUI.tap(result, in: app)
+        let prompt = element("library.prompt", app)
+        FixtureUI.wait(prompt, until: NSPredicate(format: "exists == true AND label == %@", "Could I get an iced latte, please?"))
+        FixtureUI.tap(app.navigationBars.buttons.element(boundBy: 0), in: app)
+        XCTAssertTrue(search.waitForExistence(timeout: 8))
+        XCTAssertEqual(search.value as? String, "latte")
+        FixtureUI.tap(element("library.home.filter", app), in: app)
+        let choose = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "library.filter.songs", "Songs")).firstMatch
+        FixtureUI.tap(choose, in: app)
+        let empty = element("library.home.empty", app)
+        FixtureUI.read(empty, in: app)
+        XCTAssertFalse(result.exists)
+        FixtureUI.tap(element("library.home.clear", app), in: app)
+        XCTAssertFalse(empty.exists)
+    }
+
+    func testLibraryFilmMatchOpensSpecificNonfirstCue() {
+        let app = launch(english: true)
+        _ = librarySearch("I heard you the first time", app)
+        let match = element("library.match.film.film:f7349c44afc52f94.1", app)
+        FixtureUI.tap(match, in: app)
+        let picker = element("media.film.cue", app)
+        FixtureUI.reach(picker, in: app)
+        let selection = [picker.label, picker.value as? String ?? ""].joined(separator: " ")
+        XCTAssertTrue(selection.contains("2 · 1:53"))
+        let line = app.staticTexts["I heard you the first time."].firstMatch
+        FixtureUI.read(line, in: app)
+        XCTAssertTrue(app.buttons["Previous line"].isEnabled)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
+}
+#endif

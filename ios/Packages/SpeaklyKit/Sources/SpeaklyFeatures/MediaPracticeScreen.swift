@@ -23,7 +23,7 @@ final class MediaSession {
 
     init(service: any MediaPracticeService) { self.service = service }
 
-    func load() async {
+    func load(includeHistory: Bool = true) async {
         guard library == nil, !opening else { return }
         opening = true
         defer { opening = false }
@@ -31,7 +31,7 @@ final class MediaSession {
         do {
             let result = try await service.load()
             try Task.checkCancellation()
-            await loadHistory(library: result)
+            if includeHistory { await loadHistory(library: result) }
             try Task.checkCancellation()
             library = result
         } catch is CancellationError {

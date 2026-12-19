@@ -11,6 +11,11 @@ struct MediaFilmScreen: View {
     @State private var showText = true
     @State private var showMeaning = true
 
+    init(film: MediaLibrary.Film, session: MediaSession, english: Bool, initialLine: Int = 0) {
+        self.film = film; self.session = session; self.english = english
+        _selected = State(initialValue: film.cues.indices.contains(initialLine) ? initialLine : 0)
+    }
+
     var body: some View {
         List {
             Section {

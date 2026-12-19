@@ -92,6 +92,10 @@ public struct LearningLibraryScreen: View {
     @State private var today = LearningProgress.day(Date())
     @Environment(\.scenePhase) private var scenePhase
     private let english: Bool
+    private let initialSentence: String?
+    private let initialDeck: String?
+    @State private var openedInitialSentence = false
+    @State private var entryDeckID: String?
     private let savedIDs: Set<String>
     private let onBookmark: (@MainActor (String) -> Void)?
 
@@ -102,11 +106,14 @@ public struct LearningLibraryScreen: View {
 
     public init(store: any LearningStore, english: Bool,
                 savedIDs: Set<String> = [], onBookmark: (@MainActor (String) -> Void)? = nil,
-                initialKind: LearningKind = .topic, routineChanged: (@MainActor (String?) -> Void)? = nil,
+                initialKind: LearningKind = .topic, initialSentence: String? = nil, initialDeck: String? = nil,
+                routineChanged: (@MainActor (String?) -> Void)? = nil,
                 onPractice: (@MainActor (String) -> Void)? = nil, session: (any AIClient)? = nil,
                 makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
         self.english = english
         _kind = State(initialValue: initialKind)
+        self.initialSentence = initialSentence
+        self.initialDeck = initialDeck
         self.savedIDs = savedIDs
         self.onBookmark = onBookmark
         _shelf = State(initialValue: LearningShelf(store: store, onPractice: onPractice,
@@ -119,7 +126,15 @@ public struct LearningLibraryScreen: View {
     public var body: some View {
         Group {
             if let library = shelf.catalog {
-                browser(library)
+                if initialSentence != nil || initialDeck != nil {
+                    if let entryDeckID, let deck = library.decks.first(where: { $0.id == entryDeckID }) {
+                        practice(deck)
+                    } else if openedInitialSentence {
+                        ContentUnavailableView(text("Không tìm thấy bài luyện", "Exercise unavailable"), systemImage: "book.closed")
+                    } else { ProgressView() }
+                } else {
+                    browser(library)
+                }
             } else if shelf.invalidCatalog {
                 ContentUnavailableView {
                     Label(text("Không mở được kho bài", "Lesson library unavailable"), systemImage: "book.closed")
@@ -135,20 +150,40 @@ public struct LearningLibraryScreen: View {
         .navigationTitle(text("Kho bài ngoại tuyến", "Offline library"))
         .navigationDestination(item: $selected) { id in
             if let deck = shelf.catalog?.decks.first(where: { $0.id == id }) {
-                LearningSession(shelf: shelf, deck: deck, english: english, isSaved: isSaved) { card in
-                    if let onBookmark, let webID = card.webSentenceID { onBookmark(webID) }
-                    else { shelf.change { $0.toggleBookmark(card) } }
-                }.id(deck.id)
+                practice(deck)
             }
         }
         .sheet(isPresented: $composing) {
             LearningDraftSheet(kind: kind, english: english, makeAudio: shelf.makeAudio)
         }
         .task { await shelf.load() }
+        .onChange(of: shelf.catalog != nil, initial: true) { _, loaded in
+            guard loaded, !openedInitialSentence else { return }
+            if let initialDeck {
+                openedInitialSentence = true
+                // Previously opened vocabulary decks keep their own saved position.
+                entryDeckID = shelf.catalog?.decks.first(where: { $0.kind == .vocabulary && $0.id == initialDeck })?.id
+                return
+            }
+            guard let initialSentence else { return }
+            openedInitialSentence = true
+            guard let deck = shelf.catalog?.decks.first(where: { $0.kind == .topic &&
+                $0.cards.contains(where: { $0.webSentenceID == initialSentence }) }),
+                  let position = deck.cards.firstIndex(where: { $0.webSentenceID == initialSentence }) else { return }
+            shelf.change { $0.select(position, in: deck) }
+            entryDeckID = deck.id
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { today = LearningProgress.day(Date()) }
         }
         .onAppear { today = LearningProgress.day(Date()) }
+    }
+
+    private func practice(_ deck: LearningDeck) -> some View {
+        LearningSession(shelf: shelf, deck: deck, english: english, isSaved: isSaved) { card in
+            if let onBookmark, let webID = card.webSentenceID { onBookmark(webID) }
+            else { shelf.change { $0.toggleBookmark(card) } }
+        }.id(deck.id)
     }
 
     private var filters: some View {

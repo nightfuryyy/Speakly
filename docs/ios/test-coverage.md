@@ -34,21 +34,21 @@
 - PARTIAL: Mở bài, nghe mẫu, thu giả, nghe lại, sang câu mới và phục hồi sau khi đóng. Không đại diện cho chế độ máy bay hoặc âm thanh thật.
 - Mã: `SpeaklyApp`, `StudyNavigation`, `PracticeModel`, `PracticeScreen`, `LocalStore`, `TestAudio`
 - U: `movesByIDAndRecoversWithoutMigratingUnknownIDs`, `savedCursorSurvivesNewRepository`, `previousTakeSurvivesInterruptionAndQuietRetry`
-- S: `testOfflineLoopAndResume`
+- S: `testOfflineLoopAndResume`, `testCaptureBundledRootsAndAssistant`
 
 ### W01 · Điều hướng giữa các nhóm
 
 - PARTIAL: Các lối vào đang có; còn phải đối chiếu toàn bộ 14 đường dẫn, trạng thái quay lại và ID cũ.
-- Mã: `StudyNavigation`, `LearningLibrary`, `LearningSession`, `MediaPracticeScreen`
+- Mã: `StudyNavigation`, `LearningLibrary`, `LearningSession`, `MediaPracticeScreen`, `SpeaklyWeb`, `SpeaklyLibraryHome`, `PracticeLessonChrome`
 - U: `nativeLearningProjectionAndWebBookmarkIDs`, `learningCursorBookmarksAndTurnBounds`
-- S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testReadingAllowsFullPassageAndReturnsToSentence`, `testScriptedRoleplayAndEmptyDraftGuard`, `testRoutineRequiresListeningBeforeAdvancing`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testBookmarkReviewAndTransferEntry`, `testPronunciationAndMediaOpenInTheLibrary`, `testAllAdvancedModesOpenWithoutPermission`
+- S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testReadingAllowsFullPassageAndReturnsToSentence`, `testScriptedRoleplayAndEmptyDraftGuard`, `testRoutineRequiresListeningBeforeAdvancing`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testBookmarkReviewAndTransferEntry`, `testPronunciationAndMediaOpenInTheLibrary`, `testAllAdvancedModesOpenWithoutPermission`, `testCaptureBundledRootsAndAssistant`, `testFiveVisibleTabTargetsAndWebSectionHeadings`
 
 ### W02 · Tiếng Việt, tiếng Anh và trợ năng
 
 - PARTIAL: Kiểm nhãn Anh–Việt và sao lưu với chữ cỡ AX3; chưa chứng minh mọi bản dịch, chuyển ngôn ngữ giữa lượt hay cỡ chữ tối đa.
 - Mã: `SpeaklyApp`, `PracticeScreen`, `NativeAssistantScreen`, `ReviewTransferScreen`
 - U: `assistantSeparatesOfflineHelpAndDraftsFromLanguageRequests`, `assistantPreservesExplicitTopicQuantityAndCEFRWithoutChangingTheRequestedMode`
-- S: `testW02C18AssistantEnglishIPADoesNotInventPageContext`, `testG04W02LargeTextEnglishBackupPreviewRemainsReachable`, `testG04W02LargeTextVietnameseBackupSurvivesRotation`, `testBankOpensBilinguallyWithoutSendingAnAnswer`
+- S: `testW02C18AssistantEnglishIPADoesNotInventPageContext`, `testG04W02LargeTextEnglishBackupPreviewRemainsReachable`, `testG04W02LargeTextVietnameseBackupSurvivesRotation`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testFiveVisibleTabTargetsAndWebSectionHeadings`, `testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable`
 
 ### W03 · Đổi bài và phản hồi đến muộn
 
@@ -174,7 +174,7 @@
 - PARTIAL: Nguồn có sẵn, kho công khai và điểm vào cá nhân. Chưa có tìm kiếm liên nguồn tương đương toàn web. Có ca tìm kiếm và mở bộ nhớ đệm sau lỗi làm mới bằng nhà cung cấp thử. Có kiểm tra giao nhau giữa truy vấn tiếng Việt, cấp và mục tiêu trong kho cài sẵn.
 - Mã: `LearningLibrary`, `LearningServices`, `PublicCurriculumScreen`, `SimulatorLessonFixtures`
 - U: `nativeLearningProjectionAndWebBookmarkIDs`, `learningCatalogRejectsDuplicateIDsAndOversize`, `publicPagingSkipsDamagedRowsAndPreservesStableIDs`, `publicFailedRefreshNeverDiscardsTheLastGoodSnapshot`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `publicLateTransportCannotPublishAfterCancelAndUnsupportedKindsNeverFetch`, `librarySearchIntersectsGoalLevelAndVietnameseText`
-- S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testPublicCatalogStartsOnBundledLessonsUntilUserFetches`, `testMyDocumentsEntryDoesNotAutomaticallyOpenFiles`, `testRefreshFailureKeepsLastGoodLessonsOpenable`
+- S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testPublicCatalogStartsOnBundledLessonsUntilUserFetches`, `testMyDocumentsEntryDoesNotAutomaticallyOpenFiles`, `testRefreshFailureKeepsLastGoodLessonsOpenable`, `testLibraryQueryOpensExactSentenceAndRestoresFilter`, `testLibraryFilmMatchOpensSpecificNonfirstCue`
 
 ### W15 · Đọc đoạn và từng câu
 
@@ -341,7 +341,7 @@
 
 - PARTIAL: Kiểm nguồn, danh sách mô hình cố định, tắt và xóa khóa giả. Bản thử kiểm lời mời, gia hạn và chuyển yêu cầu văn bản bằng máy chủ mô phỏng. Chưa kiểm quota thật hoặc mở lời mời trên thiết bị đã ký. Có ca quyền chữ, bản thu và đọc mẫu riêng, dừng giọng giả lập.
 - Mã: `AISettingsScreen`, `LabeledSwitchRow`, `AIClient`, `PersonalAI`, `AIKeyVault`, `ManagedTextChannel`
-- U: `saveKeysPerProviderWithoutSavingAIOrSharingPermissions`, `uncertainRemovalDisablesAndQuarantinesKeys`, `restoreRevalidatesOriginsAndLimits`, `personalAIRestrictsEndpointsAndBinding`, `personalAIHonorsGlobalAndProjectCooldownOnProbeAndReentry`, `personalAIListingOnlyAcceptsPinnedGenerateModels`, `managedActivationIsExplicitAndBindsOnlyTextToSpeakly`, `managedFallbackNeedsConsentAndDoesNotEnableAudio`, `managedSessionRestoresWithoutNetworkAndRefreshesOnlyWhenNeeded`, `managedInvalidResponsesAndRevokedSessionsSendNoExtraText`, `managedForgetClearsGrantAndInvalidatesPriorRevision`, `managedRoutesRejectDestinationChangesAndInvitesReadLocally`, `managedSelectionLeavesBYOKAndItsRecordingGrantIndependent`
+- U: `saveKeysPerProviderWithoutSavingAIOrSharingPermissions`, `uncertainRemovalDisablesAndQuarantinesKeys`, `restoreRevalidatesOriginsAndLimits`, `personalAIRestrictsEndpointsAndBinding`, `personalAIHonorsGlobalAndProjectCooldownOnProbeAndReentry`, `personalAIListingOnlyAcceptsPinnedGenerateModels`, `managedActivationIsExplicitAndBindsOnlyTextToSpeakly`, `managedFallbackNeedsConsentAndDoesNotEnableAudio`, `managedSessionRestoresWithoutNetworkAndRefreshesOnlyWhenNeeded`, `managedInvalidResponsesAndRevokedSessionsSendNoExtraText`, `managedForgetClearsGrantAndInvalidatesPriorRevision`, `managedRoutesRejectDestinationChangesAndInvitesReadLocally`, `managedSelectionLeavesBYOKAndItsRecordingGrantIndependent`, `managedExpiredGrantNeverSilentlySwitchesToPersonalKeys`
 - S: `testKeyRemovalRequiresConfirmationButDisablingDoesNot`, `testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop`
 
 ### C11 · Đích nhận khóa cá nhân
@@ -405,7 +405,7 @@
 - PARTIAL: Hướng dẫn có sẵn, IPA và chỉ dùng ngữ cảnh khi cần. Không đánh giá độ đúng của câu trả lời thật.
 - Mã: `NativeAssistantScreen`, `StudioGuide`
 - U: `assistantSeparatesOfflineHelpAndDraftsFromLanguageRequests`, `assistantDoesNotInventScreenStateOrIPA`, `assistantUsesObservedStepsAndDoesNotGuessWhenContextIsMissing`
-- S: `testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending`, `testW02C18AssistantEnglishIPADoesNotInventPageContext`
+- S: `testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending`, `testW02C18AssistantEnglishIPADoesNotInventPageContext`, `testCaptureBundledRootsAndAssistant`, `testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable`
 
 ### C18 · Từ yêu cầu đến bản nháp
 
@@ -440,7 +440,7 @@
 - PARTIAL: Kiểm dữ liệu, ID và cửa vào. Chưa xác minh âm thanh gốc, xuất WAV hay điều chỉnh mốc qua mọi màn hình. Kiểm nhãn, thay câu và thao tác thông thường; không chứng minh phát thật hoặc VoiceOver.
 - Mã: `MediaFilmScreen`, `MediaLibrary`, `MediaPracticeScreen`, `DeviceMediaService`
 - U: `mediaExportDecodesAndCoversPublicExercises`, `publicTopicsCannotShiftBundledBookmarksOrClipPositions`
-- S: `testPronunciationAndMediaOpenInTheLibrary`, `testFilmChangesCueWithoutMixingItsTranscriptOrTranslation`
+- S: `testPronunciationAndMediaOpenInTheLibrary`, `testFilmChangesCueWithoutMixingItsTranscriptOrTranslation`, `testLibraryFilmMatchOpensSpecificNonfirstCue`
 
 ### W31 · Video và phụ đề cục bộ
 
@@ -514,10 +514,10 @@
 
 ### G04 · Bố cục và chữ lớn
 
-- PARTIAL: AX3 Việt và Anh, xoay màn hình với thay đổi chưa lưu. Không bao phủ toàn bộ cỡ chữ, sáng/tối hoặc iPhone iOS 17 nhỏ thật. Kiểm nhãn, thay câu và thao tác thông thường; không chứng minh phát thật hoặc VoiceOver. Kiểm đáp án và làm lại đúng bài hát. Tách việc mở phụ đề khỏi khởi chạy trình phát.
-- Mã: `ReviewTransferScreen`, `StudyNavigation`
+- PARTIAL: AX3 Việt và Anh, xoay màn hình với thay đổi chưa lưu. Bộ so giao diện kiểm khung tab và tiêu đề, thao tác khi mở bàn phím và xoay màn hình. Ảnh web và Simulator phải được đọc riêng; xanh không có nghĩa là giống. Không bao phủ toàn bộ cỡ chữ, sáng/tối hoặc iPhone iOS 17 nhỏ thật. Kiểm nhãn, thay câu và thao tác thông thường; không chứng minh phát thật hoặc VoiceOver. Kiểm đáp án và làm lại đúng bài hát. Tách việc mở phụ đề khỏi khởi chạy trình phát.
+- Mã: `ReviewTransferScreen`, `StudyNavigation`, `SpeaklyWeb`, `SpeaklyLibraryHome`, `PracticeLessonChrome`
 - U: —
-- S: `testG04W02LargeTextEnglishBackupPreviewRemainsReachable`, `testG04W02LargeTextVietnameseBackupSurvivesRotation`, `testFilmChangesCueWithoutMixingItsTranscriptOrTranslation`, `testSongClozeExplainsMistakesAndResetKeepsTheSameSong`, `testCaptionsEntryIsSeparateFromStartingTheYouTubePlayer`
+- S: `testG04W02LargeTextEnglishBackupPreviewRemainsReachable`, `testG04W02LargeTextVietnameseBackupSurvivesRotation`, `testFilmChangesCueWithoutMixingItsTranscriptOrTranslation`, `testSongClozeExplainsMistakesAndResetKeepsTheSameSong`, `testCaptionsEntryIsSeparateFromStartingTheYouTubePlayer`, `testFiveVisibleTabTargetsAndWebSectionHeadings`, `testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable`
 
 ### G05 · VoiceOver và trợ năng
 

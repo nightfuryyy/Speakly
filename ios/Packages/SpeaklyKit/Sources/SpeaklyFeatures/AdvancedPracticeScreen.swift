@@ -1,5 +1,6 @@
 #if os(iOS)
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 private enum AdvancedMode: String, CaseIterable {
@@ -18,6 +19,23 @@ private enum AdvancedMode: String, CaseIterable {
         case .echo: english ? "Echo and shadow" : "Nhắc theo cụm và shadowing"
         case .retell: english ? "Retell 4–3–2" : "Kể lại 4–3–2"
         case .gap: english ? "Find missing information" : "Hội thoại tìm thông tin thiếu"
+        }
+    }
+
+    func detail(_ english: Bool) -> String {
+        switch self {
+        case .micro: english ? "Listen to a short sentence, find the words you missed and try again."
+                             : "Nghe một câu ngắn, tìm đúng chỗ nghe sót và thử lại."
+        case .gist: english ? "Listen for the main idea, then pick out the important details."
+                            : "Nghe ý chính trước, rồi tìm chi tiết quan trọng."
+        case .contrast: english ? "Choose the word you hear, then try a new pair and say it yourself."
+                                : "Chọn từ nghe được, thử với cặp từ mới rồi tự nói và đối chiếu."
+        case .echo: english ? "Repeat each phrase, then follow the rhythm of the full sentence."
+                            : "Nhắc lại từng cụm trước, rồi tập bám theo nhịp câu."
+        case .retell: english ? "Tell the same story several times, then try a new topic."
+                              : "Kể cùng một chuyện nhiều lượt, rồi thử với chủ đề mới."
+        case .gap: english ? "Ask for the missing information, make a suggestion and confirm your plan."
+                           : "Hỏi để tìm thông tin còn thiếu, đề xuất và xác nhận thỏa thuận."
         }
     }
 
@@ -40,6 +58,7 @@ public struct AdvancedPracticeScreen: View {
     private let onBusy: @MainActor (Bool) -> Void
     @State private var player: PronunciationPlayback
     @State private var shadow: (any AdvancedShadow)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(english: Bool, audio: any PronunciationAudio, shadow: (any AdvancedShadow)? = nil,
                 onBusy: @escaping @MainActor (Bool) -> Void = { _ in }) {
@@ -52,39 +71,65 @@ public struct AdvancedPracticeScreen: View {
     public var body: some View {
         Group {
             if let pack = AdvancedPack.bundled {
-                List {
-                    Section(english ? "Listening" : "Luyện nghe") {
-                        destination(.micro, pack)
-                        destination(.gist, pack)
-                    }
-                    Section(english ? "Pronunciation and rhythm" : "Phát âm và nhịp nói") {
-                        destination(.contrast, pack)
-                        destination(.echo, pack)
-                    }
-                    Section(english ? "Speaking" : "Luyện nói") {
-                        destination(.retell, pack)
-                        destination(.gap, pack)
-                    }
-                    Section {
-                        Text(english
-                            ? "These activities use your installed US English voice. No AI or upload. Recordings are temporary and for self-review, not pronunciation scores."
-                            : "Mẫu dùng giọng Anh Mỹ đã cài trên máy. Không cần AI hay tải lên. Bản ghi chỉ lưu tạm để tự nghe, không dùng chấm phát âm.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                GeometryReader { bounds in
+                    let columns = bounds.size.width > 780 && !typeSize.isAccessibilitySize ? 3 : 1
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            SpeaklyDisplay(english ? "Advanced practice" : "Bài luyện nâng cao", style: .title)
+                                .accessibilityIdentifier("advanced.home.title")
+                            Divider()
+                            Text(english
+                                 ? "Choose the skill you want to work on. No API key is needed, and recordings stay on this device."
+                                 : "Chọn theo điểm bạn hay vướng. Các bài này không cần API key; bản ghi, nếu có, chỉ ở trên thiết bị.")
+                                .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
+                            group(english ? "Listening" : "Luyện nghe", [.micro, .gist, .contrast], pack, columns)
+                            group(english ? "Speaking" : "Luyện nói", [.echo, .retell, .gap], pack, columns)
+                            Text(english
+                                 ? "Models use the installed US English voice. Recordings are temporary and for self-review, not pronunciation scores."
+                                 : "Mẫu dùng giọng Anh Mỹ đã cài trên máy. Bản ghi chỉ lưu tạm để tự nghe, không dùng chấm phát âm.")
+                                .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+                        }
+                        .padding(14).frame(maxWidth: 1060).frame(maxWidth: .infinity)
                     }
                 }
             } else {
                 ContentUnavailableView(english ? "Lessons unavailable" : "Chưa mở được bài", systemImage: "books.vertical")
             }
         }
+        .speaklyPage()
         .navigationTitle(english ? "Advanced" : "Nâng cao")
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func group(_ title: String, _ modes: [AdvancedMode], _ pack: AdvancedPack, _ count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SpeaklyDisplay(title, style: .title3)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .topLeading), count: count),
+                      alignment: .leading, spacing: 10) {
+                ForEach(modes, id: \.rawValue) { mode in destination(mode, pack) }
+            }
+        }
     }
 
     private func destination(_ mode: AdvancedMode, _ pack: AdvancedPack) -> some View {
         NavigationLink {
             AdvancedExercise(mode: mode, pack: pack, english: english, player: player, shadow: shadow, onBusy: onBusy)
+                .toolbar(.visible, for: .navigationBar)
         } label: {
-            Label(mode.label(english), systemImage: mode.symbol)
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: mode.symbol).font(.title3)
+                    .foregroundStyle(SpeaklyWeb.accentDark).accessibilityHidden(true)
+                    .frame(width: 40, height: 40)
+                    .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(mode.label(english)).font(.headline).foregroundStyle(SpeaklyWeb.ink)
+                    Text(mode.detail(english)).font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
+                }
+            }.multilineTextAlignment(.leading).padding(12)
+                .frame(maxWidth: .infinity, minHeight: 75, alignment: .leading)
+                .speaklyPanel().contentShape(Rectangle())
         }
+        .buttonStyle(.plain).accessibilityLabel(mode.label(english)).accessibilityHint(mode.detail(english))
         .accessibilityIdentifier("advanced." + mode.rawValue)
     }
 }

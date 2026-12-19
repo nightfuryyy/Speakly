@@ -2,7 +2,7 @@
 
 **SwiftUI · iOS 17+ · đang thử nghiệm.** Bạn có thể bắt đầu bằng tám câu ở quán cà phê, nghe câu mẫu, tự ghi và đối chiếu ngay trên máy. Bản iOS chưa thay thế bản web, chưa có bản ký hay liên kết tải công khai.
 
-[Nhánh đang làm](https://github.com/nightfuryyy/Speakly/tree/ios/offline-first-p01/ios) · [PR #19 → ios-main](https://github.com/nightfuryyy/Speakly/pull/19) · [Đối chiếu web v60](../docs/ios/parity.md) · [Cài thử và kiểm tra trên iPhone](../docs/ios/install-sidestore.md)
+[Nhánh giao diện iPhone](https://github.com/nightfuryyy/Speakly/tree/ui/ios-web-mobile-parity/ios) · [Kế hoạch và tiêu chí nghiệm thu](../docs/ios/mobile-web-ui-plan.md) · [Kiểm tra bố cục trên Simulator](../docs/ios/mobile-visual-parity.md) · [Đối chiếu web v60](../docs/ios/parity.md) · [Cài thử và kiểm tra trên iPhone](../docs/ios/install-sidestore.md)
 
 ## Bắt đầu với bản thử
 

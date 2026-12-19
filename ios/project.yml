@@ -38,6 +38,8 @@ targets:
       - package: SpeaklyKit
         product: SpeaklyCore
       - package: SpeaklyKit
+        product: SpeaklyDesign
+      - package: SpeaklyKit
         product: SpeaklyFeatures
       - package: SpeaklyKit
         product: SpeaklyServices

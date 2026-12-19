@@ -7,13 +7,15 @@ let package = Package(
     products: [
         .library(name: "SpeaklyCore", targets: ["SpeaklyCore"]),
         .library(name: "SpeaklyServices", targets: ["SpeaklyServices"]),
+        .library(name: "SpeaklyDesign", targets: ["SpeaklyDesign"]),
         .library(name: "SpeaklyFeatures", targets: ["SpeaklyFeatures"]),
     ],
     targets: [
         .target(name: "SpeaklyCore"),
         .target(name: "CaptureBuffer"),
         .target(name: "SpeaklyServices", dependencies: ["SpeaklyCore", "CaptureBuffer"]),
-        .target(name: "SpeaklyFeatures", dependencies: ["SpeaklyCore"],
+        .target(name: "SpeaklyDesign"),
+        .target(name: "SpeaklyFeatures", dependencies: ["SpeaklyCore", "SpeaklyDesign"],
                 swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(name: "SpeaklyCoreTests", dependencies: ["SpeaklyCore", "CaptureBuffer", "SpeaklyServices", "SpeaklyFeatures"]),
     ]

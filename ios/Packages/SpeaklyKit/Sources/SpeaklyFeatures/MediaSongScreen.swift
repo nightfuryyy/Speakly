@@ -7,17 +7,43 @@ struct MediaSongScreen: View {
     let song: MediaLibrary.Song
     let session: MediaSession
     let english: Bool
+    let initialLine: Int?
+    @State private var didScrollToLine = false
     @Environment(\.scenePhase) private var phase
     @State private var mode = 0
     @State private var translated = true
     @State private var revealed = Set<Int>()
     @State private var answers: [Int: String] = [:]
 
+    init(song: MediaLibrary.Song, session: MediaSession, english: Bool, initialLine: Int? = nil) {
+        self.song = song; self.session = session; self.english = english
+        self.initialLine = initialLine.flatMap { song.lines.indices.contains($0) ? $0 : nil }
+    }
+
+    private func lineAnchor(_ index: Int) -> String { "lyric." + song.id + "." + String(index) }
+
     private var correct: Int {
         song.cloze.filter { answers[$0.lineIndex] == $0.answer }.count
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            songList
+                .task(id: initialLine) {
+                    guard !didScrollToLine, let initialLine else { return }
+                    // Let the list register its sections before requesting a scroll.
+                    await Task.yield()
+                    guard !Task.isCancelled else { return }
+                    proxy.scrollTo(lineAnchor(initialLine), anchor: .top)
+                    didScrollToLine = true
+                }
+        }
+        .navigationTitle(song.level + (english ? " · Songs" : " · Bài hát"))
+        .onDisappear { session.stop() }
+        .onChange(of: phase) { _, state in if state != .active { session.stop() } }
+    }
+
+    private var songList: some View {
         List {
             Section {
                 Text(song.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
@@ -41,7 +67,7 @@ struct MediaSongScreen: View {
                 Text(english ? "Lyrics are spoken by the device, not sung." : "Giọng máy đọc lời, không phải giọng hát.")
             }
 
-            ForEach(song.lines.indices, id: \.self) { index in lyric(index) }
+            ForEach(song.lines.indices, id: \.self) { index in lyric(index).id(lineAnchor(index)) }
             if mode == 2 {
                 Section {
                     Text((english ? "Correct: " : "Đã điền đúng: ") + "\(correct)/\(song.cloze.count)")
@@ -70,9 +96,6 @@ struct MediaSongScreen: View {
                 }
             }
         }
-        .navigationTitle(song.level + (english ? " · Songs" : " · Bài hát"))
-        .onDisappear { session.stop() }
-        .onChange(of: phase) { _, state in if state != .active { session.stop() } }
     }
 
     @ViewBuilder

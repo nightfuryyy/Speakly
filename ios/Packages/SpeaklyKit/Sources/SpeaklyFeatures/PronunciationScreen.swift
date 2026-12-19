@@ -109,6 +109,9 @@ final class PronunciationPlayback {
     }
 }
 
+/// The Library opens its full index. Today can instead open the exact matching web shortcut.
+public enum PronunciationEntry: Sendable { case ipa, words, rhythm }
+
 /// Present inside a NavigationStack. This screen owns one practice session, not a global audio player.
 public struct PronunciationScreen: View {
     private let english: Bool
@@ -119,7 +122,10 @@ public struct PronunciationScreen: View {
     @State private var attempt = 0
     @Environment(\.scenePhase) private var phase
 
-    public init(english: Bool, library: any PronunciationLibrary, audio: any PronunciationAudio) {
+    private let initialSection: PronunciationEntry?
+    public init(english: Bool, library: any PronunciationLibrary, audio: any PronunciationAudio,
+                initialSection: PronunciationEntry? = nil) {
+        self.initialSection = initialSection
         self.english = english
         self.library = library
         _player = State(initialValue: PronunciationPlayback(audio))
@@ -128,44 +134,10 @@ public struct PronunciationScreen: View {
     public var body: some View {
         Group {
             if let catalog {
-                List {
-                    Section {
-                        NavigationLink {
-                            ContrastPracticeView(data: catalog, english: english, player: player)
-                        } label: {
-                            Label(english ? "IPA • Sound pairs" : "Luyện IPA", systemImage: "ear")
-                                .badge(catalog.pairs.count)
-                        }
-                        .accessibilityIdentifier("pronunciation.ipa")
-                        NavigationLink {
-                            TrapPracticeView(data: catalog, english: english, player: player)
-                        } label: {
-                            Label(english ? "Tricky words" : "Từ dễ nhầm", systemImage: "text.word.spacing")
-                                .badge(catalog.words.count)
-                        }
-                        .accessibilityIdentifier("pronunciation.words")
-                    }
-                    Section(english ? "Rhythm and sounds" : "Nhịp và âm") {
-                        ForEach(DrillMode.allCases, id: \.self) { mode in
-                            NavigationLink {
-                                SoundPracticeView(data: catalog, english: english, player: player, mode: mode)
-                            } label: {
-                                Label(mode.title(english), systemImage: mode.icon)
-                                    .badge(catalog.drills.filter { $0.mode == mode.rawValue }.count)
-                            }
-                            .accessibilityIdentifier("pronunciation." + mode.rawValue)
-                        }
-                    }
-                    Section {
-                        Text(english
-                            ? "Only listening and multiple-choice answers are checked. You can compare your own recording; this is not a pronunciation score."
-                            : "Chỉ chấm lựa chọn và câu nghe phân biệt. Bạn tự so sánh bản thu, không chấm điểm phát âm.")
-                        Text(english
-                            ? "Examples use a bundled clip when available or the US English voice installed on this device."
-                            : "Dùng bản thu đi kèm nếu có, hoặc giọng Anh Mỹ đã cài trên máy.")
-                        Text(catalog.notice).font(.footnote)
-                    }
-                    .foregroundStyle(.secondary)
+                switch initialSection {
+                case .ipa: ContrastPracticeView(data: catalog, english: english, player: player)
+                case .words: TrapPracticeView(data: catalog, english: english, player: player)
+                case .rhythm, nil: index(catalog)
                 }
             } else if failed {
                 ContentUnavailableView {
@@ -179,13 +151,66 @@ public struct PronunciationScreen: View {
                 ProgressView(english ? "Loading lessons" : "Đang mở bài")
             }
         }
-        .navigationTitle(english ? "Pronunciation" : "Phát âm")
+        .navigationTitle(sectionTitle)
         .task(id: attempt) {
             guard catalog == nil else { return }
             do { catalog = try await library.catalog() }
             catch { if !Task.isCancelled { failed = true } }
         }
         .onChange(of: phase) { _, next in if next == .background { player.interrupt() } }
+    }
+
+    private var sectionTitle: String {
+        switch initialSection {
+        case .ipa: english ? "IPA • Sound pairs" : "Luyện IPA"
+        case .words: english ? "Tricky words" : "Từ dễ nhầm"
+        case .rhythm: english ? "Rhythm and sounds" : "Nhịp và âm"
+        case nil: english ? "Pronunciation" : "Phát âm"
+        }
+    }
+
+    private func index(_ catalog: PronunciationCatalog) -> some View {
+        List {
+            if initialSection == nil {
+                Section {
+                    NavigationLink {
+                        ContrastPracticeView(data: catalog, english: english, player: player)
+                    } label: {
+                        Label(english ? "IPA • Sound pairs" : "Luyện IPA", systemImage: "ear")
+                            .badge(catalog.pairs.count)
+                    }
+                    .accessibilityIdentifier("pronunciation.ipa")
+                    NavigationLink {
+                        TrapPracticeView(data: catalog, english: english, player: player)
+                    } label: {
+                        Label(english ? "Tricky words" : "Từ dễ nhầm", systemImage: "text.word.spacing")
+                            .badge(catalog.words.count)
+                    }
+                    .accessibilityIdentifier("pronunciation.words")
+                }
+            }
+            Section(english ? "Rhythm and sounds" : "Nhịp và âm") {
+                ForEach(DrillMode.allCases, id: \.self) { mode in
+                    NavigationLink {
+                        SoundPracticeView(data: catalog, english: english, player: player, mode: mode)
+                    } label: {
+                        Label(mode.title(english), systemImage: mode.icon)
+                            .badge(catalog.drills.filter { $0.mode == mode.rawValue }.count)
+                    }
+                    .accessibilityIdentifier("pronunciation." + mode.rawValue)
+                }
+            }
+            Section {
+                Text(english
+                    ? "Only listening and multiple-choice answers are checked. You can compare your own recording; this is not a pronunciation score."
+                    : "Chỉ chấm lựa chọn và câu nghe phân biệt. Bạn tự so sánh bản thu, không chấm điểm phát âm.")
+                Text(english
+                    ? "Examples use a bundled clip when available or the US English voice installed on this device."
+                    : "Dùng bản thu đi kèm nếu có, hoặc giọng Anh Mỹ đã cài trên máy.")
+                Text(catalog.notice).font(.footnote)
+            }
+            .foregroundStyle(.secondary)
+        }
     }
 }
 
