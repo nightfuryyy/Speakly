@@ -239,7 +239,7 @@ struct YouTubeScreen: View {
                         }
                     )
                     .id(captionPractice.id)
-                    Button(t("Đóng phụ đề", "Close captions")) { requestedJump = nil; captionPractice = nil }
+                    Button(t("Đóng phụ đề", "Close captions")) { requestedJump = nil; self.captionPractice = nil }
                         .frame(minHeight: 44)
                 } else {
                     Button(t("Luyện với tệp phụ đề", "Practice with a caption file")) {

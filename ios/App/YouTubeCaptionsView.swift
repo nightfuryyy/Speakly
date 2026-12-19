@@ -404,10 +404,10 @@ struct YouTubeCaptionsView: View {
             } else if !isSaved {
                 Text(t("Lưu nguồn nếu muốn giữ lỗi để ôn lại trên máy.", "Save this source to keep its mistakes in Review on this device."))
             }
-            if let result {
-                Text(t("Độ khớp văn bản: ", "Text match: ") + "\(result.score)%")
+            if let grade = result {
+                Text(t("Độ khớp văn bản: ", "Text match: ") + "\(grade.score)%")
                     .accessibilityIdentifier("youtube.captions.dictation.score")
-                Button(t("Sửa câu trả lời", "Edit answer")) { answerRevision = UUID(); result = nil }
+                Button(t("Sửa câu trả lời", "Edit answer")) { answerRevision = UUID(); self.result = nil }
             }
         }
         if playerReady {
