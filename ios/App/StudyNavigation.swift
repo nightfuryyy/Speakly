@@ -80,60 +80,83 @@ struct StudyNavigation: View {
     // keyboard avoidance and an independent navigation history for each destination).
     private var tabs: some View {
         TabView(selection: $selected) {
-            NavigationStack {
-                today
-                    .toolbar(.hidden, for: .navigationBar)
-                    .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .today) }
-            }
-            .studyTab(t("Hôm nay", "Today"), icon: "mic", tag: Tab.today)
-            NavigationStack(path: $libraryPath) {
-                library
-                    .toolbar(.hidden, for: .navigationBar)
-                    .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .library) }
-                    .navigationDestination(for: LibraryRoute.self) { route in
-                        destination(route).toolbar(.visible, for: .navigationBar)
-                    }
-            }
-            .studyTab(t("Kho bài", "Library"), icon: "books.vertical", tag: Tab.library)
-            // Keep the system search drawer: a hidden navigation bar makes Review search
-            // inaccessible. The masthead precedes the stack (and is absent on pushed screens).
-            NavigationStack(path: $reviewPath) {
-                ReviewScreen(model: review, english: english, makeAudio: {
-                    DevicePronunciationAudio(root: root("Pronunciation"))
-                }, openOrigin: { reviewPath.append(.origin($0)) },
-                   onEditing: { reviewEditing = $0 })
-                .navigationTitle("")
-                .navigationBarTitleDisplayMode(.inline)
-                .navigationDestination(for: ReviewRoute.self) { route in reviewDestination(route) }
-            }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if reviewPath.isEmpty { masthead(for: .review) }
-            }
-            .onChange(of: reviewPath) { _, route in
-                if route.last != .transfer { transferActive = false }
-            }
-            .studyTab(t("Ôn tập", "Review"), icon: "square.3.layers.3d", tag: Tab.review)
-            NavigationStack {
-                ReviewProgressScreen(model: review, english: english,
-                                     openTopic: learningShelf.catalog != nil && model.practice != nil
-                                         ? openProgressTopic : nil)
-                    .toolbar(.hidden, for: .navigationBar)
-                    .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .progress) }
-            }
-            .studyTab(t("Tiến độ", "Progress"), icon: "chart.bar", tag: Tab.progress)
-            NavigationStack {
-                AdvancedPracticeScreen(
-                    english: english,
-                    audio: DevicePronunciationAudio(root: root("Pronunciation")),
-                    shadow: DeviceAdvancedShadow(),
-                    onBusy: { advancedBusy = $0 }
-                )
-                .toolbar(.hidden, for: .navigationBar)
-                .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .advanced) }
-            }
-            .studyTab(t("Nâng cao", "Advanced"), icon: "trophy", tag: Tab.advanced)
+            todayTab
+            libraryTab
+            reviewTab
+            progressTab
+            advancedTab
         }
         .tint(SpeaklyWeb.accent)
+    }
+
+    private var todayTab: some View {
+        NavigationStack {
+            today
+                .toolbar(.hidden, for: .navigationBar)
+                .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .today) }
+        }
+        .studyTab(t("Hôm nay", "Today"), icon: "mic", tag: Tab.today)
+    }
+
+    private var libraryTab: some View {
+        NavigationStack(path: $libraryPath) {
+            library
+                .toolbar(.hidden, for: .navigationBar)
+                .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .library) }
+                .navigationDestination(for: LibraryRoute.self) { route in
+                    destination(route).toolbar(.visible, for: .navigationBar)
+                }
+        }
+        .studyTab(t("Kho bài", "Library"), icon: "books.vertical", tag: Tab.library)
+    }
+
+    private var reviewTab: some View {
+        // Leave the system search drawer available on the Review root.
+        NavigationStack(path: $reviewPath) {
+            ReviewScreen(model: review, english: english, makeAudio: {
+                DevicePronunciationAudio(root: root("Pronunciation"))
+            }, openOrigin: { reviewPath.append(.origin($0)) },
+               onEditing: { reviewEditing = $0 })
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: ReviewRoute.self) { route in reviewDestination(route) }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if reviewPath.isEmpty { masthead(for: .review) }
+        }
+        .onChange(of: reviewPath) { _, route in
+            if route.last != .transfer { transferActive = false }
+        }
+        .studyTab(t("Ôn tập", "Review"), icon: "square.3.layers.3d", tag: Tab.review)
+    }
+
+    private var progressTab: some View {
+        let openTopic: ((String) -> Void)?
+        if learningShelf.catalog != nil, model.practice != nil {
+            openTopic = { (id: String) in openProgressTopic(id) }
+        } else {
+            openTopic = nil
+        }
+        return NavigationStack {
+            ReviewProgressScreen(model: review, english: english, openTopic: openTopic)
+                .toolbar(.hidden, for: .navigationBar)
+                .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .progress) }
+        }
+        .studyTab(t("Tiến độ", "Progress"), icon: "chart.bar", tag: Tab.progress)
+    }
+
+    private var advancedTab: some View {
+        NavigationStack {
+            AdvancedPracticeScreen(
+                english: english,
+                audio: DevicePronunciationAudio(root: root("Pronunciation")),
+                shadow: DeviceAdvancedShadow(),
+                onBusy: { advancedBusy = $0 }
+            )
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .advanced) }
+        }
+        .studyTab(t("Nâng cao", "Advanced"), icon: "trophy", tag: Tab.advanced)
     }
 
     var body: some View {
