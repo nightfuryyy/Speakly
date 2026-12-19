@@ -91,6 +91,47 @@ def exact_cases(ios, release):
     return cases
 
 
+ 
+def diagnostic_lines(raw):
+    # Known tool errors only. Do not echo build commands, request payloads,
+    # arbitrary error bodies, simulator IDs, usernames or full paths.
+    clean = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", raw)
+    known = (
+        "Unable to find a destination matching the provided destination specifier",
+        "Ineligible destinations for the",
+        "A build only device cannot be used to run this target",
+        "A build-only device cannot be used to run this target",
+        "The destination you have selected does not support the Test action",
+        "The scheme Speakly is not currently configured for the test action",
+        "Scheme Speakly is not currently configured for the test action",
+        "The project named \"Speakly\" does not contain a scheme named \"Speakly\"",
+        "The project does not contain a scheme named \"Speakly\"",
+        "There are no test bundles available to test",
+        "iOS 27.0 is not installed",
+        "Tests must be run on a concrete device",
+        "The iOS Simulator platform is not available",
+        "Supported platforms for the buildables in the current scheme is empty",
+        "No space left on device",
+        "Scheme 'Speakly' is not currently configured for the test action",
+        "The Xcode project does not contain a scheme named Speakly",
+        "The scheme has no test action",
+        "The selected device is not available",
+        "No devices are available for testing",
+        "SDK \"iphonesimulator\" cannot be located",
+        "Failed to build the workspace dependency graph",
+        "Could not resolve package dependencies",
+    )
+    lines = []
+    for phrase in known:
+        if phrase.lower() in clean.lower():
+            lines.append("Xcode diagnostic: " + phrase)
+    pattern = r"(?:^|/)(?:App|UITests|NativeTests|Sources/[\w-]+)/([\w-]+\.(?:swift|c|h)):(\d+)(?::\d+)?: error:"
+    for file, line in sorted(set(re.findall(pattern, clean, flags=re.ASCII | re.MULTILINE)))[:16]:
+        lines.append(f"Compiler source: {file}:{line}")
+    return lines
+
+
+
 def bounded(label, argv, timeout, cwd, log, *, inspect_failure=False):
     print("::notice::" + label + " started", flush=True)
     start = time.monotonic()
@@ -115,16 +156,15 @@ def bounded(label, argv, timeout, cwd, log, *, inspect_failure=False):
                 raise PhaseError(f"{label} timed out ({timeout}s); no result for that phase") from None
     elapsed = round(time.monotonic() - start)
     if status:
+        # Preserve the same sanitized fatal information on status 70, 65 or
+        # any other nonzero status. Retain raw local bytes only until cleanup.
+        raw = log.read_text(encoding="utf-8", errors="replace")
+        diagnostics = diagnostic_lines(raw)
+        for detail in diagnostics:
+            print("::notice::" + detail, flush=True)
+        if not diagnostics:
+            print("::notice::No allowlisted destination, scheme, SDK or source-file error found", flush=True)
         if not inspect_failure:
-            # Log only fixed file/line tokens from project source, never
-            # compiler argument dumps, test detail strings or absolute paths.
-            if label == "Generic arm64 Simulator compile":
-                raw = log.read_text(encoding="utf-8", errors="replace")
-                if "Unable to find a destination matching" in raw or "Ineligible destinations" in raw:
-                    print("::error::Pinned generic Simulator destination was not accepted")
-                pattern = r"/(?:App|UITests|Sources/[\w-]+)/([\w-]+\.swift):(\d+)(?::\d+)?: error:"
-                for file, line in sorted(set(re.findall(pattern, raw, flags=re.ASCII)))[:12]:
-                    print(f"::error::Swift build diagnostic: {file}:{line}")
             raise PhaseError(f"{label} failed after {elapsed}s (exit {status})")
         print(f"::notice::{label} exited {status} after {elapsed}s", flush=True)
     else:
@@ -210,43 +250,125 @@ def product(ios, work, release):
             "Built Simulator product does not match audited candidate")
     executable = app / "Speakly"
     arch = sp.check_output(["xcrun", "lipo", "-archs", str(executable)], cwd=ios, env=ENV, timeout=25)
-    require(arch.strip() == b"arm64", "Unexpected Simulator architecture")
+    require(b"arm64" in arch.split(), "Missing native arm64 Simulator slice")
     if release:
         binary = executable.read_bytes()
         require(b"-uiTesting" not in binary and b"-preflightSmoke" not in binary,
                 "Release product has fixture markers")
     files = sorted(products.glob("*.xctestrun"))
-    require(len(files) == 1 and files[0].is_file(), "Expected one generic Simulator xctestrun")
+    require(len(files) == 1 and files[0].is_file(), "Expected one concrete Simulator xctestrun")
     return files[0]
 
 
-def build(root, release):
-    ios, work = exact_source(root), work_directory()
-    command = ["xcodebuild", "-project", "Speakly.xcodeproj", "-scheme", "Speakly",
-               "-configuration", "Release" if release else "Debug",
-               "-destination", "generic/platform=iOS Simulator", "-arch", "arm64",
-               "-derivedDataPath", str(work / "derived"), "SPEAKLY_SHA=" + APP_SHA]
-    if release:
-        command.append("SWIFT_ACTIVE_COMPILATION_CONDITIONS=INSTALL_B")
-    bounded("Generic arm64 Simulator compile", command + ["-quiet", "build-for-testing"],
-            930, ios, work / "build.log")
-    product(ios, work, release)
-    (work / "build.ready").touch(exist_ok=False)
-    print("::notice::Verified exact iPhoneSimulator product and xctestrun before boot.", flush=True)
+
+def last_json(path, shape):
+    require(path.stat().st_size < 8_000_000, "Unusually large Xcode metadata")
+    data = path.read_text(encoding="utf-8", errors="strict")
+    prefix = "{" if shape is dict else "["
+    for match in reversed(list(re.finditer(r"(?m)^[ \t]*" + re.escape(prefix), data))):
+        try:
+            obj, _ = json.JSONDecoder().raw_decode(data, data.find(prefix, match.start()))
+        except ValueError:
+            continue
+        if isinstance(obj, shape):
+            return obj
+    raise PhaseError("Xcode did not provide the expected structured metadata")
 
 
-def boot(root):
+def config(release):
+    return "Release" if release else "Debug"
+
+
+def settings_ok(rows):
+    for row in rows:
+        if isinstance(row, dict) and row.get("target") == "Speakly":
+            settings = row.get("buildSettings", {})
+            if isinstance(settings, dict):
+                return (settings.get("PLATFORM_NAME") == "iphonesimulator"
+                        and "arm64" in settings.get("ARCHS", "").split())
+    return False
+
+
+def stopped_device(ios, work, uuid, filename):
+    path = work / filename
+    bounded("Verify only our Simulator is stopped", ["xcrun", "simctl", "list", "devices", "-j"],
+            25, ios, path)
+    devices = read_metadata(path)["devices"].get(RUNTIME, [])
+    require(sum(d.get("udid") == uuid and d.get("state") == "Shutdown" and d.get("isAvailable") is True
+                for d in devices) == 1,
+            "Cannot prove this exact fresh iOS 27.0 device is stopped")
+
+
+def preflight(root, release):
     ios, work = exact_source(root), work_directory()
-    require((work / "build.ready").is_file(), "No verified generic build; refusing to boot")
+    headers = ["xcodebuild", "-project", "Speakly.xcodeproj"]
+    plist = work / "scheme.json"
+    bounded("List selected XcodeGen schemes", headers + ["-list", "-json"], 50, ios, plist)
+    listing = last_json(plist, dict)
+    require("Speakly" in listing.get("project", {}).get("schemes", []),
+            "Generated project is missing the Speakly test scheme")
+    scoped = headers + ["-scheme", "Speakly", "-configuration", config(release)]
+    destinations = work / "destinations.txt"
+    bounded("List eligible Speakly destinations", scoped + ["-showdestinations"], 50, ios, destinations)
+    shown = destinations.read_text(encoding="utf-8", errors="replace")
+    eligible = shown.partition("Ineligible destinations")[0]
+    generic = "Any iOS Simulator Device" in eligible or "DVTiOSDeviceSimulatorPlaceholder" in eligible
+    print("::notice::Eligible generic Simulator placeholder advertised: " + ("yes" if generic else "no"))
+    generic_settings = work / "generic.json"
+    generic_rc = bounded("Probe generic iPhoneSimulator build settings without -arch",
+                         scoped + ["-destination", "generic/platform=iOS Simulator", "-showBuildSettings", "-json"],
+                         60, ios, generic_settings, inspect_failure=True)
+    valid_generic = False
+    if generic_rc == 0:
+        try:
+            valid_generic = settings_ok(last_json(generic_settings, list))
+        except PhaseError:
+            pass
+    print("::notice::Generic iPhoneSimulator/arm64 build-settings evidence: " + ("yes" if valid_generic else "no"))
+    # Generic settings do not prove a runnable XCTest-host destination. The
+    # previous generic build returned exit 70. A fresh stopped concrete device
+    # keeps compilation separate from Simulator boot and avoids a blind repeat.
     bounded("List available iOS Simulator runtimes", ["xcrun", "simctl", "list", "runtimes", "-j"],
             25, ios, work / "runtimes.json")
     require(any(r.get("identifier") == RUNTIME and r.get("isAvailable") is True
                 for r in read_metadata(work / "runtimes.json")["runtimes"]),
             "Exact iOS 27.0 runtime unavailable")
-    bounded("Create disposable iPhone 17", ["xcrun", "simctl", "create", "Speakly P1 QA", MODEL, RUNTIME],
+    bounded("Create but do not boot a fresh iPhone 17", ["xcrun", "simctl", "create", "Speakly P1 QA", MODEL, RUNTIME],
             30, ios, work / "new.txt")
     uuid = read_uuid((work / "new.txt").read_text(encoding="utf-8").strip())
     (work / "device.id").write_text(uuid, encoding="ascii")
+    concrete = work / "concrete.json"
+    bounded("Verify the stopped iOS 27 destination's build settings",
+            scoped + ["-destination", "platform=iOS Simulator,id=" + uuid, "-showBuildSettings", "-json"],
+            60, ios, concrete)
+    require(settings_ok(last_json(concrete, list)), "Stopped destination did not resolve iPhoneSimulator/arm64 app settings")
+    stopped_device(ios, work, uuid, "preflight-device.json")
+    (work / "preflight.ready").touch(exist_ok=False)
+    print("::notice::Pinned Speakly scheme and stopped native iOS 27 Simulator destination verified.", flush=True)
+
+
+def build(root, release):
+    ios, work = exact_source(root), work_directory()
+    require((work / "preflight.ready").is_file(), "No verified settings or stopped destination")
+    uuid = read_uuid((work / "device.id").read_text(encoding="ascii"))
+    stopped_device(ios, work, uuid, "prebuild-device.json")
+    command = ["xcodebuild", "-project", "Speakly.xcodeproj", "-scheme", "Speakly",
+               "-configuration", config(release), "-destination", "platform=iOS Simulator,id=" + uuid,
+               "-derivedDataPath", str(work / "derived"), "SPEAKLY_SHA=" + APP_SHA]
+    if release:
+        command.append("SWIFT_ACTIVE_COMPILATION_CONDITIONS=INSTALL_B")
+    bounded("Compile arm64 Simulator app and selected test targets", command + ["-quiet", "build-for-testing"],
+            930, ios, work / "build.log")
+    product(ios, work, release)
+    stopped_device(ios, work, uuid, "postbuild-device.json")
+    (work / "build.ready").touch(exist_ok=False)
+    print("::notice::Exact approved app and test product verified while Simulator remained stopped.", flush=True)
+
+
+def boot(root):
+    ios, work = exact_source(root), work_directory()
+    require((work / "build.ready").is_file(), "No verified Simulator build; refusing to boot")
+    uuid = read_uuid((work / "device.id").read_text(encoding="ascii"))
     bounded("Boot fresh iPhone 17 Simulator/iOS 27.0", ["xcrun", "simctl", "bootstatus", uuid, "-b"],
             230, ios, work / "boot.log")
     (work / "boot.ready").touch(exist_ok=False)
@@ -306,6 +428,8 @@ if __name__ == "__main__":
         root = Path(checkout).resolve(strict=True)
         if phase == "prepare" and len(rest) == 1:
             preparation(root, release, Path(rest[0]).resolve(strict=True))
+        elif phase == "preflight" and not rest:
+            preflight(root, release)
         elif phase == "build" and not rest:
             build(root, release)
         elif phase == "boot" and not rest:

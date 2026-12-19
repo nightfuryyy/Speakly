@@ -15,7 +15,7 @@ jobs:
     if: github.repository == 'nightfuryyy/Speakly' && github.ref == 'refs/heads/qa/ios-web-parity-p1-after-104'
     name: "P1 iOS 27 · ${{ matrix.lane }}"
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 65
     strategy:
       max-parallel: 1
       fail-fast: false
@@ -27,20 +27,23 @@ jobs:
       APP_SHA: 'd71920661d0f5f13cfb3c2a8def8d142cd419bf5'
       APP_TREE: '81257106f6df951afc2cacb082d0c20af5e33ac8'
       BASE_104: '0cec4856b557d89f9c494a3738acb24e925ee01a'
+      PREVIOUS_QA: '687cab26a9815c938053cd7009d0f573cf61a93e'
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
-          fetch-depth: 3
+          fetch-depth: 4
           persist-credentials: false
       - name: "Pin the exact independently reviewed app tree"
         timeout-minutes: 2
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "$APP_SHA"
+          test "$(git rev-parse HEAD^)" = "$PREVIOUS_QA"
+          test "$(git rev-parse "$PREVIOUS_QA^")" = "$APP_SHA"
           test "$(git rev-parse "$APP_SHA^")" = "$BASE_104"
           test "$(git rev-parse "$APP_SHA^{tree}")" = "$APP_TREE"
           expected="$(printf '%s\n' '.github/workflows/qa-ios-web-parity-p1.yml' 'ios/scripts/qa-ios-web-parity-p1.py')"
           test "$(git diff --name-only "$APP_SHA" HEAD)" = "$expected"
+          test "$(git diff --name-only "$PREVIOUS_QA" HEAD)" = "$expected"
           umask 077
           cp ios/scripts/qa-ios-web-parity-p1.py "$RUNNER_TEMP/qa-ios-web-parity-p1.py"
           git -c advice.detachedHead=false checkout --detach "$APP_SHA"
@@ -60,10 +63,15 @@ jobs:
           curl -q -fsSL --retry 2 --connect-timeout 15 --max-time 70 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$RUNNER_TEMP/p1-xcodegen.zip"
           (cd "$RUNNER_TEMP" && echo '85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  p1-xcodegen.zip' | shasum -a 256 -c)
           unzip -q "$RUNNER_TEMP/p1-xcodegen.zip" -d "$RUNNER_TEMP/p1-xcodegen"
-          env -i HOME="$HOME" PATH="$PATH" TMPDIR="$TMPDIR" LC_ALL=C bash ios/scripts/check-content.sh
+          env -i HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-$RUNNER_TEMP}" LC_ALL=C bash ios/scripts/check-content.sh
           env -i HOME="$HOME" PATH="$PATH" LC_ALL=C python3 ios/scripts/check-functional-coverage.py
           python3 "$RUNNER_TEMP/qa-ios-web-parity-p1.py" prepare "$QA_LANE" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/p1-xcodegen/xcodegen/bin/xcodegen"
-      - name: "Build generic arm64 Simulator product before boot"
+      - name: "Preflight scheme/SDK and prove the fresh iOS 27 device is stopped"
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/qa-ios-web-parity-p1.py" preflight "$QA_LANE" "$GITHUB_WORKSPACE"
+      - name: "Build arm64 Simulator product while the device is stopped"
         timeout-minutes: 18
         run: |
           set -euo pipefail
