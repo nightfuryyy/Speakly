@@ -1,0 +1,53 @@
+name: Speakly tester simulator
+on:
+  push:
+    branches: ['ios/0.3.0-tester']
+permissions:
+  contents: read
+concurrency:
+  group: speakly-tester-simulator-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.repository == 'nightfuryyy/Speakly'
+    runs-on: macos-15
+    timeout-minutes: 85
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      SPEAKLY_SIM_RUNTIME: '26-2'
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '22.22.0'
+          package-manager-cache: false
+      - name: Check acceptance links against the complete source and test inventory
+        run: |
+          python3 ios/scripts/check-functional-coverage.py
+          python3 ios/scripts/test-functional-coverage.py
+      - name: Verify Xcode and install the pinned XcodeGen release
+        run: |
+          set -euo pipefail
+          test -x "$DEVELOPER_DIR/usr/bin/xcodebuild" || { echo "::error::Pinned Xcode not installed: $DEVELOPER_DIR"; exit 1; }
+          xcodebuild -version
+          xcrun swift --version
+          xcrun swift-format --version
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o xcodegen.zip
+          echo '85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip' | shasum -a 256 -c -
+          unzip -q xcodegen.zip
+          test -x "$RUNNER_TEMP/xcodegen/bin/xcodegen"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" --version
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Validate fixtures and run Swift package tests on macOS
+        run: bash ios/scripts/ci.sh prepare
+      - name: Compile the app and tests for iOS Simulator
+        run: bash ios/scripts/ci.sh compile
+      - name: Smoke test offline launch
+        run: bash ios/scripts/ci.sh smoke
+      - name: Exercise full Simulator suite with isolated fixtures
+        run: bash ios/scripts/ci.sh simulator
+      - name: Check every mapped test on the exact build
+        run: python3 ios/scripts/check-functional-coverage.py --full
