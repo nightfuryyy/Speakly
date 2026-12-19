@@ -9,7 +9,14 @@ struct SamplePacePicker: View {
     let model: PracticeModel
     let english: Bool
     var compact = false
+    @ScaledMetric(relativeTo: .footnote) private var compactWidth = 94.0
     @Environment(ReviewModel.self) private var review: ReviewModel?
+
+    init(model: PracticeModel, english: Bool, compact: Bool = false) {
+        self.model = model
+        self.english = english
+        self.compact = compact
+    }
 
     var body: some View {
         if let review, let page = review.page {
@@ -31,14 +38,17 @@ struct SamplePacePicker: View {
                     if compact {
                         HStack(spacing: 5) {
                             Text(page.pace.label)
+                            Spacer(minLength: 4)
                             Image(systemName: "chevron.down").font(.caption2)
                         }
                         .font(.system(.footnote, design: .monospaced, weight: .semibold))
                         .padding(.horizontal, 8)
-                        .frame(minWidth: 62, minHeight: 44)
+                        .frame(width: compactWidth)
+                        .frame(minHeight: 44)
                         .foregroundStyle(SpeaklyWeb.ink)
                         .background(SpeaklyWeb.surface, in: RoundedRectangle(cornerRadius: 4))
-                        .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(SpeaklyWeb.line) }
+                        .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(SpeaklyWeb.muted)
+                                .allowsHitTesting(false) }
                     } else {
                         Label(page.pace.label, systemImage: "speedometer")
                             .frame(minWidth: 64, minHeight: 44)

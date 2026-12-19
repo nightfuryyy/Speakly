@@ -1,4 +1,5 @@
 #if os(iOS)
+import CoreText
 import SwiftUI
 import UIKit
 
@@ -22,6 +23,7 @@ public enum SpeaklyWeb {
     public static let surface = paint(0xFDFCF9, 0x282925)
     public static let surfaceMuted = paint(0xEFEDE6, 0x33342F)
     public static let ink = paint(0x282820, 0xF6F2E9, highLight: 0x171812, highDark: 0xFFFFFF)
+    public static let bodyText = paint(0x615E52, 0xD0CDC1, highLight: 0x38372F, highDark: 0xE8E4D7)
     public static let muted = paint(0x666458, 0xC4C1B4, highLight: 0x47463C, highDark: 0xE2DED1)
     public static let line = paint(0xDFDDD4, 0x47483F, highLight: 0x777669, highDark: 0x989A8D)
     public static let lineStrong = paint(0xC8C6BB, 0x65675B, highLight: 0x656456, highDark: 0xB4B5AA)
@@ -44,6 +46,69 @@ public enum SpeaklyWeb {
     public static let brandFill = paint(0xAB432D, 0xAB432D, highLight: 0x893423, highDark: 0x893423)
     public static let cardRadius: CGFloat = 6
     public static let controlRadius: CGFloat = 4
+
+    /// From the deployed mobile web CSS, expressed in iOS layout points.
+    public static let webPageMargin: CGFloat = 0.035
+    public static let compactGuideLimit: CGFloat = 400
+    public static let webDockHeight: CGFloat = 61
+    public static func guideWidth(for viewport: CGFloat) -> CGFloat { viewport <= 420 ? 80 : 96 }
+
+    @MainActor public static var headerLabel: Font {
+        WebTypeface.font(.geist, size: 13, relativeTo: .footnote, weight: .medium)
+    }
+
+    @MainActor public static var guideLabel: Font {
+        WebTypeface.font(.geist, size: 12, relativeTo: .caption, weight: .semibold)
+    }
+
+    @MainActor public static var wordmarkFont: Font {
+        WebTypeface.font(.geist, size: 16.5, relativeTo: .headline, weight: .semibold)
+    }
+
+    @MainActor public static func contextLabel(selected: Bool = false) -> Font {
+        WebTypeface.font(.geist, size: 14, relativeTo: .subheadline, weight: selected ? .semibold : .regular)
+    }
+}
+
+/// Register only on this process, from this Swift package's offline resources. No
+/// installed/system font changes or runtime downloads. Use the system fallback if
+/// a copied font is missing or cannot be registered on the running iOS version.
+@MainActor private enum WebTypeface: String, CaseIterable {
+    case geist = "Geist", mono = "GeistMono", newsreader = "Newsreader"
+
+    private var postScript: String {
+        switch self {
+        case .geist: "Geist-Regular"
+        case .mono: "GeistMono-Regular"
+        case .newsreader: "Newsreader16pt-Regular"
+        }
+    }
+
+    private var fallback: Font.Design {
+        switch self {
+        case .geist: .default
+        case .mono: .monospaced
+        case .newsreader: .serif
+        }
+    }
+
+    private static let available: Set<WebTypeface> = Set(allCases.filter { face in
+        guard let url = Bundle.module.url(forResource: face.rawValue, withExtension: "ttf",
+                                          subdirectory: "Typography") else { return false }
+        _ = CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        // Registration may report an existing face. Check the actual PostScript name.
+        return UIFont(name: face.postScript, size: 14)?.fontName == face.postScript
+    })
+
+    static func font(_ face: Self, size: CGFloat, relativeTo style: Font.TextStyle,
+                     weight: Font.Weight = .regular, fallbackSize: CGFloat? = nil) -> Font {
+        if available.contains(face) {
+            // Let SwiftUI scale and shape Vietnamese/English at the system text size.
+            return .custom(face.postScript, size: size, relativeTo: style).weight(weight)
+        }
+        if let fallbackSize { return .system(size: fallbackSize, weight: weight, design: face.fallback) }
+        return .system(style, design: face.fallback, weight: weight)
+    }
 }
 
 public extension View {
@@ -91,6 +156,30 @@ public struct SpeaklyBrandMark: View {
     }
 }
 
+/// Small decorative outline for the labeled guide control, drawn without an image asset.
+public struct SpeaklyGuideMark: Shape {
+    public init() {}
+
+    public func path(in rect: CGRect) -> Path {
+        let u = min(rect.width, rect.height) / 20
+        let x = rect.midX - 10 * u
+        let y = rect.midY - 10 * u
+        func point(_ a: CGFloat, _ b: CGFloat) -> CGPoint { CGPoint(x: x + a * u, y: y + b * u) }
+
+        let face = CGRect(x: x + 3 * u, y: y + 6 * u, width: 14 * u, height: 11 * u)
+        var shape = RoundedRectangle(cornerRadius: 2 * u).path(in: face)
+        let strokes: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+            (10, 6, 10, 2.5), (7, 3, 10, 3), (1, 10, 1, 14), (19, 10, 19, 14),
+            (7.5, 10.5, 7.5, 12), (12.5, 10.5, 12.5, 12),
+        ]
+        for (x0, y0, x1, y1) in strokes {
+            shape.move(to: point(x0, y0))
+            shape.addLine(to: point(x1, y1))
+        }
+        return shape.strokedPath(StrokeStyle(lineWidth: 1.6 * u, lineCap: .round, lineJoin: .round))
+    }
+}
+
 public struct SpeaklyEyebrow: View {
     private let text: String
 
@@ -99,7 +188,7 @@ public struct SpeaklyEyebrow: View {
     public var body: some View {
         Text(verbatim: text)
             .textCase(.uppercase)
-            .font(.system(.caption2, design: .monospaced, weight: .medium))
+            .font(WebTypeface.font(.mono, size: 11, relativeTo: .caption2, weight: .medium))
             .tracking(1.1)
             .foregroundStyle(SpeaklyWeb.muted)
             .fixedSize(horizontal: false, vertical: true)
@@ -108,10 +197,13 @@ public struct SpeaklyEyebrow: View {
 
 public struct SpeaklyDisplay: View {
     private let text: String
+    private let designSize: CGFloat
+    private let style: Font.TextStyle
     @ScaledMetric private var points: CGFloat
 
     public init(_ text: String, style: Font.TextStyle = .largeTitle) {
         self.text = text
+        self.style = style
         // The hero uses a 25–26pt editorial heading on phones, not an iOS 34pt navigation title.
         let size: CGFloat = switch style {
         case .largeTitle: 26
@@ -126,12 +218,13 @@ public struct SpeaklyDisplay: View {
         case .caption2: 11
         default: 17
         }
+        self.designSize = size
         _points = ScaledMetric(wrappedValue: size, relativeTo: style)
     }
 
     public var body: some View {
         Text(verbatim: text)
-            .font(.system(size: points, weight: .regular, design: .serif))
+            .font(WebTypeface.font(.newsreader, size: designSize, relativeTo: style, fallbackSize: points))
             .tracking(-0.025 * points)
             .foregroundStyle(SpeaklyWeb.ink)
             .fixedSize(horizontal: false, vertical: true)

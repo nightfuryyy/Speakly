@@ -200,9 +200,9 @@
 ### W17 · Ôn câu đã lưu
 
 - PARTIAL: Gợi ý tiếng Việt, ẩn câu tiếng Anh và nút nghe đến khi hiện đáp án, mở đúng bài gốc, chấm và lưu lịch. Cần nghe thử giọng tiếng Anh trên iPhone; chưa xác nhận mọi đường đi từ thẻ máy chủ.
-- Mã: `ReviewScreen`, `ReviewModel`, `ReviewOriginScreen`, `ReviewWorkspace`, `ReviewSchedule`, `LocalReviewWorkspace`
+- Mã: `ReviewScreen`, `ReviewModel`, `ReviewOriginScreen`, `ReviewWorkspace`, `ReviewSchedule`, `LocalReviewWorkspace`, `SavedBookmarksScreen`
 - U: `webReviewCadenceAndDSTBoundaries`, `bookmarksAndGradesSurviveReopeningAcrossTabs`, `missingRemoteRowsAreKeptButNeverMatchedToLocalSlots`, `reviewIgnoresBadSlotAndDuplicateUserCardIDs`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `originResolvesEachKnownSentenceAndStarterButNotLookalikes`
-- S: `testBookmarkReviewAndTransferEntry`, `testBookmarkOpensExactLineWithoutMovingLibrary`
+- S: `testBookmarkReviewAndTransferEntry`, `testBookmarkOpensExactLineWithoutMovingLibrary`, `testReviewStartsWithSavedSentencesAndOpensActualPracticeActions`, `testTodayBookmarkSheetOpensExactLineThenRemovesItWithoutOpeningReview`
 
 ### W18 · Thẻ ghi nhớ
 
@@ -214,9 +214,9 @@
 ### W19 · Tiến độ và lịch sử
 
 - PARTIAL: Lịch cục bộ và điểm chép sau khi mở lại. Còn kiểm đổi múi giờ, biên ngày và đồng bộ hai máy.
-- Mã: `StudyNavigation`, `ReviewWorkspace`, `MediaDictationHistory`
+- Mã: `StudyNavigation`, `ReviewWorkspace`, `MediaDictationHistory`, `ReviewScreen`, `SpeaklyTopicArt`
 - U: `webReviewCadenceAndDSTBoundaries`, `dictationStoreKeepsLatestCountsTracksAttemptKindAndNeverPersistsLearnerText`, `savedHistoryCannotDiscardPendingPracticeOrToggleImportedStars`
-- S: `testBundledDictationRestoresScoreButNeverRestoresDraft`, `testOfflineLoopAndResume`, `testTodayTopicCancelBusyGuardAndExactBookmarkAndProgress`, `testLearningRoutesKeepBothCursorsWhenReturningToAnotherTab`
+- S: `testBundledDictationRestoresScoreButNeverRestoresDraft`, `testOfflineLoopAndResume`, `testTodayTopicCancelBusyGuardAndExactBookmarkAndProgress`, `testLearningRoutesKeepBothCursorsWhenReturningToAnotherTab`, `testLibraryRailAndProgressUseWebOrderingAndRealLocalMetrics`
 
 ### N02 · Xin quyền nhắc ôn
 
@@ -263,9 +263,9 @@
 ### W22 · Âm thanh từ, cụm, câu
 
 - PARTIAL: Kiểm luồng máy phát thất bại hoặc bị hủy. Chưa đóng gói đủ 390 mẫu web; vẫn cần loa, tai nghe, chuyển đường âm thanh. Có ca tìm từ bằng gợi ý tiếng Việt và đặt lại bản thu giả.
-- Mã: `BundlePronunciationLibrary`, `DevicePronunciationAudio`, `AudioPlaybackEnd`
-- U: `playbackRequiresPositiveCompletionAndTerminalEventsAreOneShot`, `playbackStartFailureAndMissingCallbacksNeverComplete`, `playbackCancellationBeforeOrDuringPlaybackCannotBecomeSuccess`
-- S: `voiceFailuresAndCancellationNeverUnlockAnswers`, `testWordSearchUsesVietnameseCuesAndClearsTheTakeOnReset`
+- Mã: `BundlePronunciationLibrary`, `DevicePronunciationAudio`, `AudioPlaybackEnd`, `TodayWordPlayback`
+- U: `playbackRequiresPositiveCompletionAndTerminalEventsAreOneShot`, `playbackStartFailureAndMissingCallbacksNeverComplete`, `playbackCancellationBeforeOrDuringPlaybackCannotBecomeSuccess`, `wordTokensRespectPunctuationContractionsAndNonEnglishTokens`, `wordPlaybackNeverMarksSentenceHeardOrWritesAndSharesBusyGate`
+- S: `voiceFailuresAndCancellationNeverUnlockAnswers`, `testWordSearchUsesVietnameseCuesAndClearsTheTakeOnReset`, `testWordIsASeparateAccessibleListenActionAndDoesNotAdvanceOrUseMic`
 
 ### W23 · Trọng âm, âm cuối và nối âm
 

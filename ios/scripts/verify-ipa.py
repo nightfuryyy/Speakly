@@ -56,6 +56,27 @@ with ZipFile(file) as ipa:
     actual_files = {name for name in names if name.startswith(lesson) and not name.endswith("/")}
     allowed_app = {"Speakly", "Info.plist", "PkgInfo", "PrivacyInfo.xcprivacy",
                    "en.lproj/InfoPlist.strings", "vi.lproj/InfoPlist.strings", "Assets.car"}
+    # Only the source-controlled design atlas, typefaces and their notices.
+    # SwiftPM bundle metadata may exist; unrelated archives/sidecars may not.
+    design_bundle = "SpeaklyKit_SpeaklyDesign.bundle/"
+    design_source = source.parents[1] / "Packages/SpeaklyKit/Sources/SpeaklyDesign"
+    design_names = {"topic-progress-atlas.png": "Resources/topic-progress-atlas.png",
+                    **{name: name for name in (
+                        "Typography/Geist.ttf", "Typography/Geist-OFL.txt",
+                        "Typography/GeistMono.ttf", "Typography/GeistMono-OFL.txt",
+                        "Typography/Newsreader.ttf", "Typography/Newsreader-OFL.txt", "Typography/README.md"
+                    )}}
+    for name, path in design_names.items():
+        original = design_source / path
+        entry = root + design_bundle + name
+        if original.is_symlink() or not original.is_file() or entry not in names or ipa.read(entry) != original.read_bytes():
+            raise ValueError("Missing or altered design resource")
+        allowed_app.add(design_bundle + name)
+    plist = root + design_bundle + "Info.plist"
+    if plist in names:
+        if ipa.getinfo(plist).file_size > 32768 or not isinstance(plistlib.loads(ipa.read(plist)), dict):
+            raise ValueError("Invalid design bundle metadata")
+        allowed_app.add(design_bundle + "Info.plist")
     # Byte-for-byte copies of the reviewed, generated text projections only.
     for path in ("Review/index.json", "Learning/library.json", "Learning/manifest.json",
                  "Pronunciation/catalog.json", "Pronunciation/content-manifest.json",

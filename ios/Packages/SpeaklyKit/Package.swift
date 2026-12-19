@@ -14,7 +14,7 @@ let package = Package(
         .target(name: "SpeaklyCore"),
         .target(name: "CaptureBuffer"),
         .target(name: "SpeaklyServices", dependencies: ["SpeaklyCore", "CaptureBuffer"]),
-        .target(name: "SpeaklyDesign"),
+        .target(name: "SpeaklyDesign", resources: [.copy("Resources/topic-progress-atlas.png"), .copy("Typography")]),
         .target(name: "SpeaklyFeatures", dependencies: ["SpeaklyCore", "SpeaklyDesign"],
                 swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(name: "SpeaklyCoreTests", dependencies: ["SpeaklyCore", "CaptureBuffer", "SpeaklyServices", "SpeaklyFeatures"]),

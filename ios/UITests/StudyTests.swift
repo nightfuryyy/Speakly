@@ -72,11 +72,9 @@ final class StudyTests: XCTestCase {
         let original = app.staticTexts["lesson.prompt"].label
         FixtureUI.bookmark(app)
         openTab(2, app: app)
-        // The default segment grades a starter flashcard, not our bookmark.
-        let segment = NSPredicate(format: "identifier == 'review.sentences' OR label == %@ OR label == %@",
-                                  "Câu đã lưu", "Saved sentences")
-        let saved = app.segmentedControls.buttons.matching(segment).firstMatch
-        FixtureUI.tap(saved, in: app)
+        let saved = app.buttons["review.sentences"].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 8))
+        XCTAssertTrue(saved.isSelected, "Review should start at saved sentences")
         let prompt = app.staticTexts["review.front"].firstMatch
         let answer = app.staticTexts["review.solution"].firstMatch
         let listen = app.buttons["review.listen"].firstMatch

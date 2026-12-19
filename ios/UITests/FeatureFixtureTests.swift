@@ -18,6 +18,13 @@ final class FeatureFixtureTests: XCTestCase {
         FixtureUI.tap(app.buttons[id].firstMatch, in: app, file: file, line: line)
     }
 
+    private func assistantExample(_ title: String, in app: XCUIApplication) {
+        let example = app.buttons[title].firstMatch
+        let examples = app.buttons["assistant.examples.more"].firstMatch
+        if !example.exists && examples.exists { FixtureUI.tap(examples, in: app) }
+        FixtureUI.tap(example, in: app)
+    }
+
     private func selectTab(_ index: Int, in app: XCUIApplication) {
         let tab = app.tabBars.buttons.element(boundBy: index)
         XCTAssertTrue(tab.waitForExistence(timeout: 6))
@@ -174,13 +181,13 @@ final class FeatureFixtureTests: XCTestCase {
     func testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending() {
         let app = launch(["-mockStudioNoKey"])
         tap("assistant.open", in: app)
-        tap("Làm sao để lưu câu trong Luyện nói?", in: app)
+        assistantExample("Làm sao để lưu câu trong Luyện nói?", in: app)
         tap("assistant.ask", in: app)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'nút lưu'")).firstMatch
             .waitForExistence(timeout: 6))
         XCTAssertFalse(app.buttons["assistant.openDraft"].exists)
 
-        tap("Tạo 8 thành ngữ B1 về công việc", in: app)
+        assistantExample("Tạo 8 thành ngữ B1 về công việc", in: app)
         tap("assistant.ask", in: app)
         let summary = app.staticTexts["assistant.draft.summary"].firstMatch
         FixtureUI.reach(summary, in: app)
@@ -220,8 +227,10 @@ final class FeatureFixtureTests: XCTestCase {
     func testW02C18AssistantEnglishIPADoesNotInventPageContext() {
         let app = launch(english: true)
         tap("assistant.open", in: app)
-        XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout: 6))
-        tap("Define resilient", in: app)
+        let header = app.staticTexts["assistant.header"].firstMatch
+        XCTAssertTrue(header.waitForExistence(timeout: 6))
+        XCTAssertEqual(header.label, "Speakly Assistant")
+        assistantExample("Define resilient", in: app)
         tap("assistant.ask", in: app)
         let ipa = app.staticTexts["assistant.ipa"].firstMatch
         FixtureUI.reach(ipa, in: app)
@@ -240,7 +249,7 @@ final class FeatureFixtureTests: XCTestCase {
             FixtureUI.read(term, in: app)
         }
         tap("assistant.open", in: app)
-        tap("Tạo 8 thành ngữ B1 về công việc", in: app)
+        assistantExample("Tạo 8 thành ngữ B1 về công việc", in: app)
         tap("assistant.ask", in: app)
         tap("assistant.openDraft", in: app)
         FixtureUI.reach(app.buttons["studio.generate"].firstMatch, in: app)

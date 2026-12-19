@@ -78,8 +78,9 @@ final class LearningCoverageUITests: XCTestCase {
         FixtureUI.tap(app.navigationBars.buttons["Done"].firstMatch, in: app)
 
         tab(2, in: app)
+        tap("review.startFlashcards", in: app)
         let front = app.staticTexts["review.front"].firstMatch
-        FixtureUI.reach(front, in: app)
+        FixtureUI.read(front, in: app)
         let first = front.label
         tap("review.reveal", in: app)
         tap("review.grade.good", in: app)

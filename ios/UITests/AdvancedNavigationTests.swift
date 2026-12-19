@@ -25,6 +25,13 @@ final class AdvancedNavigationTests: XCTestCase {
 
     func testAllAdvancedModesOpenWithoutPermission() {
         let app = launch()
+        let listening = app.staticTexts["advanced.group.listening"].firstMatch
+        let speaking = app.staticTexts["advanced.group.speaking"].firstMatch
+        FixtureUI.read(listening, in: app, towardEnd: false)
+        XCTAssertTrue(["Luyện nghe", "Listening"].contains(listening.label))
+        FixtureUI.read(speaking, in: app, towardEnd: true)
+        XCTAssertTrue(["Luyện nói", "Speaking"].contains(speaking.label))
+        FixtureUI.read(listening, in: app, towardEnd: false)
         let modes = [
             ("micro-dictation", "listen"), ("gist-detail", "listen"),
             ("sound-transfer", "contrast.play"), ("echo-shadow", "echo.play"),

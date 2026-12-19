@@ -164,6 +164,7 @@ struct SpeaklyApp: App {
         let root = Bundle.main.bundleURL.appendingPathComponent("Lesson")
         var directory = URL.applicationSupportDirectory
         let client: any AIClient
+        let wordAudio: (any PronunciationAudio)?
         #if DEBUG && targetEnvironment(simulator)
         let arguments = ProcessInfo.processInfo.arguments
         let fixtureAudio: (any PracticeAudio)?
@@ -181,13 +182,16 @@ struct SpeaklyApp: App {
                 directory = directory.appendingPathComponent(run.uuidString)
             }
             fixtureAudio = SimulatorRecordingAudio.make(arguments: arguments) ?? TestAudio()
+            wordAudio = arguments.contains("-showTodayWords") ? SimulatorTodayWordAudio() : nil
         } else {
             client = PersonalAI()
             fixtureAudio = nil
+            wordAudio = TodayDeviceWordAudio(device: DeviceAudio(content: root))
         }
         #else
         client = PersonalAI()
         let fixtureAudio: (any PracticeAudio)? = nil
+        wordAudio = TodayDeviceWordAudio(device: DeviceAudio(content: root))
         #endif
         ai = client
         let learning = LearningFileStore(content: Bundle.main.bundleURL.appendingPathComponent("Learning"),
@@ -196,7 +200,7 @@ struct SpeaklyApp: App {
         let positions = LocalStore(content: root, directory: directory)
         let audio = fixtureAudio ?? TodayPracticeAudio(device: DeviceAudio(content: root), library: learning)
         _model = State(initialValue: PracticeModel(store: TodayTopicRepository(positions: positions, library: learning),
-                                                  audio: audio))
+                                                  audio: audio, wordAudio: wordAudio))
         let database = ReviewSnapshotStore(directory: directory)
         store = database
         folder = directory
