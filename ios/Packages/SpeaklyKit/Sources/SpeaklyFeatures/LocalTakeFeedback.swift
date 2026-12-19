@@ -30,17 +30,22 @@ final class LocalTakeFeedback {
 
     func edit(_ text: String) {
         guard !reading else { return }
-        comparison = nil
-        guard text.utf16.count <= LocalComparison.maximumDraftUnits else {
+        guard text.utf8.count <= MediaDictation.maximumAnswerBytes,
+              text.utf16.count <= LocalComparison.maximumDraftUnits else {
+            comparison = nil
             notice = .textLimit
             return // Reject an oversized paste, never grade a silently truncated prefix.
         }
+        // Resigning focus can re-submit the exact value after Compare ran.
+        guard notice == .textLimit || !draft.utf8.elementsEqual(text.utf8) else { return }
+        comparison = nil
         edited = !text.isEmpty
         draft = text
         notice = nil
     }
 
     func check(_ prompt: LocalFeedbackPrompt) {
+        guard notice != .textLimit else { return }
         comparison = nil
         notice = nil
         guard let reference = prompt.reference else { return }

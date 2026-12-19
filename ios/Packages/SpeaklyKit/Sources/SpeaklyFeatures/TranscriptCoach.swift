@@ -59,7 +59,8 @@ struct TranscriptCoach: View {
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
 
     var body: some View {
-        Group {
+        // A Group has no child to run its task until the first snapshot arrives.
+        VStack(alignment: .leading, spacing: 0) {
             if let route {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(t("Bản chép ở lại trên máy. Nhập câu riêng để nhận góp ý AI.",
@@ -67,8 +68,10 @@ struct TranscriptCoach: View {
                         .font(.footnote)
                     TextField(t("Câu cho AI", "Sentence for AI"), text: Binding(
                         get: { draft }, set: { value in
+                            let tooLong = value.utf8.count > MediaDictation.maximumAnswerBytes
+                            guard tooLong || oversized || !value.utf8.elementsEqual(draft.utf8) else { return }
                             clear()
-                            oversized = value.utf8.count > 4096
+                            oversized = tooLong
                             if !oversized { draft = value }
                         }))
                         .textFieldStyle(.roundedBorder)

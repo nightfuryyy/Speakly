@@ -18,12 +18,14 @@ struct MediaDictationScreen: View {
     @State private var revealed = false
     @State private var oversized = false
     @State private var cardDraft: ReviewCard?
+    @State private var showingMissedWords = false
     @FocusState private var writing: Bool
     @Environment(\.scenePhase) private var phase
 
     private var answerBinding: Binding<String> {
         Binding(get: { answer }, set: { next in
             result = nil
+            showingMissedWords = false
             oversized = next.utf8.count > MediaDictation.maximumAnswerBytes
             // Reject a long paste without publishing its text or scoring a truncated prefix.
             if !oversized { answer = next }
@@ -61,6 +63,7 @@ struct MediaDictationScreen: View {
         session.stop()
         result = nil
         answer = ""
+        showingMissedWords = false
         oversized = false
         revealed = false
         reviewFocus = nil
@@ -223,7 +226,15 @@ struct MediaDictationScreen: View {
     @ViewBuilder private func missedWordCards(_ result: MediaDictation, item: MediaLibrary.Dialogue) -> some View {
         let missed = missedWords(result)
         if !missed.isEmpty {
-            DisclosureGroup {
+            Button {
+                showingMissedWords.toggle()
+            } label: {
+                Label(english ? "Make flashcards from missed words" : "Tạo thẻ từ các từ nghe sai",
+                      systemImage: showingMissedWords ? "chevron.up" : "chevron.down")
+            }
+            .accessibilityValue(showingMissedWords ? (english ? "Expanded" : "Đã mở") : (english ? "Collapsed" : "Đã thu"))
+            .accessibilityIdentifier("media.dictation.missedCards")
+            if showingMissedWords {
                 ForEach(missed, id: \.self) { word in
                     Button {
                         session.stop()
@@ -240,9 +251,6 @@ struct MediaDictationScreen: View {
                     }
                     .accessibilityIdentifier("media.dictation.card." + word)
                 }
-            } label: {
-                Text(english ? "Make flashcards from missed words" : "Tạo thẻ từ các từ nghe sai")
-                    .accessibilityIdentifier("media.dictation.missedCards")
             }
         }
     }

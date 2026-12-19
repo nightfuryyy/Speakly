@@ -347,6 +347,7 @@ func practiceFixtureForReview(_ audioBytes: Data) async throws -> PracticeModel 
     #expect(feedback.notice == .permission && feedback.comparison == nil && model.hasTake)
     feedback.edit("A small coffee.")
     feedback.check(reference)
+    feedback.edit("A small coffee.") // Commit on blur, no actual edit.
     #expect(feedback.comparison?.score == 100)
     model.play(own: true)
     try await settle(model, .idle)
@@ -440,6 +441,12 @@ func practiceFixtureForReview(_ audioBytes: Data) async throws -> PracticeModel 
     state.edit("Could I get an iced latte please please")
     state.check(prompt)
     #expect(state.edited && state.comparison?.score == 88)
+    let saved = state.draft
+    state.edit(String(repeating: "ộ", count: 1_366))
+    state.check(prompt)
+    #expect(state.notice == .textLimit && state.draft == saved && state.comparison == nil)
+    state.edit(saved)
+    #expect(state.notice == nil)
     state.transcribe(model, prompt: prompt, automatically: true, readAlongPreference: true)
     #expect(audio.permissionModes == [false])
     state.resetPrompt()

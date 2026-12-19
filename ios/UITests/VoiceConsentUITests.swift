@@ -90,7 +90,7 @@ final class VoiceConsentUITests: XCTestCase {
         XCTAssertFalse(preview.exists)
         XCTAssertFalse(app.buttons["recording.review"].exists)
         tap("compare.transcribe", in: app)
-        let input = app.textFields["transcript.coach.input"].firstMatch
+        let input = app.descendants(matching: .any).matching(identifier: "transcript.coach.input").firstMatch
         FixtureUI.tap(input, in: app)
         XCTAssertFalse(preview.isEnabled)
         input.typeText("A separate sentence.")

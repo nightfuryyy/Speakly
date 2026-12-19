@@ -33,7 +33,7 @@ Bản **A** (0.1.0) chỉ hiện số kiểm tra, thông tin bản cài và ngô
 
 Đừng dựa vào bản thử như bản lưu duy nhất. Bản sao lưu chỉ gồm những nhóm được liệt kê, không phải toàn bộ dữ liệu app. Xem [phạm vi và nguồn](parity.md).
 
-## 0.3.0 (106) · bản thử riêng
+## 0.3.0 (107) · bản thử riêng
 
 - Nền ứng dụng d719206, tích hợp 3b872bd, cùng bundle ID com.nightfuryyy.speakly. Gói B chưa ký. Dùng lại cùng tài khoản, cấu hình ký và ID ứng dụng khi cập nhật. Sao lưu trước, không xóa ứng dụng cũ để thử cài đè.
 - Hôm nay → ghi → dừng → Chép và đối chiếu trên máy. Cấp quyền Speech nếu muốn. Cài đặt → Phát âm và chép lời có tốc độ và tùy chọn tự chép các câu đọc theo. Mặc định tắt. Câu tự do không chấm theo câu hỏi. Tỉ lệ khớp phản ánh bản chép, không phải điểm âm vị.

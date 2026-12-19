@@ -126,7 +126,8 @@ struct OfflineFeedback: View {
             HStack {
                 if prompt.reference != nil {
                     Button(t("Đối chiếu", "Compare")) { focus = false; state.check(prompt) }
-                        .disabled(state.draft.isEmpty || state.reading).accessibilityIdentifier("compare.check")
+                        .disabled(state.draft.isEmpty || state.reading || state.notice == .textLimit)
+                        .accessibilityIdentifier("compare.check")
                 }
                 if !state.draft.isEmpty {
                     Button(t("Xóa", "Clear")) { state.edit(""); allEdits = false }

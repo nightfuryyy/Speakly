@@ -43,7 +43,7 @@ jobs:
           umask 077
           trap 'rm -f "$RUNNER_TEMP/speakly-transfer.tar"' EXIT
           mkdir -p ios/out "$RUNNER_TEMP/encrypted"
-          build_number=106
+          build_number=107
           GITHUB_SHA="$SOURCE_SHA" bash ios/scripts/package.sh B 0.3.0 "$build_number"
           ipa="Speakly-B-0.3.0-$build_number.ipa"
           python3 ios/scripts/verify-no-ui-fixtures.py "ios/out/$ipa"

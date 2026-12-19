@@ -60,7 +60,7 @@ final class DictationHistoryUITests: XCTestCase {
         FixtureUI.tap(answer, in: app)
         answer.typeText("can I do for you well would you mind if I sat down synthetic")
         FixtureUI.tap(app.buttons["media.dictation.check"], in: app)
-        FixtureUI.tap(app.staticTexts["Make flashcards from missed words"], in: app)
+        FixtureUI.tap(app.buttons["media.dictation.missedCards"].firstMatch, in: app)
         XCTAssertFalse(app.buttons["media.dictation.card.synthetic"].exists)
         FixtureUI.tap(app.buttons["media.dictation.card.What"], in: app)
 
