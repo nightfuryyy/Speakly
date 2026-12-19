@@ -82,7 +82,7 @@
 
 - PARTIAL: Nhóm được phép, hồ sơ tự chọn, lượt nhập hủy và xuất kiểm tra ngược. Không đồng nhất với sao lưu toàn bộ web hoặc iCloud.
 - Mã: `ReviewTransferScreen`, `SimulatorReviewFiles`, `ReviewFileTransfer`, `WebStudyBackup`
-- U: `reviewWireRoundTrip`, `reviewReturnedFromWeb`, `rejectsInvalidOrOverbroadStudyImports`, `filesPreviewDoesNotChangeStateAndOnlyChosenGroupsRestore`, `filesExportRequiresExplicitProfileConsentEvenAfterOptedInImport`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `aFiveMinuteShadowCopyIsNotOfferedAsLiveTrainingProgress`, `samplePaceRoundTripsThroughWebBackupsWithoutTouchingBookmarks`, `dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups`
+- U: `reviewWireRoundTrip`, `reviewReturnedFromWeb`, `rejectsInvalidOrOverbroadStudyImports`, `filesPreviewDoesNotChangeStateAndOnlyChosenGroupsRestore`, `recoveredReviewRejectsRoutineWritesAndAllowsConfirmedStudyRestore`, `filesExportRequiresExplicitProfileConsentEvenAfterOptedInImport`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `aFiveMinuteShadowCopyIsNotOfferedAsLiveTrainingProgress`, `samplePaceRoundTripsThroughWebBackupsWithoutTouchingBookmarks`, `dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups`
 - S: `testW06W07BackupPreviewCancelThenSelectiveRestoreAndExport`, `testW06W07InvalidFileAndProfileOptInAreIndependent`, `testW06W07EmptyRestoreSelectionBlocksReplacementAndCancelPreservesBookmark`, `testW06FlashcardsMergeNotReplaceAndReimportIsNoOp`
 
 ### W07 · Khôi phục an toàn
@@ -136,7 +136,7 @@
 
 ### W09 · Bài nói theo chủ đề
 
-- PARTIAL: Chọn chủ đề và luyện ngay tại Hôm nay, giữ đúng câu sau khi mở lại; kiểm tốc độ mẫu, chuyển thẻ và đánh dấu. Chưa xác minh hết tổ hợp lọc và tốc độ khi phát thật. Có kiểm tra tổ hợp mục tiêu, cấp độ và truy vấn có dấu với dữ liệu gói.
+- PARTIAL: Chọn chủ đề và luyện ngay tại Hôm nay, giữ đúng câu sau khi mở lại; câu cuối đã hoàn thành mở lại đúng câu ở bước nghe. Kiểm tốc độ mẫu, chuyển thẻ và đánh dấu. Chưa xác minh hết tổ hợp lọc và tốc độ khi phát thật. Có kiểm tra tổ hợp mục tiêu, cấp độ và truy vấn có dấu với dữ liệu gói.
 - Mã: `PracticeScreen`, `LearningControls`, `SamplePacePicker`, `LearningSession`, `TodayTopics`
 - U: `paceChangesOnlyTheReferenceNotTheTake`, `learningCursorBookmarksAndTurnBounds`, `bookmarksAndGradesSurviveReopeningAcrossTabs`, `bookmarkPressedDuringDelayedPracticeIsCommittedOnTheNewRevision`, `librarySearchIntersectsGoalLevelAndVietnameseText`, `todayBundledTopicsKeepExactPublicIDsAndSafeAudio`
 - S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testSpeakingStarterIsSeparateFromModelAnswer`, `testOfflineLoopAndResume`, `testBookmarkReviewAndTransferEntry`, `testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine`, `testTodayTopicCancelBusyGuardAndExactBookmarkAndProgress`
@@ -202,7 +202,7 @@
 - PARTIAL: Gợi ý tiếng Việt, ẩn câu tiếng Anh và nút nghe đến khi hiện đáp án, mở đúng bài gốc, chấm và lưu lịch. Cần nghe thử giọng tiếng Anh trên iPhone; chưa xác nhận mọi đường đi từ thẻ máy chủ.
 - Mã: `ReviewScreen`, `ReviewModel`, `ReviewOriginScreen`, `ReviewWorkspace`, `ReviewSchedule`, `LocalReviewWorkspace`, `SavedBookmarksScreen`
 - U: `webReviewCadenceAndDSTBoundaries`, `bookmarksAndGradesSurviveReopeningAcrossTabs`, `missingRemoteRowsAreKeptButNeverMatchedToLocalSlots`, `reviewIgnoresBadSlotAndDuplicateUserCardIDs`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `originResolvesEachKnownSentenceAndStarterButNotLookalikes`
-- S: `testBookmarkReviewAndTransferEntry`, `testBookmarkOpensExactLineWithoutMovingLibrary`, `testReviewStartsWithSavedSentencesAndOpensActualPracticeActions`, `testTodayBookmarkSheetOpensExactLineThenRemovesItWithoutOpeningReview`
+- S: `testBookmarkReviewAndTransferEntry`, `testBookmarkOpensExactLineWithoutMovingLibrary`, `testReviewStartsWithSavedSentencesAndOpensActualPracticeActions`, `testTodayBookmarkSheetOpensExactLineThenRemovesItWithoutOpeningReview`, `testRecoveredBookmarksStayReadOnlyAndCanExport`
 
 ### W18 · Thẻ ghi nhớ
 
@@ -262,7 +262,7 @@
 
 ### W22 · Âm thanh từ, cụm, câu
 
-- PARTIAL: Kiểm luồng máy phát thất bại hoặc bị hủy. Chưa đóng gói đủ 390 mẫu web; vẫn cần loa, tai nghe, chuyển đường âm thanh. Có ca tìm từ bằng gợi ý tiếng Việt và đặt lại bản thu giả.
+- PARTIAL: Kiểm luồng máy phát thất bại hoặc bị hủy. Nghe riêng từng từ theo tốc độ đang chọn, tối đa tốc độ thường; không tính là đã nghe cả câu. Chưa đóng gói đủ 390 mẫu web; vẫn cần loa, tai nghe, chuyển đường âm thanh. Có ca tìm từ bằng gợi ý tiếng Việt và đặt lại bản thu giả.
 - Mã: `BundlePronunciationLibrary`, `DevicePronunciationAudio`, `AudioPlaybackEnd`, `TodayWordPlayback`
 - U: `playbackRequiresPositiveCompletionAndTerminalEventsAreOneShot`, `playbackStartFailureAndMissingCallbacksNeverComplete`, `playbackCancellationBeforeOrDuringPlaybackCannotBecomeSuccess`, `wordTokensRespectPunctuationContractionsAndNonEnglishTokens`, `wordPlaybackNeverMarksSentenceHeardOrWritesAndSharesBusyGate`
 - S: `voiceFailuresAndCancellationNeverUnlockAnswers`, `testWordSearchUsesVietnameseCuesAndClearsTheTakeOnReset`, `testWordIsASeparateAccessibleListenActionAndDoesNotAdvanceOrUseMic`

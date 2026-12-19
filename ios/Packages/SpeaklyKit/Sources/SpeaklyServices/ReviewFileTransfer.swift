@@ -165,17 +165,6 @@ public enum ReviewFileTransfer {
     }
 }
 
-public extension ReviewSnapshotStore {
-    /// The only mutating transfer step. Call after confirmation and on the same store as preview.
-    @discardableResult
-    func commitTransfer(_ preview: ReviewImportPreview, selecting groups: Set<String> = []) throws
-        -> ReviewSnapshot {
-        try Task.checkCancellation()
-        let (next, revision) = try preview.replacement(selecting: groups)
-        return try commit(next, replacing: revision)
-    }
-}
-
 /// Cancellation state is locked; Foundation explicitly allows coordinator.cancel() from any thread.
 /// The coordinator handles only one read and is otherwise used on the background queue.
 private final class CoordinatedReviewRead: @unchecked Sendable {

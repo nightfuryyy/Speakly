@@ -164,7 +164,7 @@ struct SpeaklyApp: App {
         let root = Bundle.main.bundleURL.appendingPathComponent("Lesson")
         var directory = URL.applicationSupportDirectory
         let client: any AIClient
-        let wordAudio: (any PronunciationAudio)?
+        let wordAudio: (any PracticeWordAudio)?
         #if DEBUG && targetEnvironment(simulator)
         let arguments = ProcessInfo.processInfo.arguments
         let fixtureAudio: (any PracticeAudio)?
@@ -181,6 +181,7 @@ struct SpeaklyApp: App {
                let run = UUID(uuidString: args[slot + 1]) {
                 directory = directory.appendingPathComponent(run.uuidString)
             }
+            SimulatorReviewFiles.installRecoveredBookmarks(in: directory)
             fixtureAudio = SimulatorRecordingAudio.make(arguments: arguments) ?? TestAudio()
             wordAudio = arguments.contains("-showTodayWords") ? SimulatorTodayWordAudio() : nil
         } else {

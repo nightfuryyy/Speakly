@@ -526,6 +526,10 @@ struct ReviewTransferScreen: View {
             clearPreview()
             notice(copy("Dữ liệu đã đổi từ lúc xem trước. Hãy chọn và xem lại tệp trước khi áp dụng.",
                         "The data changed after previewing. Choose the file again to review it before applying."))
+        case .recoveryRequired:
+            clearPreview()
+            notice(copy("Bản lưu trước chỉ đọc. Hãy khôi phục từ tệp sao lưu dữ liệu học trước khi nhập thẻ.",
+                        "The earlier snapshot is read-only. Restore a study backup before importing flashcards."))
         case .fileTooLarge:
             notice(copy("Tệp quá lớn. Giới hạn 20 MB với sao lưu và 10 MB với thẻ ôn.",
                         "This file is too large. The limit is 20 MB for backups and 10 MB for decks."))

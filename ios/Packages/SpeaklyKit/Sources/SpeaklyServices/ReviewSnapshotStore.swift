@@ -62,11 +62,43 @@ public actor ReviewSnapshotStore {
         }
     }
 
-    /// Call after a preview and explicit user confirmation. A grade or another restore
-    /// that changed the revision makes a previously prepared preview stale.
+    /// Routine saves must not publish an older snapshot over an unreadable newer
+    /// generation, even if the fallback's revision matches the caller's value.
     @discardableResult
     public func commit(_ next: WebStudyBackup, replacing expected: UUID?) throws -> ReviewSnapshot {
+        try publish(next, replacing: expected, intent: .edit)
+    }
+
+    /// Call after the user confirms a transfer preview. Only an explicit study
+    /// backup restore can replace a recovered snapshot; merging cards cannot.
+    @discardableResult
+    public func commitTransfer(_ preview: ReviewImportPreview, selecting groups: Set<String> = []) throws
+        -> ReviewSnapshot {
+        try Task.checkCancellation()
+        let (next, revision) = try preview.replacement(selecting: groups)
+        let intent: WriteIntent = switch preview.kind {
+        case .study: .confirmedStudyRestore(previewRecovered: preview.recoveredPrevious)
+        case .flashcards: .edit
+        }
+        return try publish(next, replacing: revision, intent: intent)
+    }
+
+    private enum WriteIntent {
+        case edit
+        case confirmedStudyRestore(previewRecovered: Bool)
+    }
+
+    private func publish(_ next: WebStudyBackup, replacing expected: UUID?, intent: WriteIntent) throws
+        -> ReviewSnapshot {
         let prior = try read()
+        switch intent {
+        case .edit:
+            guard !prior.recoveredPrevious else { throw ReviewDataError.recoveryRequired }
+        case .confirmedStudyRestore(let previewRecovered):
+            // A previously healthy revision can reappear as the fallback for a
+            // newer generation. That requires a new preview with the warning.
+            guard prior.recoveredPrevious == previewRecovered else { throw ReviewDataError.staleRevision }
+        }
         guard prior.revision == expected else { throw ReviewDataError.staleRevision }
         let bytes = try next.export(includeProfile: true)
         let id = UUID()

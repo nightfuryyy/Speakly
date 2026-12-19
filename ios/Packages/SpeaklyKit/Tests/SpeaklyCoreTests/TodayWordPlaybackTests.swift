@@ -30,13 +30,15 @@ private actor WordTestStore: LessonRepository {
     func clear() { hasTake = false }
 }
 
-@MainActor private final class InspectableWordPlayer: PronunciationAudio {
+@MainActor private final class InspectableWordPlayer: PracticeWordAudio {
     let recorder: any PracticeAudio = WordTestRecorder()
-    private(set) var played: [PronunciationSample] = []
+    private(set) var played: [String] = []
+    private(set) var paces: [SamplePace] = []
     private(set) var stops = 0
     var waitForStop = false
-    func play(_ sample: PronunciationSample, slow: Bool) async throws {
-        played.append(sample)
+    func play(word: String, pace: SamplePace) async throws {
+        played.append(word)
+        paces.append(pace)
         if waitForStop { try await Task.sleep(for: .seconds(10)) }
     }
     func stop() { stops += 1 }
@@ -66,15 +68,24 @@ private actor WordTestStore: LessonRepository {
     #expect(recorder.beginCalls == 0)
     #expect(!model.openLesson(lesson, index: 2))
     for _ in 0..<100 where model.mode != .idle { try await Task.sleep(for: .milliseconds(2)) }
-    #expect(player.played == [.init(text: "please")])
+    #expect(player.played == ["please"])
     #expect(model.playingWordIndex == nil)
     #expect(model.practice?.step == .listen)
     #expect(model.shareableTakeID == nil)
     #expect(await store.positions.isEmpty)
 
+    for pace in [SamplePace.half, .relaxed, .brisk] {
+        model.playWord(at: 2, pace: pace)
+        for _ in 0..<100 where model.mode != .idle { try await Task.sleep(for: .milliseconds(2)) }
+    }
+    #expect(player.paces == [.normal, .half, .relaxed, .normal])
+    #expect(player.played == Array(repeating: "please", count: 4))
+    #expect(model.practice?.step == .listen)
+    #expect(await store.positions.isEmpty)
+
     player.waitForStop = true
-    model.playWord(at: 1)
-    for _ in 0..<100 where player.played.count < 2 { try await Task.sleep(for: .milliseconds(2)) }
+    model.playWord(at: 1, pace: .half)
+    for _ in 0..<100 where player.played.count < 5 { try await Task.sleep(for: .milliseconds(2)) }
     model.interrupt()
     #expect(player.stops == 1)
     #expect(model.mode == .idle && model.playingWordIndex == nil)

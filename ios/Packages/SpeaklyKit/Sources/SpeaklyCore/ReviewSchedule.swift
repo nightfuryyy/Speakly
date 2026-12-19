@@ -3,6 +3,7 @@ import Foundation
 public enum ReviewDataError: Error, Equatable, Sendable {
     case invalidDocument, unsupportedVersion, fileTooLarge, emptyBackup
     case invalidGroup(String), invalidEntry, duplicateCard, staleRevision, unreadableSnapshot
+    case recoveryRequired
 }
 
 public enum ReviewKind: Sendable { case sentence, flashcard }

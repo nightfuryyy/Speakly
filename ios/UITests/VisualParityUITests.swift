@@ -42,9 +42,18 @@ final class VisualParityUITests: XCTestCase {
 
     // Only app-window images at fixed synthetic states; do not attach the system screen,
     // raw logs, an accessibility tree, a live reply or typed user data.
-    private func capture(_ name: String, _ app: XCUIApplication) {
-        XCTAssertFalse(app.alerts.firstMatch.exists)
-        XCTAssertFalse(app.keyboards.firstMatch.exists)
+    private func capture(_ name: String, _ app: XCUIApplication,
+                         file: StaticString = #filePath, line: UInt = #line) {
+        // XCTest can expose the accessibility-modal custom guide as an alert.
+        // Permit that one app-owned container only, not a permission or consent
+        // dialog, including one presented above the guide.
+        let alerts = app.alerts.allElementsBoundByIndex
+        let isFixtureGuide = name == "assistant" && alerts.count == 1
+            && alerts[0].descendants(matching: .any).matching(identifier: "assistant.question").firstMatch.exists
+            && alerts[0].buttons["assistant.close"].firstMatch.exists
+        let clean = (alerts.isEmpty || isFixtureGuide) && !app.keyboards.firstMatch.exists
+        XCTAssertTrue(clean, "Unexpected alert or keyboard in the \(name) fixture", file: file, line: line)
+        guard clean else { return }
         let shot = XCTAttachment(data: app.windows.firstMatch.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
         shot.name = "speakly-parity-" + name
         shot.lifetime = .keepAlways
@@ -110,18 +119,21 @@ final class VisualParityUITests: XCTestCase {
         let app = launch()
         let tabs = app.tabBars.firstMatch
         XCTAssertEqual(tabs.buttons.count, labels.count)
-        var previous: CGRect?
         for (index, id) in ["today.heading", "library.home.title", "review.home.title", "progress.home.title", "advanced.home.title"].enumerated() {
             select(index, app)
-            let target = tabs.buttons.element(boundBy: index).frame
-            // Native tab controls are in physical left-to-right order and are not covered
-            // by their neighbours. Also reject a visually tiny activation surface.
-            if let previous {
-                XCTAssertLessThanOrEqual(previous.maxX, target.minX + 1)
+            // The native dock may resize when selection changes. Compare all
+            // five controls in the same settled selection, never across states.
+            let frames = tabs.buttons.allElementsBoundByIndex.map(\.frame)
+            XCTAssertEqual(frames.count, labels.count)
+            for frame in frames {
+                XCTAssertFalse(frame.isEmpty || frame.isInfinite)
+                XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(frame))
+                XCTAssertGreaterThanOrEqual(frame.width, 43.5)
+                XCTAssertGreaterThanOrEqual(frame.height, 43.5)
             }
-            previous = target
-            XCTAssertGreaterThanOrEqual(target.width, 43.5)
-            XCTAssertGreaterThanOrEqual(target.height, 43.5)
+            for (left, right) in zip(frames, frames.dropFirst()) {
+                XCTAssertLessThanOrEqual(left.maxX, right.minX + 1)
+            }
             let heading = element(id, app)
             onScreen(heading, app)
             XCTAssertFalse(heading.label.isEmpty)
@@ -228,9 +240,12 @@ final class VisualParityUITests: XCTestCase {
         FixtureUI.tap(app.navigationBars.buttons.element(boundBy: 0), in: app)
         XCTAssertTrue(search.waitForExistence(timeout: 8))
         XCTAssertEqual(search.value as? String, "latte")
-        FixtureUI.tap(element("library.home.filter", app), in: app)
+        FixtureUI.wait(app.keyboards.firstMatch, until: NSPredicate(format: "exists == false"))
+        let filter = app.buttons["library.home.filter"].firstMatch
+        FixtureUI.tap(filter, in: app)
         let choose = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "library.filter.songs", "Songs")).firstMatch
         FixtureUI.tap(choose, in: app)
+        FixtureUI.wait(filter, until: NSPredicate(format: "exists == true AND value == %@", "Songs"))
         let empty = element("library.home.empty", app)
         FixtureUI.read(empty, in: app)
         XCTAssertFalse(result.exists)

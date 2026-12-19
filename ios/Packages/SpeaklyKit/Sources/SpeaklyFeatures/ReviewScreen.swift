@@ -70,8 +70,8 @@ public struct ReviewScreen: View {
                         }
                         if let page = model.page {
                             if page.recovered {
-                                Text(t("Đã khôi phục bản lưu trước. Hãy xuất bản sao trước khi sửa thêm.",
-                                       "Using a previous snapshot. Export a copy before editing."))
+                                Text(t("Bản lưu trước chỉ đọc. Bạn có thể xuất bản sao; hãy khôi phục dữ liệu để tiếp tục chỉnh sửa.",
+                                       "The earlier snapshot is read-only. You can export a copy; restore your data to resume editing."))
                             }
                             if sentences {
                                 quickStart(page)
@@ -132,6 +132,7 @@ public struct ReviewScreen: View {
                             presenting: deleting) { card in
             Button(t("Xóa", "Delete"), role: .destructive) { model.change(.delete(card.id)) }
                 .accessibilityIdentifier("review.collection.confirmDelete")
+                .disabled(!model.canEdit)
             Button(t("Hủy", "Cancel"), role: .cancel) {}
         }
         .onChange(of: phase) { _, state in
@@ -384,7 +385,7 @@ public struct ReviewScreen: View {
                 } label: {
                     Label(t("Thêm thẻ", "New card"), systemImage: "plus.rectangle")
                 }
-                .buttonStyle(SpeaklySecondaryButtonStyle()).disabled(model.saving)
+                .buttonStyle(SpeaklySecondaryButtonStyle()).disabled(!model.canEdit)
                 .accessibilityIdentifier("review.add")
             }
             backupLink
@@ -502,6 +503,7 @@ public struct ReviewScreen: View {
             model.change(.grade(kind, id, value, Date().timeIntervalSince1970 * 1_000)) { revealedID = nil }
         }
         .accessibilityIdentifier("review.grade." + label)
+        .disabled(!model.canEdit)
     }
 
     private func row(_ card: ReviewCard, due: ReviewInterval?) -> some View {
@@ -515,12 +517,15 @@ public struct ReviewScreen: View {
                 if let page = model.page { original(card, page: page) }
                 if sentences {
                     Button(t("Bỏ lưu", "Remove bookmark")) { model.change(.toggle(card.id)) }
+                        .disabled(!model.canEdit)
                 } else if !card.id.hasPrefix("starter-") {
                     HStack {
                         Button(t("Sửa", "Edit")) { model.clearIssue(); editor = card }
                             .accessibilityIdentifier("review.collection.edit")
+                            .disabled(!model.canEdit)
                         Button(t("Xóa", "Delete"), role: .destructive) { deleting = card }
                             .accessibilityIdentifier("review.collection.delete")
+                            .disabled(!model.canEdit)
                     }
                 }
             }
@@ -610,6 +615,9 @@ private struct ReviewProblem: View {
         case .staleRevision:
             Text(english ? "The collection changed. Check the new version first."
                  : "Kho thẻ đã thay đổi. Hãy kiểm tra lại trước khi sửa.")
+        case .recoveryRequired:
+            Text(english ? "The earlier snapshot is read-only. Restore a study backup before editing."
+                 : "Bản lưu trước chỉ đọc. Hãy khôi phục từ bản sao lưu dữ liệu học trước khi chỉnh sửa.")
         default:
             Text(english ? "Couldn’t read or save the data. Try again. (REVIEW_DATA)"
                  : "Chưa đọc hoặc lưu được dữ liệu. Hãy thử lại. (REVIEW_DATA)")
@@ -667,7 +675,7 @@ private struct ReviewEditor: View {
                         model.change(.upsert(item)) { dismiss() }
                     }
                     .accessibilityIdentifier("card.save")
-                    .disabled(invalid || model.saving)
+                    .disabled(invalid || !model.canEdit)
                 }
             }
         }

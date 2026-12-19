@@ -83,6 +83,7 @@ struct StudyNavigation: View {
     @State private var diagnostics = SessionDiagnostics()
     @State private var aiEpoch: UInt64 = 0
     @State private var reviewPath: [ReviewRoute] = []
+    @State private var savedRecoveryPath: [ReviewRoute] = []
     @State private var transferActive = false
     @State private var reviewEditing = false
     @Environment(\.timeZone) private var timeZone
@@ -675,6 +676,7 @@ struct StudyNavigation: View {
         guard selected == .today, controlsAvailable, practiceSheet == nil, !assistant, !settings else { return }
         // The web's bookmark list is a separate surface from graded Review. All
         // quick entries leave the other tabs' independent navigation history intact.
+        if sheet == .saved { savedRecoveryPath = [] }
         practiceSheet = sheet
     }
 
@@ -723,14 +725,23 @@ struct StudyNavigation: View {
                     .toolbar { shortcutDone }
             }
         case .saved:
-            NavigationStack {
+            NavigationStack(path: $savedRecoveryPath) {
                 SavedBookmarksScreen(model: review, english: english, openSentence: openSavedSentence)
+                    .navigationDestination(for: ReviewRoute.self) { (route: ReviewRoute) in
+                        reviewDestination(route).toolbar(.visible, for: .navigationBar)
+                    }
                     .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button(t("Đóng", "Close")) { practiceSheet = nil }
-                                .accessibilityIdentifier("practice.shortcut.close")
+                        if savedRecoveryPath.isEmpty {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button(t("Đóng", "Close")) { practiceSheet = nil }
+                                    .accessibilityIdentifier("practice.shortcut.close")
+                            }
                         }
                     }
+            }
+            .interactiveDismissDisabled(transferActive)
+            .onChange(of: savedRecoveryPath) { _, route in
+                if route.last != .transfer { transferActive = false }
             }
         }
     }
@@ -760,9 +771,9 @@ struct StudyNavigation: View {
     private var today: some View {
         PracticeScreen(model: model, english: english, session: ai,
                        isBookmarked: currentSentence.map { review.savedIDs.contains($0) } ?? false,
-                       canBookmark: currentSentence != nil && review.page != nil && !review.saving && model.mode == .idle,
+                       canBookmark: currentSentence != nil && review.canEdit && model.mode == .idle,
                        onToggleBookmark: {
-                           if let id = currentSentence, review.page != nil, !review.saving, model.mode == .idle {
+                           if let id = currentSentence, review.canEdit, model.mode == .idle {
                                review.change(.toggle(id))
                            }
                        }, onShortcut: openShortcut, sampleGuideToken: sampleGuideToken)
@@ -779,7 +790,14 @@ struct StudyNavigation: View {
                 }
             }
             .safeAreaInset(edge: .top) {
-                if review.issue != nil {
+                if review.page?.recovered == true {
+                    Button(t("Bản lưu trước chỉ đọc · Xem câu đã lưu", "Earlier backup is read-only · See saved sentences")) {
+                        openPractice(.saved)
+                    }
+                    .font(.footnote)
+                    .accessibilityIdentifier("today.review.recovery")
+                    .disabled(!controlsAvailable)
+                } else if review.issue != nil {
                     Button(t("Chưa lưu được tiến độ. Tải lại", "Progress unavailable. Reload")) {
                         review.refresh()
                     }
