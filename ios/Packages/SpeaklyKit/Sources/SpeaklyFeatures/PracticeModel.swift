@@ -2,6 +2,14 @@ import Foundation
 import Observation
 import SpeaklyCore
 
+/// The Today word control only plays the chosen word; it never scores or uploads it.
+@MainActor
+public protocol PracticeWordAudio: AnyObject {
+    var recorder: any PracticeAudio { get }
+    func play(word: String, pace: SamplePace) async throws
+    func stop()
+}
+
 @Observable @MainActor
 public final class PracticeModel {
     public enum Mode: Equatable {
@@ -31,7 +39,7 @@ public final class PracticeModel {
 
     @ObservationIgnored private let store: any LessonRepository
     @ObservationIgnored private let audio: any PracticeAudio
-    @ObservationIgnored private let wordAudio: (any PronunciationAudio)?
+    @ObservationIgnored private let wordAudio: (any PracticeWordAudio)?
     @ObservationIgnored private var action: Task<Void, Never>?
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var token: UInt64 = 0
@@ -40,7 +48,7 @@ public final class PracticeModel {
     public var maxRecordingSeconds: Int { window.rawValue }
 
     public init(store: any LessonRepository, audio: any PracticeAudio, window: RecordingWindow = .sentence,
-                wordAudio: (any PronunciationAudio)? = nil) {
+                wordAudio: (any PracticeWordAudio)? = nil) {
         self.window = window
         self.store = store
         self.audio = audio
@@ -106,7 +114,8 @@ public final class PracticeModel {
     /// One serial writer owns the version-1 position even when the topic changes.
     @discardableResult public func openLesson(_ lesson: Lesson, index: Int) -> Bool {
         guard practice != nil, mode == .idle, lesson.lines.indices.contains(index) else { return false }
-        if practice?.lesson.id == lesson.id, practice?.index == index { return true }
+        // Reopening the finished last sentence must leave the completion screen.
+        if practice?.lesson.id == lesson.id, practice?.index == index, practice?.step != .complete { return true }
         clearForNavigation()
         practice = Practice(lesson: lesson,
                             saved: Position(lessonID: lesson.id, lineID: lesson.lines[index].id, step: .listen))
@@ -149,13 +158,15 @@ public final class PracticeModel {
 
     /// Single-word device playback is not completion of the sentence sample.
     /// Accept only a word in the currently shown prompt, with the same busy gate as the mic.
-    public func playWord(at index: Int) {
+    public func playWord(at index: Int, pace: SamplePace = .normal) {
         guard mode == .idle, let wordAudio, let practice, practice.step != .complete else { return }
         let words = PracticeWordToken.inSentence(practice.current.english)
         guard words.indices.contains(index), let text = words[index].spoken else { return }
+        // Match the web's single-word playback: allow slower speeds, never faster than normal.
+        let wordPace: SamplePace = pace == .brisk ? .normal : pace
         playingWordIndex = index
         perform(.sample) { _ in
-            try await wordAudio.play(PronunciationSample(text: text), slow: false)
+            try await wordAudio.play(word: text, pace: wordPace)
             try Task.checkCancellation()
         }
     }

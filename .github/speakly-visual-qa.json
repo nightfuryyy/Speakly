@@ -23,6 +23,7 @@
     "SecondaryWebHierarchyUITests/testLibraryRailAndProgressUseWebOrderingAndRealLocalMetrics",
     "SecondaryWebHierarchyUITests/testReviewStartsWithSavedSentencesAndOpensActualPracticeActions",
     "SecondaryWebHierarchyUITests/testTodayBookmarkSheetOpensExactLineThenRemovesItWithoutOpeningReview",
+    "SecondaryWebHierarchyUITests/testRecoveredBookmarksStayReadOnlyAndCanExport",
     "AdvancedNavigationTests/testAllAdvancedModesOpenWithoutPermission",
     "LearningCoverageUITests/testDueOnlyChangesAfterARealLocalGradeWithoutAlert",
     "ReviewRegressionTests/testManualFlashcardEditsCommitOnlyOnSaveAndDeletionSurvivesRelaunch",
@@ -44,6 +45,7 @@
       "VisualParityUITests/testFiveVisibleTabTargetsAndWebSectionHeadings",
       "VisualParityUITests/testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable",
       "SecondaryWebHierarchyUITests/testLibraryRailAndProgressUseWebOrderingAndRealLocalMetrics",
+      "SecondaryWebHierarchyUITests/testReviewStartsWithSavedSentencesAndOpensActualPracticeActions",
       "TodayWordPlaybackUITests/testWordIsASeparateAccessibleListenActionAndDoesNotAdvanceOrUseMic"
     ]
   }

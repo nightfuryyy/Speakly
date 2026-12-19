@@ -27,6 +27,7 @@ MARKERS = (
     b"Synthetic transcript for take",
     b"-reviewFilesFixture",
     b"-reviewFixtureLargeText",
+    b"-reviewFixtureRecoveredBookmarks",
     b"-fixtureRun",
     b"-preflightSmoke",
     b"speakly-ready-",

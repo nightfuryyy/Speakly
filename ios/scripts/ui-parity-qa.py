@@ -127,6 +127,13 @@ def verify_focused(log, summary, selected):
             "Unexpected Simulator count, failure or skip")
 
 
+def capture_passed(log):
+    exact = re.escape(CAPTURE.replace("/", "."))
+    events = re.findall(r"(?m)^XCTest " + exact + r": ([a-z-]+)\b", log)
+    # One complete passing attempt only, not a start, skip, failure or retry.
+    return events == ["started", "passed"]
+
+
 def focused(root, stage, lane):
     data = config()
     require(any(row["stage"] == stage and row["lane"] == lane for row in selection(data, cases())),
@@ -156,6 +163,7 @@ def focused(root, stage, lane):
                    stdin=build.stdout, stdout=sp.PIPE, text=True).stdout
         build.stdout.close()
         print(safe, end="", flush=True)
+        (temp / "visual-simulator.log").write_text(safe)
         require(build.wait() == 0, "XCTest failed")
     summary = json.loads(result("xcrun", "xcresulttool", "get", "test-results", "summary", "--path", bundle))
     verify_focused(safe, summary, selected)
@@ -226,6 +234,7 @@ def main():
     export = modes.add_parser("export")
     export.add_argument("bundle", type=Path)
     export.add_argument("output", type=Path)
+    export.add_argument("test_log", type=Path)
     args = parser.parse_args()
     if args.mode == "plan":
         print(json.dumps({"include": selection(config(), cases())}, separators=(",", ":")))
@@ -234,6 +243,10 @@ def main():
     elif args.mode == "run":
         focused(args.root.resolve(), args.stage, args.lane)
     else:
+        if (not args.bundle.is_dir() or not args.test_log.is_file()
+                or not capture_passed(args.test_log.read_text())):
+            print("No proven complete synthetic screenshot case; no artifact.")
+            return
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
             run("xcrun", "xcresulttool", "export", "attachments", "--path", args.bundle, "--output-path", folder,

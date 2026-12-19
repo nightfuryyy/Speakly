@@ -196,3 +196,80 @@ private func sampleImport(_ directory: URL) throws -> URL {
     }
     #expect(try await store.read().revision == original.revision)
 }
+
+@Test func recoveredReviewRejectsRoutineWritesAndAllowsConfirmedStudyRestore() async throws {
+    let directory = try transferScratch()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = ReviewSnapshotStore(directory: directory)
+    let url = try sampleImport(directory)
+
+    var prior = WebStudyBackup()
+    try prior.setGroup("speakly-stars", value: ["0-1"])
+    try prior.setGroup("speakly-rate", value: 0.75)
+    var profile = InterviewProfile()
+    profile.remember = true
+    profile.currentJob = "Synthetic original profile"
+    try prior.setGroup(WebStudyBackup.interviewProfileGroup, value: profile, includeProfile: true)
+    let first = try await store.commit(prior, replacing: nil)
+
+    let healthyPreview = try await ReviewFileTransfer.prepareImport(url: url, kind: .study, store: store)
+    #expect(!healthyPreview.recoveredPrevious)
+    let ios = (0..<5).reduce(URL(fileURLWithPath: #filePath)) { root, _ in root.deletingLastPathComponent() }
+    let workspace = LocalReviewWorkspace(catalogURL: ios.appendingPathComponent("Generated/Review/index.json"), store: store)
+    let openPage = try await workspace.open()
+    #expect(openPage.stars == ["0-1"] && !openPage.recovered)
+
+    var next = prior
+    try next.setGroup("speakly-stars", value: ["0-2"])
+    let newest = try await store.commit(next, replacing: first.revision)
+    let folder = directory.appendingPathComponent("SpeaklyReview-v1")
+    let manifest = folder.appendingPathComponent("index.json")
+    let current = folder.appendingPathComponent(try #require(newest.revision).uuidString + ".json")
+    let unreadable = Data("synthetic unreadable generation".utf8)
+    try unreadable.write(to: current, options: .atomic)
+    let manifestBefore = try Data(contentsOf: manifest)
+    let filesBefore = try Set(FileManager.default.contentsOfDirectory(atPath: folder.path))
+
+    let recovered = try await workspace.open()
+    #expect(recovered.revision == openPage.revision && recovered.recovered && recovered.stars == ["0-1"])
+    await #expect(throws: ReviewDataError.recoveryRequired) {
+        _ = try await workspace.save(.toggle("0-1"), revision: openPage.revision)
+    }
+    await #expect(throws: ReviewDataError.recoveryRequired) {
+        _ = try await workspace.save(.practice("0-1", "2026-12-19"), revision: recovered.revision)
+    }
+    await #expect(throws: ReviewDataError.recoveryRequired) {
+        _ = try await InterviewProfiles(store: store).replace(nil, expected: recovered.revision)
+    }
+
+    var deck = ReviewDeck()
+    try deck.upsert(ReviewCard(id: "new-test-card", front: "Take the train.", back: "Đi tàu."))
+    let cards = directory.appendingPathComponent("merge.json")
+    try deck.cardFile().write(to: cards)
+    let merge = try await ReviewFileTransfer.prepareImport(url: cards, kind: .flashcards, store: store)
+    #expect(merge.recoveredPrevious && merge.addedCards == 1)
+    await #expect(throws: ReviewDataError.recoveryRequired) { _ = try await store.commitTransfer(merge) }
+
+    // The revision is the same as the old healthy preview, but the recovery
+    // state changed. Confirming that old preview must not silently repair it.
+    await #expect(throws: ReviewDataError.staleRevision) {
+        _ = try await store.commitTransfer(healthyPreview, selecting: ["speakly-stars"])
+    }
+    let exported = try await ReviewFileTransfer.prepareExport(kind: .study, store: store)
+    #expect(exported.recoveredPrevious)
+    let exportedBytes = try await exported.export(selecting: ["speakly-stars"])
+    let exportedStudy = try WebStudyBackup.read(exportedBytes)
+    #expect(try exportedStudy.group("speakly-stars", as: [String].self) == ["0-1"])
+    #expect(try Data(contentsOf: manifest) == manifestBefore)
+    #expect(try Data(contentsOf: current) == unreadable)
+    #expect(try Set(FileManager.default.contentsOfDirectory(atPath: folder.path)) == filesBefore)
+
+    let confirmed = try await ReviewFileTransfer.prepareImport(url: url, kind: .study, store: store)
+    #expect(confirmed.recoveredPrevious)
+    let repaired = try await store.commitTransfer(confirmed, selecting: ["speakly-stars"])
+    #expect(!repaired.recoveredPrevious && repaired.revision != recovered.revision)
+    #expect(try repaired.study.group("speakly-rate", as: Double.self) == 0.75)
+    #expect(try repaired.study.group(WebStudyBackup.interviewProfileGroup, as: InterviewProfile.self) == profile)
+    let after = try await workspace.save(.toggle("0-1"), revision: repaired.revision)
+    #expect(!after.recovered && after.revision != repaired.revision)
+}

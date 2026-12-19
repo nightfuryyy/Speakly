@@ -179,8 +179,11 @@ public struct PracticeScreen: View {
                     ForEach(Array(PracticeWordToken.inSentence(line.english).enumerated()), id: \.offset) { index, token in
                         if let spoken = token.spoken {
                             Button {
-                                if model.playingWordIndex == index { model.interrupt() }
-                                else { model.playWord(at: index) }
+                                if model.playingWordIndex == index {
+                                    model.interrupt()
+                                } else {
+                                    model.playWord(at: index, pace: reviewStore?.page?.pace ?? .normal)
+                                }
                             } label: {
                                 Text(verbatim: token.display)
                                     .underline(true, pattern: .dot,

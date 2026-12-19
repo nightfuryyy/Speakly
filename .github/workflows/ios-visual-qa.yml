@@ -90,6 +90,7 @@ jobs:
           test -x "$RUNNER_TEMP/xcodegen/bin/xcodegen"
           echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
       - name: Prepare bundle and run only selected Simulator cases
+        id: focused_xc
         if: matrix.stage != 'final'
         env:
           STAGE: ${{ matrix.stage }}
@@ -99,6 +100,7 @@ jobs:
           (cd "$SUBJECT" && bash ios/scripts/check-content.sh && cd ios && xcodegen generate --spec project.yml)
           python3 qa-code/ios/scripts/ui-parity-qa.py run "$SUBJECT" "$STAGE" "$LANE"
       - name: Full unfiltered Simulator once; verify every Swift and Simulator identity
+        id: full_xc
         if: matrix.stage == 'final'
         working-directory: qa-code
         run: |
@@ -110,11 +112,22 @@ jobs:
           bash ios/scripts/ci.sh simulator
           python3 ios/scripts/check-functional-coverage.py --full
       - name: Select six explicit, synthetic PNGs only; never export raw results
-        if: matrix.take
+        id: fixture_images
+        if: ${{ !cancelled() && matrix.take }}
         env:
           RESULT_BUNDLE: ${{ matrix.stage == 'final' && 'Speakly.xcresult' || 'visual.xcresult' }}
-        run: python3 qa-code/ios/scripts/ui-parity-qa.py export "$RUNNER_TEMP/$RESULT_BUNDLE" "$RUNNER_TEMP/approved-png"
-      - if: matrix.take
+          TEST_LOG: ${{ matrix.stage == 'final' && 'speakly-simulator.log' || 'visual-simulator.log' }}
+          TEST_OUTCOME: ${{ matrix.stage == 'final' && steps.full_xc.outcome || steps.focused_xc.outcome }}
+        run: |
+          set -euo pipefail
+          python3 qa-code/ios/scripts/ui-parity-qa.py export "$RUNNER_TEMP/$RESULT_BUNDLE" "$RUNNER_TEMP/approved-png" "$RUNNER_TEMP/$TEST_LOG"
+          if [[ -d "$RUNNER_TEMP/approved-png" ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$TEST_OUTCOME" == "success" ]]; then
+            echo "::error::The passing lane did not produce the approved image set."
+            exit 1
+          fi
+      - if: ${{ !cancelled() && steps.fixture_images.outputs.available == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: synthetic-parity-${{ matrix.stage }}-${{ matrix.lane }}

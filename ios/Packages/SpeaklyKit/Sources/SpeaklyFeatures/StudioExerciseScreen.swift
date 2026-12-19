@@ -182,6 +182,7 @@ struct StudioExerciseScreen: View {
                 )) {
                     ForEach(terms.indices, id: \.self) { n in
                         Text(verbatim: listenFirst ? copy("Mục \(n + 1)", "Item \(n + 1)") : "\(n + 1). \(terms[n].word)")
+                            .accessibilityIdentifier("studio.topic.option.\(n)")
                             .tag(n)
                     }
                 }

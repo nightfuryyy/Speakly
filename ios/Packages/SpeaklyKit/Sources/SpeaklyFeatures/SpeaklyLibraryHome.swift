@@ -160,6 +160,9 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
             pageSize = 30
         }
         .onChange(of: source) { _, _ in pageSize = 30 }
+        // Navigation keeps the query and filter but must not restore keyboard
+        // focus over the filter/results when the learner returns.
+        .onDisappear { editing = false }
     }
 
     private func page(wide: Bool) -> some View {
@@ -199,7 +202,9 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
     private func categories(top: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
             if typeSize.isAccessibilitySize {
-                ScrollView(.horizontal) { categoryLinks(top, scrollable: true) }.scrollIndicators(.visible)
+                ScrollView(.horizontal) { categoryLinks(top, scrollable: true) }
+                    .scrollIndicators(.visible)
+                    .accessibilityIdentifier("library.nav.scroll")
                 if let railAccessory { railAccessory().frame(maxWidth: .infinity, alignment: .trailing) }
             } else {
                 HStack(spacing: 4) {

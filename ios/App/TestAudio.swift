@@ -1,6 +1,7 @@
 #if DEBUG && targetEnvironment(simulator) && !INSTALL_A
 import Foundation
 import SpeaklyCore
+import SpeaklyFeatures
 
 /// Only the simulator preflight may write a data-free marker. The CI process
 /// chooses a fresh UUID and checks that this exact run loaded its first lesson.
@@ -35,11 +36,11 @@ final class TestAudio: PracticeAudio {
 
 /// Fixture-only word output for screenshots and the Today control test.
 @MainActor
-final class SimulatorTodayWordAudio: PronunciationAudio {
+final class SimulatorTodayWordAudio: PracticeWordAudio {
     let recorder: any PracticeAudio = TestAudio()
 
-    func play(_ sample: PronunciationSample, slow: Bool) async throws {
-        guard sample.clip == nil, !sample.text.isEmpty else { throw PracticeError.unavailable }
+    func play(word: String, pace: SamplePace) async throws {
+        guard !word.isEmpty, pace != .brisk else { throw PracticeError.unavailable }
         try await Task.sleep(for: .seconds(3))
     }
 

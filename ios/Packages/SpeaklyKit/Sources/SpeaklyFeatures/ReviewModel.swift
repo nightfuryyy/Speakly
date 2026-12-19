@@ -21,6 +21,7 @@ public final class ReviewModel {
 
     public var starterIDs: Set<String> { page?.starterIDs ?? [] }
     public var savedIDs: Set<String> { Set(page?.stars ?? []) }
+    public var canEdit: Bool { page?.recovered == false && !saving }
 
     public func refresh() {
         guard !saving else { refreshRequested = true; return }
@@ -37,6 +38,11 @@ public final class ReviewModel {
     }
 
     public func change(_ change: ReviewChange, onSuccess: (@MainActor () -> Void)? = nil) {
+        if page?.recovered == true {
+            pending.removeAll()
+            issue = .recoveryRequired
+            return
+        }
         if onSuccess == nil, saving || page == nil {
             switch change {
             case .practice, .toggle, .pace: break
@@ -57,7 +63,7 @@ public final class ReviewModel {
                 onSuccess?()
             } catch {
                 issue = (error as? ReviewDataError) ?? .unreadableSnapshot
-                if issue == .staleRevision {
+                if issue == .staleRevision || issue == .recoveryRequired {
                     pending.removeAll()
                     self.page = try? await storage.open()
                 }

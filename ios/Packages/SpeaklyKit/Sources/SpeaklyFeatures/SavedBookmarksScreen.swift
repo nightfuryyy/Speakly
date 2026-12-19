@@ -26,6 +26,7 @@ public struct SavedBookmarksScreen: View {
                     Button(t("Tải lại", "Reload")) { model.refresh() }.buttonStyle(SpeaklySecondaryButtonStyle())
                 }
                 if let page = model.page {
+                    if page.recovered { recoveryNotice }
                     let unresolved = Set(page.stars).count - page.sentences.count
                     if unresolved > 0 {
                         Text(t("\(unresolved) câu đã lưu thuộc các bài chưa có trên thiết bị.",
@@ -57,6 +58,29 @@ public struct SavedBookmarksScreen: View {
         .task { if model.page == nil, !model.saving { model.refresh() } }
     }
 
+    private var recoveryNotice: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(t("Đang hiển thị bản lưu trước", "Showing an earlier snapshot"),
+                  systemImage: "exclamationmark.triangle")
+                .font(.headline)
+            Text(t("Không đọc được bản lưu mới nhất. Bạn vẫn có thể mở câu và sao lưu, nhưng chưa thể bỏ lưu cho đến khi khôi phục dữ liệu.",
+                   "The latest snapshot couldn’t be read. You can open sentences and export a backup, but removing bookmarks is unavailable until you restore your data."))
+                .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
+                .accessibilityIdentifier("bookmarks.recovery.notice")
+            NavigationLink(value: ReviewRoute.transfer) {
+                Label(t("Sao lưu và khôi phục", "Backup and restore"), systemImage: "arrow.up.arrow.down")
+            }
+            .buttonStyle(SpeaklySecondaryButtonStyle())
+            .accessibilityIdentifier("bookmarks.recovery.backup")
+            .disabled(model.saving)
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading).speaklyPanel()
+    }
+
+    private var canRemoveBookmark: Bool {
+        model.canEdit
+    }
+
     private func bookmark(_ card: ReviewCard) -> some View {
         let topic = HomeTopicText.label(card.source ?? "", english: english)
         let line = card.id.split(separator: "-").last.flatMap { Int($0) }.map { $0 + 1 }
@@ -74,12 +98,16 @@ public struct SavedBookmarksScreen: View {
                 .contentShape(Rectangle())
             }
             .accessibilityIdentifier("bookmarks.open." + card.id)
-            Button { model.change(.toggle(card.id)) } label: {
+            Button {
+                guard canRemoveBookmark else { return }
+                model.change(.toggle(card.id))
+            } label: {
                 Image(systemName: "bookmark.fill").foregroundStyle(SpeaklyWeb.accentDark)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel(t("Bỏ lưu", "Remove bookmark"))
             .accessibilityIdentifier("bookmarks.remove." + card.id)
+            .disabled(!canRemoveBookmark)
         }
         .buttonStyle(.plain).disabled(model.saving)
         .padding(10).speaklyPanel()

@@ -19,6 +19,31 @@ enum SimulatorReviewFiles {
         run != nil && ProcessInfo.processInfo.arguments.contains("-reviewFixtureLargeText")
     }
 
+    /// Install only into a fresh, UUID-isolated Simulator test directory. The
+    /// production store reads this previous generation and observes a missing current one.
+    static func installRecoveredBookmarks(in studyDirectory: URL) {
+        guard let run, ProcessInfo.processInfo.arguments.contains("-reviewFixtureRecoveredBookmarks"),
+              studyDirectory.lastPathComponent == run.uuidString,
+              studyDirectory.deletingLastPathComponent().lastPathComponent == "Smoke" else { return }
+        let folder = studyDirectory.appendingPathComponent("SpeaklyReview-v1", isDirectory: true)
+        let manager = FileManager.default
+        guard !manager.fileExists(atPath: folder.path) else { return }
+        do {
+            let previous = UUID().uuidString
+            let missing = UUID().uuidString
+            var study = WebStudyBackup()
+            try study.setGroup("speakly-stars", value: ["0-1"])
+            try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+            try study.export().write(to: folder.appendingPathComponent(previous + ".json"), options: .atomic)
+            let index = try JSONSerialization.data(withJSONObject: [
+                "version": 1, "current": missing, "previous": previous
+            ])
+            try index.write(to: folder.appendingPathComponent("index.json"), options: .atomic)
+        } catch {
+            // An unseeded fixture fails the UI assertions; never touch another directory to compensate.
+        }
+    }
+
     private static func directory() throws -> URL {
         guard let run else { throw ReviewDataError.invalidDocument }
         let sandbox = FileManager.default.temporaryDirectory

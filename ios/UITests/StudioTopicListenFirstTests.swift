@@ -6,6 +6,7 @@ import XCTest
 final class StudioTopicListenFirstTests: XCTestCase {
     func testC19TopicListHidesAnswersUntilRevealedAndResetsOnSelection() {
         continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-mockStudio", "-mockStudioAudio",
                                "-fixtureRun", UUID().uuidString, "-speakly.locale", "en"]
@@ -22,10 +23,25 @@ final class StudioTopicListenFirstTests: XCTestCase {
             let match = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", text))
             XCTAssertFalse(match.firstMatch.exists, "Hidden text leaked into the accessibility tree", file: file, line: line)
         }
-        func choose(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        func choose(_ number: Int, label: String, concealed: String? = nil,
+                    file: StaticString = #filePath, line: UInt = #line) {
             tap("studio.topic.picker", file: file, line: line)
-            let option = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
-            FixtureUI.tap(option, in: app, file: file, line: line)
+            if let concealed { noSpoiler(concealed, file: file, line: line) }
+            // Target the actionable row in the native picker, not a duplicated
+            // accessibility label on its internal text or a background element.
+            let key = "studio.topic.option.\(number - 1)"
+            let exact = NSPredicate(format: "identifier == %@ OR label == %@", key, label)
+            let button = app.buttons.matching(exact).firstMatch
+            let option = button.waitForExistence(timeout: 3) ? button : app.menuItems.matching(exact).firstMatch
+            guard option.waitForExistence(timeout: 6) else {
+                XCTFail("Expected picker action for item \(number)", file: file, line: line)
+                return
+            }
+            XCTAssertEqual(option.label, label, file: file, line: line)
+            XCTAssertTrue(option.isEnabled, file: file, line: line)
+            // Let XCTest bring the native menu item into view; don't drag the
+            // exercise behind the menu (which closes the menu).
+            option.tap()
         }
         func at(_ number: Int, file: StaticString = #filePath, line: UInt = #line) {
             let position = app.staticTexts["studio.topic.position"].firstMatch
@@ -43,7 +59,7 @@ final class StudioTopicListenFirstTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Fixture work idioms"].waitForExistence(timeout: 8))
         at(1)
         let previous = app.buttons["studio.topic.previous"].firstMatch
-        FixtureUI.reach(previous, in: app)
+        FixtureUI.read(previous, in: app)
         XCTAssertFalse(previous.isEnabled)
         XCTAssertEqual(app.switches["studio.topic.listenFirst"].firstMatch.value as? String, "1")
         noSpoiler("cut corners") // also covers its example sentence
@@ -75,16 +91,16 @@ final class StudioTopicListenFirstTests: XCTestCase {
         FixtureUI.wait(word, until: NSPredicate(format: "label == %@", "Play word or phrase for item 2"))
         XCTAssertFalse(app.staticTexts["studio.audio.error"].exists)
 
-        choose("Item 8") // still anonymized even after revealing item two
+        choose(8, label: "Item 8", concealed: "a piece of cake") // still anonymized after revealing item two
         at(8)
         let next = app.buttons["studio.topic.next"].firstMatch
-        FixtureUI.reach(next, in: app)
+        FixtureUI.read(next, in: app)
         XCTAssertFalse(next.isEnabled)
         noSpoiler("a piece of cake")
         FixtureUI.setSwitch("studio.topic.listenFirst", on: false, in: app)
         read("a piece of cake")
         XCTAssertFalse(app.buttons["studio.topic.reveal"].exists)
-        choose("2. on the same page")
+        choose(2, label: "2. on the same page")
         at(2)
         read("We are on the same page now.") // text mode follows the selected item
         FixtureUI.setSwitch("studio.topic.listenFirst", on: true, in: app)

@@ -74,7 +74,9 @@ private actor TopicCursor: LessonRepository {
     for _ in 0..<150 where model.mode != .idle { try await Task.sleep(for: .milliseconds(5)) }
     #expect(model.hasTake && model.shareableTakeID != nil)
     #expect(model.lastRecordedPromptID == topics[0].lines[0].id)
+    let approvedTake = model.shareableTakeID
     #expect(model.openLesson(topics[0], index: 0) && model.hasTake)
+    #expect(model.shareableTakeID == approvedTake && model.practice?.step == .replay)
     #expect(!model.openLesson(topics[1], index: 999))
     #expect(model.openLesson(topics[1], index: 3))
     #expect(!model.hasTake && model.shareableTakeID == nil)
@@ -93,4 +95,21 @@ private actor TopicCursor: LessonRepository {
     let writes = await store.writes
     #expect(writes.map(\.lessonID) == [topics[0].id, topics[1].id])
     #expect(writes.last?.lineID == topics[1].lines[3].id)
+
+    // Saved Sentences and Progress pass this exact index back to Today.
+    let finalIndex = topics[1].lines.count - 1
+    let finalID = topics[1].lines[finalIndex].id
+    #expect(model.openLesson(topics[1], index: finalIndex))
+    model.navigate(back: false)
+    #expect(model.practice?.step == .complete)
+    #expect(model.openLesson(topics[1], index: finalIndex))
+    #expect(model.practice?.current.id == finalID && model.practice?.step == .listen)
+    #expect(!model.hasTake && model.shareableTakeID == nil)
+    for _ in 0..<150 {
+        if await store.writes.count == 5 { break }
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    let finalWrites = await store.writes.suffix(3)
+    #expect(finalWrites.allSatisfy { $0.lessonID == topics[1].id && $0.lineID == finalID })
+    #expect(finalWrites.map(\.step) == [.listen, .complete, .listen])
 }

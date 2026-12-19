@@ -58,6 +58,24 @@ final class TodayTopicUITests: XCTestCase {
         app.launch()
         expect("Here is my passport.", in: app, committed: true)
         XCTAssertFalse(app.buttons["audio.replay"].exists)
+
+        // Finish Travel, then reopen its same last sentence from its bookmark.
+        let prompt = app.staticTexts["lesson.prompt"]
+        for _ in 2..<8 {
+            let previous = prompt.label
+            tap("lesson.next", app, towardEnd: true)
+            FixtureUI.wait(prompt, until: NSPredicate(format: "exists == true AND label != %@ AND value == 'committed'",
+                                                      previous))
+        }
+        let last = prompt.label
+        FixtureUI.bookmark(app)
+        tap("lesson.next", app, towardEnd: true)
+        XCTAssertTrue(app.buttons["lesson.restart"].waitForExistence(timeout: 8))
+        tap("today.shortcuts.saved", app, towardEnd: false)
+        tap("bookmarks.open.1-7", app)
+        expect(last, in: app, committed: true)
+        XCTAssertFalse(app.buttons["lesson.restart"].exists)
+        XCTAssertEqual(item("today.steps", app).label, "Step 1 of 3: Listen")
     }
 
     func testTodayTopicCancelBusyGuardAndExactBookmarkAndProgress() {

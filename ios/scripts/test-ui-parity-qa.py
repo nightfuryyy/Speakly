@@ -59,6 +59,18 @@ class ParityGuard(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify(line, result, [identity])
 
+    def test_export_requires_one_exact_capture_pass_even_when_other_cases_fail(self):
+        capture = "XCTest " + identity.replace("/", ".") + ": "
+        start, passed = capture + "started\n", capture + "passed (2.0 seconds)\n"
+        failed = capture + "failed (1.0 seconds)\n"
+        unrelated = "XCTest Other.testBad: failed (2.0 seconds)\n"
+        eligible = subject["capture_passed"]
+        self.assertTrue(eligible(start + unrelated + passed))
+        for bad in [start, passed, start + failed, start + failed + start + passed,
+                    start + passed + passed, start + capture + "skipped\n",
+                    (start + passed).replace("VisualParityUITests.", "Other.")]:
+            self.assertFalse(eligible(bad))
+
     def test_named_snapshots_only_no_unrelated_results_or_metadata(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

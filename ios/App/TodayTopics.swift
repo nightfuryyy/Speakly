@@ -92,16 +92,16 @@ final class TodayPracticeAudio: ReviewTakeSource {
 /// Single-word speech uses the existing Apple-only LearningAudio voice selector,
 /// never an optional extension/personal voice, provider, microphone or learner take.
 @MainActor
-final class TodayDeviceWordAudio: PronunciationAudio {
+final class TodayDeviceWordAudio: PracticeWordAudio {
     let recorder: any PracticeAudio
     private var active: LearningAudio?
     private var interruption: (@MainActor () -> Void)?
 
     init(device: DeviceAudio) { recorder = device }
 
-    func play(_ sample: PronunciationSample, slow: Bool) async throws {
-        guard active == nil, sample.clip == nil, sample.text.utf8.count <= 80,
-              let word = LearningDraft.reading(sample.text, wholeOnly: true)?.cards.first
+    func play(word text: String, pace: SamplePace) async throws {
+        guard active == nil, text.utf8.count <= 80,
+              let word = LearningDraft.reading(text, wholeOnly: true)?.cards.first
         else { throw PracticeError.unavailable }
         try Task.checkCancellation()
         interruption = recorder.onInterruption
@@ -109,7 +109,7 @@ final class TodayDeviceWordAudio: PronunciationAudio {
         speaker.onInterruption = interruption
         active = speaker
         defer { if active === speaker { release() } }
-        try await speaker.playSample(word.id, pace: slow ? .relaxed : .normal)
+        try await speaker.playSample(word.id, pace: pace)
     }
 
     func stop() {
