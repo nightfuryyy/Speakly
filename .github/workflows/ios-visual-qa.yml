@@ -38,6 +38,12 @@ jobs:
           echo "candidate=$app" >> "$GITHUB_OUTPUT"
           echo "lanes=$(python3 ios/scripts/ui-parity-qa.py plan)" >> "$GITHUB_OUTPUT"
           echo "App/source: $app. Isolated QA: $GITHUB_SHA. Entire trees match apart from the four explicit QA files." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22.22.0'
+          package-manager-cache: false
+      - name: Check content and generate synthetic test fixtures
+        run: bash ios/scripts/check-content.sh
       - name: Run ordinary Swift core and model tests (not Simulator evidence)
         run: swift test --package-path ios/Packages/SpeaklyKit
   visual:
