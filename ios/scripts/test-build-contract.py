@@ -135,6 +135,24 @@ class BuildContract(unittest.TestCase):
         # @3x can be present instead of (or in addition to) @2x.
         self.check_archive(valid=True, omit=(name,), extra={"AppIcon60x60@3x.png": self.png(180)})
 
+    def test_xcode27_one_compiled_legacy_companion_keeps_the_primary_iphone_icon_required(self):
+        companion = "AppIcon76x76@2x~ipad.png"
+        image = self.png(152)
+        self.check_archive(valid=True, extra={companion: image})
+        # Apple's CgBI preamble still uses ordinary PNG chunk integrity.
+        cgbi = b"CgBI" + bytes(4)
+        preamble = struct.pack(">I", 4) + cgbi + struct.pack(">I", zlib.crc32(cgbi))
+        self.check_archive(valid=True, extra={companion: image[:8] + preamble + image[8:]})
+        bad_crc = image[:-1] + bytes((image[-1] ^ 1,))
+        for bad in (bad_crc, image[:33] + image[-12:], image + b"trailing data"):
+            self.check_archive(extra={companion: bad}, reason="Invalid packaged iPhone icon")
+        self.check_archive(extra={companion: self.png(76)}, reason="Invalid packaged iPhone icon")
+        self.check_archive(extra={companion: b"not a PNG"}, reason="Invalid packaged iPhone icon")
+        self.check_archive(extra={"AppIcon76x76@2x.png": self.png(152)}, reason="Unreviewed file")
+        self.check_archive(extra={"AppIcon76x76@3x~ipad.png": self.png(228)}, reason="Unreviewed file")
+        self.check_archive(omit=("AppIcon60x60@2x.png",), extra={companion: self.png(152)},
+                           reason="Missing packaged iPhone Home Screen icon")
+
     def test_design_bundle_is_not_an_open_resources_allowlist(self):
         bundle = "SpeaklyKit_SpeaklyDesign.bundle/"
         self.check_archive(extra={bundle + "unexpected.png": b"invalid"})

@@ -5,8 +5,40 @@ import hashlib
 import sys
 import stat
 import struct
+import zlib
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
+
+
+def require_square_icon(ipa, member, pixels):
+    reason = "Invalid packaged iPhone icon or dimensions"
+    if not 0 < ipa.getinfo(member).file_size <= 200_000:
+        raise ValueError(reason)
+    blob = ipa.read(member)
+    if not blob.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError(reason)
+    offset, kinds, image_bytes = 8, [], 0
+    while offset + 12 <= len(blob):
+        length, kind = struct.unpack_from(">I4s", blob, offset)
+        end = offset + 12 + length
+        if end > len(blob) or zlib.crc32(blob[offset + 4:end - 4]) != struct.unpack_from(">I", blob, end - 4)[0]:
+            raise ValueError(reason)
+        kinds.append(kind)
+        if kind == b"IHDR":
+            if length != 13 or struct.unpack_from(">II", blob, offset + 8) != (pixels, pixels):
+                raise ValueError(reason)
+        elif kind == b"IDAT":
+            image_bytes += length
+        elif kind == b"IEND" and length:
+            raise ValueError(reason)
+        offset = end
+    # CgBI may be the first chunk in Apple's optimized device PNG. Still
+    # require the same header, bounded image data, CRCs and exact end marker.
+    legal_header = kinds[:1] == [b"IHDR"] or kinds[:2] == [b"CgBI", b"IHDR"]
+    if (offset != len(blob) or not legal_header or kinds.count(b"IHDR") != 1
+            or kinds.count(b"CgBI") != int(kinds[:1] == [b"CgBI"])
+            or kinds[-1:] != [b"IEND"] or kinds.count(b"IEND") != 1 or not image_bytes):
+        raise ValueError(reason)
 
 
 def home_icon_files(ipa, root, info):
@@ -35,20 +67,17 @@ def home_icon_files(ipa, root, info):
                 name = f"{stem}@{scale}x{suffix}.png"
                 if root + name not in names:
                     continue
-                blob = ipa.read(root + name)
-                offset = 8
-                if blob[12:16] == b"CgBI":  # Apple's optimized PNG may prefix IHDR with CgBI.
-                    offset += 12 + int.from_bytes(blob[8:12], "big")
-                pixels = points[stem] * scale
-                header = b"\x00\x00\x00\x0dIHDR" + struct.pack(">II", pixels, pixels)
-                if (not blob.startswith(b"\x89PNG\r\n\x1a\n") or
-                        blob[offset:offset + len(header)] != header or
-                        not blob.endswith(b"\x00\x00\x00\x00IEND\xaeB\x60\x82")):
-                    raise ValueError("Invalid packaged iPhone icon or dimensions")
+                require_square_icon(ipa, root + name, points[stem] * scale)
                 home |= points[stem] == 60
                 found.add(name)
     if not home:
         raise ValueError("Missing packaged iPhone Home Screen icon PNG")
+    # Xcode 27's universal AppIcon emits this one additional legacy companion
+    # in an unthinned iPhone-only archive (device run 50485942392).
+    companion = "AppIcon76x76@2x~ipad.png"
+    if root + companion in names:
+        require_square_icon(ipa, root + companion, 152)
+        found.add(companion)
     return found
 
 
