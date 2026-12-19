@@ -90,6 +90,15 @@ private func mediaForHistory() throws -> MediaLibrary {
     #expect(!document.contains(cue.text))
     let retryGroup = try snapshot.study.group(MediaDictationHistory.mistakesGroup, as: [DictationWireRetry].self)
     #expect(retryGroup?.first?.key == #"[null,false,"/audio/films/0-0.mp3"]"#)
+
+    for nonAnswer in ["", "…?!", "🙂", " — "] {
+        let comparison = try MediaDictation.check([cue.text], answer: nonAnswer)
+        await #expect(throws: PracticeError.content) {
+            _ = try await reopened.recordDictation(.init(id: cue.id, result: comparison), library: library)
+        }
+    }
+    #expect(try await reopened.read().revision == snapshot.revision)
+    #expect(try await reopened.dictationHistory(library: library) == restored)
 }
 
 @Test func dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups() async throws {

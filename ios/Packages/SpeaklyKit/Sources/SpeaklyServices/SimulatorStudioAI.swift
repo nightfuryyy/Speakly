@@ -34,6 +34,12 @@ public actor SimulatorStudioAI: CloudReviewClient {
         state.primary = .groq
         state.enabled = recordingFixture || (fixture && !arguments.contains("-mockStudioNoKey"))
         state.keyCounts = state.enabled ? [.groq: 1] : [:]
+        if fixture && isolated && !recordingFixture && arguments.contains("-mockExpiredManagedText") {
+            // Reproduce the selected-but-unavailable route. Counts only; no grant or key material.
+            state.managedBuild = true
+            state.useManagedText = true
+            state.managedAllowGroq = true
+        }
         if voiceControlsFixture {
             state.primary = .gemini
             state.enabled = true
@@ -48,6 +54,17 @@ public actor SimulatorStudioAI: CloudReviewClient {
     public func apply(_ change: AIChange, revision: UInt64) throws -> AIState {
         // No material key or transport exists. Exercise the real settings
         // consent flow with synthetic, count-only data in an isolated app run.
+        if state.managedBuild && state.useManagedText && !state.managedSessionAvailable {
+            guard revision == state.revision else { throw AIFailure(.cancelled) }
+            switch change {
+            case .useManagedText(false), .forgetManaged:
+                state.useManagedText = false
+                state.managedAllowGroq = false
+            default: throw AIFailure(.permission)
+            }
+            state.revision &+= 1
+            return state
+        }
         if voiceControlsFixture, state.revision == revision {
             switch change {
             case .textFallback(let on): state.textFallback = on
@@ -96,7 +113,7 @@ public actor SimulatorStudioAI: CloudReviewClient {
 
     public func generate(system: String, user: String, revision: UInt64) async throws -> AITextResult {
         try Task.checkCancellation()
-        guard state.ready, revision == state.revision else { throw AIFailure(.disabled) }
+        guard state.textReady, revision == state.revision else { throw AIFailure(.disabled) }
         calls += 1
         state.requests[.groq] = calls
         if waitForCancel { try await Task.sleep(for: .seconds(18)) }

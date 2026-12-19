@@ -1,0 +1,144 @@
+#if targetEnvironment(simulator)
+import Foundation
+import XCTest
+
+@MainActor
+final class TodayTopicUITests: XCTestCase {
+    private func item(_ id: String, _ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func tap(_ id: String, _ app: XCUIApplication, towardEnd: Bool? = nil,
+                     file: StaticString = #filePath, line: UInt = #line) {
+        FixtureUI.tap(item(id, app), in: app, towardEnd: towardEnd, file: file, line: line)
+    }
+
+    private func launch() -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-speakly.locale", "en"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["lesson.prompt"].waitForExistence(timeout: 12))
+        return app
+    }
+
+    private func expect(_ phrase: String, in app: XCUIApplication, committed: Bool = false) {
+        let query = committed ? "exists == true AND label == %@ AND value == 'committed'" : "exists == true AND label == %@"
+        FixtureUI.wait(app.staticTexts["lesson.prompt"], until: NSPredicate(format: query, phrase))
+    }
+
+    private func tab(_ number: Int, _ app: XCUIApplication) {
+        FixtureUI.tap(app.tabBars.buttons.element(boundBy: number), in: app)
+    }
+
+    private func topics(_ app: XCUIApplication) {
+        tap("today.shortcuts.topics", app, towardEnd: false)
+        XCTAssertTrue(app.navigationBars["Choose a topic"].waitForExistence(timeout: 8))
+    }
+
+    func testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine() {
+        let app = launch()
+        expect("Could I get an iced latte, please?", in: app)
+        topics(app)
+        tap("today.topic.topic:topic-1", app)
+        expect("Where can I check in?", in: app, committed: true)
+        XCTAssertEqual(app.staticTexts["today.lesson.title"].label, "Travel and airports")
+        XCTAssertFalse(app.buttons["practice.shortcut.close"].exists)
+        tap("lesson.next", app, towardEnd: true)
+        expect("Here is my passport.", in: app, committed: true)
+        tab(1, app)
+        XCTAssertTrue(item("library.home.title", app).waitForExistence(timeout: 8))
+        tab(0, app)
+        expect("Here is my passport.", in: app)
+
+        topics(app)
+        tap("today.topic.topic:topic-1", app) // Same topic is not a reset.
+        expect("Here is my passport.", in: app)
+        app.terminate()
+        app.launch()
+        expect("Here is my passport.", in: app, committed: true)
+        XCTAssertFalse(app.buttons["audio.replay"].exists)
+    }
+
+    func testTodayTopicCancelBusyGuardAndExactBookmarkAndProgress() {
+        let app = launch()
+        topics(app)
+        tap("practice.shortcut.close", app)
+        expect("Could I get an iced latte, please?", in: app)
+        tap("audio.record", app, towardEnd: true)
+        let choose = item("today.shortcuts.topics", app)
+        XCTAssertTrue(choose.exists)
+        XCTAssertFalse(choose.isEnabled, "Don't replace a live recording.")
+        tap("audio.finish", app)
+        FixtureUI.reach(item("audio.replay", app), in: app)
+        topics(app)
+        tap("today.topic.topic:topic-1", app)
+        let travel = "Where can I check in?"
+        expect(travel, in: app, committed: true)
+        XCTAssertFalse(item("audio.replay", app).exists)
+
+        FixtureUI.bookmark(app)
+        tap("audio.record", app, towardEnd: true)
+        tap("audio.finish", app)
+        FixtureUI.reach(item("audio.replay", app), in: app)
+        tab(2, app)
+        let saved = app.segmentedControls.buttons.matching(NSPredicate(
+            format: "identifier == 'review.sentences' OR label == %@", "Saved sentences"
+        )).firstMatch
+        FixtureUI.tap(saved, in: app)
+        FixtureUI.wait(app.staticTexts["review.front"], until: NSPredicate(format: "exists == true AND label == %@", travel))
+
+        tab(3, app)
+        let row = item("progress.topic.1-0", app)
+        FixtureUI.reach(row, in: app)
+        FixtureUI.wait(row, until: NSPredicate(format: "exists == true AND label CONTAINS %@", "1/8"))
+        FixtureUI.tap(row, in: app)
+        expect("Here is my passport.", in: app, committed: true)
+        XCTAssertTrue(app.tabBars.buttons.element(boundBy: 0).isSelected)
+    }
+
+    func testLearningRoutesKeepBothCursorsWhenReturningToAnotherTab() {
+        let app = launch()
+        func conversation() {
+            let direct = item("shell.conversation", app)
+            if direct.exists && direct.isHittable { FixtureUI.tap(direct, in: app) }
+            else {
+                tap("shell.today.sections", app)
+                FixtureUI.tap(app.buttons["Conversation"].firstMatch, in: app)
+            }
+        }
+        func counter(_ phrase: String) {
+            FixtureUI.wait(item("library.counter", app),
+                           until: NSPredicate(format: "exists == true AND label == %@", phrase))
+        }
+
+        tab(1, app)
+        tap("library.lessons", app, towardEnd: true)
+        tap("library.deck.topic:topic-0", app)
+        counter("Step 1 of 8")
+        tab(0, app)
+        conversation()
+        tap("library.deck.roleplay:cafe", app)
+        counter("Step 1 of 4")
+        tap("library.hint", app)
+        tap("library.next", app, towardEnd: true)
+        counter("Step 2 of 4")
+
+        let close = item("practice.shortcut.close", app)
+        if !close.exists || !close.isHittable {
+            // Back returns from the pushed exercise to the sheet's list.
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        tap("practice.shortcut.close", app)
+        tab(1, app)
+        counter("Step 1 of 8")
+        tap("library.next", app, towardEnd: true)
+        counter("Step 2 of 8")
+
+        tab(0, app)
+        conversation()
+        tap("library.deck.roleplay:cafe", app)
+        counter("Step 2 of 4")
+    }
+}
+#endif

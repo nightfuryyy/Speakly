@@ -13,6 +13,8 @@ struct StudyNavigation: View {
     let directory: URL
     let ai: any AIClient
     let studio: any StudioShelf
+    let learningStore: LearningFileStore
+    let learningShelf: LearningShelf
     let english: Bool
 
     private enum Tab { case today, library, review, progress, advanced }
@@ -43,7 +45,7 @@ struct StudyNavigation: View {
     }
 
     private nonisolated enum PracticeSheet: Hashable, Identifiable {
-        case lesson(LibraryRoute), saved
+        case lesson(LibraryRoute), saved, topics
         var id: Self { self }
     }
 
@@ -62,8 +64,6 @@ struct StudyNavigation: View {
     @State private var advancedBusy = false
     @State private var diagnostics = SessionDiagnostics()
     @State private var aiEpoch: UInt64 = 0
-    @State private var routineDay: String?
-    @State private var routineLoaded = false
     @State private var reviewPath: [ReviewRoute] = []
     @State private var transferActive = false
     @State private var reviewEditing = false
@@ -114,7 +114,9 @@ struct StudyNavigation: View {
             }
             .studyTab(t("Ôn tập", "Review"), icon: "square.3.layers.3d", tag: Tab.review)
             NavigationStack {
-                ReviewProgressScreen(model: review, english: english, openTopic: openProgressTopic)
+                ReviewProgressScreen(model: review, english: english,
+                                     openTopic: learningShelf.catalog != nil && model.practice != nil
+                                         ? openProgressTopic : nil)
                     .toolbar(.hidden, for: .navigationBar)
                     .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .progress) }
             }
@@ -186,10 +188,7 @@ struct StudyNavigation: View {
         }
         .task {
             if review.page == nil { review.refresh() }
-            guard !routineLoaded else { return }
-            let source = LearningFileStore(content: root("Learning"), directory: directory)
-            let day = try? await source.nextRoutineDay()
-            if !routineLoaded { routineDay = day; routineLoaded = true }
+            await learningShelf.load()
         }
         .onChange(of: nextReviewDate, initial: true) { _, next in
             reminders.updateDeadline(next, english: english)
@@ -200,7 +199,7 @@ struct StudyNavigation: View {
     }
 
     private var routineDue: Date? {
-        routineDay.flatMap { LearningProgress.startOfDay($0, timeZone: timeZone) }
+        learningShelf.committedRoutineDay.flatMap { LearningProgress.startOfDay($0, timeZone: timeZone) }
     }
 
     private var nextReviewDate: Date? {
@@ -226,8 +225,7 @@ struct StudyNavigation: View {
                 #endif
         case .origin(let origin):
             ReviewOriginScreen(origin: origin, english: english, review: review,
-                               store: LearningFileStore(content: root("Learning"), directory: directory),
-                               session: ai, makeAudio: { card in
+                               store: learningStore, session: ai, makeAudio: { card in
                                    LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")))
                                })
         }
@@ -249,7 +247,7 @@ struct StudyNavigation: View {
     }
 
     private var safeToOpenReview: Bool {
-        guard routineLoaded, review.page != nil || review.issue != nil,
+        guard learningShelf.didLoadCatalog, review.page != nil || review.issue != nil,
               !settings, !assistant, practiceSheet == nil, !transferActive, !reviewEditing, !review.saving,
               model.mode == .idle, !advancedBusy else { return false }
         if selected == .review, case .origin? = reviewPath.last { return false }
@@ -477,14 +475,13 @@ struct StudyNavigation: View {
     }
 
     private func openProgressTopic(_ id: String) {
-        guard selected == .progress, controlsAvailable, !settings, !assistant, practiceSheet == nil else { return }
-        let route = LibraryRoute.sentence(id)
-        if libraryPath.isEmpty {
-            selected = .library
-            libraryPath.append(route)
-        } else {
-            practiceSheet = .lesson(route)
-        }
+        guard selected == .progress, controlsAvailable, !settings, !assistant, practiceSheet == nil,
+              let deck = learningShelf.catalog?.decks.first(where: { candidate in
+                  candidate.kind == .topic && candidate.cards.contains { $0.webSentenceID == id }
+              }), let lesson = deck.speakingLesson,
+              let index = lesson.lines.firstIndex(where: { $0.webSentenceID == id }),
+              model.openLesson(lesson, index: index) else { return }
+        selected = .today
     }
 
     private func openShortcut(_ entry: PracticeShortcut) {
@@ -493,7 +490,7 @@ struct StudyNavigation: View {
         case .words: openPractice(.lesson(.words))
         case .rhythm: openPractice(.lesson(.rhythm))
         case .studio: openPractice(.lesson(.studio))
-        case .topics: openPractice(.lesson(.lessons))
+        case .topics: openPractice(.topics)
         case .youtube: openPractice(.lesson(.youtube))
         case .saved: openPractice(.saved)
         }
@@ -504,6 +501,12 @@ struct StudyNavigation: View {
         case .lesson(let route):
             NavigationStack {
                 destination(route)
+                    .toolbar { shortcutDone }
+            }
+        case .topics:
+            NavigationStack {
+                TodayTopicPicker(shelf: learningShelf, current: model.practice?.lesson.id, english: english,
+                                 onSelect: chooseTodayTopic)
                     .toolbar { shortcutDone }
             }
         case .saved:
@@ -526,7 +529,19 @@ struct StudyNavigation: View {
         }
     }
 
-    private var currentSentence: String? { model.practice.map { "0-\($0.index)" } }
+    private func chooseTodayTopic(_ lesson: Lesson) {
+        guard selected == .today, practiceSheet == .topics, model.mode == .idle else { return }
+        if model.practice?.lesson.id != lesson.id {
+            let practiced = Set(review.page?.stats.done ?? [])
+            let index = lesson.lines.firstIndex { line in
+                line.webSentenceID.map { !practiced.contains($0) } ?? true
+            } ?? 0
+            guard model.openLesson(lesson, index: index) else { return }
+        }
+        practiceSheet = nil
+    }
+
+    private var currentSentence: String? { model.practice?.current.webSentenceID }
 
     private var today: some View {
         PracticeScreen(model: model, english: english, session: ai,
@@ -544,8 +559,9 @@ struct StudyNavigation: View {
             }
             #endif
             .onChange(of: model.recordedCount) { _, _ in
-                if let position = model.practice?.index {
-                    review.change(.practice("0-\(position)", SpeakingStats.localDay(Date())))
+                if let promptID = model.lastRecordedPromptID,
+                   let id = LearningCard.webSentenceID(for: promptID) {
+                    review.change(.practice(id, SpeakingStats.localDay(Date())))
                 }
             }
             .safeAreaInset(edge: .top) {
@@ -576,14 +592,9 @@ struct StudyNavigation: View {
         switch route {
         case .lessons, .reading, .conversation, .routine, .sentence, .vocabulary:
             LearningLibraryScreen(
-                store: LearningFileStore(content: root("Learning"), directory: directory),
-                english: english, savedIDs: review.savedIDs,
+                shelf: learningShelf, english: english, savedIDs: review.savedIDs,
                 onBookmark: { id in review.change(.toggle(id)) },
-                initialKind: route.learningKind, initialSentence: route.sentenceID, initialDeck: route.vocabularyDeckID,
-                routineChanged: { day in routineDay = day; routineLoaded = true },
-                onPractice: { id in review.change(.practice(id, SpeakingStats.localDay(Date()))) },
-                session: ai,
-                makeAudio: { card in learningPracticeAudio(card) })
+                initialKind: route.learningKind, initialSentence: route.sentenceID, initialDeck: route.vocabularyDeckID)
         case .documents:
             StudyDocumentsScreen(english: english, store: documentsStore,
                                  makeAudio: { card, sample in
@@ -625,18 +636,6 @@ struct StudyNavigation: View {
             StudioRoute(english: english, client: ai, shelf: studio, context: nil,
                         mediaRoot: root("Media"))
         }
-    }
-
-    private func learningPracticeAudio(_ card: LearningCard) -> any PracticeAudio {
-        #if DEBUG && targetEnvironment(simulator)
-        // Run the real lesson state machine and disk store. Only the audio
-        // is simulated in this isolated run. Never request mic permission.
-        if SimulatorReviewReminder.isolated,
-           ProcessInfo.processInfo.arguments.contains("-exerciseRoutineAudio") {
-            return TestAudio()
-        }
-        #endif
-        return LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")))
     }
 
     private func soundPracticeAudio() -> any PronunciationAudio {

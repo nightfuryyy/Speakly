@@ -152,6 +152,8 @@ struct SpeaklyApp: App {
     @AppStorage("speakly.locale") private var language = "vi"
     @State private var model: PracticeModel
     @State private var review: ReviewModel
+    @State private var learningShelf: LearningShelf
+    private let learningStore: LearningFileStore
     private let store: ReviewSnapshotStore
     private let folder: URL
     private let ai: any AIClient
@@ -161,15 +163,16 @@ struct SpeaklyApp: App {
     init() {
         let root = Bundle.main.bundleURL.appendingPathComponent("Lesson")
         var directory = URL.applicationSupportDirectory
-        let audio: any PracticeAudio
+        let client: any AIClient
         #if DEBUG && targetEnvironment(simulator)
         let arguments = ProcessInfo.processInfo.arguments
+        let fixtureAudio: (any PracticeAudio)?
         if arguments.contains("-uiTesting") {
             // Both test clients are isolated from Keychain and URLSession.
             if let fallback = SimulatorRecordingFallback.make(arguments) {
-                ai = fallback
+                client = fallback
             } else {
-                ai = SimulatorStudioAI(arguments: arguments)
+                client = SimulatorStudioAI(arguments: arguments)
             }
             directory = directory.appendingPathComponent("Smoke")
             let args = arguments
@@ -177,24 +180,41 @@ struct SpeaklyApp: App {
                let run = UUID(uuidString: args[slot + 1]) {
                 directory = directory.appendingPathComponent(run.uuidString)
             }
-            audio = SimulatorRecordingAudio.make(arguments: arguments) ?? TestAudio()
+            fixtureAudio = SimulatorRecordingAudio.make(arguments: arguments) ?? TestAudio()
         } else {
-            ai = PersonalAI()
-            audio = DeviceAudio(content: root)
+            client = PersonalAI()
+            fixtureAudio = nil
         }
         #else
-        ai = PersonalAI()
-        audio = DeviceAudio(content: root)
+        client = PersonalAI()
+        let fixtureAudio: (any PracticeAudio)? = nil
         #endif
-        let repository = LocalStore(content: root, directory: directory)
-        _model = State(initialValue: PracticeModel(store: repository, audio: audio))
+        ai = client
+        let learning = LearningFileStore(content: Bundle.main.bundleURL.appendingPathComponent("Learning"),
+                                         directory: directory)
+        learningStore = learning
+        let positions = LocalStore(content: root, directory: directory)
+        let audio = fixtureAudio ?? TodayPracticeAudio(device: DeviceAudio(content: root), library: learning)
+        _model = State(initialValue: PracticeModel(store: TodayTopicRepository(positions: positions, library: learning),
+                                                  audio: audio))
         let database = ReviewSnapshotStore(directory: directory)
         store = database
         folder = directory
         studio = LocalStudioShelf(directory: directory)
         let index = Bundle.main.bundleURL.appendingPathComponent("Review/index.json")
         let workspace = LocalReviewWorkspace(catalogURL: index, store: database)
-        _review = State(initialValue: ReviewModel(storage: workspace))
+        let reviewModel = ReviewModel(storage: workspace)
+        _review = State(initialValue: reviewModel)
+        _learningShelf = State(initialValue: LearningShelf(store: learning, onPractice: { id in
+            reviewModel.change(.practice(id, SpeakingStats.localDay(Date())))
+        }, session: client, makeAudio: { card in
+            #if DEBUG && targetEnvironment(simulator)
+            if SimulatorReviewReminder.isolated, ProcessInfo.processInfo.arguments.contains("-exerciseRoutineAudio") {
+                return TestAudio()
+            }
+            #endif
+            return LearningAudio(card: card, device: DeviceAudio(content: root))
+        }))
     }
     #endif
 
@@ -205,6 +225,7 @@ struct SpeaklyApp: App {
             #else
             StudyNavigation(model: model, review: review, reminders: delegate.reminders,
                             store: store, directory: folder, ai: ai, studio: studio,
+                            learningStore: learningStore, learningShelf: learningShelf,
                             english: language == "en")
                 .onChange(of: phase) { _, state in
                     if state == .background { Task { await ai.cancel() } }

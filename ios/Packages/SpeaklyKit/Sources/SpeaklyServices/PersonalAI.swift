@@ -183,9 +183,13 @@ public actor PersonalAI: ManagedInviteClient {
             next.enabled = on
             if !on { next.textFallback = false; next.recordingFallback = false; next.voice = nil }
         case .useManagedText(let on):
-            guard let managedGrant else {
+            guard let managedGrant, managedGrant.refreshExpiresAt > Int64(clock.now().timeIntervalSince1970) else {
                 if !on && managed != nil {
+                    // An explicit switch away must also work if the grant expired
+                    // while Settings was open, before its next snapshot.
                     try saveManaged(nil)
+                    self.managedGrant = nil
+                    next.managedSessionAvailable = false
                     next.useManagedText = false
                     next.managedAllowGroq = false
                     break

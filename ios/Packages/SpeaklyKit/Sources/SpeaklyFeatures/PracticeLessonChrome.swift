@@ -174,6 +174,7 @@ struct PracticeLessonBanner: View {
                         .accessibilityIdentifier("lesson.counter")
                 }
                 SpeaklyDisplay(english ? practice.lesson.titleEN : practice.lesson.titleVI, style: .title2)
+                    .accessibilityIdentifier("today.lesson.title")
                 if horizontal == .regular && !type.isAccessibilitySize {
                     HStack(spacing: 3) {
                         ForEach(0..<count, id: \.self) { i in

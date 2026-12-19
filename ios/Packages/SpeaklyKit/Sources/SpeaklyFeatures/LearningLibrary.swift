@@ -1,11 +1,12 @@
-#if os(iOS)
 import Foundation
 import Observation
 import SpeaklyCore
+#if os(iOS)
 import SwiftUI
+#endif
 
 @MainActor @Observable
-final class LearningShelf {
+public final class LearningShelf {
     @ObservationIgnored let store: any LearningStore
     @ObservationIgnored let onPractice: (@MainActor (String) -> Void)?
     @ObservationIgnored let routineChanged: (@MainActor (String?) -> Void)?
@@ -13,13 +14,14 @@ final class LearningShelf {
     @ObservationIgnored let makeAudio: @MainActor (LearningCard) -> any PracticeAudio
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var loading = false
-    private(set) var catalog: LearningCatalog?
+    public private(set) var catalog: LearningCatalog?
     private(set) var progress = LearningProgress()
-    private(set) var invalidCatalog = false
+    public private(set) var invalidCatalog = false
+    public private(set) var committedRoutineDay: String?
     private(set) var readOnly = false
     private(set) var saveFailed = false
 
-    init(store: any LearningStore, onPractice: (@MainActor (String) -> Void)? = nil,
+    public init(store: any LearningStore, onPractice: (@MainActor (String) -> Void)? = nil,
          routineChanged: (@MainActor (String?) -> Void)? = nil,
          session: (any AIClient)? = nil, makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
         self.routineChanged = routineChanged
@@ -29,7 +31,9 @@ final class LearningShelf {
         self.makeAudio = makeAudio
     }
 
-    func load() async {
+    public var didLoadCatalog: Bool { catalog != nil || invalidCatalog }
+
+    public func load() async {
         guard catalog == nil, !loading else { return }
         loading = true
         defer { loading = false }
@@ -39,6 +43,7 @@ final class LearningShelf {
             do { progress = try await store.progress() }
             catch { readOnly = true } // Never silently overwrite unreadable progress.
             catalog = library
+            committedRoutineDay = progress.nextRoutineDay(in: library)
         } catch {
             invalidCatalog = true
         }
@@ -55,8 +60,10 @@ final class LearningShelf {
             await before?.value
             do {
                 try await dataStore.save(snapshot)
-                if let validCatalog, let update {
-                    update(snapshot.nextRoutineDay(in: validCatalog))
+                if let validCatalog {
+                    let day = snapshot.nextRoutineDay(in: validCatalog)
+                    self?.committedRoutineDay = day
+                    update?(day)
                 }
                 self?.saveFailed = false
             } catch {
@@ -66,6 +73,7 @@ final class LearningShelf {
     }
 }
 
+#if os(iOS)
 private extension LearningKind {
     func label(_ english: Bool) -> String {
         switch self {
@@ -110,15 +118,22 @@ public struct LearningLibraryScreen: View {
                 routineChanged: (@MainActor (String?) -> Void)? = nil,
                 onPractice: (@MainActor (String) -> Void)? = nil, session: (any AIClient)? = nil,
                 makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
+        self.init(shelf: LearningShelf(store: store, onPractice: onPractice,
+                                       routineChanged: routineChanged, session: session, makeAudio: makeAudio),
+                  english: english, savedIDs: savedIDs, onBookmark: onBookmark,
+                  initialKind: initialKind, initialSentence: initialSentence, initialDeck: initialDeck)
+    }
+
+    public init(shelf: LearningShelf, english: Bool,
+                savedIDs: Set<String> = [], onBookmark: (@MainActor (String) -> Void)? = nil,
+                initialKind: LearningKind = .topic, initialSentence: String? = nil, initialDeck: String? = nil) {
         self.english = english
         _kind = State(initialValue: initialKind)
         self.initialSentence = initialSentence
         self.initialDeck = initialDeck
         self.savedIDs = savedIDs
         self.onBookmark = onBookmark
-        _shelf = State(initialValue: LearningShelf(store: store, onPractice: onPractice,
-                                                    routineChanged: routineChanged,
-                                                    session: session, makeAudio: makeAudio))
+        _shelf = State(initialValue: shelf)
     }
 
     private func text(_ vi: String, _ en: String) -> String { english ? en : vi }

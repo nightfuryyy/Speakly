@@ -19,6 +19,9 @@ struct StudioExerciseScreen: View {
     @State private var playing: Clip?
     @State private var failed: Clip?
     @State private var generation: UInt64 = 0
+    @State private var topicIndex = 0
+    @State private var listenFirst = true
+    @State private var topicRevealed = false
 
     private struct Clip: Equatable {
         let id: String
@@ -84,14 +87,7 @@ struct StudioExerciseScreen: View {
     @ViewBuilder private var exerciseRows: some View {
         switch exercise.activity {
         case .topic(let terms):
-            ForEach(Array(terms.enumerated()), id: \.offset) { index, term in
-                Section {
-                    hear(.speak(term.word), clip: Clip(id: "topic.word.\(index)", name: copy("từ \(term.word)", "term \(term.word)")))
-                    let sample = copy("câu mẫu mục \(index + 1)", "example sentence for item \(index + 1)")
-                    bilingual(term.sentence, name: sample)
-                    hear(.speak(term.sentence.english), clip: Clip(id: "topic.example.\(index)", name: sample))
-                } header: { Text(verbatim: term.word + " · " + term.meaningVI) }
-            }
+            topicPractice(terms)
         case .drill(let drill):
             Section {
                 bilingual(drill.instruction, name: copy("hướng dẫn", "instructions"))
@@ -174,6 +170,74 @@ struct StudioExerciseScreen: View {
         }
     }
 
+    @ViewBuilder private func topicPractice(_ terms: [StudioExercise.Term]) -> some View {
+        if terms.indices.contains(topicIndex) {
+            let index = topicIndex
+            let item = terms[index]
+            let number = index + 1
+            let sample = copy("câu mẫu mục \(number)", "example sentence for item \(number)")
+            Section {
+                Picker(copy("Chọn mục", "Choose an item"), selection: Binding(
+                    get: { topicIndex }, set: { selectTopic($0, count: terms.count) }
+                )) {
+                    ForEach(terms.indices, id: \.self) { n in
+                        Text(verbatim: listenFirst ? copy("Mục \(n + 1)", "Item \(n + 1)") : "\(n + 1). \(terms[n].word)")
+                            .tag(n)
+                    }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("studio.topic.picker")
+                LabeledSwitchRow(title: copy("Nghe trước, ẩn tiếng Anh", "Listen first, hide English"),
+                                 identifier: "studio.topic.listenFirst", isOn: Binding(
+                                    get: { listenFirst }, set: { listenFirst = $0; topicRevealed = false }
+                                 ))
+            } header: { Text(copy("Luyện theo danh sách", "Practise the list")) }
+            Section {
+                Text(verbatim: copy("Mục \(number)/\(terms.count)", "Item \(number)/\(terms.count)"))
+                    .font(.headline)
+                    .accessibilityIdentifier("studio.topic.position")
+                Text(copy("Nghe câu mẫu, đọc theo thành tiếng rồi mở xem nội dung. Bài này không chấm phát âm.",
+                          "Listen, repeat aloud, then check the text. This exercise does not score pronunciation."))
+                hear(.speak(item.sentence.english), clip: Clip(id: "topic.example.\(index)", name: sample))
+                if listenFirst {
+                    Button(topicRevealed ? copy("Ẩn nội dung", "Hide text") : copy("Hiện nội dung", "Reveal text")) {
+                        topicRevealed.toggle()
+                    }
+                    .accessibilityIdentifier("studio.topic.reveal")
+                }
+                HStack {
+                    Button(copy("Mục trước", "Previous item")) { selectTopic(index - 1, count: terms.count) }
+                        .frame(minHeight: 44).disabled(index == 0)
+                        .accessibilityIdentifier("studio.topic.previous")
+                    Spacer()
+                    Button(copy("Mục tiếp", "Next item")) { selectTopic(index + 1, count: terms.count) }
+                        .frame(minHeight: 44).disabled(number == terms.count)
+                        .accessibilityIdentifier("studio.topic.next")
+                }
+                .buttonStyle(.borderless)
+            }
+            if !listenFirst || topicRevealed {
+                Section {
+                    Text(verbatim: item.word).font(.headline)
+                    Text(verbatim: item.meaningVI)
+                    bilingual(item.sentence, name: sample)
+                        .id(index) // A new item starts with its translation folded.
+                    // Use a numbered name even for fixed playback/error panels: hiding the card
+                    // must not leave its answer in either the visible or accessibility label.
+                    let word = copy("từ hoặc cụm từ ở mục \(number)", "word or phrase for item \(number)")
+                    hear(.speak(item.word), clip: Clip(id: "topic.word.\(index)", name: word), speed: 0.9)
+                }
+            }
+        }
+    }
+
+    private func selectTopic(_ index: Int, count: Int) {
+        guard (0..<count).contains(index) else { return }
+        stop(clearError: true)
+        topicIndex = index
+        topicRevealed = false
+    }
+
     @ViewBuilder private func quizRows(_ questions: [StudioExercise.Question]) -> some View {
         ForEach(Array(questions.enumerated()), id: \.offset) { index, question in
             Section {
@@ -222,14 +286,14 @@ struct StudioExerciseScreen: View {
         }
     }
 
-    @ViewBuilder private func hear(_ sound: MediaSound, clip: Clip) -> some View {
+    @ViewBuilder private func hear(_ sound: MediaSound, clip: Clip, speed: Double = 1) -> some View {
         if media != nil {
             let active = playing?.id == clip.id
             let retry = failed?.id == clip.id
             let label = active ? copy("Dừng nghe \(clip.name)", "Stop \(clip.name)")
                 : retry ? copy("Nghe lại \(clip.name)", "Retry \(clip.name)") : copy("Nghe \(clip.name)", "Play \(clip.name)")
             Button {
-                if active { stop() } else { play(sound, clip: clip) }
+                if active { stop() } else { play(sound, clip: clip, speed: speed) }
             } label: {
                 Label(label, systemImage: active ? "stop.fill" : "speaker.wave.2")
                     .frame(minHeight: 44, alignment: .leading)
@@ -273,7 +337,7 @@ struct StudioExerciseScreen: View {
         }
     }
 
-    private func play(_ sound: MediaSound, clip: Clip) {
+    private func play(_ sound: MediaSound, clip: Clip, speed: Double) {
         guard let media else { return }
         stop(clearError: true)
         let ticket = generation
@@ -285,7 +349,7 @@ struct StudioExerciseScreen: View {
                     audioWork = nil
                 }
             }
-            do { try await media.play(sound, speed: 1) }
+            do { try await media.play(sound, speed: speed) }
             catch is CancellationError { }
             catch {
                 guard generation == ticket, !Task.isCancelled else { return }

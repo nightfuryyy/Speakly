@@ -171,7 +171,9 @@ final class ReviewRegressionTests: XCTestCase {
         let segment = NSPredicate(format: "identifier == 'review.sentences' OR label == %@", "Saved sentences")
         FixtureUI.tap(app.segmentedControls.buttons.matching(segment).firstMatch, in: app)
         let front = app.staticTexts["review.front"].firstMatch
-        FixtureUI.wait(front, until: NSPredicate(format: "exists == true AND label == %@", second))
+        FixtureUI.wait(front, until: NSPredicate(format: "exists == true AND label == %@",
+                                                "Quán có những cỡ nào ạ?"))
+        XCTAssertFalse(app.staticTexts["review.solution"].exists)
         tap("review.source.0-1", in: app)
         let original = app.staticTexts["library.prompt"].firstMatch
         FixtureUI.wait(original, until: NSPredicate(format: "exists == true AND label == %@", second))

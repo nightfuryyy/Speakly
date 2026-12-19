@@ -18,11 +18,13 @@ public struct MediaDictationHistory: Equatable, Sendable {
         let score: Int
         let exact: Bool
         let wordIndexes: [Int]
+        fileprivate let hasAnswerWords: Bool
 
         /// Capture only numeric feedback. Never pass learner text to a write task.
         public init(id: String, result: MediaDictation) {
             self.id = id
             score = result.score
+            hasAnswerWords = result.edits.contains { $0.actual != nil }
             var position = 0
             var indexes: [Int] = []
             var exact = true
@@ -110,7 +112,7 @@ public struct MediaDictationHistory: Equatable, Sendable {
     }
 
     public mutating func record(_ submission: Submission, in library: MediaLibrary) throws {
-        guard Self.bundled[submission.id] != nil, (0...100).contains(submission.score),
+        guard submission.hasAnswerWords, Self.bundled[submission.id] != nil, (0...100).contains(submission.score),
               let count = Self.counts(library)[submission.id], count > 0 else {
             throw PracticeError.content
         }

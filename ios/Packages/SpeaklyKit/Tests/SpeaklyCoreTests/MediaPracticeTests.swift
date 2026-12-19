@@ -10,8 +10,19 @@ import SpeaklyCore
     #expect(missing.score == 75)
     #expect(missing.corrections.first?.expected == "we")
     #expect(missing.corrections.first?.kind == .missing)
-    let empty = try MediaDictation.check(["Hi!"], answer: "")
-    #expect(empty.score == 0)
+    for answer in ["", " \t\n\u{00A0}", "...?!—‘’'-", "🙂👩🏻‍🎓"] {
+        #expect(!MediaDictation.containsWords(answer))
+        // The shared alignment still supports revealing an unanswered transcript.
+        let comparison = try MediaDictation.check(["Hello."], answer: answer)
+        #expect(comparison.score == 0)
+        #expect(comparison.edits.map(\.kind) == [.missing])
+    }
+    let answer = "I’m re checking the cafe\u{0301} at １２!"
+    #expect(MediaDictation.containsWords(answer))
+    #expect(MediaDictation.containsWords("你好"))
+    #expect(MediaDictation.containsWords("１２"))
+    let comparison = try MediaDictation.check(["I'm re-checking the café at 12."], answer: answer)
+    #expect(comparison.score == 100)
 }
 
 @Test func mediaWordComparisonPreservesExactWords() throws {

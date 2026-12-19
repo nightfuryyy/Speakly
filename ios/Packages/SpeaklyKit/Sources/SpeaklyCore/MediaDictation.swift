@@ -13,6 +13,11 @@ public struct MediaDictation: Equatable, Sendable {
     public let edits: [Edit]
     public var corrections: [Edit] { edits.filter { $0.kind != .correct } }
 
+    /// An empty answer can be compared to reveal a transcript, but is not a submission.
+    public static func containsWords(_ text: String) -> Bool {
+        !words(text).isEmpty
+    }
+
     static func words(_ raw: String) -> [String] {
         let text = raw.precomposedStringWithCompatibilityMapping
         let pattern = #"[\p{L}\p{N}]+(?:['’‘ʼ][\p{L}\p{N}]+)*"#

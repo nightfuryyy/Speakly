@@ -11,6 +11,41 @@ final class VoiceConsentUITests: XCTestCase {
         FixtureUI.tap(app.buttons[name].firstMatch, in: app, towardEnd: towardEnd, file: file, line: line)
     }
 
+    func testExpiredBetaOffersExplicitPersonalTextOrForgetWithoutSending() {
+        continueAfterFailure = false
+        for hasPersonalKey in [true, false] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-uiTesting", "-fixtureRun", UUID().uuidString, "-speakly.locale", "en",
+                                   "-mockStudio", "-mockExpiredManagedText"] + (hasPersonalKey ? [] : ["-mockStudioNoKey"])
+            app.launch()
+            FixtureUI.read(app.staticTexts["lesson.prompt"].firstMatch, in: app)
+            tap("settings.open", in: app)
+            tap("settings.ai", in: app)
+
+            let unavailable = app.staticTexts["ai.managedUnavailable"].firstMatch
+            let personal = app.buttons["ai.managedUsePersonal"].firstMatch
+            let forget = app.buttons["ai.managedForget"].firstMatch
+            FixtureUI.read(unavailable, in: app)
+            FixtureUI.reach(personal, in: app)
+            FixtureUI.reach(forget, in: app)
+            FixtureUI.reach(app.buttons["ai.managedImport"].firstMatch, in: app)
+            XCTAssertFalse(app.switches["ai.managedGroq"].exists)
+            FixtureUI.tap(hasPersonalKey ? personal : forget, in: app, towardEnd: false)
+
+            FixtureUI.wait(unavailable, until: NSPredicate(format: "exists == false"))
+            FixtureUI.reach(app.buttons["ai.managedImport"].firstMatch, in: app)
+            XCTAssertFalse(personal.exists)
+            XCTAssertFalse(forget.exists)
+            let enabled = app.switches["ai.enabled"].firstMatch
+            FixtureUI.reach(enabled, in: app, towardEnd: false)
+            XCTAssertEqual(enabled.value as? String, hasPersonalKey ? "1" : "0")
+            if hasPersonalKey { FixtureUI.reach(app.buttons["ai.remove.0"].firstMatch, in: app, towardEnd: true) }
+            let unsent = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "0 requests to this provider")).firstMatch
+            FixtureUI.read(unsent, in: app, towardEnd: true)
+            app.terminate()
+        }
+    }
+
     func testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop() {
         continueAfterFailure = false
         let app = XCUIApplication()

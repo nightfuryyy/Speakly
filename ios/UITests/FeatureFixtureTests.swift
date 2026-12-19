@@ -231,6 +231,14 @@ final class FeatureFixtureTests: XCTestCase {
 
     func testC18C19AssistantDraftExplicitlyGenerateThenSaveAndReopen() {
         let app = launch()
+        func revealFirstIdiom() {
+            let reveal = app.buttons["studio.topic.reveal"].firstMatch
+            let term = app.staticTexts["cut corners"].firstMatch
+            FixtureUI.reach(reveal, in: app)
+            XCTAssertFalse(term.exists, "Opening either the preview or the saved exercise starts listen-first.")
+            reveal.tap()
+            FixtureUI.read(term, in: app)
+        }
         tap("assistant.open", in: app)
         tap("Tạo 8 thành ngữ B1 về công việc", in: app)
         tap("assistant.ask", in: app)
@@ -239,7 +247,7 @@ final class FeatureFixtureTests: XCTestCase {
         XCTAssertFalse(app.buttons["studio.preview"].exists)
         tap("studio.generate", in: app)
         tap("studio.preview", in: app)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "cut corners")).firstMatch.waitForExistence(timeout: 8))
+        revealFirstIdiom()
         app.navigationBars.buttons.element(boundBy: 0).tap()
         tap("studio.save", in: app)
         FixtureUI.wait(app.staticTexts["studio.status"],
@@ -252,7 +260,7 @@ final class FeatureFixtureTests: XCTestCase {
         FixtureUI.reach(saved, in: app)
         XCTAssertTrue(saved.label.contains("Thành ngữ công việc mẫu"))
         saved.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "cut corners")).firstMatch.waitForExistence(timeout: 8))
+        revealFirstIdiom()
     }
 
     func testC15C20ErrorShowsNoPreviewAndManualRetryCanSucceed() {

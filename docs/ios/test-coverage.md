@@ -39,9 +39,9 @@
 ### W01 · Điều hướng giữa các nhóm
 
 - PARTIAL: Các lối vào đang có; còn phải đối chiếu toàn bộ 14 đường dẫn, trạng thái quay lại và ID cũ.
-- Mã: `StudyNavigation`, `LearningLibrary`, `LearningSession`, `MediaPracticeScreen`, `SpeaklyWeb`, `SpeaklyLibraryHome`, `PracticeLessonChrome`
+- Mã: `StudyNavigation`, `LearningLibrary`, `LearningSession`, `MediaPracticeScreen`, `SpeaklyWeb`, `SpeaklyLibraryHome`, `PracticeLessonChrome`, `TodayTopics`
 - U: `nativeLearningProjectionAndWebBookmarkIDs`, `learningCursorBookmarksAndTurnBounds`
-- S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testReadingAllowsFullPassageAndReturnsToSentence`, `testScriptedRoleplayAndEmptyDraftGuard`, `testRoutineRequiresListeningBeforeAdvancing`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testBookmarkReviewAndTransferEntry`, `testPronunciationAndMediaOpenInTheLibrary`, `testAllAdvancedModesOpenWithoutPermission`, `testCaptureBundledRootsAndAssistant`, `testFiveVisibleTabTargetsAndWebSectionHeadings`
+- S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testReadingAllowsFullPassageAndReturnsToSentence`, `testScriptedRoleplayAndEmptyDraftGuard`, `testRoutineRequiresListeningBeforeAdvancing`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testBookmarkReviewAndTransferEntry`, `testPronunciationAndMediaOpenInTheLibrary`, `testAllAdvancedModesOpenWithoutPermission`, `testCaptureBundledRootsAndAssistant`, `testFiveVisibleTabTargetsAndWebSectionHeadings`, `testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine`
 
 ### W02 · Tiếng Việt, tiếng Anh và trợ năng
 
@@ -54,8 +54,8 @@
 
 - PARTIAL: Kiểm phản hồi sau hủy, đổi câu và ghi đồng thời. Cần thêm gián đoạn phần cứng, mạng thật và tắt app ở những ranh giới khác. Có ca đóng nháp đọc và quay về đúng câu có sẵn trong cùng tiến trình.
 - Mã: `PracticeModel`, `RecordingRequestState`, `PublicCurriculumScreen`
-- U: `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `publicCancellationDoesNotPublishLateResults`, `recordingConsentRejectsCanceledOrOldTakeAfterAFailedRetake`, `recordingLateSuccessCannotAttachToANewSentenceEvenWithoutViewCancellation`, `practicesDuringOpeningAndBookmarkSaveUseFreshRevisions`, `bookmarkPressedDuringDelayedPracticeIsCommittedOnTheNewRevision`
-- S: `testC13C16SameTakeFeedbackSurvivesCompareAndReplayButNotSentenceChange`, `testReadingDraftCannotReplaceTheBundledLineOrPersistAfterClosing`
+- U: `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `publicCancellationDoesNotPublishLateResults`, `recordingConsentRejectsCanceledOrOldTakeAfterAFailedRetake`, `recordingLateSuccessCannotAttachToANewSentenceEvenWithoutViewCancellation`, `practicesDuringOpeningAndBookmarkSaveUseFreshRevisions`, `bookmarkPressedDuringDelayedPracticeIsCommittedOnTheNewRevision`, `todayTopicSwitchSerializesPositionAndInvalidatesPreviousTake`
+- S: `testC13C16SameTakeFeedbackSurvivesCompareAndReplayButNotSentenceChange`, `testReadingDraftCannotReplaceTheBundledLineOrPersistAfterClosing`, `testTodayTopicCancelBusyGuardAndExactBookmarkAndProgress`
 
 ### W04 · Hợp đồng gói nội dung
 
@@ -75,8 +75,8 @@
 
 - PARTIAL: Mở lại đúng câu, không đổi ID từ xa thành vị trí cục bộ. Cần quá trình nâng cấp trên thiết bị. Có ca đóng nháp đọc và quay về đúng câu có sẵn trong cùng tiến trình.
 - Mã: `LocalStore`, `Lesson`, `PracticeModel`, `LearningServices`
-- U: `movesByIDAndRecoversWithoutMigratingUnknownIDs`, `savedCursorSurvivesNewRepository`, `corruptAndUnrelatedPositionNeverChangeTheLesson`, `missingRemoteRowsAreKeptButNeverMatchedToLocalSlots`, `publicTopicsCannotShiftBundledBookmarksOrClipPositions`
-- S: `testOfflineLoopAndResume`, `testBookmarkOpensExactLineWithoutMovingLibrary`, `testReadingDraftCannotReplaceTheBundledLineOrPersistAfterClosing`
+- U: `movesByIDAndRecoversWithoutMigratingUnknownIDs`, `savedCursorSurvivesNewRepository`, `corruptAndUnrelatedPositionNeverChangeTheLesson`, `missingRemoteRowsAreKeptButNeverMatchedToLocalSlots`, `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `todayBundledTopicsKeepExactPublicIDsAndSafeAudio`
+- S: `testOfflineLoopAndResume`, `testBookmarkOpensExactLineWithoutMovingLibrary`, `testReadingDraftCannotReplaceTheBundledLineOrPersistAfterClosing`, `testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine`, `testLearningRoutesKeepBothCursorsWhenReturningToAnotherTab`
 
 ### W06 · Sao lưu hai chiều
 
@@ -136,10 +136,10 @@
 
 ### W09 · Bài nói theo chủ đề
 
-- PARTIAL: Kiểm chuyển thẻ, tốc độ mẫu, đánh dấu và quay lại. Chưa xác minh hết tổ hợp lọc và tốc độ khi phát thật. Có kiểm tra tổ hợp mục tiêu, cấp độ và truy vấn có dấu với dữ liệu gói.
-- Mã: `PracticeScreen`, `LearningControls`, `SamplePacePicker`, `LearningSession`
-- U: `paceChangesOnlyTheReferenceNotTheTake`, `learningCursorBookmarksAndTurnBounds`, `bookmarksAndGradesSurviveReopeningAcrossTabs`, `bookmarkPressedDuringDelayedPracticeIsCommittedOnTheNewRevision`, `librarySearchIntersectsGoalLevelAndVietnameseText`
-- S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testSpeakingStarterIsSeparateFromModelAnswer`, `testOfflineLoopAndResume`, `testBookmarkReviewAndTransferEntry`
+- PARTIAL: Chọn chủ đề và luyện ngay tại Hôm nay, giữ đúng câu sau khi mở lại; kiểm tốc độ mẫu, chuyển thẻ và đánh dấu. Chưa xác minh hết tổ hợp lọc và tốc độ khi phát thật. Có kiểm tra tổ hợp mục tiêu, cấp độ và truy vấn có dấu với dữ liệu gói.
+- Mã: `PracticeScreen`, `LearningControls`, `SamplePacePicker`, `LearningSession`, `TodayTopics`
+- U: `paceChangesOnlyTheReferenceNotTheTake`, `learningCursorBookmarksAndTurnBounds`, `bookmarksAndGradesSurviveReopeningAcrossTabs`, `bookmarkPressedDuringDelayedPracticeIsCommittedOnTheNewRevision`, `librarySearchIntersectsGoalLevelAndVietnameseText`, `todayBundledTopicsKeepExactPublicIDsAndSafeAudio`
+- S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testSpeakingStarterIsSeparateFromModelAnswer`, `testOfflineLoopAndResume`, `testBookmarkReviewAndTransferEntry`, `testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine`, `testTodayTopicCancelBusyGuardAndExactBookmarkAndProgress`
 
 ### W10 · Mẫu nghe và kiểm soát phát
 
@@ -199,7 +199,7 @@
 
 ### W17 · Ôn câu đã lưu
 
-- PARTIAL: Ôn đúng câu gốc, mở ngữ cảnh, chấm và lưu lịch. Chưa xác nhận mọi đường đi từ thẻ máy chủ.
+- PARTIAL: Gợi ý tiếng Việt, ẩn câu tiếng Anh và nút nghe đến khi hiện đáp án, mở đúng bài gốc, chấm và lưu lịch. Cần nghe thử giọng tiếng Anh trên iPhone; chưa xác nhận mọi đường đi từ thẻ máy chủ.
 - Mã: `ReviewScreen`, `ReviewModel`, `ReviewOriginScreen`, `ReviewWorkspace`, `ReviewSchedule`, `LocalReviewWorkspace`
 - U: `webReviewCadenceAndDSTBoundaries`, `bookmarksAndGradesSurviveReopeningAcrossTabs`, `missingRemoteRowsAreKeptButNeverMatchedToLocalSlots`, `reviewIgnoresBadSlotAndDuplicateUserCardIDs`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `originResolvesEachKnownSentenceAndStarterButNotLookalikes`
 - S: `testBookmarkReviewAndTransferEntry`, `testBookmarkOpensExactLineWithoutMovingLibrary`
@@ -216,7 +216,7 @@
 - PARTIAL: Lịch cục bộ và điểm chép sau khi mở lại. Còn kiểm đổi múi giờ, biên ngày và đồng bộ hai máy.
 - Mã: `StudyNavigation`, `ReviewWorkspace`, `MediaDictationHistory`
 - U: `webReviewCadenceAndDSTBoundaries`, `dictationStoreKeepsLatestCountsTracksAttemptKindAndNeverPersistsLearnerText`, `savedHistoryCannotDiscardPendingPracticeOrToggleImportedStars`
-- S: `testBundledDictationRestoresScoreButNeverRestoresDraft`, `testOfflineLoopAndResume`
+- S: `testBundledDictationRestoresScoreButNeverRestoresDraft`, `testOfflineLoopAndResume`, `testTodayTopicCancelBusyGuardAndExactBookmarkAndProgress`, `testLearningRoutesKeepBothCursorsWhenReturningToAnotherTab`
 
 ### N02 · Xin quyền nhắc ôn
 
@@ -342,7 +342,7 @@
 - PARTIAL: Kiểm nguồn, danh sách mô hình cố định, tắt và xóa khóa giả. Bản thử kiểm lời mời, gia hạn và chuyển yêu cầu văn bản bằng máy chủ mô phỏng. Chưa kiểm quota thật hoặc mở lời mời trên thiết bị đã ký. Có ca quyền chữ, bản thu và đọc mẫu riêng, dừng giọng giả lập.
 - Mã: `AISettingsScreen`, `LabeledSwitchRow`, `AIClient`, `PersonalAI`, `AIKeyVault`, `ManagedTextChannel`
 - U: `saveKeysPerProviderWithoutSavingAIOrSharingPermissions`, `uncertainRemovalDisablesAndQuarantinesKeys`, `restoreRevalidatesOriginsAndLimits`, `personalAIRestrictsEndpointsAndBinding`, `personalAIHonorsGlobalAndProjectCooldownOnProbeAndReentry`, `personalAIListingOnlyAcceptsPinnedGenerateModels`, `managedActivationIsExplicitAndBindsOnlyTextToSpeakly`, `managedFallbackNeedsConsentAndDoesNotEnableAudio`, `managedSessionRestoresWithoutNetworkAndRefreshesOnlyWhenNeeded`, `managedInvalidResponsesAndRevokedSessionsSendNoExtraText`, `managedForgetClearsGrantAndInvalidatesPriorRevision`, `managedRoutesRejectDestinationChangesAndInvitesReadLocally`, `managedSelectionLeavesBYOKAndItsRecordingGrantIndependent`, `managedExpiredGrantNeverSilentlySwitchesToPersonalKeys`
-- S: `testKeyRemovalRequiresConfirmationButDisablingDoesNot`, `testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop`
+- S: `testKeyRemovalRequiresConfirmationButDisablingDoesNot`, `testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop`, `testExpiredBetaOffersExplicitPersonalTextOrForgetWithoutSending`
 
 ### C11 · Đích nhận khóa cá nhân
 
@@ -416,10 +416,10 @@
 
 ### C19 · Tạo bài luyện
 
-- PARTIAL: Bộ mẫu mười loại, sinh, lưu và mở lại một dạng bằng nhà cung cấp mô phỏng. Chưa thao tác đủ mười dạng ở mọi mức. Luồng nghe chép và bài hát tạo bằng fixture cũng có các ca giao diện riêng; không chứng minh toàn bộ mười luồng.
+- PARTIAL: Bộ mẫu mười loại, sinh, lưu và mở lại một dạng bằng nhà cung cấp mô phỏng. Chưa thao tác đủ mười dạng ở mọi mức. Ca nghe trước kiểm ẩn/hiện từ, đổi mục, giọng thiết bị mô phỏng và mở lại bài. Luồng nghe chép và bài hát tạo bằng fixture cũng có các ca giao diện riêng; không chứng minh toàn bộ mười luồng.
 - Mã: `NativeStudioScreen`, `StudioExerciseScreen`, `StudioExercise`, `StudioShelf`, `LocalStudioShelf`
 - U: `studioFixturesNormalizeAllTenV60Modes`, `studioRejectsPoisonedFieldsAndDropsUntrustedMetadata`, `studioFilePreviewAndLocalShelfStaySeparate`, `assistantPreservesExplicitTopicQuantityAndCEFRWithoutChangingTheRequestedMode`
-- S: `testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending`, `testC18C19AssistantDraftRequiresCorrectingAnOversizedTopicBeforeGeneration`, `testC18C19AssistantDraftExplicitlyGenerateThenSaveAndReopen`, `testC21GeneratedDictationValidatesThenChecksAndRevealsOneSentence`, `testC21GeneratedSongStopsBackerAndShowsRecoverablePlaybackError`
+- S: `testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending`, `testC18C19AssistantDraftRequiresCorrectingAnOversizedTopicBeforeGeneration`, `testC18C19AssistantDraftExplicitlyGenerateThenSaveAndReopen`, `testC21GeneratedDictationValidatesThenChecksAndRevealsOneSentence`, `testC21GeneratedSongStopsBackerAndShowsRecoverablePlaybackError`, `testC19TopicListHidesAnswersUntilRevealedAndResetsOnSelection`
 
 ### C20 · Giới hạn chủ đề
 

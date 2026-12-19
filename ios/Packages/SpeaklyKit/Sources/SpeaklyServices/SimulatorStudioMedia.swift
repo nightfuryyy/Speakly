@@ -2,7 +2,7 @@
 import Foundation
 import SpeaklyCore
 
-/// Only used in C21 fixture runs. No external media, key, device audio session or microphone.
+/// Only used in Studio fixture runs. No external media, key, device audio session or microphone.
 enum StudioAudioFixtureData {
     static let dictation = ["The train leaves at noon.", "We waited beside the station clock."]
     static let dictationVI = ["Chuyến tàu khởi hành lúc giữa trưa.", "Chúng tôi đợi cạnh đồng hồ nhà ga."]
@@ -41,7 +41,7 @@ private actor SimulatorBackingValidator {
 @MainActor
 public final class SimulatorStudioMedia: MediaPracticeService {
     private let worker = SimulatorBackingValidator()
-    private var backingNeedsStop = false
+    private var playbackNeedsStop = false
     private var backingRequests = 0
     private var requestsForFirstLyric = 0
 
@@ -57,24 +57,40 @@ public final class SimulatorStudioMedia: MediaPracticeService {
     }
 
     public func play(_ sound: MediaSound, speed: Double) async throws {
-        guard speed == 1, !backingNeedsStop else { throw PracticeError.interrupted }
+        guard !playbackNeedsStop else { throw PracticeError.interrupted }
         try Task.checkCancellation()
         switch sound {
         case .melody(let score, let line):
+            guard speed == 1 else { throw PracticeError.content }
             // Like an independent player, this remains active across cancellation
             // of the task unless the view calls the service's explicit stop().
-            backingNeedsStop = true
+            playbackNeedsStop = true
             backingRequests += 1
             let seconds = backingRequests == 1 ? 4 : 20
             do {
                 try await worker.validate(score, line: line)
                 try await Task.sleep(for: .seconds(seconds))
-                backingNeedsStop = false
+                playbackNeedsStop = false
             } catch {
-                if !Task.isCancelled { backingNeedsStop = false }
+                if !Task.isCancelled { playbackNeedsStop = false }
                 throw error
             }
         case .speak(let phrase):
+            // Item two is the only topic sample accepted. If an old selection or the
+            // word/translation is sent instead of the English sentence, fail closed.
+            if phrase == "We are on the same page now." {
+                guard speed == 1 else { throw PracticeError.content }
+                playbackNeedsStop = true
+                try await Task.sleep(for: .seconds(40))
+                playbackNeedsStop = false
+                return
+            }
+            if phrase == "on the same page" {
+                guard speed == 0.9 else { throw PracticeError.content }
+                try await Task.sleep(for: .seconds(3))
+                return
+            }
+            guard speed == 1 else { throw PracticeError.content }
             guard StudioAudioFixtureData.dictation.contains(phrase) ||
                 StudioAudioFixtureData.lyrics.contains(phrase) else { throw PracticeError.content }
             if phrase == StudioAudioFixtureData.lyrics[0] {
@@ -88,7 +104,7 @@ public final class SimulatorStudioMedia: MediaPracticeService {
     }
 
     public func stop() {
-        backingNeedsStop = false
+        playbackNeedsStop = false
     }
 }
 #endif

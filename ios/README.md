@@ -16,7 +16,7 @@ Khi được gửi **hai tệp cài qua kênh riêng**, dùng [hướng dẫn Si
 
 | Mục | Có thể thử |
 |---|---|
-| **Hôm nay** | Nghe và ghi âm; đánh dấu câu; nhấn **Trợ lý ảo** để hỏi cách học hoặc chuẩn bị một đề bài. |
+| **Hôm nay** | Chọn một trong 22 chủ đề có sẵn, luyện ngay và tiếp tục đúng câu khi mở app lại; nghe, ghi âm và đánh dấu câu; nhấn **Trợ lý ảo** để hỏi cách học hoặc chuẩn bị một đề bài. |
 | **Kho bài** | Tạo bài với AI, luyện nói và nghe theo chủ đề, phỏng vấn, IPA và 130 từ dễ nhầm, phim, nhạc, nghe chép, Tài liệu của tôi (`speakly-study-1`), tệp và phụ đề của bạn. |
 | **Ôn tập** | Mở câu đã lưu hoặc thẻ mẫu, chọn **Luyện trong bài gốc** để về đúng câu mà không mất vị trí trong Kho bài; lật thẻ, đổi chiều Anh ↔ Việt, nghe và gõ đáp án rồi tự chấm để xếp lịch ôn; [nhập và xuất dữ liệu](../docs/ios/review-transfer-qa.md) qua ứng dụng Tệp. |
 | **Tiến độ** | Xem số liệu trên máy. [Đăng nhập và đồng bộ tài khoản chưa bật](../docs/ios/native-account-gates.md). |

@@ -191,6 +191,13 @@ private func syntheticText(_ client: PersonalAI, revision: UInt64) async throws 
         let calls = await wire.recorded()
         #expect(calls.filter { $0.path == "/v1/mobile/text" }.count == 1)
         #expect(calls.filter { $0.path == "/v1/mobile/refresh" }.count <= (failure == 401 ? 1 : 0))
+        if failure == 401 {
+            let rejected = await client.snapshot()
+            #expect(rejected.useManagedText && !rejected.managedSessionAvailable && !rejected.textReady)
+            let personal = try await client.apply(.useManagedText(false), revision: rejected.revision)
+            #expect(!personal.useManagedText && !personal.enabled && !personal.textReady)
+            #expect(await wire.recorded().count == calls.count)
+        }
         #expect(await direct.recorded().isEmpty)
     }
 }
@@ -264,27 +271,54 @@ private func syntheticText(_ client: PersonalAI, revision: UInt64) async throws 
 }
 
 @Test func managedExpiredGrantNeverSilentlySwitchesToPersonalKeys() async throws {
-    let wire = ManagedHTTPFixture([firstGrant])
-    let direct = ManagedHTTPFixture([])
-    let vault = ManagedVaultFixture()
-    let clock = AIClockFixture()
-    let client = managedClient(wire, direct: direct, vault: vault, clock: clock)
-    _ = try await enroll(client)
-    try await clock.sleep(milliseconds: 604_801_000)
-
-    // Expiry is checked both for a running app and for a persisted selection
-    // reopened after expiry. Neither case implies consent to a different route.
-    let reopened = managedClient(wire, direct: direct, vault: vault, clock: clock)
-    for session in [client, reopened] {
+    // One isolated vault per path: an explicit choice must persist on the next
+    // launch, without erasing the stored selection needed to test the other path.
+    for reopen in [false, true] {
+        let wire = ManagedHTTPFixture([firstGrant])
+        let direct = ManagedHTTPFixture([])
+        let vault = ManagedVaultFixture()
+        let clock = AIClockFixture()
+        let client = managedClient(wire, direct: direct, vault: vault, clock: clock)
+        _ = try await enroll(client, allowGroq: true)
+        try await clock.sleep(milliseconds: 604_801_000)
+        let session = reopen ? managedClient(wire, direct: direct, vault: vault, clock: clock) : client
         let before = await session.snapshot()
         let keyed = try await session.apply(.add(vendor: .gemini, secret: AISecret("AQ.testOnlyFixture"),
                                                 confirmed: true, base: "", model: ""), revision: before.revision)
-        let after = try await session.apply(.enabled(true), revision: keyed.revision)
+        let backup = try await session.apply(.add(vendor: .groq, secret: AISecret("gsk_testOnlyFixture"),
+                                                 confirmed: true, base: "", model: ""), revision: keyed.revision)
+        let enabled = try await session.apply(.enabled(true), revision: backup.revision)
+        let after = try await session.apply(.recordingFallback(true), revision: enabled.revision)
         #expect(after.ready && after.useManagedText && !after.textReady && !after.managedSessionAvailable)
         await #expect(throws: AIFailure(.managedInvite)) {
             _ = try await syntheticText(session, revision: after.revision)
         }
+
+        let action: AIChange = reopen ? .forgetManaged : .useManagedText(false)
+        let personal = try await session.apply(action, revision: after.revision)
+        #expect(!personal.useManagedText && !personal.managedAllowGroq && !personal.managedSessionAvailable)
+        #expect(personal.enabled && personal.textReady && personal.textDestination == after.destination)
+        #expect(personal.keyCounts == after.keyCounts && personal.recordingFallback && !personal.textFallback)
+        await #expect(throws: AIFailure(.cancelled)) {
+            _ = try await syntheticText(session, revision: after.revision)
+        }
+        let next = await managedClient(wire, direct: direct, vault: vault, clock: clock).snapshot()
+        #expect(!next.useManagedText && !next.managedSessionAvailable && !next.enabled)
+        #expect(try vault.read() == nil)
+        #expect(await direct.recorded().isEmpty)
+        #expect(await wire.recorded().map(\.path) == ["/v1/mobile/session"])
     }
+
+    // The screen may still display the active switch after the clock crosses
+    // expiry. Tapping it off must not require a second tap or a network refresh.
+    let wire = ManagedHTTPFixture([firstGrant])
+    let direct = ManagedHTTPFixture([])
+    let clock = AIClockFixture()
+    let client = managedClient(wire, direct: direct, vault: ManagedVaultFixture(), clock: clock)
+    let displayed = try await enroll(client)
+    try await clock.sleep(milliseconds: 604_801_000)
+    let personal = try await client.apply(.useManagedText(false), revision: displayed.revision)
+    #expect(!personal.useManagedText && !personal.managedSessionAvailable && !personal.textReady)
     #expect(await direct.recorded().isEmpty)
     #expect(await wire.recorded().map(\.path) == ["/v1/mobile/session"])
 }

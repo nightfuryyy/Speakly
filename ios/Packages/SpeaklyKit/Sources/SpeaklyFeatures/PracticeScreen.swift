@@ -36,6 +36,7 @@ public struct PracticeScreen: View {
         Group {
             if let session = model.practice {
                 lesson(session)
+                    .id(session.lesson.id)
             } else if model.problem == .content {
                 ContentUnavailableView(
                     text("Thiếu bài mẫu", "Missing lesson"),
@@ -111,7 +112,11 @@ public struct PracticeScreen: View {
                         Label(text("Mẹo phát âm", "Pronunciation tip"), systemImage: "lightbulb")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(SpeaklyWeb.accentDark)
                         Text(english ? session.current.tipEN : session.current.tipVI).font(.callout)
-                        Label(text("Bài mẫu dùng được ngoại tuyến", "This lesson works offline"), systemImage: "checkmark.circle")
+                        Label(session.lesson.id == "topic:topic-0"
+                              ? text("Bài mẫu có sẵn trên máy", "Example audio is built in")
+                              : text("Nghe mẫu bằng giọng Anh Mỹ có sẵn trên thiết bị",
+                                     "Sample audio uses the US English voice installed on this device"),
+                              systemImage: "checkmark.circle")
                             .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
