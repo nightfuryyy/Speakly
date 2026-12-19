@@ -1,0 +1,55 @@
+name: iOS 27 Release cold launch (104 isolated)
+on:
+  push:
+    branches: ['qa/ios27-release-cold-launch-104']
+    paths: ['.github/workflows/ios27-release-cold-launch-104.yml', 'ios/scripts/qa-release-cold-launch-104.py']
+permissions:
+  contents: read
+jobs:
+  cold-launch:
+    if: github.repository == 'nightfuryyy/Speakly' && github.ref == 'refs/heads/qa/ios27-release-cold-launch-104'
+    runs-on: xcode-27
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+      APP_SHA: '0cec4856b557d89f9c494a3738acb24e925ee01a'
+      APP_TREE: 'd9340fb785c2bb1235a852b4907dbdfad0154fc5'
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Pin exact 104 application tree
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$APP_SHA"
+          test "$(git rev-parse "$APP_SHA^{tree}")" = "$APP_TREE"
+          expected=$(printf '%s\n' '.github/workflows/ios27-release-cold-launch-104.yml' 'ios/scripts/qa-release-cold-launch-104.py')
+          test "$(git diff --name-only "$APP_SHA" HEAD)" = "$expected"
+          umask 077
+          cp ios/scripts/qa-release-cold-launch-104.py "$RUNNER_TEMP/qa-release-cold-launch-104.py"
+          git -c advice.detachedHead=false checkout --detach "$APP_SHA"
+          test "$(git rev-parse HEAD)" = "$APP_SHA"
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22.22.0'
+          package-manager-cache: false
+      - name: Check pinned Apple tools and prepare public bundled content
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          test -x "$DEVELOPER_DIR/usr/bin/xcodebuild"
+          actual="$(xcodebuild -version)"
+          test "$actual" = $'Xcode 27.0\nBuild version 27A266a'
+          printf '%s\n' "$actual"
+          curl -fsSL --retry 2 --connect-timeout 15 --max-time 70 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$RUNNER_TEMP/qa104-xcodegen.zip"
+          (cd "$RUNNER_TEMP" && echo '85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  qa104-xcodegen.zip' | shasum -a 256 -c)
+          unzip -q "$RUNNER_TEMP/qa104-xcodegen.zip" -d "$RUNNER_TEMP/qa104-xcodegen"
+          test -x "$RUNNER_TEMP/qa104-xcodegen/xcodegen/bin/xcodegen"
+          bash ios/scripts/check-content.sh
+      - name: Run only the two cold starts of the real Release app
+        timeout-minutes: 26
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/qa-release-cold-launch-104.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/qa104-xcodegen/xcodegen/bin/xcodegen"
