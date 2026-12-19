@@ -63,10 +63,10 @@ jobs:
     needs: diagnostic-scope
     if: >-
       !cancelled() && (needs.diagnostic-scope.result == 'success' || needs.diagnostic-scope.result == 'skipped') &&
-      (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios-main')
-    name: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 'Focused Simulator diagnostics (no IPA)' || github.event_name == 'push' && 'iOS base build and smoke (no IPA)' || 'ios' }}
+      (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios-main' || github.ref == 'refs/heads/ios/speakly-learning-parity')
+    name: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 'Focused Simulator diagnostics (no IPA)' || github.ref == 'refs/heads/ios/speakly-learning-parity' && 'Speakly learning parity Simulator (no IPA)' || github.event_name == 'push' && 'iOS base build and smoke (no IPA)' || 'ios' }}
     runs-on: ${{ github.ref == 'refs/heads/ios-main' && 'macos-26' || 'macos-15' }}
-    timeout-minutes: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 55 || 90 }}
+    timeout-minutes: ${{ needs.diagnostic-scope.outputs.focused == 'true' && 55 || github.ref == 'refs/heads/ios/speakly-learning-parity' && 150 || 90 }}
     env:
       DEVELOPER_DIR: ${{ github.ref == 'refs/heads/ios-main' && '/Applications/Xcode_26.5.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
       SPEAKLY_SIM_RUNTIME: ${{ github.ref == 'refs/heads/ios-main' && '26-5' || '26-2' }}
@@ -110,10 +110,10 @@ jobs:
       # The required full gate is on the PR merge ref. A base-branch push
       # checks the later toolchain and smoke launch but does not repeat it.
       - name: Exercise the simulator with synthetic data only
-        if: github.event_name == 'pull_request' && needs.diagnostic-scope.outputs.focused != 'true'
+        if: (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios/speakly-learning-parity') && needs.diagnostic-scope.outputs.focused != 'true'
         run: bash ios/scripts/ci.sh simulator
       - name: Require every mapped Swift and Simulator identity on this checkout
-        if: github.event_name == 'pull_request' && needs.diagnostic-scope.outputs.focused != 'true'
+        if: (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios/speakly-learning-parity') && needs.diagnostic-scope.outputs.focused != 'true'
         run: python3 ios/scripts/check-functional-coverage.py --full
       # Device packages require a separately authorized, trusted invocation
       # of scripts/ci.sh package; this workflow neither builds nor uploads IPA.
