@@ -71,6 +71,7 @@ final class TodayTopicUITests: XCTestCase {
         FixtureUI.bookmark(app)
         tap("lesson.next", app, towardEnd: true)
         XCTAssertTrue(app.buttons["lesson.restart"].waitForExistence(timeout: 8))
+        if !item("today.shortcuts.saved", app).exists { tap("today.shortcuts.disclosure", app, towardEnd: false) }
         tap("today.shortcuts.saved", app, towardEnd: false)
         tap("bookmarks.open.1-7", app)
         expect(last, in: app, committed: true)
@@ -138,27 +139,36 @@ final class TodayTopicUITests: XCTestCase {
         counter("Step 1 of 8")
         tab(0, app)
         conversation()
-        tap("library.deck.roleplay:cafe", app)
+        FixtureUI.wait(item("library.prompt", app), until: NSPredicate(format: "exists == true AND label == %@", "Hi! What can I get for you?"))
         counter("Step 1 of 4")
-        tap("library.hint", app)
+        tap("library.input", app)
+        item("library.input", app).typeText("A coffee, please.")
+        if app.buttons["Done"].isHittable { app.buttons["Done"].tap() }
         tap("library.next", app, towardEnd: true)
         counter("Step 2 of 4")
-
-        let close = item("practice.shortcut.close", app)
-        if !close.exists || !close.isHittable {
-            // Back returns from the pushed exercise to the sheet's list.
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-        }
+        tap("library.reply.history", app)
+        XCTAssertTrue(app.staticTexts["A coffee, please."].exists)
         tap("practice.shortcut.close", app)
         tab(1, app)
         counter("Step 1 of 8")
         tap("library.next", app, towardEnd: true)
         counter("Step 2 of 8")
-
         tab(0, app)
         conversation()
-        tap("library.deck.roleplay:cafe", app)
         counter("Step 2 of 4")
+        tap("library.quick.options", app)
+        tap("library.quick.roleplay", app)
+        tap("library.deck.roleplay:cafe", app)
+        counter("Step 1 of 4")
+        if !item("practice.shortcut.close", app).isHittable { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        tap("practice.shortcut.close", app)
+        topics(app)
+        tap("today.topic.topic:topic-1", app)
+        conversation()
+        counter("Step 1 of 4")
+        FixtureUI.wait(item("library.prompt", app), until: NSPredicate(format: "exists == true AND label == %@", "Where are you flying today?"))
+        XCTAssertFalse(item("library.reply.history", app).exists)
+
     }
 }
 #endif

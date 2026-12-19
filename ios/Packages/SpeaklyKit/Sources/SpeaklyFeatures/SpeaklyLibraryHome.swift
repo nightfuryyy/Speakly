@@ -29,7 +29,7 @@ private nonisolated enum HomeVocabulary: String, CaseIterable {
 }
 
 private nonisolated enum HomeSource: Hashable {
-    case all, speaking, songs, film(String)
+    case all, speaking, songs, savedMedia, film(String)
 }
 
 // Frozen public v60 labels from the same bilingual catalog as ReviewCatalog.
@@ -115,6 +115,9 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
     private let searchCards: [ReviewCard]
     private let sentenceRoute: ((String) -> Route)?
     private let vocabularyRoute: ((String) -> Route)?
+    private let savedMediaRoute: ((MediaShelfPosition) -> Route)?
+    @State private var savedHits: [MediaShelfHit] = []
+    @State private var savedQuery = ""
     @Binding private var navigationPath: NavigationPath
     @State private var showVocabulary = false
     private let makeMedia: @MainActor () -> any MediaPracticeService
@@ -132,6 +135,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                 sounds: Route, media: Route, documents: Route, track: Route, online: Route, youtube: Route,
                 searchCards: [ReviewCard] = [], sentenceRoute: ((String) -> Route)? = nil,
                 vocabularyRoute: ((String) -> Route)? = nil,
+                savedMediaRoute: ((MediaShelfPosition) -> Route)? = nil,
                 navigationPath: Binding<NavigationPath>,
                 makeMedia: @escaping @MainActor () -> any MediaPracticeService,
                 railAccessory: (@MainActor () -> AnyView)? = nil, review: ReviewModel? = nil) {
@@ -139,6 +143,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         self.interview = interview; self.sounds = sounds; self.media = media; self.documents = documents
         self.track = track; self.online = online; self.youtube = youtube; self.makeMedia = makeMedia
         self.searchCards = searchCards; self.sentenceRoute = sentenceRoute; self.vocabularyRoute = vocabularyRoute
+        self.savedMediaRoute = savedMediaRoute
         self._navigationPath = navigationPath
         self.railAccessory = railAccessory
         self.review = review
@@ -160,6 +165,16 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         // Rebuild only as each bundled resource arrives, not on every keypress.
         .task(id: "\(library != nil)-\(searchCards.count)-\(sentenceRoute != nil)") {
             index = HomeMatch.build(library, cards: sentenceRoute == nil ? [] : searchCards)
+        }
+        .task(id: "(query)_(navigationPath.count)_(pageSize)") {
+            guard savedMediaRoute != nil, navigationPath.isEmpty else { return }
+            let value = query
+            do {
+                if !value.isEmpty { try await Task.sleep(for: .milliseconds(180)) }
+                let found = try await MediaShelf.shared.search(value, limit: pageSize + 1)
+                try Task.checkCancellation()
+                savedHits = found; savedQuery = value
+            } catch is CancellationError {} catch { savedHits = [] }
         }
         .onChange(of: query) { _, new in
             if new.count > 240 { query = String(new.prefix(240)) }
@@ -278,7 +293,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         let layout = wide ? AnyLayout(HStackLayout(spacing: 4))
                           : AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
         return VStack(alignment: .leading, spacing: 10) {
-            Text(t("Nguồn bài học", "Lesson source"))
+            Text(t("Kho bài học", "Lesson libraries"))
                 .font(.headline).accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("library.home.catalog")
             layout {
@@ -292,13 +307,13 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                 .accessibilityAddTraits(.isSelected)
                 .accessibilityIdentifier("library.home.bundled")
                 NavigationLink(value: online) {
-                    sourceLabel(t("Bài học từ máy chủ Speakly", "Lessons from the Speakly server"), "externaldrive")
+                    sourceLabel(t("Duyệt kho công khai…", "Browse public lessons…"), "network")
                 }
                 .accessibilityIdentifier("library.public")
             }
             .padding(4).background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: 9))
-            Text(t("Dùng bài đi kèm ứng dụng. Tiến độ vẫn lưu trên thiết bị.",
-                   "Use the lessons included with the app. Progress is saved on this device."))
+            Text(t("Kho chính luôn dùng bài có sẵn, kể cả khi mất mạng. Kho công khai mở riêng; chỉ tải khi bạn chọn.",
+                   "Your main library always uses bundled lessons, even offline. The public library opens separately and downloads only on request."))
                 .font(.subheadline).foregroundStyle(SpeaklyWeb.muted).lineSpacing(3)
                 .accessibilityIdentifier("library.home.sourceStatus")
         }
@@ -383,6 +398,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                     Text(t("Tất cả nguồn", "All sources")).tag(HomeSource.all)
                     if sentenceRoute != nil { Text(t("Bài luyện nói", "Speaking lessons")).tag(HomeSource.speaking) }
                     Text(t("Bài hát", "Songs")).tag(HomeSource.songs).accessibilityIdentifier("library.filter.songs")
+                    if savedMediaRoute != nil { Text(t("Nguồn đã lưu", "Saved media")).tag(HomeSource.savedMedia) }
                     ForEach(library?.films ?? []) { film in Text(film.title).tag(HomeSource.film(film.id)) }
                 }
             } label: {
@@ -410,22 +426,24 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         case .all: t("Tất cả nguồn", "All sources")
         case .speaking: t("Bài luyện nói", "Speaking lessons")
         case .songs: t("Bài hát", "Songs")
+        case .savedMedia: t("Nguồn đã lưu", "Saved media")
         case .film(let id): library?.films.first(where: { $0.id == id })?.title ?? t("Phim", "Film")
         }
     }
 
     @ViewBuilder private var results: some View {
         let needle = HomeMatch.fold(query)
+        let hits = (source == .all || source == .savedMedia) && savedQuery == query ? savedHits : []
         if !needle.isEmpty {
             let matches = index.filter { (source == .all || $0.source == source) && $0.terms.contains(needle) }
             heading(t("\(matches.count) kết quả", "\(matches.count) results"))
             ForEach(matches.prefix(pageSize)) { match in matchLink(match) }
-            if matches.isEmpty {
+            if matches.isEmpty && hits.isEmpty {
                 Text(t("Thử từ ngắn hơn hoặc chọn tất cả nguồn.", "Try a shorter phrase or choose all sources."))
                     .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
                     .accessibilityIdentifier("library.home.empty")
             }
-            if matches.count > pageSize {
+            if matches.count > pageSize || hits.count > pageSize {
                 Button(t("Xem thêm", "Show more")) { pageSize += 30 }
                     .buttonStyle(SpeaklySecondaryButtonStyle())
             }
@@ -446,6 +464,11 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                 if let library { songs(library.songs) } else { mediaStatus }
             case .film(let id):
                 if let library { films(library.films.filter { $0.id == id }) } else { mediaStatus }
+            case .savedMedia:
+                if hits.isEmpty {
+                    Text(t("Chưa có nguồn. Lưu phụ đề hoặc tệp trên màn hình luyện nghe.",
+                           "No saved sources. Save a caption document or media file when practicing."))
+                } else { savedRows(hits) }
             case .speaking:
                 let firstByTopic = searchCards.filter { $0.id.hasSuffix("-0") }
                 if let sentenceRoute {
@@ -457,6 +480,17 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                 }
                 if firstByTopic.isEmpty { routeRow(lessons, t("Luyện nói và nghe", "Speaking and listening"),
                                                    t("Mở kho chủ đề", "Open topics"), "text.bubble", "library.filtered.lessons") }
+            }
+        }
+    }
+
+    @ViewBuilder private func savedRows(_ hits: [MediaShelfHit]) -> some View {
+        if let savedMediaRoute {
+            ForEach(hits.prefix(pageSize)) { hit in
+                searchResult(savedMediaRoute(hit.id), hit.text,
+                             hit.title + t(" · Câu ", " · Line ") + String(hit.id.line + 1),
+                             hit.id.youtube ? "play.rectangle" : "waveform", "library.match.saved." + String(hit.id.line))
+                    .privacySensitive()
             }
         }
     }
@@ -505,8 +539,8 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                 Image(systemName: "books.vertical").foregroundStyle(SpeaklyWeb.accent).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(t("Lưu một lần, luyện nhiều lần", "Save once, practise again")).font(.headline)
-                    Text(t("Mở Tài liệu của tôi để nhập bài nói hoặc bài đọc từ Tệp.",
-                           "Open My documents to import speaking or reading lessons from Files."))
+                    Text(t("Mở Tài liệu của tôi để xem trước gói bài từ Tệp. Không cần tài khoản; không tải tài liệu lên mạng.",
+                           "Open My documents to preview a lesson pack from Files. No account or upload is needed."))
                         .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
                 }
             }
@@ -606,16 +640,14 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         if let session, let library {
             switch route {
             case .films:
-                ScrollView { films(library.films).padding(14).frame(maxWidth: 760) }.speaklyPage()
-                    .navigationTitle(t("Theo phim", "Film lines"))
+                MediaFilmChooser(library: library, session: session, english: english, review: review)
             case .songs:
-                ScrollView { songs(library.songs).padding(14).frame(maxWidth: 760) }.speaklyPage()
-                    .navigationTitle(t("Bài hát", "Songs"))
+                MediaSongChooser(library: library, session: session, english: english, review: review)
             case .dictation:
                 MediaDictationScreen(library: library, session: session, english: english, review: review)
             case .film(let id, let line):
                 if let film = library.films.first(where: { $0.id == id }) {
-                    MediaFilmScreen(film: film, session: session, english: english, initialLine: line)
+                    MediaFilmScreen(film: film, session: session, english: english, initialLine: line, library: library, review: review)
                 }
             case .song(let id, let line):
                 if let song = library.songs.first(where: { $0.id == id }) {

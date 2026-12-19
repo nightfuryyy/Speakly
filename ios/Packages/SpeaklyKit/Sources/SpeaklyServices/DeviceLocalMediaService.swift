@@ -326,6 +326,15 @@ public final class DeviceLocalMediaService: NSObject, LocalMediaService, LocalCu
 public actor DeviceCaptionImport {
     public init() {}
 
+    public func paste(_ text: String) throws -> YouTubeCaptions {
+        guard text.utf8.count <= YouTubeCaptions.subtitleBytes else { throw LocalTrackError.size }
+        return try YouTubeCaptions(data: Data(text.utf8))
+    }
+
+    public func restore(_ source: MediaShelfSource) throws -> YouTubeCaptions {
+        try YouTubeCaptions(saved: source)
+    }
+
     public func open(_ file: URL) async throws -> YouTubeCaptions {
         guard ["srt", "vtt"].contains(file.pathExtension.lowercased()) else { throw LocalTrackError.invalidFile }
         let reader = MediaRead()
@@ -336,6 +345,13 @@ public actor DeviceCaptionImport {
         } onCancel: {
             reader.cancel()
         }
+    }
+}
+extension DeviceLocalMediaService: MediaSpeakingSource, MediaFileIdentitySource {
+    public var openedMediaDigest: String? { current?.digest }
+
+    public func makeMediaSpeakingAudio() -> any PronunciationAudio {
+        DevicePronunciationAudio(root: Bundle.main.bundleURL)
     }
 }
 #endif

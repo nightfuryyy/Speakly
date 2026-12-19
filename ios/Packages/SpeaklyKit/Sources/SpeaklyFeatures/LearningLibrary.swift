@@ -31,6 +31,10 @@ public final class LearningShelf {
         self.makeAudio = makeAudio
     }
 
+    public var hasRoutineInProgress: Bool {
+        catalog?.decks.contains { $0.kind == .routine && progress.cursor[$0.id] != nil } == true
+    }
+
     public var didLoadCatalog: Bool { catalog != nil || invalidCatalog }
 
     public func load() async {
@@ -47,6 +51,21 @@ public final class LearningShelf {
         } catch {
             invalidCatalog = true
         }
+    }
+
+    public func reloadAfterTransfer() async {
+        // An earlier, queued UI save cannot overwrite groups just restored in
+        // Files: the shared store compares their revision before writing.
+        if catalog == nil { await load() }
+        await saving?.value
+        guard let catalog else { return }
+        do {
+            progress = try await store.progress()
+            committedRoutineDay = progress.nextRoutineDay(in: catalog)
+            routineChanged?(committedRoutineDay)
+            readOnly = false
+            saveFailed = false
+        } catch { readOnly = true; saveFailed = true }
     }
 
     func change(_ body: (inout LearningProgress) -> Void) {
@@ -104,6 +123,9 @@ public struct LearningLibraryScreen: View {
     private let initialDeck: String?
     private let entryTopicID: String?
     private let quickEntry: Bool
+    private let preferDue: Bool
+    private let studioShelf: (any StudioShelf)?
+    @State private var savedConversations = false
     @State private var showingCatalog = false
     @State private var openedInitialSentence = false
     @State private var entryDeckID: String?
@@ -130,13 +152,15 @@ public struct LearningLibraryScreen: View {
     public init(shelf: LearningShelf, english: Bool,
                 savedIDs: Set<String> = [], onBookmark: (@MainActor (String) -> Void)? = nil,
                 initialKind: LearningKind = .topic, initialSentence: String? = nil, initialDeck: String? = nil,
-                entryTopicID: String? = nil, quickEntry: Bool = false) {
+                entryTopicID: String? = nil, quickEntry: Bool = false, preferDue: Bool = false, studioShelf: (any StudioShelf)? = nil) {
         self.english = english
         _kind = State(initialValue: initialKind)
         self.initialSentence = initialSentence
         self.initialDeck = initialDeck
         self.entryTopicID = entryTopicID
         self.quickEntry = quickEntry
+        self.preferDue = preferDue
+        self.studioShelf = studioShelf
         self.savedIDs = savedIDs
         self.onBookmark = onBookmark
         _shelf = State(initialValue: shelf)
@@ -152,15 +176,20 @@ public struct LearningLibraryScreen: View {
                         practice(deck)
                             .toolbar {
                                 if quickEntry {
-                                    ToolbarItem(placement: .secondaryAction) {
-                                        Button(text("Đổi bài", "Change lesson")) { showingCatalog = true }
-                                            .accessibilityIdentifier("library.quick.change")
-                                    }
-                                    if deck.kind == .reply {
-                                        ToolbarItem(placement: .secondaryAction) {
-                                            Button(text("Nhập vai", "Roleplay")) { kind = .roleplay; showingCatalog = true }
-                                                .accessibilityIdentifier("library.quick.roleplay")
-                                        }
+                                    ToolbarItem(placement: .topBarTrailing) {
+                                        Menu {
+                                            Button(text("Đổi bài", "Change lesson")) { showingCatalog = true }
+                                                .accessibilityIdentifier("library.quick.change")
+                                            if deck.kind == .reply {
+                                                Button(text("Nhập vai", "Roleplay")) { kind = .roleplay; showingCatalog = true }
+                                                    .accessibilityIdentifier("library.quick.roleplay")
+                                                if studioShelf != nil {
+                                                    Button(text("Tình huống đã tạo", "Saved speaking scenarios")) { savedConversations = true }
+                                                        .accessibilityIdentifier("library.quick.generated")
+                                                }
+                                            }
+                                        } label: { Label(text("Chọn bài", "Lesson options"), systemImage: "list.bullet") }
+                                        .accessibilityIdentifier("library.quick.options")
                                     }
                                 }
                             }
@@ -188,6 +217,9 @@ public struct LearningLibraryScreen: View {
                 practice(deck)
             }
         }
+        .sheet(isPresented: $savedConversations) {
+            if let studioShelf { SavedConversationShelf(studio: studioShelf, english: english, makeAudio: shelf.makeAudio) }
+        }
         .sheet(isPresented: $composing) {
             LearningDraftSheet(kind: kind, english: english, makeAudio: shelf.makeAudio)
         }
@@ -196,8 +228,9 @@ public struct LearningLibraryScreen: View {
             guard loaded, !openedInitialSentence else { return }
             if quickEntry, let catalog = shelf.catalog {
                 openedInitialSentence = true
-                let deck = entryTopicID.map { catalog.replyDeck(for: $0) } ??
-                    catalog.entryDeck(for: kind, progress: shelf.progress, today: today)
+                let deck: LearningDeck?
+                if let entryTopicID { deck = catalog.replyDeck(for: entryTopicID) }
+                else { deck = catalog.entryDeck(for: kind, progress: shelf.progress, today: today, preferDue: preferDue) }
                 entryDeckID = deck?.id
                 if entryDeckID == nil { showingCatalog = true }
                 return
@@ -229,6 +262,27 @@ public struct LearningLibraryScreen: View {
         }.id(deck.id)
     }
 
+    private var libraryPreferences: SpeakingLibraryFilters {
+        shelf.progress.speakingFilters ?? SpeakingLibraryFilters()
+    }
+
+    private func preference<Value>(_ key: WritableKeyPath<SpeakingLibraryFilters, Value?>,
+                                   _ fallback: Value) -> Binding<Value> {
+        Binding(get: { libraryPreferences[keyPath: key] ?? fallback }, set: { value in
+            shelf.change {
+                var prefs = $0.speakingFilters ?? SpeakingLibraryFilters()
+                prefs[keyPath: key] = value
+                $0.speakingFilters = prefs
+            }
+        })
+    }
+
+    private var filterQuery: Binding<String> {
+        guard kind == .speaking else { return $query }
+        let saved = preference(\.query, "")
+        return Binding(get: { saved.wrappedValue }, set: { saved.wrappedValue = String($0.prefix(100)) })
+    }
+
     private var filters: some View {
         Section {
             Picker(text("Dạng bài", "Practice"), selection: $kind) {
@@ -253,11 +307,26 @@ public struct LearningLibraryScreen: View {
                 .accessibilityIdentifier("library.goal")
             }
             if kind != .roleplay && kind != .vocabulary {
-                Picker(text("Trình độ", "Level"), selection: $level) {
+                Picker(text("Trình độ", "Level"), selection: kind == .speaking ? preference(\.level, "") : $level) {
                     Text(text("Tất cả", "All")).tag("")
                     ForEach(["A1", "A2", "B1", "B2"], id: \.self) { Text($0).tag($0) }
                 }
                 .accessibilityIdentifier("library.level")
+            }
+            if kind == .speaking {
+                let available = shelf.catalog?.decks.filter { $0.kind == .speaking } ?? []
+                let categories = Set(available.map { $0.studyCategory ?? "Công việc" }).sorted()
+                Picker(text("Danh mục", "Category"), selection: preference(\.category, "")) {
+                    Text(text("Tất cả", "All")).tag("")
+                    ForEach(categories, id: \.self) { Text($0).tag($0) }
+                }
+                Picker(text("Nguồn nghe", "Audio source"), selection: preference(\.type, "")) {
+                    Text(text("Tất cả", "All")).tag("")
+                    Text(text("Bản thu gốc", "Original recording")).tag("audio")
+                    Text(text("Văn bản", "Text")).tag("text")
+                }
+                Toggle(text("Chưa hoàn thành", "Unfinished only"), isOn: preference(\.unfinished, false))
+                    .accessibilityIdentifier("library.speaking.unfinished")
             }
             if kind != .routine {
                 Toggle(text("Bài có câu đã lưu", "Contains bookmarks"), isOn: $savedOnly)
@@ -266,8 +335,10 @@ public struct LearningLibraryScreen: View {
     }
 
     private func browser(_ library: LearningCatalog) -> some View {
-        let matches = library.matching(kind, goal: goal, level: level, query: query)
-            .filter { deck in !savedOnly || deck.cards.contains { isSaved($0) } }
+        let list = kind == .speaking
+            ? library.speakingLessons(libraryPreferences, completed: shelf.progress.completed)
+            : library.matching(kind, goal: goal, level: level, query: query)
+        let matches = list.filter { deck in !savedOnly || deck.cards.contains { isSaved($0) } }
         let due = matches.filter { shelf.progress.due($0, today: today) }
         let remaining = due.isEmpty ? matches : matches.filter { !shelf.progress.due($0, today: today) }
         return List {
@@ -284,6 +355,23 @@ public struct LearningLibraryScreen: View {
                 }
             }
             filters
+            if kind == .speaking {
+                let pending = matches.filter { !shelf.progress.completed.contains($0.id) }
+                let choices = pending.isEmpty ? matches : pending
+                Text(text("\(matches.count) bài phù hợp · \(matches.count - pending.count) đã học",
+                          "\(matches.count) matching lessons · \(matches.count - pending.count) completed"))
+                    .font(.subheadline)
+                Button {
+                    guard let deck = choices.randomElement() else { return }
+                    shelf.change { $0.select(0, in: deck) }
+                    selected = deck.id
+                } label: {
+                    Label(text("Chọn câu ngẫu nhiên", "Choose a random prompt"), systemImage: "shuffle")
+                        .frame(minHeight: 44)
+                }
+                .disabled(choices.isEmpty)
+                .accessibilityIdentifier("library.speaking.random")
+            }
             if kind == .reading || kind == .roleplay {
                 Button {
                     composing = true
@@ -297,7 +385,10 @@ public struct LearningLibraryScreen: View {
             if matches.isEmpty {
                 Section {
                     Text(text("Không có bài phù hợp.", "No matching lessons."))
-                    Button(text("Bỏ bộ lọc", "Clear filters")) { query = ""; level = ""; goal = ""; savedOnly = false }
+                    Button(text("Bỏ bộ lọc", "Clear filters")) {
+                        query = ""; level = ""; goal = ""; savedOnly = false
+                        if kind == .speaking { shelf.change { $0.speakingFilters = SpeakingLibraryFilters() } }
+                    }
                 }
             }
             if !due.isEmpty {
@@ -311,7 +402,7 @@ public struct LearningLibraryScreen: View {
                 }
             }
         }
-        .searchable(text: $query, prompt: text("Tìm bài, cụm từ…", "Search lessons or phrases…"))
+        .searchable(text: filterQuery, prompt: text("Tìm bài, cụm từ…", "Search lessons or phrases…"))
     }
 
     private func row(_ deck: LearningDeck) -> some View {

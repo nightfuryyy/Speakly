@@ -58,6 +58,8 @@ public struct ReviewPage: Sendable {
     public let flashcards: [ReviewCard]
     private let reviewCardBytes: Data?
     private let sentenceQueue: ReviewQueue
+    private let personalQueue: ReviewQueue
+    private let starterQueue: ReviewQueue
     private let flashcardQueue: ReviewQueue
 
     public init(_ study: WebStudyBackup, catalog: ReviewCatalog, revision: UUID?, recovered: Bool) throws {
@@ -82,6 +84,8 @@ public struct ReviewPage: Sendable {
         sentences = stars.compactMap { seen.insert($0).inserted ? rows[$0] : nil }
         flashcards = deck.cards + catalog.starters
         sentenceQueue = ReviewQueue(cards: sentences, schedule: schedule)
+        personalQueue = ReviewQueue(cards: deck.cards, schedule: deck.schedule)
+        starterQueue = ReviewQueue(cards: catalog.starters, schedule: deck.schedule)
         flashcardQueue = ReviewQueue(cards: flashcards, schedule: deck.schedule)
     }
 
@@ -91,8 +95,13 @@ public struct ReviewPage: Sendable {
         kind == .sentence ? schedule : deck.schedule
     }
 
-    public func queue(_ kind: ReviewKind) -> ReviewQueue {
-        kind == .sentence ? sentenceQueue : flashcardQueue
+    public func queue(_ kind: ReviewKind, deck: ReviewDeckScope = .all) -> ReviewQueue {
+        guard kind == .flashcard else { return sentenceQueue }
+        switch deck {
+        case .all: return flashcardQueue
+        case .personal: return personalQueue
+        case .starter: return starterQueue
+        }
     }
 
     /// Never count unscheduled starter cards or unresolved remote IDs.

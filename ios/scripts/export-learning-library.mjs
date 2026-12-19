@@ -41,14 +41,22 @@ export async function learningCatalog(root = resolve(here, '..')) {
   const load = name => import(pathToFileURL(src(name)).href)
   const {topics} = await load('lessons.js')
   const {builtinId} = await load('builtinIds.js')
+  const targetBytes = read(src('pronunciation-targets.json'))
+  assert.equal(digest(targetBytes), '962d3cf782b41c01d116336136d447cf22c254b07e6f1d41342c62c5ad457409', 'Review pronunciation target changes before export')
+  const targets = JSON.parse(targetBytes)
+  function referenceSounds(line) {
+    const ref = targets[line]
+    assert.ok(ref && ref.text === line && ref.lang === 'en')
+    return ref.words.map(w => ({word:w.text, sounds:w.syllables.flatMap(s=>s.phones.map(p=>p.ipa))}))
+  }
   const {passages, readingCheck} = await load('passages.js')
   const {studyLessons, studySupport, roleplayPresets} = await load('studyLessons.js')
   const {routinePrompts} = await load('fiveMinuteStore.js')
   const translations = {...JSON.parse(read(src('ui-en.json'))), ...JSON.parse(read(src('lessons-en.json')))}
   const label = vi => bilingual(vi, translations[vi])
   const decks = []
-  function add(kind,id,title,level,cards,goals=[]) {
-    decks.push({kind,id,title,level,cards,goals})
+  function add(kind,id,title,level,cards,goals=[],metadata={}) {
+    decks.push({kind,id,title,level,cards,goals,...metadata})
   }
   function card(id,text,fields={}) { return {id,text,...fields} }
   const cafe = JSON.parse(read(join(root,'ios/Fixtures/cafe-a1.json')))
@@ -75,7 +83,7 @@ export async function learningCatalog(root = resolve(here, '..')) {
     const id = builtinId('passage',p,i)
     const check = readingCheck(p,i)
     add('reading',id,label(p.title),p.level,[
-      ...p.lines.map((line,n)=>card(id+':'+n,line,{tip:label(p.tip)})),
+      ...p.lines.map((line,n)=>card(id+':'+n,line,{tip:label(p.tip),targetSounds:referenceSounds(line)})),
       card(id+':check',check.question,{answer:check.answer, phrase:check.phrase,
         meaning:check.meaning, tip:label(check.task)})])
   }
@@ -84,7 +92,7 @@ export async function learningCatalog(root = resolve(here, '..')) {
     const support = studySupport(l,i)
     add('speaking',id,label(l.title),l.level || 'B1',[
       card(id+':ask',l.question,{vi:support.question,starter:support.starter,answer:l.text}),
-      card(id+':model',l.text,{vi:support.text,tip:label(l.tip),phrase:l.phrase,meaning:l.meaning})])
+      card(id+':model',l.text,{vi:support.text,tip:label(l.tip),phrase:l.phrase,meaning:l.meaning})], [], {studyCategory:l.category || 'Công việc'})
   }
   for (const [topic,titles] of Object.entries(extra.workTopics)) {
     const rows=extra.vocabulary.filter(v=>v.topic===topic)
@@ -135,8 +143,14 @@ export function checkLearningCatalog(catalog) {
     assert.ok(d.level===null||/^[AB][12]$/.test(d.level))
     for(const c of d.cards){
       unique(c.id)
+      if (c.targetSounds !== undefined) {
+        assert.ok(d.kind==='reading' && !c.answer && Array.isArray(c.targetSounds) && c.targetSounds.length<=100)
+        assert.ok(c.targetSounds.every(w=>typeof w.word==='string' && w.word.length>0 && w.word.length<=80 &&
+          Array.isArray(w.sounds) && w.sounds.length>0 && w.sounds.length<=40 &&
+          w.sounds.every(p=>typeof p==='string' && p.length>0 && p.length<=12)))
+      }
       assert.ok(c.text.trim().length>0)
-      for(const k of Object.keys(c)) assert.ok(['id','text','vi','tip','ipa','phrase','meaning','gap','level','answer','starter','goal','recall'].includes(k))
+      for(const k of Object.keys(c)) assert.ok(['id','text','vi','tip','ipa','phrase','meaning','gap','level','answer','starter','goal','recall','targetSounds'].includes(k))
     }
   }
   assert.doesNotMatch(JSON.stringify(catalog),/https?:\/\/|data:audio|private-media|__speakly|\.mp3\b|api[_-]?key|Bearer /i)

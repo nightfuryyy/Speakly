@@ -295,7 +295,7 @@ struct ReviewTransferScreen: View {
         switch group {
         case "speakly-dictation": copy("Kết quả nghe chép", "Dictation results")
         case "speakly-dictation-mistakes": copy("Lỗi nghe chép", "Dictation mistakes")
-        case "speakly-drills": copy("Tiến độ bài luyện", "Drill progress")
+        case "speakly-drills": copy("Bài nói đã hoàn thành", "Completed speaking lessons")
         case "speakly-five-minute": copy("Tiến độ Buổi 5 phút", "Five-minute session progress")
         case "speakly-flashcards": copy("Thẻ ôn và lịch ôn thẻ", "Flashcards and their review dates")
         case profile: copy("Hồ sơ phỏng vấn (có thể chứa thông tin cá nhân)",

@@ -3,6 +3,12 @@ import XCTest
 
 @MainActor
 final class InterviewBankTests: XCTestCase {
+    private func customize(_ app: XCUIApplication) {
+        XCTAssertTrue(app.staticTexts["interview.question"].waitForExistence(timeout: 8), "The first question is immediately available.")
+        FixtureUI.tap(app.buttons["interview.customize"].firstMatch, in: app, towardEnd: true)
+        FixtureUI.tap(app.buttons["interview.discard"].firstMatch, in: app)
+    }
+
     func testSoftwareInterviewCountsSkippedTurnsAndKeepsSummaryWhenExitIsCancelled() {
         continueAfterFailure = false
         executionTimeAllowance = 240
@@ -12,6 +18,7 @@ final class InterviewBankTests: XCTestCase {
         FixtureUI.tap(app.tabBars.buttons.element(boundBy: 1), in: app)
         let library = app.descendants(matching: .any).matching(identifier: "library.interview").firstMatch
         FixtureUI.tap(library, in: app, towardEnd: true)
+        customize(app)
         let track = app.descendants(matching: .any).matching(identifier: "interview.track").firstMatch
         FixtureUI.tap(track, in: app)
         let software = app.descendants(matching: .any)
@@ -81,6 +88,7 @@ final class InterviewBankTests: XCTestCase {
         }
         FixtureUI.tap(app.tabBars.buttons.element(boundBy: 1), in: app)
         FixtureUI.tap(node("library.interview"), in: app, towardEnd: true)
+        customize(app)
         FixtureUI.tap(node("interview.generate.open"), in: app, towardEnd: true)
         let preview = node("interview.generate.preview")
         FixtureUI.read(preview, in: app, towardEnd: true)
@@ -126,6 +134,7 @@ final class InterviewBankTests: XCTestCase {
             FixtureUI.tap(find(id), in: app, file: file, line: line)
         }
         tap("library.interview")
+        customize(app)
         XCTAssertTrue(find("interview.track").waitForExistence(timeout: 6))
         XCTAssertTrue(find("interview.level").exists)
         tap("interview.start")

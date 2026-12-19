@@ -11,6 +11,9 @@ struct LearningSession: View {
     let bookmark: (LearningCard) -> Void
     @State private var finished = false
     @State private var opened = false
+    // Session-only: never write personal replies, audio or transcripts to progress/backup.
+    @State private var answers: [String: String] = [:]
+    @State private var spoken = Set<String>()
 
     private var current: Int { shelf.progress.index(deck) }
     private var total: Int { shelf.progress.count(deck) }
@@ -24,13 +27,19 @@ struct LearningSession: View {
                     done
                 } else {
                     header
+                    if deck.kind == .reply || deck.kind == .roleplay { history }
                     if deck.kind == .routine && current == 3 {
                         schedule
                     } else {
                         let card = deck.cards[current]
                         LearningExercise(shelf: shelf, deck: deck, index: current, english: english,
                                          saved: isSaved(card), bookmark: { bookmark(card) },
-                                         previous: { move(-1) }, advance: { move(1) })
+                                         previous: { move(-1) }, advance: { move(1) },
+                                         priorDraft: answers[card.id] ?? "", onReply: { draft, recorded in
+                                             guard deck.kind == .reply || deck.kind == .roleplay else { return }
+                                             answers[card.id] = draft
+                                             if recorded { spoken.insert(card.id) }
+                                         })
                             .id(card.id)
                     }
                 }
@@ -49,6 +58,22 @@ struct LearningSession: View {
             opened = true
             let position = current
             shelf.change { $0.select(position, in: deck) }
+        }
+    }
+
+    @ViewBuilder private var history: some View {
+        if current > 0 {
+            DisclosureGroup(text("Các lượt trước", "Previous turns")) {
+                ForEach(Array(deck.cards.prefix(current))) { card in
+                    VStack(alignment: .leading) {
+                        Text(card.text).font(.headline)
+                        if let draft = answers[card.id], !draft.isEmpty { Text(draft) }
+                        else if spoken.contains(card.id) {
+                            Text(text("Đã trả lời bằng giọng nói; không lưu bản thu.", "Answered aloud; recording not retained."))
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }.accessibilityIdentifier("library.reply.history")
         }
     }
 
@@ -135,8 +160,11 @@ private struct LearningExercise: View {
     let bookmark: () -> Void
     let previous: () -> Void
     let advance: () -> Void
+    let priorDraft: String
+    let onReply: (String, Bool) -> Void
     @State private var player: PracticeModel?
     @State private var wholePassage: LearningDeck?
+    @State private var selectedTarget = 0
     @State private var revealed = false
     @State private var matched = false
     @State private var wrong = false
@@ -201,6 +229,7 @@ private struct LearningExercise: View {
         }
         .task {
             if player == nil {
+                draft = priorDraft
                 let created = PracticeModel(store: LearningPromptStore(card: card), audio: shelf.makeAudio(card),
                                             window: deck.kind == .reading ? .longAnswer : .sentence)
                 player = created
@@ -287,6 +316,26 @@ private struct LearningExercise: View {
                 }
                 .frame(minHeight: 44).disabled(!idle)
             }
+            if deck.kind == .reading && !deck.isDraft, let words = card.targetSounds, !words.isEmpty {
+                DisclosureGroup(text("Âm mẫu của từng từ", "Reference sounds by word")) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Picker(text("Chọn từ", "Choose a word"), selection: $selectedTarget) {
+                            ForEach(words.indices, id: \.self) { i in Text(words[i].word).tag(i) }
+                        }.pickerStyle(.menu)
+                        if words.indices.contains(selectedTarget) {
+                            let word = words[selectedTarget]
+                            Text(word.sounds.map { "/" + $0 + "/" }.joined(separator: "  "))
+                            Button(text("Luyện từ này", "Practise this word")) {
+                                wholePassage = LearningDraft.reading(word.word, wholeOnly: true)
+                            }.disabled(!idle)
+                        }
+                        Text(text("Đây là âm mẫu trong từ điển Mỹ, không phải kết quả đo giọng bạn. Hãy nghe mẫu và bản thu để tự so sánh.",
+                                  "These are US dictionary targets, not a measurement of your voice. Compare the example and your recording by ear."))
+                            .font(.footnote)
+                        Text("Pronunciada · CMUdict © Carnegie Mellon University").font(.caption)
+                    }
+                }.accessibilityIdentifier("reading.referenceSounds")
+            }
             if deck.kind != .routine && !deck.isDraft {
                 Button(action: bookmark) {
                     Label(saved ? text("Bỏ lưu câu", "Remove bookmark") : text("Lưu câu", "Bookmark"),
@@ -365,7 +414,10 @@ private struct LearningExercise: View {
 
     private var actions: some View {
         VStack(spacing: 8) {
-            Button(action: advance) {
+            Button {
+                onReply(draft, player?.hasTake == true)
+                advance()
+            } label: {
                 let last = index + 1 == shelf.progress.count(deck)
                 Text(last ? text("Hoàn thành", "Finish") : text("Tiếp theo", "Next"))
                     .font(.headline).frame(maxWidth: .infinity, minHeight: 36)

@@ -32,6 +32,16 @@ public struct YouTubeCaptions: Sendable {
         scenes = try Self.group(cues)
     }
 
+    /// Restore only a validated, explicitly saved document; reading it does not load a player.
+    public init(saved source: MediaShelfSource) throws {
+        try source.validate()
+        guard source.videoID != nil else { throw LocalTrackError.invalidFile }
+        cues = source.lines.enumerated().map { index, line in
+            LocalTrack.Cue(id: index, start: line.start, end: line.end, text: line.text)
+        }
+        scenes = try Self.group(cues)
+    }
+
     /// Positive offset moves subtitles later. No edits, retiming of words, or out-of-range seek.
     public static func seek(start: Double, offsetTenths: Int) -> Seek? {
         guard start.isFinite, (0..<ceiling).contains(start), (-100...100).contains(offsetTenths) else { return nil }

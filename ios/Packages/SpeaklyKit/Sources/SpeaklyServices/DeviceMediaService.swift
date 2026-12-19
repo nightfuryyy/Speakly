@@ -150,4 +150,9 @@ public final class DeviceMediaService: MediaPracticeService, MediaDictationPersi
         try check(ticket)
     }
 }
+extension DeviceMediaService: MediaSpeakingSource {
+    public func makeMediaSpeakingAudio() -> any PronunciationAudio {
+        DevicePronunciationAudio(root: Bundle.main.bundleURL)
+    }
+}
 #endif

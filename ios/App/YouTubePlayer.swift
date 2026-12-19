@@ -1,6 +1,7 @@
 #if !INSTALL_A
 import Foundation
 import SpeaklyCore
+import SpeaklyFeatures
 import SwiftUI
 import WebKit
 
@@ -10,9 +11,16 @@ private struct EmbeddedLesson: Identifiable {
     let origin: URL
 }
 
+struct SavedVideoSelection: Identifiable {
+    let id = UUID()
+    let source: MediaShelfSource
+    let line: Int
+}
+
 private struct EmbeddedJump: Sendable {
     let id = UUID()
     let time: YouTubeCaptions.Seek
+    var end: YouTubeCaptions.Seek? = nil
 }
 
 private enum JumpStatus: String {
@@ -36,10 +44,14 @@ private enum YouTubeStatus: Equatable {
 
 struct YouTubeScreen: View {
     let english: Bool
+    var initialPosition: MediaShelfPosition? = nil
+    @State private var restoreFailed = false
     @State private var address = ""
     @State private var active: EmbeddedLesson?
     @State private var status = YouTubeStatus.idle
     @State private var captionEntry = false
+    @State private var restoration: SavedVideoSelection?
+    @State private var shelfRevision = 0
     @State private var requestedJump: EmbeddedJump?
     @State private var jumpStatus: JumpStatus?
     @FocusState private var editing: Bool
@@ -81,6 +93,16 @@ struct YouTubeScreen: View {
             ScrollView { contents(scroll: scroll) }
         }
         .navigationTitle("YouTube")
+        .task(id: initialPosition) {
+            guard let position = initialPosition, position.youtube else { return }
+            do {
+                let source = try await MediaShelf.shared.resolve(position)
+                try Task.checkCancellation()
+                guard let video = source.videoID else { throw LocalTrackError.invalidFile }
+                clearPlayer(); restoration = SavedVideoSelection(source: source, line: position.line)
+                address = video; captionEntry = true; restoreFailed = false
+            } catch is CancellationError {} catch { restoreFailed = true }
+        }
         .onDisappear { clearPlayer(); captionEntry = false }
         .onChange(of: phase) { _, state in if state == .background { clearPlayer() } }
         .task(id: active?.id) {
@@ -106,9 +128,21 @@ struct YouTubeScreen: View {
                 .privacySensitive()
                 .onChange(of: address) { before, after in
                     clearPlayer()
-                    if YouTubeClip(before)?.id != YouTubeClip(after)?.id { captionEntry = false }
+                    if YouTubeClip(before)?.id != YouTubeClip(after)?.id,
+                       restoration?.source.videoID != YouTubeClip(after)?.id {
+                        captionEntry = false; restoration = nil
+                    }
                 }
                 .accessibilityIdentifier("youtube.address")
+            if restoreFailed {
+                Text(t("Nguồn phụ đề đã bị xóa hoặc không còn đọc được.", "This saved caption source is missing or unavailable."))
+            }
+            MediaShelfBrowser(english: english, youtube: true, revision: shelfRevision) { source, line in
+                guard let video = source.videoID else { return }
+                editing = false; clearPlayer(); restoreFailed = false
+                restoration = SavedVideoSelection(source: source, line: line)
+                address = video; captionEntry = true
+            }
             Text(t("Khi tải trình phát, Speakly gửi YouTube mã video, mã ứng dụng và mốc phát. Bấm chuyển mốc sẽ gửi thời gian mới. Speakly không tải video hoặc lấy phụ đề.",
                    "Loading the player shares the video ID, app ID and start time with YouTube. Seeking sends the new timestamp. Speakly does not download videos or fetch captions."))
                 .font(.callout).foregroundStyle(.secondary)
@@ -147,6 +181,13 @@ struct YouTubeScreen: View {
                 if captionEntry {
                     YouTubeCaptionsView(
                         clip: clip, english: english, playerReady: status == .ready && active != nil,
+                        restored: restoration, loopFailed: jumpStatus == .range || jumpStatus == .unavailable, saved: { shelfRevision += 1 },
+                        stopLoop: { requestedJump = nil },
+                        loop: { begin, end in
+                            guard status == .ready, active != nil else { return }
+                            jumpStatus = nil; requestedJump = EmbeddedJump(time: begin, end: end)
+                            scroll.scrollTo("youtube.player", anchor: .top)
+                        },
                         showSelection: { scroll.scrollTo("youtube.captions.selected", anchor: .top) },
                         jump: { target in
                             guard status == .ready, active != nil else { return }
@@ -155,8 +196,8 @@ struct YouTubeScreen: View {
                             scroll.scrollTo("youtube.player", anchor: .top)
                         }
                     )
-                    .id(clip.id)
-                    Button(t("Đóng phụ đề", "Close captions")) { captionEntry = false }
+                    .id(clip.id + (restoration?.id.uuidString ?? ""))
+                    Button(t("Đóng phụ đề", "Close captions")) { requestedJump = nil; restoration = nil; captionEntry = false }
                         .frame(minHeight: 44)
                 } else {
                     Button(t("Luyện với tệp phụ đề", "Practice with a caption file")) {
@@ -241,7 +282,14 @@ private struct InlineYouTube: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
         let coordinator = context.coordinator
-        guard let request, coordinator.ready, !coordinator.closed, coordinator.lastJump != request.id,
+        guard let request else {
+            if coordinator.lastJump != nil {
+                coordinator.lastJump = nil; coordinator.jumpTask?.cancel()
+                uiView.evaluateJavaScript("stopClipLoop();", completionHandler: nil)
+            }
+            return
+        }
+        guard coordinator.ready, !coordinator.closed, coordinator.lastJump != request.id,
               (0..<86_400_000).contains(request.time.milliseconds) else { return }
         coordinator.lastJump = request.id
         coordinator.jumpTask?.cancel()
@@ -251,8 +299,11 @@ private struct InlineYouTube: UIViewRepresentable {
             }
             let result: JumpStatus
             do {
-                let value = try await uiView.callAsyncJavaScript("return seekClip(seconds);",
-                    arguments: ["seconds": Double(request.time.milliseconds) / 1000], contentWorld: .page)
+                let args: [String: Any] = ["seconds": Double(request.time.milliseconds) / 1000,
+                    "end": Double(request.end?.milliseconds ?? 0) / 1000]
+                let value = try await uiView.callAsyncJavaScript(
+                    request.end == nil ? "stopClipLoop(); return seekClip(seconds);" : "return loopClip(seconds, end);",
+                    arguments: args, contentWorld: .page)
                 result = (value as? String).flatMap(JumpStatus.init(rawValue:)) ?? .unavailable
             } catch {
                 result = .unavailable
@@ -305,10 +356,35 @@ private struct InlineYouTube: UIViewRepresentable {
           else player.cueVideoById({videoId: '\(lesson.clip.id)', startSeconds: seconds});
           return 'sent';
         }
+        let clipTimer = { id: null };
+        function stopClipLoop() {
+          if (clipTimer.id !== null) clearInterval(clipTimer.id);
+          clipTimer.id = null;
+        }
+        function loopClip(start, end) {
+          stopClipLoop();
+          const p = window.speaklyPlayer;
+          if (!p || !Number.isFinite(start) || !Number.isFinite(end) ||
+              start < 0 || end <= start || end >= 86400) return 'range';
+          const duration = p.getDuration();
+          if (Number.isFinite(duration) && duration > 0 && end > duration) return 'range';
+          const result = seekClip(start);
+          if (result !== 'sent') return result;
+          // Never start playback. Repeat only after the learner presses Play on the iframe.
+          clipTimer.id = setInterval(function() {
+            try {
+              if (new URL(p.getVideoUrl()).searchParams.get('v') !== '\(lesson.clip.id)') {
+                stopClipLoop(); return;
+              }
+              if (p.getPlayerState() === 1 && p.getCurrentTime() >= end) p.seekTo(start, true);
+            } catch { stopClipLoop(); }
+          }, 100);
+          return 'sent';
+        }
         function onYouTubeIframeAPIReady(){
           window.speaklyPlayer = new YT.Player('clip',{events:{
             onReady:function(){postStatus('ready');},
-            onError:function(event){postStatus(event.data);}
+            onError:function(event){stopClipLoop();postStatus(event.data);}
           }});
         }
         </script>

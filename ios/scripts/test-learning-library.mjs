@@ -34,8 +34,12 @@ for (const [slot, deck] of by('topic').entries()) {
 }
 for (const deck of by('reading')) {
   assert.ok(deck.cards.at(-1).answer && deck.cards.at(-1).phrase)
-  assert.ok(deck.cards.slice(0,-1).every(c=>c.tip.en && c.tip.vi && !c.answer))
+  assert.ok(deck.cards.slice(0,-1).every(c=>c.tip.en && c.tip.vi && !c.answer && c.targetSounds.length))
+  assert.equal(deck.cards.at(-1).targetSounds, undefined)
 }
+const {studyLessons} = await import(new URL('../../src/studyLessons.js', import.meta.url))
+assert.deepEqual(by('speaking').map(d => [d.id, d.studyCategory]),
+  studyLessons.map(l => ['lesson:'+l.id, l.category || 'Công việc']))
 for (const deck of by('speaking')) {
   assert.ok(deck.cards[0].starter && deck.cards[0].vi)
   assert.equal(deck.cards[0].answer,deck.cards[1].text)

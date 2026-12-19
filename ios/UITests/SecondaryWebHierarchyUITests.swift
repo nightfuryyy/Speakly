@@ -88,7 +88,7 @@ final class SecondaryWebHierarchyUITests: XCTestCase {
         FixtureUI.reach(server, in: app)
         XCTAssertLessThan(builtIn.frame.midY, server.frame.midY)
         XCTAssertEqual(item("library.home.sourceStatus", in: app).label,
-                       "Dùng bài đi kèm ứng dụng. Tiến độ vẫn lưu trên thiết bị.")
+                       "Kho chính luôn dùng bài có sẵn, kể cả khi mất mạng. Kho công khai mở riêng; chỉ tải khi bạn chọn.")
 
         tab(3, in: app)
         let metrics = [
@@ -141,8 +141,8 @@ final class SecondaryWebHierarchyUITests: XCTestCase {
         FixtureUI.tap(app.buttons["review.sentences"].firstMatch, in: app, towardEnd: false)
         FixtureUI.read(empty, in: app)
         FixtureUI.tap(routine, in: app)
-        let deck = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "library.deck.routine:")).firstMatch
-        FixtureUI.reach(deck, in: app, towardEnd: true)
+        let step = app.staticTexts["library.counter"].firstMatch
+        FixtureUI.wait(step, until: NSPredicate(format: "exists == true AND label == %@", "Bước 1/4"))
         // On a clean launch there is no Library history, so this is a Library
         // push, not the sheet used to preserve an already-open Library drill.
         XCTAssertTrue(app.tabBars.buttons.element(boundBy: 1).isSelected)

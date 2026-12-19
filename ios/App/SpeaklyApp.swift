@@ -375,14 +375,14 @@ struct SpeaklyApp: App {
         wordAudio = TodayDeviceWordAudio(device: DeviceAudio(content: root))
         #endif
         ai = client
+        let database = ReviewSnapshotStore(directory: directory)
         let learning = LearningFileStore(content: Bundle.main.bundleURL.appendingPathComponent("Learning"),
-                                         directory: directory)
+                                         directory: directory, transferStore: database)
         learningStore = learning
         let positions = LocalStore(content: root, directory: directory)
         let audio = fixtureAudio ?? TodayPracticeAudio(device: DeviceAudio(content: root), library: learning)
         _model = State(initialValue: PracticeModel(store: TodayTopicRepository(positions: positions, library: learning),
                                                   audio: audio, wordAudio: wordAudio))
-        let database = ReviewSnapshotStore(directory: directory)
         store = database
         folder = directory
         studio = LocalStudioShelf(directory: directory)

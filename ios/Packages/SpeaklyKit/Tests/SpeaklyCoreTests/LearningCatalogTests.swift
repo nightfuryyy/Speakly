@@ -206,4 +206,13 @@ private func learningFixture() throws -> LearningCatalog {
     let resumed = try #require(library.entryDeck(for: .routine, progress: progress, today: "2026-12-20"))
     #expect(resumed.id == routine.id)
     #expect(progress.index(resumed) == 1)
+    let due = try #require(library.decks.first(where: { $0.kind == .routine && $0.id != routine.id }))
+    progress.select(3, in: due)
+    progress.schedule(due, tomorrow: true, now: Date(timeIntervalSince1970: 0), timeZone: TimeZone(secondsFromGMT: 0)!)
+    progress.select(1, in: routine)
+    #expect(library.entryDeck(for: .routine, progress: progress, today: "2026-12-20", preferDue: true)?.id == due.id)
+    #expect(library.entryDeck(for: .routine, progress: progress, today: "2026-12-20")?.id == routine.id)
+    let reading = try #require(library.decks.first(where: { $0.kind == .reading }))
+    #expect(reading.cards[0].targetSounds?.first?.sounds.isEmpty == false)
+    #expect(reading.cards.last?.targetSounds == nil)
 }

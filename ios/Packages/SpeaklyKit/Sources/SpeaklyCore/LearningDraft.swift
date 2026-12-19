@@ -61,6 +61,16 @@ public enum LearningDraft {
                                        en: "Stress meaningful words and pause at punctuation."))
     }
 
+    /// The stored Studio scenario is the original first prompt. Follow-ups are
+    /// local and labelled as scripted; no written reply is passed to an AI.
+    public static func savedConversation(_ exercise: StudioExercise) -> LearningDeck? {
+        guard exercise.mode == .speaking, case let .drill(drill) = exercise.activity else { return nil }
+        return make(.roleplay, title: LearningLabel(vi: exercise.title.vietnamese, en: exercise.title.english),
+                    texts: [drill.instruction.english, "Could you tell me more?", "What would you do next?"],
+                    tip: LearningLabel(vi: drill.tip.vietnamese + " · Câu hỏi tiếp theo có sẵn.",
+                                       en: drill.tip.english + " · Follow-up questions are scripted."))
+    }
+
     public static func roleplay(goal: String, role: String, opening: String) -> LearningDeck? {
         let goal = clean(goal, 240)
         let role = clean(role, 160)

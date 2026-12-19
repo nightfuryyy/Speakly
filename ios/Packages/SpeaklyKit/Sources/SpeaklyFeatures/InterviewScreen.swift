@@ -5,6 +5,7 @@ import SwiftUI
 
 public struct InterviewScreen: View {
     private let english: Bool
+    private let quickEntry: Bool
     private let profiles: (any InterviewProfileStore)?
     private let onProfileChange: @MainActor () -> Void
     private let reviewer: (any InterviewReviewer)?
@@ -27,7 +28,7 @@ public struct InterviewScreen: View {
     @State private var active: InterviewRun?
     private let tracks: [InterviewTrack]
 
-    public init(english: Bool, profiles: (any InterviewProfileStore)? = nil,
+    public init(english: Bool, quickEntry: Bool = false, profiles: (any InterviewProfileStore)? = nil,
                 onProfileChange: @escaping @MainActor () -> Void = {},
                 reviewer: (any InterviewReviewer)? = nil,
                 client: (any AIClient)? = nil,
@@ -35,6 +36,7 @@ public struct InterviewScreen: View {
                 makeAudio: @escaping @MainActor (LearningCard) -> any PracticeAudio) {
         self.english = english
         self.profiles = profiles
+        self.quickEntry = quickEntry
         self.onProfileChange = onProfileChange
         self.reviewer = reviewer
         self.client = client
@@ -73,6 +75,10 @@ public struct InterviewScreen: View {
                 restored = snapshot
                 if let saved = snapshot?.profile, saved.remember { profile = saved }
             } catch { problem = true }
+            if quickEntry && active == nil {
+                // Existing optional profile stays available in setup; entry never needs a key.
+                active = try? InterviewRun(profile: profile, tracks: tracks)
+            }
         }
     }
 
@@ -214,7 +220,8 @@ private struct InterviewRound: View {
                     Text(t("Chưa thể chuyển câu. Kiểm tra lại câu trả lời.",
                            "Cannot continue. Check your answer."))
                 }
-                Button(t("Quay lại thiết lập", "Back to setup")) { confirmReset = true }
+                Button(t("Tùy chỉnh buổi phỏng vấn", "Customize interview")) { confirmReset = true }
+                    .accessibilityIdentifier("interview.customize")
                     .frame(minHeight: 44)
             }
             .padding(18)

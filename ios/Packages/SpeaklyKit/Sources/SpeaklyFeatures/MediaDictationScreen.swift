@@ -9,6 +9,8 @@ struct MediaDictationScreen: View {
     let english: Bool
     let review: ReviewModel?
 
+    let mistakesOnly: Bool
+    @State private var expanded = false
     @State private var filter = "all"
     @State private var selectedID: String?
     @State private var reviewFocus: [Int]?
@@ -21,6 +23,17 @@ struct MediaDictationScreen: View {
     @State private var showingMissedWords = false
     @FocusState private var writing: Bool
     @Environment(\.scenePhase) private var phase
+
+    init(library: MediaLibrary, session: MediaSession, english: Bool, review: ReviewModel?,
+         initialCueID: String? = nil, mistakesOnly: Bool = false) {
+        self.mistakesOnly = mistakesOnly
+        _expanded = State(initialValue: mistakesOnly)
+        self.library = library; self.session = session; self.english = english; self.review = review
+        if let cue = initialCueID, library.films.contains(where: { $0.cues.contains(where: { $0.id == cue }) }) {
+            _filter = State(initialValue: "single")
+            _selectedID = State(initialValue: cue)
+        }
+    }
 
     private var answerBinding: Binding<String> {
         Binding(get: { answer }, set: { next in
@@ -78,22 +91,27 @@ struct MediaDictationScreen: View {
     var body: some View {
         List {
             Section {
-                Picker(english ? "Source" : "Nguồn", selection: Binding(
-                    get: { filter },
-                    set: { newValue in
-                        guard newValue != filter else { return }
-                        filter = newValue
-                        selectedID = nil
-                        clear()
+                if !mistakesOnly {
+                    Picker(english ? "Source" : "Nguồn", selection: Binding(
+                        get: { filter },
+                        set: { newValue in
+                            guard newValue != filter else { return }
+                            filter = newValue
+                            selectedID = nil
+                            clear()
+                        }
+                    )) {
+                        Text(english ? "All dialogues" : "Tất cả hội thoại").tag("all")
+                        Text(english ? "Single lines" : "Từng câu").tag("single")
+                        ForEach(library.films) { film in Text(film.title).tag(film.id) }
                     }
-                )) {
-                    Text(english ? "All dialogues" : "Tất cả hội thoại").tag("all")
-                    Text(english ? "Single lines" : "Từng câu").tag("single")
-                    ForEach(library.films) { film in Text(film.title).tag(film.id) }
+                }
+                if mistakesOnly && session.dictation.retries.isEmpty && !session.historyFailed {
+                    Text(english ? "No dictation mistakes are due." : "Không có lỗi nghe chép cần ôn.")
                 }
                 if !session.dictation.retries.isEmpty {
                     DisclosureGroup((english ? "Review mistakes: " : "Ôn lỗi nghe chép: ")
-                                    + String(session.dictation.retries.count)) {
+                                    + String(session.dictation.retries.count), isExpanded: $expanded) {
                         ForEach(session.dictation.retries) { entry in
                             Button {
                                 filter = entry.id.hasPrefix("dictation:") ? "all" : "single"
@@ -109,14 +127,16 @@ struct MediaDictationScreen: View {
                 }
             }
             let items = lessons
-            if let item = items.first(where: { $0.id == selectedID }) ?? items.first,
+            if let item = items.first(where: { $0.id == selectedID }) ?? (mistakesOnly ? nil : items.first),
                let index = items.firstIndex(where: { $0.id == item.id }) {
                 exercise(item, index: index, count: items.count)
                 Section {
-                    Button(english ? "Next exercise" : "Bài tiếp theo") {
-                        show(items[(index + 1) % items.count].id)
+                    if !mistakesOnly {
+                        Button(english ? "Next exercise" : "Bài tiếp theo") {
+                            show(items[(index + 1) % items.count].id)
+                        }
+                        .accessibilityIdentifier("media.dictation.next")
                     }
-                    .accessibilityIdentifier("media.dictation.next")
                     Button(english ? "Start over" : "Làm lại") { clear() }
                 }
             }
@@ -125,7 +145,7 @@ struct MediaDictationScreen: View {
         .navigationTitle(english ? "Dictation" : "Nghe chép")
         // Both Library routes can survive a backup restore in another tab.
         .task { await session.loadHistory(library: library) }
-        .onDisappear { session.stop() }
+        .onDisappear { session.stop(); session.repeatSample = false }
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
         .sheet(item: $cardDraft) { draft in
             if let review { ReviewEditor(model: review, card: draft, english: english) }
@@ -165,23 +185,28 @@ struct MediaDictationScreen: View {
     private func exercise(_ item: MediaLibrary.Dialogue, index: Int, count: Int) -> some View {
         Section {
             Text(item.title).font(.title3.bold())
-            if let reviewFocus {
+            if reviewFocus != nil {
                 Text(english ? "Reviewing a previous mistake" : "Đang ôn lại lỗi").font(.callout)
                 if mastered {
                     Text(english ? "Correct on this retry." : "Bạn đã sửa đúng trong lượt này.")
                         .accessibilityIdentifier("media.dictation.mastered")
                 }
-                DisclosureGroup(english ? "Fill-in hint" : "Gợi ý điền từ") {
-                    let hints = MediaDictation.hint(item.lines, focusing: reviewFocus)
-                    ForEach(hints.indices, id: \.self) { index in
-                        Text(verbatim: hints[index])
-                    }
-                }
-                .accessibilityIdentifier("media.dictation.hint")
             }
+            DisclosureGroup(english ? "Fill-in hint" : "Gợi ý điền từ") {
+                let hints = MediaDictation.hint(item.lines, focusing: reviewFocus ?? [])
+                ForEach(hints.indices, id: \.self) { index in
+                    Text(verbatim: hints[index])
+                }
+            }
+            .accessibilityIdentifier("media.dictation.hint")
             MediaControls(session: session, english: english)
             MediaPlay(session: session, id: item.id, source: .speak(item.lines.joined(separator: "\n")),
                       label: english ? "Listen with device voice" : "Nghe bằng giọng máy", english: english)
+            Toggle(english ? "Repeat the sample" : "Lặp lại mẫu", isOn: Binding(
+                get: { session.repeatSample },
+                set: { value in session.stop(); session.repeatSample = value }
+            ))
+            .accessibilityIdentifier("media.dictation.repeat")
             TextField(english ? "Type what you hear" : "Nhập lời bạn nghe được", text: answerBinding, axis: .vertical)
                 .focused($writing).lineLimit(3...8)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()

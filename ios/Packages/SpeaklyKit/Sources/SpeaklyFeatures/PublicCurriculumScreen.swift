@@ -147,8 +147,8 @@ public struct PublicCurriculumScreen: View {
                     .accessibilityIdentifier("public.failed")
             }
         } footer: {
-            Text(t("Tiến độ và dấu trang ở đây lưu riêng trên máy. Không tự đồng bộ với web.",
-                   "Progress and bookmarks here are separate and local. No automatic web sync."))
+            Text(t("Kho công khai chỉ gồm các nhóm trên. Phim, video, hội thoại và nhạc không tải tại đây. Tiến độ ở đây lưu riêng trên máy.",
+                   "Only the listed categories are available here, not films, videos, media dialogues or songs. Progress here stays separate and local."))
         }
     }
 

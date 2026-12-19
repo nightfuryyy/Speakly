@@ -348,3 +348,22 @@ private actor DelayedPracticeWrites: ReviewWorkspace {
     #expect(recorded.stats.days[day] == 1)
     #expect(recorded.stats.done.isEmpty)
 }
+
+@Test func deckScopeAndSessionSkipNeverWriteGradesOrDueDates() throws {
+    let catalog = try ReviewCatalog.decode(Data(contentsOf: publicIndex))
+    var deck = ReviewDeck()
+    try deck.upsert(ReviewCard(id: "my-a", front: "A", back: "First"))
+    try deck.upsert(ReviewCard(id: "my-b", front: "B", back: "Second"))
+    var backup = WebStudyBackup()
+    try backup.updateDeck(deck)
+    let page = try ReviewPage(backup, catalog: catalog, revision: nil, recovered: false)
+    let now = Date()
+    let mine = page.queue(.flashcard, deck: .personal)
+    #expect(mine.summary(now: now).total == 2)
+    #expect(mine.summary(now: now, skipping: ["my-a"]).first?.id == "my-b")
+    #expect(mine.summary(now: now, skipping: ["my-a", "my-b"]).total == 0)
+    #expect(mine.summary(now: now).first?.id == "my-a")
+    #expect(page.queue(.flashcard, deck: .starter).summary(now: now).total == 28)
+    #expect(page.queue(.flashcard).summary(now: now).total == 30)
+    #expect(try backup.deck().schedule.isEmpty)
+}

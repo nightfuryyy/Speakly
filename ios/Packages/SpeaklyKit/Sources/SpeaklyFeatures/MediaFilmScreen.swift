@@ -1,4 +1,5 @@
 #if os(iOS)
+import Foundation
 import SpeaklyCore
 import SwiftUI
 
@@ -8,10 +9,17 @@ struct MediaFilmScreen: View {
     let english: Bool
     @Environment(\.scenePhase) private var phase
     @State private var selected = 0
+    let library: MediaLibrary?
+    let review: ReviewModel?
+    @State private var card: ReviewCard?
+    @State private var speaking = false
+    @State private var unit = ""
     @State private var showText = true
     @State private var showMeaning = true
 
-    init(film: MediaLibrary.Film, session: MediaSession, english: Bool, initialLine: Int = 0) {
+    init(film: MediaLibrary.Film, session: MediaSession, english: Bool, initialLine: Int = 0,
+         library: MediaLibrary? = nil, review: ReviewModel? = nil) {
+        self.library = library; self.review = review
         self.film = film; self.session = session; self.english = english
         _selected = State(initialValue: film.cues.indices.contains(initialLine) ? initialLine : 0)
     }
@@ -26,7 +34,7 @@ struct MediaFilmScreen: View {
                     }
                 }
                 .accessibilityIdentifier("media.film.cue")
-                .onChange(of: selected) { _, _ in session.stop() }
+                .onChange(of: selected) { _, _ in session.stop(); unit = "" }
                 Toggle(english ? "English transcript" : "Hiện phụ đề", isOn: $showText)
                 Toggle(english ? "Vietnamese translation" : "Hiện bản dịch", isOn: $showMeaning)
                 MediaControls(session: session, english: english)
@@ -38,6 +46,41 @@ struct MediaFilmScreen: View {
                     if showMeaning { Text(cue.vi).foregroundStyle(.secondary) }
                     MediaPlay(session: session, id: cue.id, source: .speak(cue.text),
                               label: english ? "Read this line aloud" : "Nghe giọng máy đọc câu", english: english)
+                    let parts = cue.text.split(whereSeparator: { ",;:!?.".contains($0) })
+                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    let choices = Array(Set(parts + cue.text.split(whereSeparator: { $0.isWhitespace }).map(String.init)))
+                        .filter { !$0.isEmpty && $0 != cue.text }.sorted()
+                    if !choices.isEmpty {
+                        Picker(english ? "Word or phrase" : "Từ hoặc cụm từ", selection: $unit) {
+                            Text(english ? "Whole line" : "Cả câu").tag("")
+                            ForEach(choices, id: \.self) { part in Text(verbatim: part).tag(part) }
+                        }
+                        if !unit.isEmpty {
+                            MediaPlay(session: session, id: cue.id + ".phrase", source: .speak(unit),
+                                      label: english ? "Listen to selection" : "Nghe phần đã chọn", english: english)
+                        }
+                    }
+                    if let source = session.speakingSource {
+                        Button(english ? "Speak and listen back" : "Nói theo và nghe lại") { session.stop(); speaking = true }
+                            .sheet(isPresented: $speaking) {
+                                MediaSpeakingTurn(text: unit.isEmpty ? cue.text : unit, english: english, source: source)
+                            }
+                    }
+                    if let library = library ?? session.library {
+                        NavigationLink {
+                            MediaDictationScreen(library: library, session: session, english: english,
+                                                 review: review, initialCueID: cue.id)
+                        } label: { Label(english ? "Dictate this line" : "Nghe chép câu này", systemImage: "text.cursor") }
+                        .accessibilityIdentifier("media.film.dictate")
+                    }
+                    if review != nil {
+                        Button(english ? "Make a flashcard" : "Tạo thẻ từ câu này") {
+                            session.stop()
+                            card = ReviewCard(id: UUID().uuidString.lowercased(), front: unit.isEmpty ? cue.text : unit,
+                                              back: unit.isEmpty ? cue.vi : "", example: cue.text,
+                                              source: MediaCardOrigin.film(cue.id).encoded)
+                        }
+                    }
                     Button(english ? "Previous line" : "Câu trước") {
                         if selected > 0 { selected -= 1 }
                     }
@@ -60,6 +103,9 @@ struct MediaFilmScreen: View {
             }
         }
         .navigationTitle(english ? "Film lines" : "Theo phim")
+        .sheet(item: $card) { draft in
+            if let review { ReviewEditor(model: review, card: draft, english: english) }
+        }
         .onDisappear { session.stop() }
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
     }

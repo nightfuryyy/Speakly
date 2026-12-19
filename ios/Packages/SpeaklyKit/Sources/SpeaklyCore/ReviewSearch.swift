@@ -1,5 +1,7 @@
 import Foundation
 
+public enum ReviewDeckScope: String, CaseIterable, Sendable { case all, personal, starter }
+
 /// Immutable snapshot index. The workspace builds this outside the UI actor
 /// at load/commit, not on every redraw, minute tick, or key press.
 public struct ReviewQueue: Sendable {
@@ -34,6 +36,15 @@ public struct ReviewQueue: Sendable {
         }
         return Summary(first: low > 0 ? ordered.first?.card : fresh.first,
                        newCount: fresh.count, dueCount: low)
+    }
+
+    /// Session-local skip. Selecting a different deck never changes the schedule.
+    public func summary(now: Date, skipping ids: Set<String>) -> Summary {
+        let all = summary(now: now)
+        guard !ids.isEmpty else { return all }
+        let due = ordered.prefix(all.dueCount).lazy.filter { !ids.contains($0.card.id) }
+        let new = fresh.lazy.filter { !ids.contains($0.id) }
+        return Summary(first: due.first?.card ?? new.first, newCount: new.count, dueCount: due.count)
     }
 
     func ready(now: Date) -> [ReviewCard] {

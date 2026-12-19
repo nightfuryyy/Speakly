@@ -93,6 +93,20 @@ public actor ReviewSnapshotStore {
         try publish(next, replacing: expected, intent: .edit)
     }
 
+    /// Other features may have just graded a card or saved its bookmark. Merge
+    /// against the current snapshot atomically, but never replay stale shelf
+    /// state over a confirmed restore or a recovered generation.
+    func updateLearning(_ changes: WebStudyBackup, expecting expected: WebStudyBackup) throws -> WebStudyBackup {
+        let latest = try read()
+        guard !latest.recoveredPrevious else { throw ReviewDataError.recoveryRequired }
+        let current = latest.study.selecting(LearningBackup.groups)
+        guard current == expected else { throw ReviewDataError.staleRevision }
+        let selected = changes.selecting(LearningBackup.groups)
+        guard !selected.includedGroups.isEmpty else { return current }
+        let committed = try commit(latest.study.applying(selected), replacing: latest.revision)
+        return committed.study.selecting(LearningBackup.groups)
+    }
+
     /// Call after the user confirms a transfer preview. Only an explicit study
     /// backup restore can replace a recovered snapshot; merging cards cannot.
     @discardableResult

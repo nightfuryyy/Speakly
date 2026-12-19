@@ -119,3 +119,15 @@ public protocol MediaPracticeService: AnyObject {
     func play(_ sound: MediaSound, speed: Double) async throws
     func stop()
 }
+
+/// File identity already checked during local import, never sent to a service.
+@MainActor
+public protocol MediaFileIdentitySource {
+    var openedMediaDigest: String? { get }
+}
+
+@MainActor
+public protocol MediaSpeakingSource {
+    /// A fresh, foreground-only recorder. Never an AI or transcription route.
+    func makeMediaSpeakingAudio() -> any PronunciationAudio
+}

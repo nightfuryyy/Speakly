@@ -23,32 +23,37 @@ struct PracticePageHeader: View {
             SpeaklyDisplay(t("Luyện phát âm", "Pronunciation practice"), style: compact ? .headline : .largeTitle)
                 .accessibilityIdentifier("today.heading")
             if let onShortcut {
-                if type.isAccessibilitySize {
-                    // At AX sizes seven giant controls would push the lesson several screens
-                    // down. Leave them discoverable in one explicit expandable group.
-                    lessonIntro
-                    Button {
-                        toolsExpanded.toggle()
-                    } label: {
-                        Label(t("Công cụ luyện tập", "Practice tools"),
-                              systemImage: toolsExpanded ? "chevron.up" : "chevron.down")
-                    }
-                    .buttonStyle(SpeaklySecondaryButtonStyle())
-                    .accessibilityValue(toolsExpanded ? t("Đã mở", "Expanded") : t("Đã thu", "Collapsed"))
-                    .accessibilityIdentifier("today.shortcuts.disclosure")
-                    if toolsExpanded {
-                        actions([.pronunciation, .words, .rhythm], onShortcut, skills: true)
-                        actions([.studio, .topics, .youtube, .saved], onShortcut, skills: false)
-                    }
-                } else {
+                // Keep the lesson and recorder in the first viewport. Secondary tools
+                // stay reachable without putting seven controls in front of the prompt.
+                ViewThatFits(in: .horizontal) {
+                    HStack { topicButton(onShortcut); toolsButton }
+                    VStack(alignment: .leading) { topicButton(onShortcut); toolsButton }
+                }
+                if toolsExpanded {
                     actions([.pronunciation, .words, .rhythm], onShortcut, skills: true)
-                    if !compact { lessonIntro }
-                    actions([.studio, .topics, .youtube, .saved], onShortcut, skills: false)
+                    actions([.studio, .youtube, .saved], onShortcut, skills: false)
                 }
             } else {
                 lessonIntro
             }
         }
+    }
+
+    private func topicButton(_ open: @escaping @MainActor (PracticeShortcut) -> Void) -> some View {
+        Button { open(.topics) } label: {
+            Label(t("Chọn chủ đề", "Choose topic"), systemImage: "list.bullet")
+        }
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("today.shortcuts.topics")
+    }
+
+    private var toolsButton: some View {
+        Button { toolsExpanded.toggle() } label: {
+            Label(t("Công cụ", "Tools"), systemImage: toolsExpanded ? "chevron.up" : "chevron.down")
+        }
+        .frame(minHeight: 44)
+        .accessibilityValue(toolsExpanded ? t("Đã mở", "Expanded") : t("Đã thu", "Collapsed"))
+        .accessibilityIdentifier("today.shortcuts.disclosure")
     }
 
     private var lessonIntro: some View {

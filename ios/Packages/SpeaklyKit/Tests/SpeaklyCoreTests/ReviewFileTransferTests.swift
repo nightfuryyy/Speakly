@@ -172,29 +172,98 @@ private func sampleImport(_ directory: URL) throws -> URL {
     }
 }
 
-@Test func aFiveMinuteShadowCopyIsNotOfferedAsLiveTrainingProgress() async throws {
+/// Web -> Files preview -> actual LearningFileStore -> restart -> Files export.
+/// Supply supported dictation content; private/media IDs still use native safety rules.
+@Test func elevenGroupTransferRestoresLiveLearningBeforeAndAfterRestart() async throws {
     let directory = try transferScratch()
     defer { try? FileManager.default.removeItem(at: directory) }
-    let store = ReviewSnapshotStore(directory: directory)
+    let database = ReviewSnapshotStore(directory: directory)
+    let ios = (0..<5).reduce(URL(fileURLWithPath: #filePath)) { root, _ in root.deletingLastPathComponent() }
+    let content = ios.appendingPathComponent("Generated/Learning")
+    let learning = LearningFileStore(content: content, directory: directory, transferStore: database)
+    let catalog = try await learning.catalog()
+    let routine = try #require(catalog.decks.first { $0.id == "routine:work0#1" })
+    let done = try #require(catalog.decks.first { $0.id == "lesson:work0" })
+    let other = try #require(catalog.decks.first { $0.id == "lesson:work1" })
+    let before = try await learning.progress()
+    let fixture = try sampleImport(directory)
+    var wire = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+    var groups = try #require(wire["data"] as? [String: Any])
+    groups[LearningBackup.routine] = [
+        "active": ["id": "work0#1", "step": 1, "hints": 2, "heard": true] as [String: Any],
+        "paused": [["id": "remote-only", "step": 0] as [String: Any]],
+        "reviews": ["work0#1": "2026-12-17"], "intervals": ["work0#1": 4]
+    ] as [String: Any]
+    groups[LearningBackup.drills] = ["work0", "remote-only"]
+    groups[LearningBackup.filters] = ["category": "Công việc", "type": "text", "unfinished": true] as [String: Any]
+    groups[MediaDictationHistory.mistakesGroup] = [] as [[String: Any]]
+    wire["data"] = groups
+    try JSONSerialization.data(withJSONObject: wire).write(to: fixture)
+    let incoming = try await ReviewFileTransfer.prepareImport(url: fixture, kind: .study, store: database,
+                                                              includeProfile: true)
+    #expect(Set(incoming.availableGroups) == WebStudyBackup.groupNames)
+    #expect(try await learning.progress() == before)
+    _ = try await database.commitTransfer(incoming, selecting: WebStudyBackup.groupNames)
+    await #expect(throws: ReviewDataError.staleRevision) { try await learning.save(before) }
+
+    let restart = LearningFileStore(content: content, directory: directory, transferStore: database)
+    var native = try await restart.progress()
+    #expect(native.lastDeck == routine.id && native.activeRoutine == routine.id)
+    #expect(native.index(routine) == 1 && native.hints[routine.id] == 2)
+    #expect(native.reviewDates[routine.id] == "2026-12-17")
+    #expect(native.intervals[routine.id] == 4)
+    #expect(native.completed.contains(done.id))
+    let prefs = try #require(native.speakingFilters)
+    let options = catalog.speakingLessons(prefs, completed: native.completed)
+    #expect(!options.contains { $0.id == done.id } && options.contains { $0.id == other.id })
+    native.finish(other)
+    native.select(2, in: routine)
+    try await restart.save(native)
+    let exporter = try await ReviewFileTransfer.prepareExport(kind: .study, store: database)
+    #expect(Set(exporter.availableGroups) == WebStudyBackup.groupNames)
+    let exported = try await exporter.export(selecting: WebStudyBackup.groupNames, includeProfile: true)
+    let object = try #require(JSONSerialization.jsonObject(with: exported) as? [String: Any])
+    let values = try #require(object["data"] as? [String: Any])
+    let schedule = try #require(values[LearningBackup.routine] as? [String: Any])
+    let active = try #require(schedule["active"] as? [String: Any])
+    #expect(active["step"] as? Int == 2 && active["heard"] as? Bool == true)
+    #expect((schedule["paused"] as? [[String: Any]])?.first?["id"] as? String == "remote-only")
+    let ids = try #require(values[LearningBackup.drills] as? [String])
+    #expect(Set(ids) == ["work0", "work1", "remote-only"])
+    let returned = try WebStudyBackup.read(exported, includeProfile: true)
+    #expect(try returned.group(LearningBackup.filters, as: SpeakingLibraryFilters.self) == prefs)
+    #expect(!String(decoding: exported, as: UTF8.self).contains(routine.cards[0].text))
+}
+
+@Test func nativeLearningMigratesOnlyUnrepresentedGroupsAndRejectsInvalidRestore() async throws {
+    let directory = try transferScratch()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let ios = (0..<5).reduce(URL(fileURLWithPath: #filePath)) { root, _ in root.deletingLastPathComponent() }
+    let content = ios.appendingPathComponent("Generated/Learning")
+    let legacy = LearningFileStore(content: content, directory: directory)
+    let library = try await legacy.catalog()
+    let known = try #require(library.decks.first { $0.id == "lesson:work0" })
+    var original = LearningProgress()
+    original.finish(known)
+    try await legacy.save(original)
+    let database = ReviewSnapshotStore(directory: directory)
     var backup = WebStudyBackup()
-    let group = "speakly-five-minute"
-    try backup.setGroup(group, value: ["reviews": ["a": "2026-12-17"]])
-    try backup.setGroup("speakly-rate", value: 0.75)
-    let original = try await store.commit(backup, replacing: nil)
-    let file = directory.appendingPathComponent("mixed.json")
-    try backup.export().write(to: file)
-    let incoming = try await ReviewFileTransfer.prepareImport(url: file, kind: .study, store: store)
-    #expect(incoming.availableGroups == ["speakly-rate"])
-    #expect(incoming.skippedGroupCount == 1)
-    let outgoing = try await ReviewFileTransfer.prepareExport(kind: .study, store: store)
-    #expect(outgoing.availableGroups == ["speakly-rate"])
-    await #expect(throws: ReviewDataError.emptyBackup) {
-        _ = try await store.commitTransfer(incoming, selecting: [group])
+    try backup.setGroup(LearningBackup.filters, value: ["query": "forecast"])
+    let first = try await database.commit(backup, replacing: nil)
+    let upgraded = LearningFileStore(content: content, directory: directory, transferStore: database)
+    let live = try await upgraded.progress()
+    #expect(live.completed.contains(known.id))
+    #expect(live.speakingFilters?.query == "forecast")
+    let migrated = try await database.read()
+    #expect(migrated.revision != first.revision)
+    #expect(try migrated.study.group(LearningBackup.drills, as: [String].self) == ["work0"])
+    let bad = directory.appendingPathComponent("bad.json")
+    try Data(#"{"format":"speakly-backup-1","data":{"speakly-five-minute":{"active":{"id":"work0#1","step":77},"reviews":{}}}}"#.utf8).write(to: bad)
+    await #expect(throws: ReviewDataError.invalidGroup(LearningBackup.routine)) {
+        _ = try await ReviewFileTransfer.prepareImport(url: bad, kind: .study, store: database)
     }
-    await #expect(throws: ReviewDataError.invalidEntry) {
-        _ = try await outgoing.export(selecting: [group])
-    }
-    #expect(try await store.read().revision == original.revision)
+    #expect(try await database.read().revision == migrated.revision)
+    #expect(try await upgraded.progress() == live)
 }
 
 @Test func recoveredReviewRejectsRoutineWritesAndAllowsConfirmedStudyRestore() async throws {

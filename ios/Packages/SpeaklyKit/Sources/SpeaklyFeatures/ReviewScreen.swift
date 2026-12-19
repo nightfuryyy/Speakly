@@ -8,21 +8,27 @@ import SwiftUI
 public nonisolated enum ReviewRoute: Hashable, Sendable {
     case transfer
     case origin(ReviewOrigin)
+    case mediaOrigin(MediaCardOrigin)
 }
 
 public struct ReviewScreen: View {
     private let model: ReviewModel
     private let openOrigin: @MainActor (ReviewOrigin) -> Void
+    private let openMediaOrigin: (@MainActor (MediaCardOrigin) -> Void)?
     private let english: Bool
     private let onEditing: @MainActor (Bool) -> Void
     private let makeAudio: @MainActor () -> any PronunciationAudio
     private let onOpenPractice: (@MainActor () -> Void)?
     private let onOpenRoutine: (@MainActor () -> Void)?
     private let routineDue: Bool
+    private let dictationRetryCount: Int
+    private let onOpenDictation: (@MainActor () -> Void)?
     private let railAccessory: (@MainActor () -> AnyView)?
     @State private var reverse = false
     @State private var recall = false
     @State private var sentences: Bool
+    @State private var scope: ReviewDeckScope = .all
+    @State private var skipped = Set<String>()
     @State private var revealedID: String?
     @State private var editor: ReviewCard?
     @State private var deleting: ReviewCard?
@@ -38,11 +44,14 @@ public struct ReviewScreen: View {
     public init(model: ReviewModel, english: Bool,
                 makeAudio: @escaping @MainActor () -> any PronunciationAudio,
                 openOrigin: @escaping @MainActor (ReviewOrigin) -> Void,
+                openMediaOrigin: (@MainActor (MediaCardOrigin) -> Void)? = nil,
                 onEditing: @escaping @MainActor (Bool) -> Void = { _ in }, showSavedSentences: Bool = true,
                 onOpenPractice: (@MainActor () -> Void)? = nil, onOpenRoutine: (@MainActor () -> Void)? = nil,
-                routineDue: Bool = false, railAccessory: (@MainActor () -> AnyView)? = nil) {
+                routineDue: Bool = false, dictationRetryCount: Int = 0,
+                onOpenDictation: (@MainActor () -> Void)? = nil, railAccessory: (@MainActor () -> AnyView)? = nil) {
         _sentences = State(initialValue: showSavedSentences)
         self.openOrigin = openOrigin
+        self.openMediaOrigin = openMediaOrigin
         self.makeAudio = makeAudio
         self.model = model
         self.english = english
@@ -50,6 +59,8 @@ public struct ReviewScreen: View {
         self.onOpenPractice = onOpenPractice
         self.onOpenRoutine = onOpenRoutine
         self.routineDue = routineDue
+        self.dictationRetryCount = dictationRetryCount
+        self.onOpenDictation = onOpenDictation
         self.railAccessory = railAccessory
     }
 
@@ -101,6 +112,7 @@ public struct ReviewScreen: View {
             .safeAreaInset(edge: .top, spacing: 0) { modeRail }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: sentences) {
+                skipped.removeAll()
                 revealedID = nil
                 editingSearch = false
                 query = ""
@@ -242,13 +254,22 @@ public struct ReviewScreen: View {
             }
             .font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
             .buttonStyle(.plain).disabled(model.saving)
+            if dictationRetryCount > 0, let onOpenDictation {
+                Button(action: onOpenDictation) {
+                    Label(t("Ôn lỗi nghe chép", "Review dictation mistakes") + " · " +
+                          String(dictationRetryCount), systemImage: "ear")
+                        .frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("review.openDictation")
+            }
             TimelineView(.periodic(from: Date(), by: 60)) { context in
                 let cards = page.queue(.flashcard).summary(now: context.date).dueCount
-                let saved = page.queue(.sentence).summary(now: context.date).total
+                let saved = page.queue(.sentence).summary(now: context.date).dueCount
                 let items: [String] = [
                     cards > 0 ? t("\(cards) thẻ", "\(cards) cards") : nil,
                     saved > 0 ? t("\(saved) câu ôn", "\(saved) saved sentences") : nil,
                     routineDue ? t("Lộ trình 5 phút", "Five-minute practice") : nil,
+                    dictationRetryCount > 0 ? t("\(dictationRetryCount) lỗi nghe chép", "\(dictationRetryCount) dictation mistakes") : nil,
                 ].compactMap { $0 }
                 Text(items.isEmpty ? t("Không có bài đến hạn. Học bài mới nhé.", "Nothing due. Try a new exercise.")
                      : t("Đến hạn: ", "Due: ") + items.joined(separator: " · "))
@@ -281,10 +302,19 @@ public struct ReviewScreen: View {
 
     private func reviewQueue(_ page: ReviewPage) -> some View {
         TimelineView(.periodic(from: Date(), by: 60)) { context in
-            let due = page.queue(kind).summary(now: context.date)
+            let due = page.queue(kind, deck: scope).summary(now: context.date, skipping: sentences ? [] : skipped)
             VStack(alignment: .leading, spacing: 14) {
                 SpeaklyDisplay(sentences ? t("Ôn câu đã lưu", "Review saved sentences")
                                         : t("Ôn flashcard", "Flashcard review"), style: .title3)
+                if !sentences {
+                    Picker(t("Bộ thẻ để ôn", "Study deck"), selection: $scope) {
+                        Text(t("Tất cả", "All")).tag(ReviewDeckScope.all)
+                        Text(t("Giao tiếp cơ bản", "Starter")).tag(ReviewDeckScope.starter)
+                        Text(t("Thẻ của tôi", "My cards")).tag(ReviewDeckScope.personal)
+                    }
+                    .accessibilityIdentifier("review.deck")
+                    .onChange(of: scope) { _, _ in skipped.removeAll(); revealedID = nil }
+                }
                 Label(t("\(due.total) mục cần ôn", "\(due.total) to review"), systemImage: "clock")
                     .font(.system(.caption, design: .monospaced, weight: .medium))
                     .foregroundStyle(SpeaklyWeb.accentDark)
@@ -311,11 +341,21 @@ public struct ReviewScreen: View {
                         .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: 6))
                         .disabled(model.saving)
                         .id(card.id)
+                        Button(t("Bỏ qua lượt này", "Skip for this session")) {
+                            skipped.insert(card.id)
+                            revealedID = nil
+                        }
+                        .disabled(model.saving)
+                        .accessibilityIdentifier("review.skip")
                     }
                     original(card, page: page)
                 } else {
                     Text(t("Bạn đã ôn hết lượt này.", "You’re all caught up."))
                         .accessibilityIdentifier("review.caughtUp")
+                    if !sentences && !skipped.isEmpty {
+                        Button(t("Ôn lại thẻ đã bỏ qua", "Show skipped cards again")) { skipped.removeAll() }
+                            .accessibilityIdentifier("review.clearSkipped")
+                    }
                 }
             }
             .padding(14).frame(maxWidth: .infinity, alignment: .leading).speaklyPanel()
@@ -444,6 +484,13 @@ public struct ReviewScreen: View {
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("review.source." + card.id)
+        } else if let origin = MediaCardOrigin(card.source), let openMediaOrigin {
+            Button { openMediaOrigin(origin) } label: {
+                Label(t("Mở lại đúng câu nguồn", "Open original media line"), systemImage: "play.rectangle")
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("review.mediaSource." + card.id)
         } else {
             Text(t("Thẻ tự tạo không có câu gốc trong kho.", "No bundled source is linked to this custom card."))
                 .font(.caption).foregroundStyle(.secondary)

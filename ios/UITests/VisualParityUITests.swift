@@ -169,6 +169,7 @@ final class VisualParityUITests: XCTestCase {
     private func verifyTodayBookmarkList(_ app: XCUIApplication) {
         let original = app.staticTexts["lesson.prompt"].label
         let saved = app.buttons["today.shortcuts.saved"].firstMatch
+        if !saved.exists { FixtureUI.tap(app.buttons["today.shortcuts.disclosure"], in: app, towardEnd: false) }
         let close = app.buttons["practice.shortcut.close"].firstMatch
         let empty = app.staticTexts["bookmarks.empty"].firstMatch
         FixtureUI.tap(saved, in: app, towardEnd: false)

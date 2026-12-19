@@ -5,8 +5,11 @@ public actor LearningFileStore: LearningStore {
     private let content: URL
     private let file: URL
     private var cached: LearningCatalog?
+    private let transferStore: ReviewSnapshotStore?
+    private var baseline: (local: LearningProgress, groups: WebStudyBackup)?
 
-    public init(content: URL, directory: URL) {
+    public init(content: URL, directory: URL, transferStore: ReviewSnapshotStore? = nil) {
+        self.transferStore = transferStore
         self.content = content.appendingPathComponent("library.json")
         self.file = directory.appendingPathComponent("speakly-learning-progress-v1.json")
     }
@@ -18,7 +21,7 @@ public actor LearningFileStore: LearningStore {
         return value
     }
 
-    public func progress() throws -> LearningProgress {
+    private func localProgress() throws -> LearningProgress {
         do {
             let data = try Data(contentsOf: file)
             guard data.count <= 512 * 1024 else { throw PracticeError.storage }
@@ -30,13 +33,47 @@ public actor LearningFileStore: LearningStore {
         }
     }
 
-    public func nextRoutineDay() throws -> String? {
-        let snapshot = try progress()
+    public func progress() async throws -> LearningProgress {
+        let local = try localProgress()
+        guard let transferStore else { return local }
+        let library = try catalog()
+        let snapshot = try await transferStore.read()
+        var groups = snapshot.study.selecting(LearningBackup.groups)
+        // Upgrade existing native installs once, without replacing any restored
+        // web group. An untouched install does not manufacture progress.
+        if !snapshot.recoveredPrevious {
+            let missing = LearningBackup.groups.subtracting(groups.includedGroups)
+            if !missing.isEmpty {
+                let migration = try LearningBackup.changes(from: LearningProgress(), to: local,
+                                                           in: WebStudyBackup(), catalog: library).selecting(missing)
+                if !migration.includedGroups.isEmpty {
+                    groups = try await transferStore.updateLearning(migration, expecting: groups)
+                }
+            }
+        }
+        let state = try LearningBackup.restoring(groups, to: local, catalog: library)
+        baseline = (state, groups)
+        return state
+    }
+
+    public func nextRoutineDay() async throws -> String? {
+        var snapshot = try localProgress()
+        if let transferStore {
+            let study = try await transferStore.read().study
+            snapshot = try LearningBackup.restoring(study, to: snapshot, catalog: catalog())
+        }
         guard !snapshot.reviewDates.isEmpty else { return nil }
         return try snapshot.nextRoutineDay(in: catalog())
     }
 
-    public func save(_ state: LearningProgress) throws {
+    public func save(_ state: LearningProgress) async throws {
+        if let transferStore {
+            if baseline == nil { _ = try await progress() }
+            guard let prior = baseline else { throw ReviewDataError.unreadableSnapshot }
+            let changed = try LearningBackup.changes(from: prior.local, to: state, in: prior.groups, catalog: catalog())
+            let published = try await transferStore.updateLearning(changed, expecting: prior.groups)
+            baseline = (state, published)
+        }
         let data = try JSONEncoder().encode(state)
         guard data.count <= 512 * 1024 else { throw PracticeError.storage }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),

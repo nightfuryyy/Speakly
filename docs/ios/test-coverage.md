@@ -39,7 +39,7 @@
 ### W01 · Điều hướng giữa các nhóm
 
 - PARTIAL: Các lối vào đang có; còn phải đối chiếu toàn bộ 14 đường dẫn, trạng thái quay lại và ID cũ.
-- Mã: `StudyNavigation`, `LearningLibrary`, `LearningSession`, `MediaPracticeScreen`, `SpeaklyWeb`, `SpeaklyLibraryHome`, `PracticeLessonChrome`, `TodayTopics`
+- Mã: `StudyNavigation`, `LearningLibrary`, `LearningSession`, `SavedConversationShelf`, `MediaPracticeScreen`, `SpeaklyWeb`, `SpeaklyLibraryHome`, `PracticeLessonChrome`, `TodayTopics`
 - U: `nativeLearningProjectionAndWebBookmarkIDs`, `learningCursorBookmarksAndTurnBounds`, `directEntryKeepsContextAndResumesTheActualRoutine`
 - S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testReadingAllowsFullPassageAndReturnsToSentence`, `testScriptedRoleplayAndEmptyDraftGuard`, `testRoutineRequiresListeningBeforeAdvancing`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testBookmarkReviewAndTransferEntry`, `testPronunciationAndMediaOpenInTheLibrary`, `testAllAdvancedModesOpenWithoutPermission`, `testCaptureBundledRootsAndAssistant`, `testFiveVisibleTabTargetsAndWebSectionHeadings`, `testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine`
 
@@ -81,8 +81,8 @@
 ### W06 · Sao lưu hai chiều
 
 - PARTIAL: Nhóm được phép, hồ sơ tự chọn, lượt nhập hủy và xuất kiểm tra ngược. Không đồng nhất với sao lưu toàn bộ web hoặc iCloud.
-- Mã: `ReviewTransferScreen`, `SimulatorReviewFiles`, `ReviewFileTransfer`, `WebStudyBackup`
-- U: `reviewWireRoundTrip`, `reviewReturnedFromWeb`, `rejectsInvalidOrOverbroadStudyImports`, `filesPreviewDoesNotChangeStateAndOnlyChosenGroupsRestore`, `recoveredReviewRejectsRoutineWritesAndAllowsConfirmedStudyRestore`, `staleReviewExportRejectsChangedAndDeletedProfileAtBothBoundaries`, `staleReviewExportRejectsRecoveryTransitionsAndChangedActiveGeneration`, `staleReviewExportRejectsChangedContentsUnderTheSameRevision`, `filesExportRequiresExplicitProfileConsentEvenAfterOptedInImport`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `aFiveMinuteShadowCopyIsNotOfferedAsLiveTrainingProgress`, `samplePaceRoundTripsThroughWebBackupsWithoutTouchingBookmarks`, `dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups`
+- Mã: `ReviewTransferScreen`, `SimulatorReviewFiles`, `ReviewFileTransfer`, `WebStudyBackup`, `LearningBackup`
+- U: `reviewWireRoundTrip`, `reviewReturnedFromWeb`, `rejectsInvalidOrOverbroadStudyImports`, `filesPreviewDoesNotChangeStateAndOnlyChosenGroupsRestore`, `recoveredReviewRejectsRoutineWritesAndAllowsConfirmedStudyRestore`, `staleReviewExportRejectsChangedAndDeletedProfileAtBothBoundaries`, `staleReviewExportRejectsRecoveryTransitionsAndChangedActiveGeneration`, `staleReviewExportRejectsChangedContentsUnderTheSameRevision`, `filesExportRequiresExplicitProfileConsentEvenAfterOptedInImport`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `elevenGroupTransferRestoresLiveLearningBeforeAndAfterRestart`, `samplePaceRoundTripsThroughWebBackupsWithoutTouchingBookmarks`, `dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups`, `nativeLearningMigratesOnlyUnrepresentedGroupsAndRejectsInvalidRestore`
 - S: `testW06W07BackupPreviewCancelThenSelectiveRestoreAndExport`, `testW06W07InvalidFileAndProfileOptInAreIndependent`, `testW06W07EmptyRestoreSelectionBlocksReplacementAndCancelPreservesBookmark`, `testW06FlashcardsMergeNotReplaceAndReimportIsNoOp`
 
 ### W07 · Khôi phục an toàn
@@ -166,7 +166,7 @@
 
 - PARTIAL: Chặn bước kế trước khi nghe, hẹn ôn và nháp không được đồng bộ. Cần đủ bước qua ngày và khi mở lại trên máy. Có ca nghe/thu giả, gõ câu, hoàn tất, chọn ôn ngày mai, lên lịch với trung tâm thông báo giả và mở lại vẫn thấy ngày đã lưu.
 - Mã: `LearningSession`, `LearningCatalog`, `ReviewReminder`
-- U: `fiveMinuteReviewsUseLocalDaysAndHints`, `aFiveMinuteShadowCopyIsNotOfferedAsLiveTrainingProgress`, `fiveMinuteCursorsAndDeadlineRemainIndependentAfterRoundTrip`
+- U: `fiveMinuteReviewsUseLocalDaysAndHints`, `elevenGroupTransferRestoresLiveLearningBeforeAndAfterRestart`, `fiveMinuteCursorsAndDeadlineRemainIndependentAfterRoundTrip`
 - S: `testRoutineRequiresListeningBeforeAdvancing`, `testFiveMinutePracticeFinishesAndRestoresTheScheduledReview`
 
 ### W14 · Tìm và mở nội dung
@@ -208,7 +208,7 @@
 
 - PARTIAL: Đảo chiều, gõ lại, chấm có chủ đích, tìm và nhập trùng. Có ca tự tạo, hủy sửa, lưu sửa rồi mở lại, xóa và mở lại lần nữa. Ca chấm thẻ kiểm lịch mới và dữ liệu thẻ sau khi mở lại. Chưa đo thời gian lưu bộ thẻ lớn trên iPhone.
 - Mã: `RecallCardView`, `ReviewScreen`, `ReviewSearch`, `ReviewWorkspace`, `WebStudyBackup`, `ReviewSnapshotStore`
-- U: `recallMatchesWebInBothDirectionsWithoutAssumingTranslationEquivalence`, `editsDoNotOrphanOrClobberSchedules`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `realOverdueCardsPrecedeNewStartersAndNeverCountAsNew`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `largeBackupSearchUsesOneOffUIIndexAndReturnsAPageOfStableHits`, `bookmarksAndGradesSurviveReopeningAcrossTabs`
+- U: `recallMatchesWebInBothDirectionsWithoutAssumingTranslationEquivalence`, `editsDoNotOrphanOrClobberSchedules`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `realOverdueCardsPrecedeNewStartersAndNeverCountAsNew`, `deckScopeAndSessionSkipNeverWriteGradesOrDueDates`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `largeBackupSearchUsesOneOffUIIndexAndReturnsAPageOfStableHits`, `bookmarksAndGradesSurviveReopeningAcrossTabs`
 - S: `testW06FlashcardsMergeNotReplaceAndReimportIsNoOp`, `testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer`, `testManualFlashcardEditsCommitOnlyOnSaveAndDeletionSurvivesRelaunch`
 
 ### W19 · Tiến độ và lịch sử

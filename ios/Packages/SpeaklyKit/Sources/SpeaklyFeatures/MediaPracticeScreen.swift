@@ -17,11 +17,14 @@ final class MediaSession {
     @ObservationIgnored private var historyWork: Task<Void, Never>?
     @ObservationIgnored private var historyToken: UInt64 = 0
     @ObservationIgnored private var opening = false
+    var repeatSample = false
     var speed = 1.0
     @ObservationIgnored private var playback: Task<Void, Never>?
     @ObservationIgnored private var ticket: UInt64 = 0
 
     init(service: any MediaPracticeService) { self.service = service }
+
+    var speakingSource: (any MediaSpeakingSource)? { service as? any MediaSpeakingSource }
 
     func load() async {
         guard library == nil, !opening else { return }
@@ -106,7 +109,11 @@ final class MediaSession {
         playback = Task { [weak self, service, speed] in
             do {
                 try Task.checkCancellation()
-                try await service.play(sound, speed: speed)
+                repeat {
+                    try await service.play(sound, speed: speed)
+                    try Task.checkCancellation()
+                    if self?.repeatSample == true { try await Task.sleep(for: .milliseconds(250)) }
+                } while self?.repeatSample == true && self?.ticket == token
             } catch {
                 if !(error is CancellationError), self?.ticket == token { self?.audioFailed = true }
             }
@@ -165,8 +172,13 @@ public struct MediaPracticeScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     private let english: Bool
     private let review: ReviewModel?
+    private let initialFilmCueID: String?
+    private let initialDictationMistakes: Bool
 
-    public init(english: Bool, service: any MediaPracticeService, review: ReviewModel? = nil) {
+    public init(english: Bool, service: any MediaPracticeService, review: ReviewModel? = nil,
+                initialDictationMistakes: Bool = false, initialFilmCueID: String? = nil) {
+        self.initialFilmCueID = initialFilmCueID
+        self.initialDictationMistakes = initialDictationMistakes
         self.english = english
         self.review = review
         _session = State(initialValue: MediaSession(service: service))
@@ -175,7 +187,16 @@ public struct MediaPracticeScreen: View {
     public var body: some View {
         Group {
             if let library = session.library {
-                menu(library)
+                if let id = initialFilmCueID {
+                    if let film = library.films.first(where: { $0.cues.contains(where: { $0.id == id }) }),
+                       let line = film.cues.firstIndex(where: { $0.id == id }) {
+                        MediaFilmScreen(film: film, session: session, english: english, initialLine: line,
+                                        library: library, review: review)
+                    } else { Text(english ? "This original film line is unavailable." : "Câu phim gốc không còn trong kho.") }
+                } else if initialDictationMistakes {
+                    MediaDictationScreen(library: library, session: session, english: english,
+                                         review: review, mistakesOnly: true)
+                } else { menu(library) }
             } else if session.loadFailed {
                 ContentUnavailableView {
                     Label(english ? "Lessons unavailable" : "Chưa mở được bài học", systemImage: "books.vertical")
@@ -205,37 +226,13 @@ public struct MediaPracticeScreen: View {
                 }
                 .accessibilityIdentifier("media.dictation")
                 NavigationLink {
-                    List(library.films) { film in
-                        NavigationLink {
-                            MediaFilmScreen(film: film, session: session, english: english)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(film.title).font(.headline)
-                                Text("\(String(film.year)) · \(film.cues.count) " + (english ? "lines" : "câu"))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .navigationTitle(english ? "Film lines" : "Theo phim")
+                    MediaFilmChooser(library: library, session: session, english: english, review: review)
                 } label: {
                     Label(english ? "Film lines" : "Theo phim", systemImage: "film")
                 }
                 .accessibilityIdentifier("media.films")
                 NavigationLink {
-                    List(library.songs) { song in
-                        NavigationLink {
-                            MediaSongScreen(song: song, session: session, english: english, review: review)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(song.title).font(.headline)
-                                Text(song.level + " · " + (song.melody == nil
-                                     ? (english ? "Spoken lyrics" : "Giọng đọc lời bài hát")
-                                     : (english ? "Instrumental guide" : "Giai điệu không lời")))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .navigationTitle(english ? "Songs" : "Bài hát")
+                    MediaSongChooser(library: library, session: session, english: english, review: review)
                 } label: {
                     Label(english ? "Songs" : "Bài hát", systemImage: "music.note")
                 }
@@ -260,6 +257,56 @@ public struct MediaPracticeScreen: View {
                     }
                 }
             }
+        }
+    }
+}
+
+struct MediaFilmChooser: View {
+    let library: MediaLibrary
+    let session: MediaSession
+    let english: Bool
+    let review: ReviewModel?
+    @AppStorage("speakly.media.lastBundledFilm") private var selection = ""
+
+    var body: some View {
+        if let film = library.films.first(where: { $0.id == selection }) ?? library.films.first {
+            MediaFilmScreen(film: film, session: session, english: english, library: library, review: review)
+                .id(film.id)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu(english ? "Change film" : "Đổi phim") {
+                            ForEach(library.films) { item in
+                                Button(item.title) { session.stop(); selection = item.id }
+                            }
+                        }
+                        .accessibilityIdentifier("media.film.choose")
+                    }
+                }
+        }
+    }
+}
+
+struct MediaSongChooser: View {
+    let library: MediaLibrary
+    let session: MediaSession
+    let english: Bool
+    let review: ReviewModel?
+    @AppStorage("speakly.media.lastBundledSong") private var selection = ""
+
+    var body: some View {
+        if let song = library.songs.first(where: { $0.id == selection }) ?? library.songs.first {
+            MediaSongScreen(song: song, session: session, english: english, review: review)
+                .id(song.id)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu(english ? "Change song" : "Đổi bài hát") {
+                            ForEach(library.songs) { item in
+                                Button(item.title) { session.stop(); selection = item.id }
+                            }
+                        }
+                        .accessibilityIdentifier("media.song.choose")
+                    }
+                }
         }
     }
 }

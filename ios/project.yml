@@ -28,6 +28,8 @@ targets:
       - path: Generated/Pronunciation
         type: folder
         buildPhase: resources
+      - path: PronunciationReferenceNotice.txt
+        buildPhase: resources
       - path: Generated/Learning
         type: folder
         buildPhase: resources

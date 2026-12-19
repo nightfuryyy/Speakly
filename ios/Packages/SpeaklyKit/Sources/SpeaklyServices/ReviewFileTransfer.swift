@@ -20,6 +20,7 @@ private let activeStudyGroups: Set<String> = [
     "speakly-stats", "speakly-stars", "speakly-review", "speakly-rate",
     "speakly-flashcards", WebStudyBackup.interviewProfileGroup,
     MediaDictationHistory.scoresGroup, MediaDictationHistory.mistakesGroup,
+    LearningBackup.routine, LearningBackup.drills, LearningBackup.filters,
 ]
 
 /// A projection prepared from one exact revision; constructing it never writes to disk.

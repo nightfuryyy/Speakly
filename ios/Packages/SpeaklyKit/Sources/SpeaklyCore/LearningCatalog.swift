@@ -15,6 +15,12 @@ public struct LearningCard: Decodable, Identifiable, Sendable {
     public let text: String
     public let vi: String?
     public let ipa: String?
+    public struct TargetWord: Decodable, Sendable {
+        public let word: String
+        public let sounds: [String]
+    }
+    // A reference dictionary, never a measurement from the learner's recording.
+    public var targetSounds: [TargetWord]? = nil
     public let tip: LearningLabel?
     public let level: String?
     public let phrase: String?
@@ -69,6 +75,7 @@ public struct LearningDeck: Decodable, Identifiable, Sendable {
     public let level: String?
     public let goals: [String]
     public let cards: [LearningCard]
+    public var studyCategory: String? = nil
 
     /// A multi-sentence lesson comes only from the validated bundled topic.
     public var speakingLesson: Lesson? {
@@ -125,8 +132,12 @@ public struct LearningCatalog: Decodable, Sendable {
         return decks.first { $0.kind == .reply && $0.id == "reply:" + topicID }
     }
 
-    public func entryDeck(for kind: LearningKind, progress: LearningProgress, today: String) -> LearningDeck? {
+    public func entryDeck(for kind: LearningKind, progress: LearningProgress, today: String, preferDue: Bool = false) -> LearningDeck? {
         let matches = decks.filter { $0.kind == kind && !$0.cards.isEmpty }
+        if kind == .routine, preferDue,
+           let due = matches.filter({ progress.due($0, today: today) }).min(by: {
+               (progress.reviewDates[$0.id] ?? "", $0.id) < (progress.reviewDates[$1.id] ?? "", $1.id)
+           }) { return due }
         if let last = matches.first(where: { $0.id == progress.lastDeck && progress.cursor[$0.id] != nil }) {
             return last
         }
@@ -157,14 +168,17 @@ public struct LearningCatalog: Decodable, Sendable {
 // a separate interchange layer must map the supported fields explicitly.
 public struct LearningProgress: Codable, Sendable, Equatable {
     public let version: Int
-    public private(set) var lastDeck: String?
-    public private(set) var cursor: [String: String] = [:]
-    public private(set) var completed = Set<String>()
-    public private(set) var bookmarks = Set<String>()
-    public private(set) var reviewDates: [String: String] = [:]
-    public private(set) var intervals: [String: Int] = [:]
-    public private(set) var hints: [String: Int] = [:]
-    public private(set) var turnCounts: [String: Int] = [:]
+    public internal(set) var lastDeck: String?
+    public internal(set) var cursor: [String: String] = [:]
+    public internal(set) var completed = Set<String>()
+    public internal(set) var bookmarks = Set<String>()
+    public internal(set) var reviewDates: [String: String] = [:]
+    public internal(set) var intervals: [String: Int] = [:]
+    public internal(set) var hints: [String: Int] = [:]
+    public internal(set) var turnCounts: [String: Int] = [:]
+
+    public internal(set) var activeRoutine: String?
+    public var speakingFilters: SpeakingLibraryFilters?
 
     public init() { version = 1 }
 
@@ -187,14 +201,16 @@ public struct LearningProgress: Codable, Sendable, Equatable {
     public mutating func select(_ index: Int, in deck: LearningDeck) {
         guard index >= 0, index < count(deck) else { return }
         lastDeck = deck.id
+        if deck.kind == .routine { activeRoutine = deck.id }
         cursor[deck.id] = deck.cards[index].id
-        completed.remove(deck.id)
+        if deck.kind != .speaking { completed.remove(deck.id) }
     }
 
     public mutating func finish(_ deck: LearningDeck) {
         completed.insert(deck.id)
         cursor.removeValue(forKey: deck.id)
         if lastDeck == deck.id { lastDeck = nil }
+        if activeRoutine == deck.id { activeRoutine = nil }
     }
 
     public mutating func toggleBookmark(_ card: LearningCard) {

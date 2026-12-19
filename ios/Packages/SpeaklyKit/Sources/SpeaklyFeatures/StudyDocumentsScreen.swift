@@ -148,8 +148,8 @@ public struct StudyDocumentsScreen: View {
             } else if loaded {
                 ContentUnavailableView(t("Chưa có tài liệu", "No documents yet"),
                                        systemImage: "doc.text",
-                                       description: Text(t("Chọn tệp rồi xem trước khi lưu.",
-                                                           "Select a file and preview it before saving.")))
+                                       description: Text(t("Chọn gói JSON trong Tệp. Xem trước rồi dùng tạm hoặc lưu trên máy, không cần tài khoản.",
+                                                           "Choose a JSON lesson pack in Files. Preview it, then use it temporarily or save on this device. No account required.")))
                     .accessibilityIdentifier("documents.empty")
             }
         }

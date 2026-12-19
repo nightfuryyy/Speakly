@@ -52,6 +52,13 @@ public struct MediaDictation: Equatable, Sendable {
         return lower == "travelling" ? "traveling" : lower
     }
 
+    /// The same safe reference bounds as scoring, without evaluating a learner's answer.
+    public static func supports(_ reference: [String]) -> Bool {
+        guard reference.count <= 16, reference.allSatisfy({ $0.utf8.count <= 2_048 }) else { return false }
+        let count = reference.reduce(0) { $0 + words($1).count }
+        return (1...256).contains(count)
+    }
+
     /// Reject oversized paste rather than truncating it into a false perfect answer.
     public static func check(_ reference: [String], answer: String) throws -> Self {
         guard reference.count <= 16, answer.utf8.count <= maximumAnswerBytes,
