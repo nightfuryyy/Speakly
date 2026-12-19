@@ -1,0 +1,94 @@
+name: Inspect Speakly device archive layout (no export)
+on:
+  push:
+    branches: ['package/ipa-preview-022-103-ios27-inspect']
+    paths: ['.github/workflows/package-speakly-preview.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+      SOURCE_SHA: '79253272f9a14d28db20a27b3e762b97aba1d9cb'
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: '${{ env.SOURCE_SHA }}'
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22.22.0'
+          package-manager-cache: false
+      - name: Prepare source and pinned XcodeGen
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          actual_xcode="$(xcodebuild -version)"
+          printf '%s\n' "$actual_xcode"
+          test "$actual_xcode" = $'Xcode 27.0\nBuild version 27A266a'
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o xcodegen.zip
+          echo '85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip' | shasum -a 256 -c -
+          unzip -q xcodegen.zip
+          cd "$GITHUB_WORKSPACE"
+          bash ios/scripts/check-content.sh
+          cd ios
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate --spec project.yml
+      - name: Diagnose exact rejected archive names; discard the unsigned build
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ios/out
+          ipa=ios/out/Speakly-B-0.2.2-103.ipa
+          trap 'rm -f "$ipa"' EXIT
+          status=0
+          GITHUB_SHA="$SOURCE_SHA" bash ios/scripts/package.sh B 0.2.2 103 || status=$?
+          if (( status == 0 )); then
+            echo "Reviewed validator passed; diagnostics upload nothing."
+            exit 0
+          fi
+          test -f "$ipa" || exit "$status"
+          python3 - "$ipa" "$SOURCE_SHA" <<'PY'
+          import pathlib
+          import re
+          import runpy
+          import sys
+          import zipfile
+          
+          filename, sha = sys.argv[1:]
+          validator = pathlib.Path("ios/scripts/verify-ipa.py").resolve()
+          sys.argv = [str(validator), filename, "0.2.2", "103", sha]
+          try:
+              runpy.run_path(str(validator), run_name="__main__")
+          except ValueError as error:
+              if str(error) != "Unreviewed file outside the lesson":
+                  sys.exit("Archive rejection did not reach the narrow layout-identifier diagnostic.")
+              trace = error.__traceback__
+              while trace.tb_next:
+                  trace = trace.tb_next
+              if trace.tb_frame.f_code.co_filename != str(validator):
+                  sys.exit("Unexpected validator frame; no archive names logged.")
+              values = trace.tb_frame.f_locals
+              root = "Payload/Speakly.app/"
+              if values.get("root") != root:
+                  sys.exit("Unexpected bundle name; no archive names logged.")
+              with zipfile.ZipFile(filename) as archive:
+                  entries = archive.infolist()
+                  extra = [e for e in entries if not e.is_dir() and e.filename.startswith(root)
+                           and e.filename not in values["expected_files"]
+                           and e.filename.removeprefix(root) not in values["allowed_app"]]
+                  if not 0 < len(extra) <= 20:
+                      sys.exit("Too many or no extra paths; no archive names logged.")
+                  for item in sorted(extra, key=lambda item: item.filename):
+                      name = item.filename.removeprefix(root)
+                      safe = (re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_~@+./-]{0,127}", name, re.ASCII)
+                              and all(p and not p.startswith(".") for p in name.split("/"))
+                              and not re.search(r"(?i)oauth|token|password|secret|private|credential|personal|recording|keychain|provision|invite", name)
+                              and not re.search(r"[A-Za-z0-9_-]{32,}", name))
+                      print("UNREVIEWED-ARCHIVE-MEMBER", name if safe else "[redacted member]", item.file_size)
+          else:
+              sys.exit("Review verifier changed unexpectedly between invocations.")
+          PY
+          exit "$status"
