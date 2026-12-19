@@ -113,7 +113,7 @@ public struct AdvancedPracticeScreen: View {
                 .accessibilityIdentifier("advanced.group." + id)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 11, alignment: .topLeading), count: count),
                       alignment: .leading, spacing: 11) {
-                ForEach(modes, id: \.rawValue) { mode in destination(mode, pack, count > 1) }
+                ForEach(modes, id: \.rawValue) { mode in destination(mode, pack, grid: count > 1) }
             }
         }
         .padding(.vertical, 4)
