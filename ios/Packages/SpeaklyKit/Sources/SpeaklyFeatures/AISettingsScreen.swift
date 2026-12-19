@@ -108,14 +108,24 @@ public struct AISettingsScreen: View {
                                  : "Khi bật, cùng văn bản có thể được gửi tới Groq nếu Gemini không phản hồi. Không gửi bản ghi.")
                         .font(.footnote)
                 }
+            } else if state.useManagedText {
+                Text(english ? "Beta text access is unavailable. Open a new invitation or switch to personal keys. Switching won't send any text."
+                             : "AI văn bản thử nghiệm hiện không dùng được. Bạn có thể mở lời mời mới hoặc chuyển sang khóa riêng. Thao tác chuyển không gửi văn bản.")
+                    .accessibilityIdentifier("ai.managedUnavailable")
+                Button(english ? "Use personal keys for text" : "Dùng khóa riêng cho văn bản") {
+                    apply(.useManagedText(false))
+                }
+                .accessibilityIdentifier("ai.managedUsePersonal")
+            } else {
+                Text(english ? "Open your private invitation to activate without an API key."
+                             : "Mở tệp mời được gửi riêng để kích hoạt mà không cần nhập khóa API.")
+            }
+            if state.managedSessionAvailable || state.useManagedText {
                 Button(english ? "Forget beta access on this iPhone" : "Xóa quyền thử nghiệm trên iPhone này",
                        role: .destructive) {
                     apply(.forgetManaged)
                 }
                 .accessibilityIdentifier("ai.managedForget")
-            } else {
-                Text(english ? "Open your private invitation to activate without an API key."
-                             : "Mở tệp mời được gửi riêng để kích hoạt mà không cần nhập khóa API.")
             }
             if let openManagedInvite {
                 Button(english ? "Choose invitation file" : "Chọn tệp mời", action: openManagedInvite)

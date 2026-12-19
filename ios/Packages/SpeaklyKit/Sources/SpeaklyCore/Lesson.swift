@@ -8,6 +8,8 @@ public struct Prompt: Decodable, Identifiable, Sendable {
     public let tipVI: String
     public let tipEN: String
     public let audio: String
+
+    public var webSentenceID: String? { LearningCard.webSentenceID(for: id) }
 }
 
 public struct Lesson: Decodable, Identifiable, Sendable {

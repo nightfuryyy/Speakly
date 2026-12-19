@@ -19,6 +19,8 @@ struct MediaDictationScreen: View {
     @FocusState private var writing: Bool
     @Environment(\.scenePhase) private var phase
 
+    private var canCheck: Bool { result == nil && MediaDictation.containsWords(answer) }
+
     private var lessons: [MediaLibrary.Dialogue] {
         if filter == "single" {
             return library.films.flatMap { film in
@@ -168,6 +170,7 @@ struct MediaDictationScreen: View {
                 .onChange(of: answer) { _, _ in result = nil; oversized = false }
                 .accessibilityIdentifier("media.dictation.answer")
             Button(english ? "Check my answer" : "Kiểm tra") {
+                guard canCheck else { return }
                 writing = false
                 do {
                     let checked = try MediaDictation.check(item.lines, answer: answer)
@@ -180,7 +183,7 @@ struct MediaDictationScreen: View {
                     oversized = true
                 }
             }
-            .disabled(result != nil || answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(!canCheck)
             .accessibilityIdentifier("media.dictation.check")
             if oversized { Text(english ? "Shorten your answer." : "Hãy rút gọn câu trả lời.") }
             if let result {

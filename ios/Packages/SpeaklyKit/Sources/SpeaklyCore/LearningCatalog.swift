@@ -26,12 +26,14 @@ public struct LearningCard: Decodable, Identifiable, Sendable {
     public let goal: String?
 
     // src/content.js:sentenceKey uses "slot-line" for these bundled topics.
-    public var webSentenceID: String? {
-        let fields = id.split(separator: ":")
+    public var webSentenceID: String? { Self.webSentenceID(for: id) }
+
+    public static func webSentenceID(for promptID: String) -> String? {
+        let fields = promptID.split(separator: ":")
         guard fields.count == 3, fields[0] == "topic", fields[1].hasPrefix("topic-"),
               let slot = Int(fields[1].dropFirst(6)), (0..<22).contains(slot),
               let line = Int(fields[2]), (0..<8).contains(line),
-              id == "topic:topic-\(slot):\(line)" else { return nil }
+              promptID == "topic:topic-\(slot):\(line)" else { return nil }
         return "\(slot)-\(line)"
     }
 
@@ -67,6 +69,20 @@ public struct LearningDeck: Decodable, Identifiable, Sendable {
     public let level: String?
     public let goals: [String]
     public let cards: [LearningCard]
+
+    /// A multi-sentence lesson comes only from the validated bundled topic.
+    public var speakingLesson: Lesson? {
+        guard kind == .topic, let level, !level.isEmpty, cards.count == 8 else { return nil }
+        var lines: [Prompt] = []
+        for (index, card) in cards.enumerated() {
+            guard card.id == "\(id):\(index)", card.webSentenceID != nil, let vi = card.vi, !vi.isEmpty,
+                  let ipa = card.ipa, !ipa.isEmpty, let tip = card.tip,
+                  !tip.vi.isEmpty, !tip.en.isEmpty else { return nil }
+            lines.append(Prompt(id: card.id, english: card.text, ipa: ipa, vietnamese: vi,
+                                tipVI: tip.vi, tipEN: tip.en, audio: card.bundledClip ?? card.id))
+        }
+        return Lesson(id: id, titleVI: title.vi, titleEN: title.en, level: level, lines: lines)
+    }
 
     public var levelLabel: String? {
         switch level {

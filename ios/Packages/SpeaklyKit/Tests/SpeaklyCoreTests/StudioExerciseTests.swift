@@ -161,7 +161,22 @@ private actor StudioMockProvider {
                                              question: "Dịch từ resilient")
     #expect(unusable.ipa == nil)
     #expect(StudioGuide.expectsIPA(for: "Dịch từ resilient"))
-    #expect(!StudioGuide.expectsIPA(for: "Dịch câu sau"))
+    for (question, ipa) in [("Resilient có nghĩa gì?", "/rɪˈzɪliənt/"),
+                            ("Meaning of resilient", "/rɪˈzɪliənt/"),
+                            ("What’s the meaning of break even?", "/breɪk ˈiːvən/"),
+                            ("“Break even” có nghĩa gì?", "/breɪk ˈiːvən/")] {
+        let response = #"{"answer":"A definition.","ipa":"\#(ipa)"}"#
+        #expect(StudioGuide.expectsIPA(for: question))
+        #expect(try StudioGuide.local(question, english: true) == .external)
+        #expect(try StudioGuide.interpret(response, question: question).ipa == ipa)
+    }
+    let unsolicited = #"{"answer":"A translation.","ipa":"/breɪk/"}"#
+    for question in ["Dịch câu sau: We need a break.", "Translate this sentence: We need a break.",
+                     "Câu “We need a break” có nghĩa gì?", "Meaning of this paragraph: We need a break.",
+                     "How do I save a sentence in Speaking?"] {
+        #expect(!StudioGuide.expectsIPA(for: question))
+        #expect(try StudioGuide.interpret(unsolicited, question: question).ipa == nil)
+    }
     #expect(throws: StudioIssue.sensitiveText) {
         _ = try StudioGuide.prompt(for: "Dịch gsk_NOT_A_REAL_UNIT_TEST_SECRET", english: false)
     }

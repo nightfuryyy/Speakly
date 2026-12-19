@@ -63,6 +63,15 @@ class BuildContract(unittest.TestCase):
         self.check_archive(extra={"Learning/library.json": b"{}"})
         self.check_archive(extra={"Pronunciation/catalog.json": b"{}"})
 
+    def test_image_only_catalog_does_not_require_an_app_icon(self):
+        ios = scripts.parent
+        catalog = ios / "App/PracticeArt.xcassets"
+        self.assertTrue((catalog / "SpeaklyCafeHero.imageset/Contents.json").is_file())
+        if not list((ios / "App").rglob("AppIcon.appiconset")):
+            config = (ios / "project.yml").read_text().split("  Speakly:\n", 1)[1]
+            app_target = config.split("  SpeaklyPlaybackTests:", 1)[0]
+            self.assertIn('        ASSETCATALOG_COMPILER_APPICON_NAME: ""', app_target)
+
     def test_simulator_selection(self):
         def simulate(version, requested='26-5'):
             source = {"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-" + version: [

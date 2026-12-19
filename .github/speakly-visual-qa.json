@@ -10,7 +10,16 @@
     "VisualParityUITests/testFiveVisibleTabTargetsAndWebSectionHeadings",
     "VisualParityUITests/testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable",
     "VisualParityUITests/testLibraryQueryOpensExactSentenceAndRestoresFilter",
-    "VisualParityUITests/testLibraryFilmMatchOpensSpecificNonfirstCue"
+    "VisualParityUITests/testLibraryFilmMatchOpensSpecificNonfirstCue",
+    "TodayTopicUITests/testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine",
+    "TodayTopicUITests/testTodayTopicCancelBusyGuardAndExactBookmarkAndProgress",
+    "TodayTopicUITests/testLearningRoutesKeepBothCursorsWhenReturningToAnotherTab",
+    "StudioTopicListenFirstTests/testC19TopicListHidesAnswersUntilRevealedAndResetsOnSelection",
+    "FeatureFixtureTests/testC18C19AssistantDraftExplicitlyGenerateThenSaveAndReopen",
+    "VoiceConsentUITests/testExpiredBetaOffersExplicitPersonalTextOrForgetWithoutSending",
+    "DictationHistoryUITests/testBundledDictationRestoresScoreButNeverRestoresDraft",
+    "StudyTests/testBookmarkReviewAndTransferEntry",
+    "ReviewRegressionTests/testBookmarkOpensExactLineWithoutMovingLibrary"
   ],
   "before": true
 }

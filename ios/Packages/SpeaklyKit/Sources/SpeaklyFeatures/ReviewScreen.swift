@@ -164,6 +164,7 @@ public struct ReviewScreen: View {
         .onChange(of: phase) { _, state in
             if state != .active { revealedID = nil }
         }
+        .onDisappear { revealedID = nil }
     }
 
     @ViewBuilder
@@ -231,14 +232,17 @@ public struct ReviewScreen: View {
     }
 
     private func study(_ card: ReviewCard) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(card.front).font(.system(.title2, design: .serif))
+        let translation = sentenceTranslation(card)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(translation ?? missingSentenceTranslation).font(.system(.title2, design: .serif))
                 .accessibilityIdentifier("review.front")
             if revealedID == card.id {
-                Text(card.back).font(.title3)
+                Text(card.front).font(.title3)
+                    .accessibilityIdentifier("review.solution")
                 if let example = card.example, !example.isEmpty {
                     Text(example).foregroundStyle(.secondary)
                 }
+                SavedSentenceSample(text: card.front, english: english, saving: model.saving, makeAudio: makeAudio)
                 Text(t("Bạn nhớ câu này đến đâu?", "How well did you remember it?"))
                     .font(.callout)
                 ViewThatFits(in: .horizontal) {
@@ -248,11 +252,28 @@ public struct ReviewScreen: View {
                 .buttonStyle(.bordered)
                 .controlSize(.large)
             } else {
-                Button(t("Xem nghĩa", "Reveal answer")) { revealedID = card.id }
+                Text(translation == nil
+                     ? t("Bạn vẫn có thể mở đáp án để nghe và luyện câu này.",
+                         "You can still reveal the English to listen and practise.")
+                     : t("Thử nói câu này bằng tiếng Anh trước khi xem đáp án.",
+                         "Try saying the sentence in English before you reveal the answer."))
+                    .font(.callout).foregroundStyle(.secondary)
+                Button(t("Xem đáp án", "Reveal answer")) { revealedID = card.id }
                     .accessibilityIdentifier("review.reveal")
                     .buttonStyle(SpeaklyPrimaryButtonStyle())
             }
-        }.disabled(model.saving)
+        }
+        .disabled(model.saving)
+        .id(card.id)
+    }
+
+    private func sentenceTranslation(_ card: ReviewCard) -> String? {
+        let translation = card.back.trimmingCharacters(in: .whitespacesAndNewlines)
+        return translation.isEmpty ? nil : translation
+    }
+
+    private var missingSentenceTranslation: String {
+        t("Chưa có bản dịch tiếng Việt.", "No Vietnamese translation is available.")
     }
 
     @ViewBuilder private func grades(_ id: String) -> some View {
@@ -289,7 +310,7 @@ public struct ReviewScreen: View {
     private func row(_ card: ReviewCard, due: ReviewInterval?) -> some View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: 8) {
-                Text(card.back)
+                Text(sentences ? card.front : card.back)
                 if let due {
                     Text(Date(timeIntervalSince1970: due.dueAt / 1_000), format: .dateTime.day().month().year().hour().minute())
                         .font(.caption)
@@ -310,9 +331,45 @@ public struct ReviewScreen: View {
             .disabled(model.saving)
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
-            Text(card.front)
+            // Collapsed saved-sentence rows do not spoil the active recall.
+            // Expanding a row is a separate, explicit peek.
+            Text(sentences ? (sentenceTranslation(card) ?? missingSentenceTranslation) : card.front)
         }
         .disclosureGroupStyle(ReviewCollectionDisclosure(id: "review.collection.row." + card.id, english: english))
+    }
+}
+
+/// Exists only while the answer is revealed. Leaving it stops the local sample.
+private struct SavedSentenceSample: View {
+    let text: String
+    let english: Bool
+    let saving: Bool
+    let makeAudio: @MainActor () -> any PronunciationAudio
+    @State private var player: PronunciationPlayback?
+
+    var body: some View {
+        let playing = player?.state == .playback
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                if playing { player?.cancel(); return }
+                let source = player ?? PronunciationPlayback(makeAudio())
+                player = source
+                source.play(PronunciationSample(text: text))
+            } label: {
+                Label(playing ? (english ? "Stop" : "Dừng phát") : (english ? "Listen to sample" : "Nghe mẫu"),
+                      systemImage: playing ? "stop.fill" : "speaker.wave.2")
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("review.listen")
+            if player?.error != nil {
+                Text(english ? "Can’t play the sample. Check the English voice on this device and try again."
+                     : "Không phát được mẫu. Hãy kiểm tra giọng tiếng Anh trên máy rồi thử lại.")
+                    .font(.footnote)
+            }
+        }
+        .onChange(of: saving) { _, active in if active { player?.cancel() } }
+        .onDisappear { player?.cancel() }
     }
 }
 

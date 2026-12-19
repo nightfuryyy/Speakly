@@ -137,7 +137,6 @@ public enum StudioGuide {
               let response = data["answer"] as? String, response.utf16.count <= 1600 else {
             throw StudioIssue.invalidExercise
         }
-        let q = normalize(question)
         let cleaned = try StudioPrivacy.line(response, limit: 1600)
         // The native online assistant never sends page/step data. Strip an invented app-location
         // preamble, not ordinary language examples such as "You're in good shape."
@@ -147,22 +146,21 @@ public enum StudioGuide {
         ).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !staticAnswer.isEmpty else { throw StudioIssue.invalidExercise }
         var ipa: String?
-        if dictionary(q) {
-            if let value = data["ipa"] as? String, value.utf16.count <= 100,
-               value.range(of: #"^/[\p{L}\p{M}ˈˌ.ː \-]+/$"#, options: .regularExpression) != nil,
-               !StudioPrivacy.containsSecretOrContact(value) {
-                ipa = value
-            } else if !matches(q, #"\b(dich (?:cau|doan)|translate (?:this |the )?(?:sentence|paragraph))\b"#) {
-                // Never invent an IPA transcription if the provider omitted it or returned invalid markup.
-                ipa = nil
-            }
+        // Rendering and the missing-IPA notice must use the same rule, even if
+        // a provider sends a well-formed transcription for a whole sentence.
+        if expectsIPA(for: question), let value = data["ipa"] as? String, value.utf16.count <= 100,
+           value.range(of: #"^/[\p{L}\p{M}ˈˌ.ː \-]+/$"#, options: .regularExpression) != nil,
+           !StudioPrivacy.containsSecretOrContact(value) {
+            ipa = value
         }
         return Answer(text: staticAnswer, ipa: ipa)
     }
 
     public static func expectsIPA(for raw: String) -> Bool {
         let q = normalize(raw)
-        return dictionary(q) && !matches(q, #"\b(dich (?:cau|doan)|translate (?:this |the )?(?:sentence|paragraph))\b"#)
+        guard dictionary(q) else { return false }
+        let wholeText = #"\b(dich (?:ca )?(?:cau|doan)|translate (?:this |that |the |a )?(?:whole )?(?:sentence|paragraph)s?|meaning of (?:this|that|the) (?:sentence|paragraph))\b"#
+        return !matches(q, wholeText) && !matches(q, #"^(?:cau|doan) .+ co nghia (?:la )?gi$"#)
     }
 
     private static func clean(_ raw: String) throws -> String {
@@ -184,6 +182,7 @@ public enum StudioGuide {
 
     private static func dictionary(_ q: String) -> Bool {
         matches(q, #"\b(dich|giai nghia|nghia la gi|translate|define|what (?:is|does) .+ mean)\b"#)
+            || matches(q, #"^(?:(?:what (?:is|s) (?:the )?)?meaning of .+|.+ co nghia gi)$"#)
     }
 
     private static func needsContext(_ q: String) -> Bool {

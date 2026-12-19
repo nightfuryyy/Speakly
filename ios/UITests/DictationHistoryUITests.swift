@@ -20,8 +20,16 @@ final class DictationHistoryUITests: XCTestCase {
 
         let answer = app.descendants(matching: .any).matching(identifier: "media.dictation.answer").firstMatch
         FixtureUI.tap(answer, in: app)
-        answer.typeText("Synthetic word")
-        FixtureUI.tap(app.buttons["media.dictation.check"], in: app)
+        answer.typeText("?!")
+        XCTAssertEqual(answer.value as? String, "?!")
+        let check = app.buttons["media.dictation.check"].firstMatch
+        FixtureUI.reach(check, in: app)
+        XCTAssertFalse(check.isEnabled)
+        XCTAssertFalse(app.staticTexts["media.dictation.score"].exists)
+
+        FixtureUI.tap(answer, in: app, towardEnd: false)
+        answer.typeText(" Synthetic word")
+        FixtureUI.tap(check, in: app)
         let history = app.staticTexts["media.dictation.history"]
         FixtureUI.reach(history, in: app)
         XCTAssertTrue(history.label.hasSuffix("· 1 attempt"))
@@ -33,7 +41,6 @@ final class DictationHistoryUITests: XCTestCase {
         XCTAssertTrue(history.label.hasSuffix("· 1 attempt"))
         FixtureUI.reach(answer, in: app)
         XCTAssertFalse((answer.value as? String ?? "").contains("Synthetic word"))
-        let check = app.buttons["media.dictation.check"]
         FixtureUI.reach(check, in: app)
         XCTAssertFalse(check.isEnabled)
     }

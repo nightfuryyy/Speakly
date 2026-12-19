@@ -20,6 +20,8 @@ public final class PracticeModel {
     public private(set) var stoppedAtLimit = false
     public private(set) var loaded = false
     public private(set) var recordedCount = 0
+    /// Capture the sentence when audio finishes, not when a view later reads its count.
+    public private(set) var lastRecordedPromptID: String?
     var recordingSource: any PracticeAudio { audio }
     #if DEBUG && targetEnvironment(simulator)
     private(set) var lastPersistedPosition: Position?
@@ -90,15 +92,31 @@ public final class PracticeModel {
         if wasActive { problem = .interrupted }
     }
 
+    /// One serial writer owns the version-1 position even when the topic changes.
+    @discardableResult public func openLesson(_ lesson: Lesson, index: Int) -> Bool {
+        guard practice != nil, mode == .idle, lesson.lines.indices.contains(index) else { return false }
+        if practice?.lesson.id == lesson.id, practice?.index == index { return true }
+        clearForNavigation()
+        practice = Practice(lesson: lesson,
+                            saved: Position(lessonID: lesson.id, lineID: lesson.lines[index].id, step: .listen))
+        save()
+        return true
+    }
+
     public func navigate(back: Bool) {
         guard mode == .idle else { return }
+        clearForNavigation()
+        if back { practice?.previous() } else { practice?.next() }
+        save()
+    }
+
+    private func clearForNavigation() {
+        token &+= 1
         audio.clear()
         hasTake = false
         shareableTakeID = nil
         stoppedAtLimit = false
         problem = nil
-        if back { practice?.previous() } else { practice?.next() }
-        save()
     }
 
     public func play(own: Bool, pace: SamplePace = .normal) {
@@ -165,7 +183,10 @@ public final class PracticeModel {
         hasTake = audio.hasTake
         shareableTakeID = hasTake ? UUID() : nil
         practice?.recorded()
-        recordedCount &+= 1
+        if hasTake {
+            lastRecordedPromptID = practice?.current.id
+            recordedCount &+= 1
+        }
         save()
     }
 

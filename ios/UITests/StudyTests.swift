@@ -77,11 +77,28 @@ final class StudyTests: XCTestCase {
                                   "Câu đã lưu", "Saved sentences")
         let saved = app.segmentedControls.buttons.matching(segment).firstMatch
         FixtureUI.tap(saved, in: app)
-        FixtureUI.wait(app.staticTexts["review.front"], until: NSPredicate(format: "exists == true AND label == %@", original))
-        tap("review.reveal", in: app)
-        tap("review.grade.good", in: app)
+        let prompt = app.staticTexts["review.front"].firstMatch
+        let answer = app.staticTexts["review.solution"].firstMatch
+        let listen = app.buttons["review.listen"].firstMatch
+        let grade = app.buttons["review.grade.good"].firstMatch
+        let vietnamese = "Cho tôi một ly latte đá được không ạ?"
+        FixtureUI.wait(prompt, until: NSPredicate(format: "exists == true AND label == %@", vietnamese))
+        XCTAssertFalse(answer.exists, "Show only the Vietnamese prompt before reveal")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label == %@", original)).firstMatch.exists)
+        XCTAssertFalse(listen.exists, "English audio would disclose the answer")
+        XCTAssertFalse(grade.exists, "Grade only after comparing with the revealed English")
+        let listed = app.buttons["review.collection.row.0-0"].firstMatch
+        FixtureUI.reach(listed, in: app, towardEnd: true)
+        XCTAssertEqual(listed.label, vietnamese, "The collapsed collection must not spoil the answer either")
+        FixtureUI.tap(app.buttons["review.reveal"].firstMatch, in: app, towardEnd: false)
+        FixtureUI.wait(answer, until: NSPredicate(format: "exists == true AND label == %@", original))
+        FixtureUI.reach(listen, in: app)
+        XCTAssertTrue(listen.isEnabled)
+        FixtureUI.tap(grade, in: app)
         let done = app.staticTexts["review.caughtUp"]
-        XCTAssertTrue(done.waitForExistence(timeout: 8))
+        FixtureUI.read(done, in: app, towardEnd: false)
+        XCTAssertFalse(answer.exists)
+        XCTAssertFalse(listen.exists)
         XCTAssertTrue(["Bạn đã ôn hết lượt này.", "You’re all caught up."].contains(done.label))
         tap("review.transfer.open", in: app)
         XCTAssertTrue(app.buttons["review.transfer.import.study"].waitForExistence(timeout: 10))
