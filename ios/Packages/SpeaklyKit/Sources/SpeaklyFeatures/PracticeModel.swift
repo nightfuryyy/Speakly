@@ -275,13 +275,17 @@ public final class PracticeModel {
         if hasTake {
             lastRecordedPromptID = practice?.current.id
             recordedCount &+= 1
-            if !countedCurrentTurn {
-                countedCurrentTurn = true
-                completedTurnCount &+= 1
-                if let id = lastRecordedPromptID { onCompletedTurn?(id) }
-            }
+            completeSpeechTurn()
         }
         save()
+    }
+
+    /// A finalized Live response counts as speech without becoming a replayable or shareable file.
+    public func completeSpeechTurn() {
+        guard !countedCurrentTurn, let id = practice?.current.id else { return }
+        countedCurrentTurn = true
+        completedTurnCount &+= 1
+        onCompletedTurn?(id)
     }
 
     private func perform(

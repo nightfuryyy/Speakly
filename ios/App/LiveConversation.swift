@@ -1,5 +1,6 @@
 import AVFoundation
 import SpeaklyCore
+import SpeaklyFeatures
 import SpeaklyServices
 import SwiftUI
 
@@ -7,6 +8,7 @@ struct ConversationLauncher: View {
     let prompt: String
     let english: Bool
     let ai: any AIClient
+    let player: PracticeModel
     @State private var open = false
     var body: some View {
         Button { open = true } label: {
@@ -15,7 +17,7 @@ struct ConversationLauncher: View {
         }
         .accessibilityIdentifier("conversation.live")
         .sheet(isPresented: $open) {
-            LiveConversation(prompt: prompt, english: english, ai: ai)
+            LiveConversation(prompt: prompt, english: english, ai: ai, player: player)
         }
     }
 }
@@ -40,7 +42,7 @@ private final class LiveTurn {
         id == version && UIApplication.shared.applicationState == .active && phase != .idle
     }
 
-    func begin(_ client: any AIClient, english: Bool) {
+    func begin(_ client: any AIClient, english: Bool, player: PracticeModel) {
         guard phase == .idle else { return }
         speech.stopSpeaking(at: .immediate)
         let id = UUID()
@@ -49,7 +51,7 @@ private final class LiveTurn {
         mic = capture
         phase = .permission
         error = ""
-        job = Task {
+        job = Task { [self] in
             do {
                 let config = await client.snapshot()
                 guard let service = client as? any LiveTranscriptionClient,
@@ -67,6 +69,10 @@ private final class LiveTurn {
                 })
                 guard permits(id), !Task.isCancelled else { throw CancellationError() }
                 transcript = final
+                phase = .idle
+                if !final.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    player.completeSpeechTurn()
+                }
             } catch {
                 guard version == id else { return }
                 self.error = (error as? AIFailure)?.message(english: english) ??
@@ -108,6 +114,7 @@ private final class LiveTurn {
     }
     func cancel() {
         version = UUID()
+        if phase == .listening || phase == .finishing { transcript = "" }
         mic.close()
         job?.cancel(); producer?.cancel()
         job = nil; producer = nil
@@ -161,6 +168,7 @@ private struct LiveConversation: View {
     let prompt: String
     let english: Bool
     let ai: any AIClient
+    let player: PracticeModel
     @State private var turn = LiveTurn()
     @Environment(\.scenePhase) private var phase
     @Environment(\.dismiss) private var dismiss
@@ -174,7 +182,7 @@ private struct LiveConversation: View {
                            "Each Live turn streams your microphone to Google Gemini for up to 45 seconds. Uses your personal key and may incur charges. Audio is not saved."))
                     if turn.phase == .idle {
                         Button(t("Đồng ý gửi giọng nói và bật Live", "Allow audio streaming and start Live")) {
-                            turn.begin(ai, english: english)
+                            turn.begin(ai, english: english, player: player)
                         }.accessibilityIdentifier("live.start")
                     } else {
                         if turn.phase == .listening {
@@ -222,8 +230,8 @@ private struct LiveConversation: View {
         .onChange(of: phase) { _, state in
             if state == .background || (state == .inactive && turn.phase != .permission) { turn.cancel() }
         }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in turn.cancel() }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { event in
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: RunLoop.main)) { _ in turn.cancel() }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: RunLoop.main)) { event in
             if let type = event.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
                type != AVAudioSession.RouteChangeReason.categoryChange.rawValue { turn.cancel() }
         }

@@ -500,3 +500,18 @@ func practiceFixtureForReview(_ audioBytes: Data) async throws -> PracticeModel 
     model.navigate(back: false)
     #expect(!model.hasTake && model.shareableTakeID == nil)
 }
+
+@MainActor @Test func completedLiveTurnCountsOnceWithoutExposingLocalAudio() async throws {
+    var turns = [String]()
+    let model = PracticeModel(store: MemoryLesson(try lesson()), audio: FakeAudio(), onCompletedTurn: { turns.append($0) })
+    await model.load()
+    model.completeSpeechTurn()
+    model.completeSpeechTurn()
+    #expect(turns.count == 1 && model.completedTurnCount == 1)
+    #expect(!model.hasTake && model.shareableTakeID == nil && !model.onlineReviewEligible)
+    model.record()
+    try await settle(model, .recording)
+    model.stop()
+    try await settle(model, .idle)
+    #expect(model.hasTake && turns.count == 1)
+}

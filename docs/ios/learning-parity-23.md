@@ -1,6 +1,6 @@
 # Speakly iOS · 23 luồng học
 
-Nhánh tính năng bắt đầu ở `ios/0.3.0-tester` tại `d3f3b00fb37b870acfb53856725f23f846bc1550` (0.3.0, build 107). Đây là bảng phạm vi và cách nghiệm thu, **không phải chứng nhận trên iPhone hay bản phát hành**. Không cần tài khoản để học bài đầu. Không bật Live, đồng bộ tài khoản hoặc tự tải bản thu. Mã web và dịch vụ không thuộc nhánh này.
+Nhánh tính năng bắt đầu ở `ios/0.3.0-tester` tại `d3f3b00fb37b870acfb53856725f23f846bc1550` (0.3.0, build 107). Đây là bảng phạm vi và cách nghiệm thu, **không phải chứng nhận trên iPhone hay bản phát hành**. Không cần tài khoản để học bài đầu. Build 109 có Live theo lựa chọn từng lượt. Không tự đồng bộ tài khoản hay tải bản thu. Mã web và dịch vụ không thuộc nhánh này.
 
 | # | Người học làm được gì trên iOS | Cách kiểm lại / điều chưa được thay mặt iPhone xác nhận |
 |---|---|---|
@@ -11,14 +11,14 @@ Nhánh tính năng bắt đầu ở `ios/0.3.0-tester` tại `d3f3b00fb37b870acf
 | 5 | Mở đoạn đọc gần nhất, tiếp tục đúng câu, chuyển đoạn/từng câu/từ/tài liệu. Kho bài nói lọc chưa xong và chọn ngẫu nhiên trong kết quả. | Mở đoạn B rồi đổi tab/loại và trở lại. Bộ lọc rỗng phải xóa được, chọn ngẫu nhiên không rơi ra ngoài danh sách. |
 | 6 | Phỏng vấn vào câu mặc định; Tùy chỉnh mở bộ câu hỏi, hồ sơ, STAR và tạo câu có bước duyệt. | Bộ phỏng vấn kiểm bỏ qua, hủy, quay lại, câu hỏi AI dùng dữ liệu giả. Speech trên máy không tự điền ô gửi AI. |
 | 7 | Giữ sáu bài nâng cao và các vòng kể chuyện 240/180/120 giây, chế độ ngắn 30 giây, bản dài chỉ để phát lại. | Core tổng hợp kiểm đủ khung đầu/cuối; nghiệm thu 4–3–2 với loa, mic, gián đoạn trên máy thật vẫn bắt buộc. |
-| 8 | Với 71 câu đọc có sẵn, chọn từ để xem từng âm đích trong từ điển và tập từ đó. Đây là **mẫu tham khảo**, không đo giọng người học. | Không có bộ phân tích âm vị native đã kiểm chứng; không hiện điểm âm vị giả hoặc chuyển âm thanh sang web. Câu tự nhập vẫn nghe/thu/nghe lại. |
+| 8 | Luyện đọc có mẫu âm, luyện từng từ và chấm từng âm bằng Pronunciada trên thiết bị cho 71 mẫu đọc có dữ liệu đích. | Dùng bản thu tối đa 30 giây. Kiểm ngoại tuyến, âm không rõ, mẫu im lặng, hủy, độ trễ và RAM trên iPhone. |
 | 9 | Giữ nội dung IPA, từ dễ nhầm, nhịp và bốn tốc độ; tốc độ chỉ dành cho mẫu. | Kiểm bộ dữ liệu/đường phát; thử khi thiếu giọng Anh Mỹ, VoiceOver, âm lượng và chữ lớn. |
-| 10 | ASR chỉ trên thiết bị, không có dự phòng mạng. Với lượt 46–90s, chia đều thành hai phần liên tiếp; chỉ trả lời/đối chiếu sau khi cả hai thành công. Câu tự do không có %. | Kiểm mốc 45/46/90s và toàn bộ PCM; trên iPhone thử Speech tắt/thiếu giọng/hủy phần 2. Lỗi vẫn phát lại đủ bản thu; Live vẫn tắt. |
+| 10 | Chép lời cục bộ vẫn độc lập. Hội thoại và nhập vai có Live với Gemini cá nhân, mỗi lượt tối đa 45 giây. Phản hồi AI bằng giọng máy yêu cầu người dùng bấm gửi câu hỏi và lời đã chốt. | Thử từ chối quyền, hủy, mất mạng, đổi thiết bị âm thanh. Khi thoát không tự bật lại mic. |
 | 11 | Quyền AI văn bản, âm thanh, khóa riêng và tài khoản học độc lập. Không xuất khóa trong bản sao lưu. | Dùng mock để kiểm hết hạn/hủy/mất mạng và đích gửi đã duyệt. Không coi mock là bằng chứng dịch vụ thật đã hoạt động. |
 | 12 | Studio/trợ lý giữ soạn nháp và xem trước. Tình huống nói đã lưu có thể tập trực tiếp từ Hội thoại, không gọi AI khi mở lại. | Dùng bài có sẵn khi không có khóa; kiểm hủy trước gửi, lưu thất bại. Không gửi bản chép Speech cho trợ lý. |
 | 13 | Tìm nguồn/câu đã chọn lưu theo chữ; kết quả gắn định danh nguồn và dòng. Xóa một nguồn không xóa nguồn khác; mất quyền Files chọn lại. | Lưu hai nguồn có cùng câu, tìm lại sau mở app; thử chọn nhầm tệp mà nguồn đang dùng vẫn nghe được. |
 | 14 | Bộ chọn nguồn chung dùng dữ liệu công khai đã tải cho 10 kiểu có hợp đồng: chủ đề, đoạn đọc, bài nói, tình huống, phỏng vấn, từ vựng, phim, hội thoại, bài hát và xem. Không tự gửi yêu cầu, mở player hoặc lấy MP3 từ nội dung trả về. | Đối chiếu [bộ ca kho công khai](public-curriculum-qa.md): tải bằng lựa chọn rõ ràng, nhãn theo dữ liệu thực dùng, giữ mốc/thẻ ổn định. Mất mạng vẫn học bài đầu. Năm kiểu chưa có renderer không được hiển thị như bài tập. |
-| 15 | Tài liệu có thể nhập, xem trước và mở lại qua Files, không cần đăng nhập tài khoản. | Tệp JSON/MP3 không đúng không thay dữ liệu tốt; phần kho riêng phía máy chủ chưa bật. |
+| 15 | Tài liệu JSON dùng được ngoại tuyến. Kho riêng Speakly đăng nhập trực tiếp với tài khoản chủ kho của Site, đọc bài và phát MP3 được cấp quyền. | Kiểm phiên hết hạn và thoát khi app ra nền. API hiện chỉ đọc. Không tự đồng bộ tài liệu đã nhập. |
 | 16 | Dán/nhập phụ đề có mốc, chỉnh lệch, tập cảnh 10–30s; nguồn đã lưu nhớ cả đầu–cuối cảnh hoặc một dòng nếu mở từ tìm kiếm. | Kiểm lặp và player bị chặn/offline trên iPhone; khi chưa chọn tải, luyện phụ đề không tạo iframe. |
 | 17 | Phim gần nhất/mặc định: luyện câu/cụm/từ, thu, tạo thẻ hoặc nghe chép từ một mốc. Nguồn thẻ giải lại thành cue, không mở URL tùy ý. | Kiểm quay lại đúng câu/mốc sau sửa lệch, thẻ mở đúng nguồn, nguồn xóa phải báo thiếu. |
 | 18 | Phát lại/lặp/chọn tốc độ/hướng dẫn gần phần nghe chép. Đối chiếu chữ người học gõ. Lỗi được sửa làm thay đổi danh sách ôn. | Thử bàn phím hiện, sửa 1→0. Chỉ nguồn đã chủ động lưu mới có lịch lỗi cục bộ; tệp chưa lưu có thể luyện không giữ thông tin. |
@@ -30,6 +30,6 @@ Nhánh tính năng bắt đầu ở `ios/0.3.0-tester` tại `d3f3b00fb37b870acf
 
 **Cổng người học lần đầu (chưa đo):** mục tiêu thử là ít nhất 4/5 người mới tự nghe mẫu, thu, phát lại và sang câu 2 trong hai phút. Chạy lần lượt khi cấp quyền và khi từ chối mic; đây là phép thử sử dụng thật, không suy ra từ số lượng XCTest.
 
-**Các cổng còn tách riêng:** Bộ phân tích âm vị native cần mô hình có quyền dùng, kiểm định âm/độ tin cậy, tài nguyên và thiết bị phù hợp. Kho tài khoản/đồng bộ/Live cần quyết định dữ liệu riêng, xác thực và kiểm tra phân tách tài khoản, xung đột, hủy và xóa. Không lấy nút dự phòng hay kiểm tra tĩnh thay cho nghiệm thu đó.
+**Còn cần nghiệm thu** trên iPhone với mic, giọng đọc, mô hình cục bộ, tài khoản kho riêng và dịch vụ Gemini. Đồng bộ tiến độ tài khoản chưa được bật.
 
 Chạy `bash ios/scripts/check-content.sh`, `swift test --package-path ios/Packages/SpeaklyKit`, `python3 ios/scripts/check-functional-coverage.py`. Kiểm tra liên kết chỉ đếm nguồn/ca; phải đọc kết quả chạy thật của từng nền tảng. Dùng workflow **Speakly iOS** không xuất IPA. Đối chiếu [ma trận tự động](test-coverage.md) và [phiếu máy thật](install-sidestore.md); không đính kèm bản thu/tệp cá nhân hay log thô.

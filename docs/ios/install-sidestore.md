@@ -7,6 +7,16 @@
 3. Mở Speakly, chọn một số dễ nhớ khác 0; ghi số, phiên bản, build, bundle ID thực. Cài **đè** B cùng tài khoản, không xóa A. Kiểm lại các giá trị trong **Thông tin bản cài**. Nếu bundle ID thay đổi hoặc app mới cài song song, dừng thử, không xóa bản cũ.
 4. Khi có Wi-Fi và LocalDevVPN, chọn bộ đếm ngày trong My Apps để gia hạn thủ công. Với tài khoản miễn phí, đặt nhắc trước hạn 7 ngày; không dựa vào tự động. Thử khi thiếu Wi-Fi hoặc VPN, khôi phục kết nối rồi gia hạn lại. Khi hết hạn, thử ký lại cùng bản trước khi nghĩ đến gỡ app. Gỡ app có thể xóa toàn bộ dữ liệu.
 
+### Bản thử 0.3.0 (109)
+
+- **Ôn tập** → lưu câu đầu tiên, kiểm lại số trên Hôm nay. Thử đổi bộ thẻ và mở ôn từ Hôm nay.
+- **Kho bài → Theo phim** → chọn một cụm rồi thu, kiểm lượt trong Tiến độ. Khi nghe chép YouTube, chỉnh độ lệch và kiểm nội dung đang gõ.
+- **Kho bài → Tài liệu → Kho riêng Speakly** → đăng nhập bằng tài khoản chủ kho. Thử bài chữ, bài nghe, khóa màn hình và đăng xuất. Không chia sẻ tài khoản với tester khác.
+- **Hội thoại → Hội thoại Live** → dùng khóa Gemini cá nhân. Chỉ xác nhận khi đồng ý truyền mic trực tiếp và sử dụng hạn mức. Có thể hủy bất cứ lúc nào. Bấm gửi riêng nếu muốn nhận câu trả lời. Kiểm tra không cộng trùng khi thu lại.
+- **Đọc → câu có âm mẫu** → thu dưới 30 giây, bật chế độ máy bay rồi chấm từng âm. So sánh mẫu rõ với im lặng. Điểm mô hình chỉ là ước lượng.
+
+IPA arm64 chưa ký. Kiểm SHA-256 do người phát cung cấp rồi ký lại bằng SideStore. Ghi rõ đời máy, bản iOS, build và kết quả từng bước. Không gửi bản ghi, thông tin đăng nhập hoặc nội dung kho riêng.
+
 ### Bản thử 0.3.0 (108) từ nhánh đối chiếu
 
 Nhánh `ios/speakly-learning-parity` đóng gói build 108 chỉ sau khi Simulator chạy đúng hai luồng đã báo lỗi: ôn lại câu sai của video đã lưu và sửa/xóa flashcard thủ công qua lần mở lại app. Hai thao tác sửa và xóa có ca kiểm riêng. Đây không thay thế kiểm thử toàn bộ hay thử trên iPhone thật.

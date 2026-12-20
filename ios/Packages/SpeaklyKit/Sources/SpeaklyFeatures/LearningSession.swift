@@ -194,7 +194,7 @@ private struct LearningExercise: View {
     }
     private var masked: Bool { (card.gap != nil || isDue) && !revealed && !matched }
     private var responded: Bool {
-        player?.hasTake == true || !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        (player?.completedTurnCount ?? 0) > 0 || !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var ready: Bool {
@@ -235,7 +235,7 @@ private struct LearningExercise: View {
                                      feedbackPrompt: deck.feedbackPrompt(at: index),
                                      feedbackSession: card.webSentenceID == nil ? nil : shelf.session)
                     if deck.kind == .reply || deck.kind == .roleplay {
-                        studyTools?.live(card.text, english).disabled(!idle)
+                        studyTools?.live(player, card.text, english).disabled(!idle)
                     }
                     if deck.kind == .reading, card.targetSounds != nil, let take = player.shareableTakeID {
                         studyTools?.score(player, card.text, english).id(take).disabled(!idle)
@@ -434,7 +434,7 @@ private struct LearningExercise: View {
     private var actions: some View {
         VStack(spacing: 8) {
             Button {
-                onReply(draft, player?.hasTake == true)
+                onReply(draft, (player?.completedTurnCount ?? 0) > 0)
                 advance()
             } label: {
                 let last = index + 1 == shelf.progress.count(deck)
@@ -455,10 +455,10 @@ private struct LearningExercise: View {
 
 #if os(iOS)
 public struct StudyTools: Sendable {
-    public let live: @MainActor @Sendable (String, Bool) -> AnyView
+    public let live: @MainActor @Sendable (PracticeModel, String, Bool) -> AnyView
     public let score: @MainActor @Sendable (PracticeModel, String, Bool) -> AnyView
 
-    public init(live: @escaping @MainActor @Sendable (String, Bool) -> AnyView,
+    public init(live: @escaping @MainActor @Sendable (PracticeModel, String, Bool) -> AnyView,
                 score: @escaping @MainActor @Sendable (PracticeModel, String, Bool) -> AnyView) {
         self.live = live
         self.score = score

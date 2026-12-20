@@ -263,8 +263,8 @@ struct StudyNavigation: View {
         presentedViewport
         .modifier(ManagedInviteFlow(ai: ai, english: english) { aiEpoch &+= 1 })
         .environment(review)
-        .environment(\.studyTools, StudyTools(live: { prompt, english in
-            AnyView(ConversationLauncher(prompt: prompt, english: english, ai: ai))
+        .environment(\.studyTools, StudyTools(live: { player, prompt, english in
+            AnyView(ConversationLauncher(prompt: prompt, english: english, ai: ai, player: player))
         }, score: { player, text, english in
             AnyView(PhoneScoreLauncher(player: player, text: text, english: english))
         }))

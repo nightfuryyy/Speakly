@@ -304,14 +304,14 @@
 
 ### C08 · Đánh giá âm vị
 
-- NOT_BUILT: Chưa có bộ phân tích âm vị native. Chỉ hiện âm đích từ điển cho câu đọc có sẵn; so chữ hay nhận dạng giọng nói không thay thế điểm âm vị.
-- Mã: —
-- U: —
+- CONTRACT: Chấm tại máy với Pronunciada cho 71 mẫu đọc. Kiểm giới hạn đầu vào tách riêng kiểm chất lượng trên iPhone.
+- Mã: `PhoneScore`, `ReviewWaveConversion`, `LearningSession`
+- U: `localSoundScoringRejectsSilenceAndLongTakesWithoutSendingAudio`
 - S: —
 
 ### C09 · Đo và xét duyệt mô hình
 
-- NOT_BUILT: Chưa chốt quyền mô hình, bộ mẫu, sai số và bộ nhớ trên thiết bị. Không tính mô hình web là kết quả iOS.
+- NOT_BUILT: Chưa đo sai số, độ trễ và bộ nhớ trên iPhone. Xác nhận dữ liệu tổng hợp trên WebKit không thay thế phép đo đó.
 - Mã: —
 - U: —
 - S: —
@@ -390,7 +390,7 @@
 
 - PARTIAL: Kiểm PCM, phản hồi đến muộn và hợp đồng kết nối bằng dữ liệu thử. Mic Live và phản hồi theo lượt cần kiểm trên iPhone với khóa cá nhân.
 - Mã: `CloudReview`, `CloudWire`, `LiveInput`, `LiveDriver`, `LiveSocket`, `LiveConversation`, `LiveMicrophone`, `LiveWire`
-- U: `primaryGoogleHearsTakeButRecognizerGetsNoHint`, `primaryGroqUsesMultipartWhisperAndTextOnlyCoaching`, `rejectMalformedOrCredentialEchoBeforeHandoff`, `liveMicrophoneProducesBoundedContiguousPacketsAcrossInputRates`, `liveOneShotNeverPromotesDraftOrUsesKeyInURL`, `liveRequiresExplicitGrantAndFreshForegroundRoute`, `liveBufferIncludesInFlightFrameAndFailsClosedOnOverrun`, `liveRejectsWrongPCMAndRedirectOrRelayTickets`, `liveCancellationDoesNotFinishOrReplay`, `liveKeyRemovalClosesActiveSocket`, `liveOnlyStableFinalAndNoCredentialEcho`, `liveSetupAndFinalDeadlinesCloseSocketWithoutAutomaticRetry`, `liveThrottleNeverOpensSocketOrFallsBack`, `recordingLateSuccessCannotAttachToANewSentenceEvenWithoutViewCancellation`
+- U: `primaryGoogleHearsTakeButRecognizerGetsNoHint`, `primaryGroqUsesMultipartWhisperAndTextOnlyCoaching`, `rejectMalformedOrCredentialEchoBeforeHandoff`, `completedLiveTurnCountsOnceWithoutExposingLocalAudio`, `liveMicrophoneProducesBoundedContiguousPacketsAcrossInputRates`, `liveOneShotNeverPromotesDraftOrUsesKeyInURL`, `liveRequiresExplicitGrantAndFreshForegroundRoute`, `liveBufferIncludesInFlightFrameAndFailsClosedOnOverrun`, `liveRejectsWrongPCMAndRedirectOrRelayTickets`, `liveCancellationDoesNotFinishOrReplay`, `liveKeyRemovalClosesActiveSocket`, `liveOnlyStableFinalAndNoCredentialEcho`, `liveSetupAndFinalDeadlinesCloseSocketWithoutAutomaticRetry`, `liveThrottleNeverOpensSocketOrFallsBack`, `recordingLateSuccessCannotAttachToANewSentenceEvenWithoutViewCancellation`
 - S: `testC13C16SameTakeFeedbackSurvivesCompareAndReplayButNotSentenceChange`
 
 ### C17 · Giọng đọc trực tuyến

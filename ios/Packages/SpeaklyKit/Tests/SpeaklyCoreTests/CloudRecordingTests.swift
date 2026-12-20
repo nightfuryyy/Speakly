@@ -283,3 +283,11 @@ private func submitTake(_ ai: PersonalAI, _ state: AIState, take: Data = sampleT
     #expect(calls.map(\.seconds) == [50, 50, 40])
     #expect(clock.milliseconds == 120_000)
 }
+
+@Test func localSoundScoringRejectsSilenceAndLongTakesWithoutSendingAudio() async throws {
+    let sample = sampleTake(frames: 480_000)
+    let pcm = try await ReviewWaveConversion.localPCM(sample)
+    #expect(pcm == Data(sample.dropFirst(44)))
+    await #expect(throws: AIFailure.self) { try await ReviewWaveConversion.localPCM(sampleTake(silent: true)) }
+    await #expect(throws: AIFailure.self) { try await ReviewWaveConversion.localPCM(sampleTake(frames: 480_001)) }
+}

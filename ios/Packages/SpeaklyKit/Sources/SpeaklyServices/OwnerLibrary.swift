@@ -102,6 +102,11 @@ public actor OwnerLibrary {
         try Task.checkCancellation()
         let (stream, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse, http.url == request.url else { throw OwnerIssue.invalid }
+        if http.statusCode == 404, !route.auth {
+            // The Worker hides both revoked access and missing tracks behind a 404.
+            let status = try JSONDecoder().decode(Status.self, from: await read(.status))
+            throw status.authenticated ? OwnerIssue.unavailable : OwnerIssue.expired
+        }
         if [401,403,404].contains(http.statusCode) { throw OwnerIssue.expired }
         if http.statusCode == 429 { throw OwnerIssue.limited }
         let mime: String
@@ -119,8 +124,9 @@ public actor OwnerLibrary {
         return data
     }
 
+    private struct Status: Decodable, Sendable { let authenticated: Bool; let expiresAt: Double }
+
     public func login(username: String, password: String) async throws -> Date {
-        struct Status: Decodable { let authenticated: Bool; let expiresAt: Double }
         let body = try JSONEncoder().encode(["username": username, "password": password])
         _ = try await read(.login, input: body)
         let status = try JSONDecoder().decode(Status.self, from: await read(.status))

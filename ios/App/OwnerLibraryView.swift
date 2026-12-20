@@ -76,6 +76,16 @@ struct OwnerLibraryView: View {
             stop(); query = ""; group = ""; level = ""; kind = ""
             load(refresh: false)
         }
+        .task(id: playing) {
+            guard let player else { return }
+            do {
+                while player.isPlaying {
+                    try await Task.sleep(for: .milliseconds(250))
+                }
+                try Task.checkCancellation()
+                if self.player === player { stop() }
+            } catch {}
+        }
         .task(id: expiry) {
             guard let expiry else { return }
             do {
@@ -167,9 +177,14 @@ struct OwnerLibraryView: View {
         perform {
             let bytes = try await api.play(id)
             try Task.checkCancellation()
-            guard phase == .active else { return }
+            guard phase == .active, expiry.map({ $0 > Date() }) == true else { return }
             let next = try AVAudioPlayer(data: bytes)
-            guard next.play() else { throw OwnerIssue.unavailable }
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+            try AVAudioSession.sharedInstance().setActive(true)
+            guard next.play() else {
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                throw OwnerIssue.unavailable
+            }
             player = next
             playing = id
         }
@@ -194,13 +209,20 @@ struct OwnerLibraryView: View {
             }
         }
     }
-    private func stop() { player?.stop(); player = nil; playing = nil }
+    private func stop() {
+        guard let player else { return }
+        player.stop()
+        self.player = nil
+        playing = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
     private func close() {
         version = UUID()
         task?.cancel(); task = nil
         stop()
         username = ""; password = ""; query = ""; group = ""; level = ""; kind = ""
         texts = []; tracks = []
+        audio = false; onlyReady = false
         let old = api
         if expiry != nil { Task { await old.close() } }
         expiry = nil
