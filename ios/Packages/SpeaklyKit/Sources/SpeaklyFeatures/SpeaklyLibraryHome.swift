@@ -351,8 +351,8 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
             return t("Đã chọn trực tuyến. Chưa tải nhóm nào; vẫn dùng bài có sẵn.",
                      "Online selected. No categories downloaded; using bundled lessons.")
         }
-        return t("Đã tải \(curriculum.downloads.count) nhóm công khai. Các màn hỗ trợ dùng bài đã tải và bài có sẵn; tìm câu gốc vẫn dùng kho có sẵn.",
-                 "\(curriculum.downloads.count) public categories downloaded. Supported screens include downloaded and bundled lessons; original sentence search still uses the bundle.")
+        return t("Đã tải \(curriculum.downloads.count) nhóm công khai.",
+                 "\(curriculum.downloads.count) public categories downloaded.")
     }
 
     private func sourceLabel(_ title: String, _ icon: String) -> some View {

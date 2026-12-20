@@ -135,11 +135,14 @@ struct ReviewTransferScreen: View {
     private var choices: some View {
         Group {
             Section(copy("Chuyển dữ liệu giữa web và iPhone", "Move study data between web and iPhone")) {
-                Text(copy(
-                    "Dùng tệp JSON do Speakly xuất. Speakly không tự đưa khóa API, bản ghi âm, bản chép lời từ mic hay cài đặt AI vào tệp. Thẻ tự tạo và hồ sơ có thể chứa thông tin bạn đã nhập.",
-                    "Use JSON files exported by Speakly. Speakly does not export your API keys, recordings, microphone transcripts or AI settings. Your own cards and profile may include text you entered."
-                ))
-                .foregroundStyle(.secondary)
+                HStack {
+                    Text(copy("Dùng tệp JSON do Speakly xuất.", "Use JSON files exported by Speakly."))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    SpeaklyInfoButton(copy("Tệp sao lưu chứa gì", "What a backup contains"), message: copy(
+                        "Speakly không đưa khóa API, bản ghi âm, bản chép lời từ mic hay cài đặt AI vào tệp. Thẻ tự tạo và hồ sơ có thể chứa thông tin bạn đã nhập.",
+                        "Speakly never exports API keys, recordings, microphone transcripts or AI settings. Your own cards and profile may include text you entered."))
+                }
             }
             Section {
                 Button {

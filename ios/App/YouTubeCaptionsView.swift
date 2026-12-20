@@ -108,8 +108,8 @@ struct YouTubeCaptionsView: View {
             Text(t("Luyện với phụ đề có sẵn", "Practice with local captions"))
                 .font(.headline).accessibilityAddTraits(.isHeader)
             if resumed, let captions { exercise(captions).disabled(job != nil) }
-            Text(t("Chọn phụ đề từ đúng bản video mà bạn có quyền dùng. Speakly đọc tệp UTF-8 SRT/VTT (tối đa 5 MB) trong phiên này và không gửi phụ đề lên mạng.",
-                   "Choose a caption file for this exact video that you have permission to use. Speakly reads UTF-8 SRT/VTT (up to 5 MB) on this device and does not upload captions."))
+            Text(t("Chọn tệp SRT/VTT của đúng video này (tối đa 5 MB). Không tải lên mạng.",
+                   "Choose an SRT/VTT file for this video (up to 5 MB). Nothing is uploaded."))
                 .font(.callout).foregroundStyle(.secondary)
             if job == nil {
                 Button {

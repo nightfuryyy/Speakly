@@ -403,7 +403,7 @@
 ### W29 · Trợ lý hướng dẫn
 
 - PARTIAL: Hướng dẫn có sẵn, IPA và chỉ dùng ngữ cảnh khi cần. Kiểm gợi ý trên máy đổi theo năm tab, không gửi câu hỏi khi chạm. Chưa đánh giá độ đúng của câu trả lời thật.
-- Mã: `NativeAssistantScreen`, `StudioGuide`
+- Mã: `NativeAssistantScreen`, `StudioGuide`, `SpeechDictation`, `DeviceSpeechDictation`
 - U: `assistantSeparatesOfflineHelpAndDraftsFromLanguageRequests`, `assistantDoesNotInventScreenStateOrIPA`, `assistantUsesObservedStepsAndDoesNotGuessWhenContextIsMissing`
 - S: `testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending`, `testW02C18AssistantEnglishIPADoesNotInventPageContext`, `testCaptureBundledRootsAndAssistant`, `testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable`, `testOfflineGuideQuickTipsMatchActiveTab`
 

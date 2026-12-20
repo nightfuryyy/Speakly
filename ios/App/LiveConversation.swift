@@ -186,8 +186,8 @@ private struct LiveConversation: View {
             SpeaklyForm {
                 Section(t("Câu hỏi", "Question")) { Text(verbatim: turn.question) }
                 Section {
-                    Text(t("Mỗi lần bật Live, mic gửi giọng nói trực tiếp tới Google Gemini trong tối đa 45 giây. Dùng khóa cá nhân và có thể tính phí. Không lưu bản thu.",
-                           "Each Live turn streams your microphone to Google Gemini for up to 45 seconds. Uses your personal key and may incur charges. Audio is not saved."))
+                    Text(t("Live gửi giọng nói tới Google Gemini (tối đa 45 giây) bằng khóa của bạn. Không lưu bản thu.",
+                           "Live streams your voice to Google Gemini (up to 45 s) with your key. Audio is not saved."))
                     if turn.phase == .idle {
                         Button(t("Đồng ý gửi giọng nói và bật Live", "Allow audio streaming and start Live")) {
                             turn.begin(ai, english: english, player: player)

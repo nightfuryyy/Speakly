@@ -84,8 +84,8 @@ struct ManagedInviteFlow: ViewModifier {
     @State private var confirm = false
 
     private var consent: String { t(
-        "Khi kích hoạt, chỉ mã mời được gửi tới máy chủ Speakly (\(ServiceHosts.managedAI)). Khi bạn chủ động dùng AI, văn bản mới được gửi qua Speakly tới Gemini. Bạn có thể cho phép dùng thêm Groq nếu Gemini không sẵn sàng. Không gửi bản ghi qua quyền này; đừng gửi dữ liệu riêng tư hoặc nhạy cảm.",
-        "Activation sends only your code to Speakly (\(ServiceHosts.managedAI)). Only when you request AI is text sent through Speakly to Gemini. You may also allow Groq if Gemini is unavailable. This permission never sends recordings; do not send private or sensitive information."
+        "Chỉ mã mời được gửi tới \(ServiceHosts.managedAI). Khi bạn dùng AI, văn bản đi qua Speakly tới Gemini (và Groq nếu bạn cho phép); không gửi bản ghi. Đừng gửi thông tin riêng tư.",
+        "Only your code is sent to \(ServiceHosts.managedAI). When you use AI, text goes through Speakly to Gemini (and Groq if you allow it); recordings are never sent. Don't send private information."
     ) }
 
     func body(content: Content) -> some View {

@@ -119,9 +119,7 @@ struct AdvancedRetellView: View {
                 ProgressView(english ? "Preparing recording…" : "Đang chuẩn bị bản ghi…")
             }
             VoiceNotice(english: english, player: player)
-            Text(english
-                ? "Only the latest successful take is held in memory until you change rounds or leave. For replay only; no transcription or upload."
-                : "Chỉ giữ bản ghi thành công gần nhất trong bộ nhớ đến khi đổi lượt hoặc rời bài. Chỉ để nghe lại, không chép lời hoặc gửi đi.")
+            Text(english ? "For replay only; nothing is sent." : "Chỉ để nghe lại, không gửi đi.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .onChange(of: timing) { _, active in

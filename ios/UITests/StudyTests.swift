@@ -41,7 +41,7 @@ final class StudyTests: XCTestCase {
         let app = launch(["-denyMic"])
         tap("audio.record", in: app)
         XCTAssertTrue(app.staticTexts["audio.issue"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["audio.issue"].label.contains("MIC_DENIED"))
+        XCTAssertEqual(app.staticTexts["audio.issue"].value as? String, "MIC_DENIED")
         tap("audio.sample", in: app)
         XCTAssertTrue(app.buttons["audio.sample"].waitForExistence(timeout: 5))
         FixtureUI.wait(app.buttons["lesson.next"], until: NSPredicate(format: "exists == true AND enabled == true"))

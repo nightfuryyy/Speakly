@@ -89,7 +89,8 @@ final class RecordingRegressionTests: XCTestCase {
         expectText("Simulated request 1 for take 1.", in: receipt)
 
         record(in: app) // The second finish reports silence but retains the first playable take.
-        expectText("SPEECH_NOT_DETECTED", in: app.staticTexts["audio.issue"])
+        FixtureUI.wait(app.staticTexts["audio.issue"],
+                       until: NSPredicate(format: "exists == true AND value == 'SPEECH_NOT_DETECTED'"))
         expectText("previous take, locally only", in: prior)
         XCTAssertFalse(app.buttons["recording.review"].exists)
         XCTAssertFalse(transcript.exists)

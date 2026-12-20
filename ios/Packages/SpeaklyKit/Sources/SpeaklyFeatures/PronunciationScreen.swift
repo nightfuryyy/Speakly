@@ -408,8 +408,8 @@ struct SelfComparison: View {
             }
             PronunciationStatus(english: english, player: player, location: .comparison)
             Text(english
-                 ? "Up to \(seconds) s. Compare for yourself. Your recording is deleted when you change targets or close the lesson."
-                 : "Tối đa \(seconds) giây. Tự so sánh, không chấm điểm. Bản thu chỉ ở máy này và bị xóa khi đổi nội dung hoặc đóng bài.")
+                 ? "Up to \(seconds) s · compare for yourself."
+                 : "Tối đa \(seconds) giây · tự so sánh, không chấm điểm.")
                 .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
         }
     }

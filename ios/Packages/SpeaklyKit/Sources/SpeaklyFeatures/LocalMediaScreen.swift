@@ -358,8 +358,8 @@ public struct LocalMediaScreen: View {
                         Text(t("Không thể cập nhật dấu trang. Hãy thử lại.", "Could not update bookmarks. Try again."))
                     }
                 } footer: {
-                    Text(t("Chỉ khi bấm lưu, ứng dụng mới giữ mã băm tệp và mốc thời gian trên máy. Mở lại cùng tệp và phụ đề để tìm câu đã lưu.",
-                           "Only saved bookmarks keep a local file hash and timestamp. Reopen the same file and subtitles to find them."))
+                    Text(t("Mở lại đúng tệp và phụ đề để thấy câu đã lưu.",
+                           "Reopen the same file and subtitles to see saved lines."))
                 }
             }
         }
@@ -501,8 +501,14 @@ public struct LocalMediaScreen: View {
         } header: {
             Text(t("Phim hoặc âm thanh + phụ đề", "Media + subtitles"))
         } footer: {
-            Text(t("MP4, MOV, M4A, MP3 hoặc WAV, tối đa 300 MB và 2 giờ. Phụ đề tiếng Anh SRT/VTT, UTF-8, tối đa 5 MB. Bản sao âm thanh chỉ dùng tạm trong phiên này. Rời màn hình để đóng bài. Không gửi lên máy chủ.",
-                   "MP4, MOV, M4A, MP3 or WAV, up to 300 MB and 2 hours. English UTF-8 SRT/VTT subtitles up to 5 MB. The audio copy is temporary. Leaving the screen closes it. Nothing is uploaded."))
+            HStack(alignment: .firstTextBaseline) {
+                Text(t("Video hoặc âm thanh + phụ đề SRT/VTT. Không tải lên mạng.",
+                       "Video or audio + SRT/VTT subtitles. Nothing is uploaded."))
+                Spacer(minLength: 0)
+                SpeaklyInfoButton(t("Định dạng hỗ trợ", "Supported files"), message: t(
+                    "MP4, MOV, M4A, MP3 hoặc WAV, tối đa 300 MB và 2 giờ. Phụ đề tiếng Anh SRT/VTT, UTF-8, tối đa 5 MB. Bản sao âm thanh chỉ dùng tạm trong phiên này; rời màn hình để đóng bài.",
+                    "MP4, MOV, M4A, MP3 or WAV, up to 300 MB and 2 hours. English UTF-8 SRT/VTT subtitles up to 5 MB. The audio copy is temporary; leaving the screen closes it."))
+            }
         }
     }
 

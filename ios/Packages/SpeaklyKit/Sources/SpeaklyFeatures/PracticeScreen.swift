@@ -2,6 +2,8 @@
 import SpeaklyCore
 import SpeaklyDesign
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 
 public struct PracticeScreen: View {
     @Environment(ReviewModel.self) private var reviewStore: ReviewModel?
@@ -14,6 +16,10 @@ public struct PracticeScreen: View {
     private let onShortcut: (@MainActor (PracticeShortcut) -> Void)?
     private let sampleGuideToken: Int
     @State private var newCard: ReviewCard?
+    @State private var pickingTake = false
+    @Environment(\.openURL) private var openURL
+    /// Set after the first successful recording. Hides newcomer hints from then on.
+    @AppStorage(PracticeOnboarding.key) private var practiced = false
     @State private var sampleHighlighted = false
     @State private var lessonViewport = CGSize(width: 375, height: 550)
     @AccessibilityFocusState(for: .voiceOver) private var sampleFocused: Bool
@@ -49,8 +55,7 @@ public struct PracticeScreen: View {
                 ContentUnavailableView(
                     text("Thiếu bài mẫu", "Missing lesson"),
                     systemImage: "book.closed",
-                    description: Text(text("Kiểm tra lại bản cài. Mã: LESSON_INVALID",
-                                           "Check your installation. Code: LESSON_INVALID"))
+                    description: Text(text("Hãy cài lại ứng dụng.", "Please reinstall the app."))
                 )
             } else {
                 ProgressView(text("Đang mở bài…", "Opening lesson…"))
@@ -68,6 +73,15 @@ public struct PracticeScreen: View {
             }
         }
         .onDisappear { model.interrupt() }
+        .sensoryFeedback(trigger: model.mode) { old, new in
+            new == .recording ? .start : (old == .recording ? .stop : nil)
+        }
+        .onChange(of: model.recordedCount) { _, count in
+            if count > 0 && !practiced { practiced = true }
+        }
+        .fileImporter(isPresented: $pickingTake, allowedContentTypes: [.audio]) { result in
+            if case .success(let url) = result { model.importLocalTake(url) }
+        }
     }
 
     private func lesson(_ session: Practice) -> some View {
@@ -79,12 +93,13 @@ public struct PracticeScreen: View {
         return ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: compact ? 8 : 12) {
-                    PracticePageHeader(english: english, widePhone: wide, onShortcut: onShortcut, compact: compact)
+                    PracticePageHeader(english: english, widePhone: wide, onShortcut: onShortcut, compact: compact,
+                                       newcomer: !PracticeOnboarding.done(practiced))
                         .id("today.start")
                         .disabled(model.mode != .idle)
                     if model.storageWarning {
-                        Label(text("Chưa lưu được vị trí. Đừng đóng ứng dụng lúc này. (POSITION_UNAVAILABLE)",
-                                   "Could not save your place. Please keep the app open. (POSITION_UNAVAILABLE)"),
+                        Label(text("Chưa lưu được vị trí bài. Đừng đóng ứng dụng lúc này.",
+                                   "Could not save your place. Please keep the app open."),
                               systemImage: "exclamationmark.triangle")
                             .font(.callout).foregroundStyle(SpeaklyWeb.danger)
                     }
@@ -138,25 +153,31 @@ public struct PracticeScreen: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .id(session.current.id)
                         .padding(.top, 6)
-                    if model.supportsTakeFiles {
-                        LocalTakeFilesControls(model: model, english: english)
-                    }
                     practiceNotes(session)
                         .padding(.top, 10)
                     navigation(session)
                         .padding(.top, 10)
-                    if reviewStore != nil {
-                        Button {
-                            let line = session.current
-                            newCard = ReviewCard(id: UUID().uuidString.lowercased(), front: line.english,
-                                                 back: line.vietnamese, source: line.id)
-                        } label: {
-                            Label(text("Tạo thẻ từ câu này", "Create flashcard"), systemImage: "rectangle.stack.badge.plus")
-                                .frame(minHeight: 44)
+                    if model.supportsTakeFiles || reviewStore != nil {
+                        SpeaklyMoreOptions(text("Tùy chọn khác", "More options"), identifier: "today.more") {
+                            if model.supportsTakeFiles {
+                                LocalTakeFilesControls(model: model, english: english)
+                            }
+                            if reviewStore != nil {
+                                Button {
+                                    let line = session.current
+                                    newCard = ReviewCard(id: UUID().uuidString.lowercased(), front: line.english,
+                                                         back: line.vietnamese, source: line.id)
+                                } label: {
+                                    Label(text("Tạo thẻ từ câu này", "Create flashcard"),
+                                          systemImage: "rectangle.stack.badge.plus")
+                                        .frame(minHeight: 44)
+                                }
+                                .foregroundStyle(SpeaklyWeb.accentDark)
+                                .disabled(model.mode != .idle)
+                                .accessibilityIdentifier("today.card")
+                            }
                         }
-                        .foregroundStyle(SpeaklyWeb.accentDark)
-                        .disabled(model.mode != .idle)
-                        .accessibilityIdentifier("today.card")
+                        .padding(.top, 4)
                     }
                 }
                 .padding(.top, compact ? 8 : 16).padding(.bottom, 14)
@@ -169,12 +190,6 @@ public struct PracticeScreen: View {
                 Label(text("Mẹo phát âm", "Pronunciation tip"), systemImage: "lightbulb")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(SpeaklyWeb.accentDark)
                 Text(english ? session.current.tipEN : session.current.tipVI).font(.callout)
-                Label(session.lesson.id == "topic:topic-0"
-                      ? text("Bài mẫu có sẵn trên máy", "Example audio is built in")
-                      : text("Nghe mẫu bằng giọng Anh Mỹ có sẵn trên thiết bị",
-                             "Sample audio uses the US English voice installed on this device"),
-                      systemImage: "checkmark.circle")
-                    .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
@@ -186,21 +201,22 @@ public struct PracticeScreen: View {
         VStack(spacing: 6) {
             if let issue = model.problem {
                 errorNote(issue)
+            } else if model.importFailed {
+                // A file can be chosen from the mic-denied note while More options is closed.
+                Text(text("Chưa mở được bản thu. Hãy chọn tệp âm thanh ngắn, rõ tiếng.",
+                          "Could not open that recording. Choose a short, audible audio file."))
+                    .font(.callout).foregroundStyle(SpeaklyWeb.danger)
             } else if model.stoppedAtLimit && model.hasTake {
                 Text(text("Đã dừng ở giới hạn 45 giây.", "Stopped at the 45-second limit."))
                     .font(.callout)
             }
             if session.step == .compare {
-                Label(text("Thử nghe xen kẽ hai bản. Điểm nhấn và âm cuối đã giống chưa?",
-                           "Alternate both clips. Do the stress and final sounds match?"),
+                Label(text("So hai bản: nhấn âm và âm cuối đã giống chưa?",
+                           "Compare both: do the stress and final sounds match?"),
                       systemImage: "ear")
                     .font(.callout)
             }
-            Text(text("Xử lý trên máy · tối đa 45 giây. Chỉ gửi bản thu khi bạn xác nhận; bản thu mất khi chuyển câu hoặc thoát hẳn.",
-                      "On-device · up to 45 seconds. Send only after confirming; changing sentences or quitting removes the take."))
-                .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 480)
+
         }
     }
 
@@ -319,7 +335,7 @@ public struct PracticeScreen: View {
                 let live = model.mode == .recording
                 let recordLabel = live ? text("Dừng ghi", "Stop recording")
                     : model.hasTake ? text("Ghi lại", "Try again") : text("Ghi âm", "Record")
-                let useAccent = live || model.practice?.step != .listen
+                let useAccent = live || model.practice?.step == .speak || model.problem == .silent
                 let foreground = live && scheme == .dark ? SpeaklyWeb.night
                     : useAccent ? SpeaklyWeb.nightInk : SpeaklyWeb.accentDark
                 HStack(spacing: compact ? 15 : 24) {
@@ -346,17 +362,25 @@ public struct PracticeScreen: View {
                     .accessibilityIdentifier(live ? "audio.finish" : "audio.record")
                     if !type.isAccessibilitySize { PracticeWave(recording: live, reversed: true, compact: compact) }
                 }
-                Text(live ? recordLabel + " · \(model.seconds)/45 s"
-                     : model.hasTake ? recordLabel : text("Nhấn để ghi âm", "Press to record"))
-                    .font(.system(.footnote, design: .monospaced, weight: .medium))
-                    .foregroundStyle(live ? SpeaklyWeb.danger : SpeaklyWeb.muted)
-                    .accessibilityHidden(true)
+                HStack(spacing: 2) {
+                    Text(live ? recordLabel + " · \(model.seconds)/45 s"
+                         : model.hasTake ? recordLabel : text("Nhấn để ghi âm", "Press to record"))
+                        .font(.system(.footnote, design: .monospaced, weight: .medium))
+                        .foregroundStyle(live ? SpeaklyWeb.danger : SpeaklyWeb.muted)
+                        .accessibilityHidden(true)
+                    if !live {
+                        SpeaklyInfoButton(text("Về bản ghi", "About recordings"),
+                                          message: text("Xử lý trên máy, tối đa 45 giây. Bản thu chỉ được gửi khi bạn xác nhận, và mất khi chuyển câu hoặc thoát hẳn.",
+                                                        "Processed on this device, up to 45 seconds. A take is sent only after you confirm, and is removed when you change sentences or quit."),
+                                          identifier: "today.recording.info")
+                    }
+                }
             }
             if model.hasTake {
                 Button { model.play(own: true) } label: {
                     Label(text("Nghe bản của tôi", "Play my recording"), systemImage: "play.fill")
                 }
-                .buttonStyle(SpeaklySecondaryButtonStyle())
+                .buttonStyle(SpeaklyStepButtonStyle(primary: model.practice?.step == .replay))
                 .disabled(model.mode != .idle).accessibilityIdentifier("audio.replay")
             }
         }
@@ -378,9 +402,30 @@ public struct PracticeScreen: View {
             message = text("Chưa phát hoặc ghi được. Kiểm tra loa và micrô rồi thử lại.",
                            "Check your speaker and microphone, then try again.")
         }
-        return Text("\(message) (\(issue.rawValue))")
-            .font(.callout).foregroundStyle(SpeaklyWeb.danger)
-            .accessibilityIdentifier("audio.issue")
+        // The code goes to Diagnostics, not on screen. UI tests read it from the value.
+        return VStack(spacing: 8) {
+            Text(message)
+                .font(.callout).foregroundStyle(SpeaklyWeb.danger)
+                .accessibilityIdentifier("audio.issue")
+                #if DEBUG && targetEnvironment(simulator)
+                .accessibilityValue(ProcessInfo.processInfo.arguments.contains("-uiTesting") ? issue.rawValue : "")
+                #endif
+            if issue == .microphoneDenied {
+                HStack(spacing: 8) {
+                    if let settings = URL(string: UIApplication.openSettingsURLString) {
+                        Button(text("Mở Cài đặt", "Open Settings")) { openURL(settings) }
+                            .buttonStyle(SpeaklyPrimaryButtonStyle())
+                            .accessibilityIdentifier("audio.issue.settings")
+                    }
+                    if model.supportsTakeFiles {
+                        Button(text("Dùng tệp ghi âm", "Use a recording file")) { pickingTake = true }
+                            .buttonStyle(SpeaklySecondaryButtonStyle())
+                            .disabled(model.mode != .idle)
+                            .accessibilityIdentifier("audio.issue.file")
+                    }
+                }
+            }
+        }
     }
 
     private func navigation(_ session: Practice) -> some View {
@@ -418,11 +463,11 @@ public struct PracticeScreen: View {
                 if !type.isAccessibilitySize { Spacer(minLength: 2) }
                 Button { model.navigate(back: false) } label: {
                     HStack(spacing: 5) {
-                        Text(end ? text("Kết thúc", "Finish") : text("Câu tiếp", "Next sentence"))
+                        Text(end ? text("Hoàn thành bài", "Finish lesson") : text("Câu tiếp", "Next sentence"))
                         Image(systemName: "arrow.right").accessibilityHidden(true)
                     }
                 }
-                .buttonStyle(SpeaklyPrimaryButtonStyle())
+                .buttonStyle(SpeaklyStepButtonStyle(primary: session.step == .compare))
                 .accessibilityIdentifier("lesson.next")
             }
         }
@@ -430,16 +475,37 @@ public struct PracticeScreen: View {
     }
 
     private func completion(_ session: Practice) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let total = session.lesson.lines.count
+        let recorded = session.lesson.lines.filter { model.recordedLines.contains($0.id) }.count
+        return VStack(alignment: .leading, spacing: 12) {
             Image(systemName: "checkmark.seal.fill").font(.largeTitle).foregroundStyle(SpeaklyWeb.emerald)
                 .accessibilityHidden(true)
-            SpeaklyDisplay(text("Đã đến cuối bài", "End of lesson"), style: .title)
+            // Only claim completion when the learner actually recorded in this pass.
+            SpeaklyDisplay(recorded > 0 ? text("Hoàn thành bài", "Lesson complete")
+                                        : text("Đã đến cuối bài", "End of lesson"), style: .title)
                 .accessibilityAddTraits(.isHeader)
             Text(english ? session.lesson.titleEN : session.lesson.titleVI)
-            Button { model.navigate(back: false) } label: {
-                Label(text("Luyện lại từ đầu", "Practice again"), systemImage: "repeat")
+            if recorded > 0 {
+                Text(text("\(total) câu · \(recorded) câu đã ghi âm", "\(total) sentences · \(recorded) recorded"))
+                    .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
+                    .accessibilityIdentifier("lesson.summary")
             }
-            .buttonStyle(SpeaklyPrimaryButtonStyle())
+            if let onShortcut {
+                Button { onShortcut(.nextTopic) } label: {
+                    Label(text("Học chủ đề tiếp theo", "Next topic"), systemImage: "arrow.right.circle")
+                }
+                .buttonStyle(SpeaklyPrimaryButtonStyle())
+                .accessibilityIdentifier("lesson.nextTopic")
+                Button { onShortcut(.fiveMinute) } label: {
+                    Label(text("Luyện nhanh 5 phút", "5-minute practice"), systemImage: "timer")
+                }
+                .buttonStyle(SpeaklySecondaryButtonStyle())
+                .accessibilityIdentifier("lesson.fiveMinute")
+            }
+            Button { model.navigate(back: false) } label: {
+                Label(text("Luyện lại bài này", "Practice again"), systemImage: "repeat")
+            }
+            .buttonStyle(SpeaklyStepButtonStyle(primary: onShortcut == nil))
             .accessibilityIdentifier("lesson.restart")
         }
         .frame(maxWidth: .infinity, alignment: .leading)

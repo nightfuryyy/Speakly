@@ -395,6 +395,78 @@ public struct SpeaklyPrimaryButtonStyle: ButtonStyle {
     }
 }
 
+/// Filled when this control is the learner's next step, outlined otherwise. The control
+/// keeps its place and stays enabled; only the emphasis moves.
+public struct SpeaklyStepButtonStyle: ButtonStyle {
+    private let primary: Bool
+
+    public init(primary: Bool) { self.primary = primary }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.modifier(WebControl(filled: primary, night: false, pressed: configuration.isPressed))
+    }
+}
+
+/// A small ⓘ that shows the details a screen used to print inline. Keep the visible
+/// copy to one short line and move privacy or technical notes here.
+public struct SpeaklyInfoButton: View {
+    private let title: String
+    private let message: String
+    private let identifier: String?
+    @State private var shown = false
+
+    public init(_ title: String, message: String, identifier: String? = nil) {
+        self.title = title
+        self.message = message
+        self.identifier = identifier
+    }
+
+    public var body: some View {
+        Button { shown = true } label: {
+            Image(systemName: "info.circle")
+                .font(.body)
+                .foregroundStyle(SpeaklyWeb.accentDark)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(identifier ?? "")
+        .alert(title, isPresented: $shown) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(message)
+        }
+    }
+}
+
+/// One collapsed row for secondary tools, so the main task stays in the first viewport.
+public struct SpeaklyMoreOptions<Content: View>: View {
+    private let title: String
+    private let identifier: String
+    private let content: Content
+    @State private var expanded = false
+
+    public init(_ title: String, identifier: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.identifier = identifier
+        self.content = content()
+    }
+
+    public var body: some View {
+        DisclosureGroup(isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: 8) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 4)
+        } label: {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(SpeaklyWeb.accentDark)
+                .frame(minHeight: 44)
+        }
+        .tint(SpeaklyWeb.accentDark)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 public struct SpeaklySecondaryButtonStyle: ButtonStyle {
     public init() {}
 

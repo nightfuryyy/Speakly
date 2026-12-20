@@ -210,9 +210,14 @@ struct YouTubeScreen: View {
             MediaShelfBrowser(english: english, youtube: true, revision: shelfRevision) { _, position in
                 requestedRestore = CaptionRestoreRequest(position: position)
             }
-            Text(t("Khi tải trình phát, Speakly gửi YouTube mã video, mã ứng dụng và mốc phát. Bấm chuyển mốc sẽ gửi thời gian mới. Speakly không tải video hoặc lấy phụ đề.",
-                   "Loading the player shares the video ID, app ID and start time with YouTube. Seeking sends the new timestamp. Speakly does not download videos or fetch captions."))
-                .font(.callout).foregroundStyle(.secondary)
+            HStack {
+                Text(t("Phát qua trình phát của YouTube.", "Plays in YouTube's player."))
+                    .font(.callout).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                SpeaklyInfoButton(t("Dữ liệu gửi YouTube", "What YouTube receives"), message: t(
+                    "Khi tải trình phát, Speakly gửi YouTube mã video, mã ứng dụng và mốc phát. Bấm chuyển mốc sẽ gửi thời gian mới. Speakly không tải video hoặc lấy phụ đề.",
+                    "Loading the player shares the video ID, app ID and start time with YouTube. Seeking sends the new timestamp. Speakly does not download videos or fetch captions."))
+            }
             if let clip = YouTubeClip(address) {
                 if active == nil {
                     Button(t("Tải trình phát YouTube", "Load YouTube player")) { load(clip) }

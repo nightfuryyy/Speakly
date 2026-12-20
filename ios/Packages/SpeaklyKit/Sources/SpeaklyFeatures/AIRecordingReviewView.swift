@@ -110,19 +110,19 @@ struct AIRecordingReviewView: View {
         let host = config.destination
         let model = config.model(for: config.primary)
         if config.primary == .groq {
-            return label("Gửi giọng nói tới \(host) để chép lời bằng Whisper, rồi gửi câu mẫu và bản chép cho \(model). Chỉ nhận xét văn bản, không chấm phát âm. Có thể tốn hạn mức.",
-                         "Send audio to \(host) for Whisper, then the sentence and transcript to \(model). Text feedback only, no pronunciation grading. Uses your quota.")
+            return label("Gửi giọng nói tới \(host) để chép lời, rồi gửi bản chép tới \(model) để nhận xét. Có thể tốn hạn mức.",
+                         "Sends audio to \(host) to transcribe, then the transcript to \(model) for feedback. Uses your quota.")
         }
-        let own = label("Gửi giọng nói tới \(host) để chép lời, sau đó gửi bản ghi cùng câu mẫu và bản chép cho \(model) để nhận xét. Có thể tốn hạn mức.",
-                        "Send audio to \(host) for transcription, then send the recording, sentence and transcript to \(model) for coaching. Uses your quota.")
-        let caution = label("Không gửi giọng nhận diện được hoặc dữ liệu cá nhân qua gói Gemini miễn phí.",
-                            "Do not send identifiable voice or personal data to unpaid Gemini services.")
+        let own = label("Gửi bản ghi và câu mẫu tới \(host) (\(model)) để nhận xét. Có thể tốn hạn mức.",
+                        "Sends your recording and the sentence to \(host) (\(model)) for feedback. Uses your quota.")
+        let caution = label("Đừng gửi dữ liệu cá nhân qua gói Gemini miễn phí.",
+                            "Don't send personal data on the free Gemini tier.")
         let summary = own + "\n" + caution
         if config.canOfferBackup && config.recordingFallback {
-            return summary + "\n" + label("Đã bật dự phòng: nếu lỗi, api.groq.com có thể nhận bản ghi và câu mẫu. Khi đã có bản chép, chỉ gửi văn bản. Tối đa 4 lượt: Gemini → Groq → chờ ít nhất 5 giây → Groq → Gemini.",
-                                      "Fallback on: api.groq.com may receive your voice and sentence on failure. Once transcribed, retries send text only. Up to 4 turns: Gemini → Groq → wait at least 5 s → Groq → Gemini.")
+            return summary + "\n" + label("Dự phòng Groq đang bật: khi lỗi, api.groq.com có thể nhận bản ghi.",
+                                      "Groq fallback on: api.groq.com may receive the recording on failure.")
         }
-        return summary + " " + label("Không gửi sang Groq.", "No Groq handoff.")
+        return summary
     }
 
     private func status(_ stage: CloudStage) -> String {

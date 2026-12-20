@@ -52,8 +52,8 @@ struct SupportPanel: View {
         let preview = details
         SpeaklyForm {
             Section {
-                Text(t("Xem tối đa 24 mã lỗi gần đây (ghi âm, tiến độ, nhắc ôn, AI, Live, YouTube, nhập media), giữ lại qua các lần mở app. Không có nội dung bài, bản thu hay khóa cá nhân.",
-                       "Up to 24 recent issue codes (recording, progress, reminders, AI, Live, YouTube, media import), kept across app launches. No lesson text, recordings or personal keys."))
+                Text(t("24 mã lỗi gần nhất, giữ qua các lần mở app. Không chứa nội dung bài, bản thu hay khóa.",
+                       "The 24 latest issue codes, kept across launches. No lesson text, recordings or keys."))
                 if log.report.isEmpty {
                     Text(t("Chưa ghi nhận lỗi trong các mục này.", "No issues recorded in these areas."))
                         .accessibilityIdentifier("support.empty")

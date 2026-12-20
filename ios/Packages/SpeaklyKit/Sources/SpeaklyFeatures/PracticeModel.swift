@@ -60,6 +60,8 @@ public final class PracticeModel {
     public private(set) var stoppedAtLimit = false
     public private(set) var loaded = false
     public private(set) var recordedCount = 0
+    /// Distinct sentences recorded since this lesson was opened or restarted.
+    public private(set) var recordedLines: Set<String> = []
     /// Counts valid practice turns, not each replacement recording of the same prompt.
     /// The audio and its transcript never enter the progress store.
     public private(set) var completedTurnCount = 0
@@ -156,6 +158,7 @@ public final class PracticeModel {
         // Reopening the finished last sentence must leave the completion screen.
         if practice?.lesson.id == lesson.id, practice?.index == index, practice?.step != .complete { return true }
         clearForNavigation()
+        if practice?.lesson.id != lesson.id { recordedLines.removeAll() }
         practice = Practice(lesson: lesson,
                             saved: Position(lessonID: lesson.id, lineID: lesson.lines[index].id, step: .listen))
         save()
@@ -164,6 +167,7 @@ public final class PracticeModel {
 
     public func navigate(back: Bool) {
         guard mode == .idle else { return }
+        if practice?.step == .complete { recordedLines.removeAll() }  // Restarting the lesson.
         clearForNavigation()
         if back { practice?.previous() } else { practice?.next() }
         save()
@@ -274,6 +278,7 @@ public final class PracticeModel {
         practice?.recorded()
         if hasTake {
             lastRecordedPromptID = practice?.current.id
+            if let id = practice?.current.id { recordedLines.insert(id) }
             recordedCount &+= 1
             completeSpeechTurn()
         }

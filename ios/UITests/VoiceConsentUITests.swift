@@ -139,6 +139,8 @@ final class VoiceConsentUITests: XCTestCase {
             FixtureUI.reach(app.buttons["ai.managedImport"].firstMatch, in: app)
             XCTAssertFalse(personal.exists)
             XCTAssertFalse(forget.exists)
+            // Without a key, personal settings open only when the learner chooses that route.
+            if !hasPersonalKey { tap("ai.showPersonal", in: app, towardEnd: true) }
             let enabled = app.switches["ai.enabled"].firstMatch
             FixtureUI.reach(enabled, in: app, towardEnd: false)
             XCTAssertEqual(enabled.value as? String, hasPersonalKey ? "1" : "0")

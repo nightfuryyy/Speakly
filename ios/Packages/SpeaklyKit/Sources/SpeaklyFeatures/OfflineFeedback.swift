@@ -28,7 +28,8 @@ struct OfflineFeedback: View {
             if model.shareableTakeID != nil {
                 quickControl
             }
-            if prompt.reference != nil || model.shareableTakeID != nil {
+            // Word-by-word comparison follows a take; before that it is only clutter.
+            if model.shareableTakeID != nil || (prompt.reference != nil && (model.hasTake || state.expanded)) {
                 Button {
                     state.expanded.toggle()
                     if !state.expanded { state.cancel(); focus = false }
@@ -49,8 +50,8 @@ struct OfflineFeedback: View {
                                           model: model, takeID: takeID, state: cloud)
                         .id(takeID)
                 } else {
-                    Text(t("Bản phát lại là lượt trước, chỉ nghe trên máy. Hãy ghi lại trước khi gửi.",
-                           "Playback uses your previous take, locally only. Record again before sending."))
+                    Text(t("Đây là lượt trước. Ghi lại nếu muốn gửi nhận xét.",
+                           "This is your previous take. Record again to send it for feedback."))
                         .font(.footnote)
                         .accessibilityIdentifier("recording.prior")
                 }
@@ -106,14 +107,14 @@ struct OfflineFeedback: View {
     private var panel: some View {
         VStack(alignment: .leading, spacing: 9) {
             Text(prompt.reference == nil
-                 ? t("Đây là câu trả lời tự do, không chấm % theo câu hỏi. Bạn có thể sửa bản chép.",
-                     "This is your own answer. No match percentage is assigned. You can edit the transcript.")
-                 : t("So lời bạn nói với câu mẫu. Máy có thể nghe nhầm; đây không phải điểm phát âm.",
-                     "Compare what you said with the reference. Recognition can mishear; this is not a pronunciation score."))
+                 ? t("Câu trả lời tự do, không chấm %. Bạn có thể sửa bản chép.",
+                     "Your own answer, no percentage. You can edit the transcript.")
+                 : t("Máy có thể nghe nhầm, không phải điểm phát âm.",
+                     "Recognition can mishear; this is not a pronunciation score."))
                 .font(.footnote).foregroundStyle(.secondary)
             if model.maxRecordingSeconds > 45 {
-                Text(t("Bản thu dài hơn 45 giây được chép thành hai đoạn trên máy. Chỉ đối chiếu khi cả hai đoạn hoàn tất.",
-                       "Takes longer than 45 seconds are transcribed in two parts on device. Comparison waits for both."))
+                Text(t("Bản dài hơn 45 giây được chép thành hai đoạn.",
+                       "Takes over 45 seconds are transcribed in two parts."))
                     .font(.footnote).accessibilityIdentifier("compare.limit")
             }
             if let notice = state.notice {
@@ -143,13 +144,8 @@ struct OfflineFeedback: View {
                 TranscriptCoach(session: session, english: english)
                     .id(take)
             }
-            if prompt.reference != nil && (state.canOfferAutomatic || autoReadAlong) {
-                Toggle(t("Tự chép mọi câu đọc theo trên máy", "Auto-transcribe all read-along prompts on device"),
-                       isOn: $autoReadAlong)
-                    .accessibilityIdentifier("compare.allPrompts")
-            }
             if state.canOfferAutomatic && !(autoReadAlong && prompt.reference != nil) {
-                Toggle(t("Tự chép các lần ghi tiếp theo của câu này", "Transcribe future takes of this prompt automatically"),
+                Toggle(t("Tự chép lần ghi sau của câu này", "Auto-transcribe later takes of this prompt"),
                        isOn: Binding(get: { state.automatic }, set: { state.setAutomatic($0) }))
                     .accessibilityIdentifier("compare.automatic")
             }

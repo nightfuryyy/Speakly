@@ -1,0 +1,103 @@
+#if os(iOS)
+import AVFoundation
+import Foundation
+import SpeaklyCore
+import Speech
+
+/// Live dictation for the assistant. On-device recognition only (no server fallback),
+/// one session at a time, ended by the learner, a 60-second limit or any interruption.
+@MainActor
+public final class DeviceSpeechDictation: SpeechDictation {
+    private var engine: AVAudioEngine?
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var running: SFSpeechRecognitionTask?
+    private var limit: Task<Void, Never>?
+    private var ended: (@MainActor () -> Void)?
+    private var ticket = UUID()
+
+    public init() {}
+
+    // Built outside MainActor isolation: the tap runs on the realtime audio thread.
+    private nonisolated static func tap(_ request: SFSpeechAudioBufferRecognitionRequest) -> AVAudioNodeTapBlock {
+        { buffer, _ in request.append(buffer) }
+    }
+
+    public func start(onText: @escaping @MainActor (String) -> Void,
+                      onEnd: @escaping @MainActor () -> Void) async throws {
+        stop()
+        let id = UUID()
+        ticket = id
+        if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
+            let _: Bool = await withCheckedContinuation { reply in
+                SFSpeechRecognizer.requestAuthorization { @Sendable status in
+                    reply.resume(returning: status == .authorized)
+                }
+            }
+        }
+        guard SFSpeechRecognizer.authorizationStatus() == .authorized,
+              await AVAudioApplication.requestRecordPermission() else { throw SpeechDictationError.permission }
+        try Task.checkCancellation()
+        guard ticket == id else { throw CancellationError() }
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
+              recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
+            throw SpeechDictationError.unavailable
+        }
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.requiresOnDeviceRecognition = true  // Never upload audio.
+        request.shouldReportPartialResults = true
+        request.taskHint = .dictation
+        let session = AVAudioSession.sharedInstance()
+        let engine = AVAudioEngine()
+        do {
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
+            try session.setActive(true)
+            let input = engine.inputNode
+            let format = input.outputFormat(forBus: 0)
+            guard format.channelCount > 0, format.sampleRate > 0 else { throw SpeechDictationError.unavailable }
+            input.installTap(onBus: 0, bufferSize: 1024, format: format, block: Self.tap(request))
+            engine.prepare()
+            try engine.start()
+        } catch {
+            engine.inputNode.removeTap(onBus: 0)
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            throw SpeechDictationError.unavailable
+        }
+        self.engine = engine
+        self.request = request
+        ended = onEnd
+        running = recognizer.recognitionTask(with: request) { @Sendable [weak self] result, error in
+            let text = result?.bestTranscription.formattedString
+            let done = error != nil || result?.isFinal == true
+            Task { @MainActor [weak self] in
+                guard let self, self.ticket == id else { return }
+                if let text, !text.isEmpty { onText(String(text.prefix(600))) }
+                if done { self.stop() }
+            }
+        }
+        limit = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(60)) } catch { return }
+            guard let self, self.ticket == id else { return }
+            self.stop()
+        }
+    }
+
+    public func stop() {
+        ticket = UUID()
+        limit?.cancel()
+        limit = nil
+        if let engine {
+            engine.stop()
+            engine.inputNode.removeTap(onBus: 0)
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+        engine = nil
+        request?.endAudio()
+        request = nil
+        running?.cancel()
+        running = nil
+        let done = ended
+        ended = nil
+        done?()
+    }
+}
+#endif

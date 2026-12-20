@@ -40,21 +40,48 @@ public struct AISettingsScreen: View {
         self.enterManagedCode = enterManagedCode
     }
 
+    /// Keys, an enabled toggle or unreadable saved keys mean the personal route is in use.
+    private var personalConfigured: Bool {
+        state.enabled || !state.locked.isEmpty || state.keyCounts.values.contains { $0 > 0 }
+    }
+
+    /// Without the beta there is only one route. With it, personal keys open on request,
+    /// or when the beta is set up but not used for text.
+    private var personalVisible: Bool {
+        !state.managedBuild || personalConfigured || showPersonal
+            || (state.managedSessionAvailable && !state.useManagedText)
+    }
+
     public var body: some View {
         SpeaklyForm {
+            if state.managedBuild && !state.managedSessionAvailable && !personalConfigured {
+                Section {
+                    Text(english ? "How would you like to use AI?" : "Bạn muốn dùng AI theo cách nào?")
+                        .font(.headline)
+                    Text(english ? "AI is optional. You can always practise offline."
+                                 : "AI là tùy chọn. Bạn vẫn luyện được ngoại tuyến.")
+                        .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+                }
+            }
             if state.managedBuild { managed }
-            if state.managedSessionAvailable && state.useManagedText && !state.enabled {
+            if state.managedBuild && !personalConfigured
+                && !(state.managedSessionAvailable && !state.useManagedText) {
                 Section {
                     Button {
                         showPersonal.toggle()
                     } label: {
-                        Label(english ? "Advanced · personal keys" : "Nâng cao · khóa riêng",
-                              systemImage: showPersonal ? "chevron.up" : "chevron.down")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label(english ? "Use my own key" : "Dùng khóa của tôi",
+                                  systemImage: showPersonal ? "chevron.up" : "key")
+                            Text(english ? "Gemini, Groq and advanced AI features."
+                                         : "Gemini, Groq và các tính năng AI nâng cao.")
+                                .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+                        }
                     }
                     .accessibilityIdentifier("ai.showPersonal")
                 }
             }
-            if !state.managedSessionAvailable || !state.useManagedText || state.enabled || showPersonal {
+            if personalVisible {
                 personalControls
             }
         }
@@ -89,16 +116,15 @@ public struct AISettingsScreen: View {
                    : (english ? "Enable AI for this session" : "Bật AI trong phiên này"),
                    isOn: Binding(get: { state.enabled }, set: { apply(.enabled($0)) }))
                 .accessibilityIdentifier("ai.enabled")
-            if state.managedBuild {
-                Text(english ? "Text can use the private beta or a personal key. Online recording review and voice features still use personal keys only."
-                             : "Văn bản dùng được AI thử nghiệm hoặc khóa riêng. Nhận xét bản thu và giọng đọc trực tuyến vẫn chỉ dùng khóa riêng.")
-            } else {
-                Text(english ? "Personal keys only. Requests go directly to the selected provider, not Speakly. Server keys are unavailable."
-                             : "Chỉ dùng khóa riêng. Gửi thẳng tới dịch vụ đã chọn, không qua Speakly. Chưa có quyền dùng khóa máy chủ.")
+            HStack {
+                Text(english ? "Requests go straight to the provider you choose." : "Gửi thẳng tới dịch vụ bạn chọn, không qua Speakly.")
+                    .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+                Spacer(minLength: 0)
+                SpeaklyInfoButton(english ? "About personal keys" : "Về khóa riêng",
+                                  message: english
+                    ? "Recording review and AI voice use personal keys only. Keys stay in this session unless you choose secure storage for a provider. Turning AI off stops requests but keeps keys. Keys are never exported to files or backups."
+                    : "Nhận xét bản thu và giọng AI chỉ dùng khóa riêng. Khóa chỉ giữ trong phiên, trừ khi bạn chọn lưu an toàn cho từng dịch vụ. Tắt AI sẽ dừng yêu cầu nhưng không xóa khóa. Khóa không bao giờ được xuất ra tệp hay bản sao lưu.")
             }
-            Text(english ? "Session only unless you choose secure storage for a provider. Turning AI off stops requests but does not remove keys. No key files or backups."
-                         : "Mặc định chỉ giữ khóa trong phiên, trừ khi bạn chọn lưu an toàn cho từng dịch vụ. Tắt AI sẽ dừng yêu cầu nhưng không xóa khóa. Không xuất khóa ra tệp hay bản sao lưu.")
-                .font(.footnote).foregroundStyle(.secondary)
         }
         provider
         if state.locked.contains(state.primary) { lockedStorage }
@@ -115,7 +141,7 @@ public struct AISettingsScreen: View {
     }
 
     private var managed: some View {
-        Section(english ? "Private beta · text AI" : "Bản thử riêng · AI văn bản") {
+        Section(english ? "I have an invitation code · text AI" : "Tôi có mã mời · AI văn bản") {
             if state.managedReadFailed {
                 Text(english ? "Unlock this iPhone and retry reading beta access."
                              : "Mở khóa iPhone rồi thử đọc lại quyền thử nghiệm.")
@@ -138,21 +164,21 @@ public struct AISettingsScreen: View {
                     Toggle(english ? "Allow text fallback to Groq" : "Cho phép gửi văn bản tới Groq khi cần",
                            isOn: Binding(get: { state.managedAllowGroq }, set: { apply(.managedGroq($0)) }))
                         .accessibilityIdentifier("ai.managedGroq")
-                    Text(english ? "When enabled, the same text may also be sent to Groq if Gemini is unavailable. No recordings are sent."
-                                 : "Khi bật, cùng văn bản có thể được gửi tới Groq nếu Gemini không phản hồi. Không gửi bản ghi.")
-                        .font(.footnote)
+                    Text(english ? "Text only; recordings are never sent." : "Chỉ gửi văn bản, không gửi bản ghi.")
+                        .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                 }
             } else if state.useManagedText {
-                Text(english ? "Beta text access is unavailable. Enter a new code or switch to personal keys. Switching won't send any text."
-                             : "AI văn bản thử nghiệm hiện không dùng được. Bạn có thể nhập mã mới hoặc chuyển sang khóa riêng. Thao tác chuyển không gửi văn bản.")
+                Text(english ? "Beta text AI is unavailable. Enter a new code or use personal keys."
+                             : "AI văn bản thử nghiệm không còn dùng được. Nhập mã mới hoặc dùng khóa riêng.")
                     .accessibilityIdentifier("ai.managedUnavailable")
                 Button(english ? "Use personal keys for text" : "Dùng khóa riêng cho văn bản") {
                     apply(.useManagedText(false))
                 }
                 .accessibilityIdentifier("ai.managedUsePersonal")
             } else {
-                Text(english ? "No provider key needed for beta text AI. Use the invitation code sent privately to you."
-                             : "Dùng mã mời được gửi riêng để kích hoạt AI văn bản. Bạn không cần khóa API.")
+                Text(english ? "Text AI provided by Speakly. No API key needed; recordings are never sent."
+                             : "AI văn bản do Speakly cung cấp. Không cần khóa API, không gửi bản ghi.")
+                    .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
             }
             if !state.managedReadFailed, !state.managedSessionAvailable, let enterManagedCode {
                 Button(english ? "Enter tester code" : "Nhập mã thử nghiệm", action: enterManagedCode)
@@ -209,14 +235,11 @@ public struct AISettingsScreen: View {
                             ForEach(state.available ?? AIContract.gemini, id: \.self) { Text($0).tag($0) }
                         }
                     }
-                    Text(english ? "On overload or a model-specific limit, text tasks can try one other listed Gemini model."
-                                 : "Với tác vụ văn bản, khi quá tải hoặc hết hạn mức riêng của model, có thể thử thêm một model Gemini trong danh sách.")
-                        .font(.footnote)
+
                 } else {
                     Text(state.model(for: state.primary))
                     if state.primary == .compatible {
-                        Text(english ? "Remove this key before changing the endpoint or model. Text only. No automatic provider switch."
-                                     : "Xóa khóa này trước khi đổi địa chỉ hoặc model. Chỉ gửi văn bản, không tự đổi dịch vụ.")
+                        Text(english ? "Remove the key to change endpoint or model." : "Xóa khóa để đổi địa chỉ hoặc model.")
                             .font(.footnote)
                     }
                 }
@@ -240,8 +263,7 @@ public struct AISettingsScreen: View {
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .onChange(of: model) { _, _ in draft = ""; confirmed = false }
         }
-        Text(english ? "Only the five reviewed HTTPS endpoints. Do not paste OpenAI or Azure keys. Text only; no fallback."
-                     : "Chỉ hỗ trợ 5 địa chỉ HTTPS đã duyệt. Không dán khóa OpenAI hay Azure. Chỉ gửi chữ, không chuyển dịch vụ.")
+        Text(english ? "Five reviewed endpoints only. No OpenAI or Azure keys." : "Chỉ 5 địa chỉ đã duyệt. Không dùng khóa OpenAI hay Azure.")
             .font(.footnote)
     }
 
@@ -295,13 +317,17 @@ public struct AISettingsScreen: View {
                        isOn: Binding(get: { state.remembered.contains(state.primary) },
                                      set: { apply(.remember(state.primary, $0)) }))
                     .accessibilityIdentifier("ai.remember")
-                Text(english ? "Includes future keys for this provider. Available only when unlocked, no iCloud sync. Turning this off removes the saved copy but keeps the keys for this session. AI and sharing permissions reset on relaunch."
-                             : "Áp dụng cả cho khóa thêm sau của dịch vụ này. Chỉ đọc được khi mở khóa, không đồng bộ iCloud. Tắt sẽ xóa bản đã lưu, vẫn giữ khóa trong phiên. Khi mở lại app, AI và quyền dự phòng mặc định tắt.")
-                    .font(.footnote)
+                HStack {
+                    Text(english ? "Only on this iPhone, never iCloud." : "Chỉ lưu trên iPhone này, không đồng bộ iCloud.")
+                        .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+                    Spacer(minLength: 0)
+                    SpeaklyInfoButton(english ? "About saved keys" : "Về khóa đã lưu", message: english
+                        ? "Includes future keys for this provider. Readable only while the iPhone is unlocked. Turning this off removes the saved copy but keeps the keys for this session. AI and fallback permissions reset when the app reopens."
+                        : "Áp dụng cả cho khóa thêm sau của dịch vụ này. Chỉ đọc được khi iPhone đang mở khóa. Tắt sẽ xóa bản đã lưu nhưng vẫn giữ khóa trong phiên. Khi mở lại app, AI và quyền dự phòng mặc định tắt.")
+                }
             }
             if count > 1 {
-                Toggle(english ? "These projects or organizations have independent limits. Try one spare key on 429."
-                               : "Các dự án hoặc tổ chức này có hạn mức độc lập. Thử thêm một khóa khi gặp 429.",
+                Toggle(english ? "Try a spare key when one hits its limit" : "Thử khóa dự phòng khi một khóa hết hạn mức",
                        isOn: Binding(get: { state.independent.contains(state.primary) },
                                      set: { apply(.independent(state.primary, $0)) }))
             }
@@ -316,19 +342,22 @@ public struct AISettingsScreen: View {
                 identifier: "ai.textFallback",
                 isOn: Binding(get: { state.textFallback }, set: { apply(.textFallback($0)) })
             )
-            Text(english ? "Text fallback never authorizes sending your voice."
-                         : "Cho phép dự phòng văn bản không đồng nghĩa với cho phép gửi bản ghi.")
-                .font(.footnote)
+            Text(english ? "This never allows sending your voice." : "Không bao gồm việc gửi bản ghi.")
+                .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
             if session is any CloudReviewClient {
                 LabeledSwitchRow(
                     title: english ? "Allow recording fallback to Groq" : "Cho phép dự phòng bản ghi qua Groq",
                     identifier: "ai.recordingFallback",
                     isOn: Binding(get: { state.recordingFallback }, set: { apply(.recordingFallback($0)) })
                 )
-                Text(english
-                     ? "Only after you confirm a review. On a temporary or regional error, Groq may receive the recording, transcript and sentence. If a transcript exists, retries use text only. After a Groq error, wait at least 5 s, retry once, then try Gemini once more. Turning this off stops pending retries."
-                     : "Chỉ áp dụng khi bạn xác nhận gửi bản ghi. Nếu Gemini tạm lỗi hoặc từ chối khu vực, Groq có thể nhận bản ghi, bản chép và câu mẫu. Khi đã có bản chép, các lượt sau chỉ gửi chữ. Nếu Groq lỗi, chờ ít nhất 5 giây, thử lại một lần rồi thử Gemini lần cuối. Tắt để dừng các lượt chưa gửi.")
-                    .font(.footnote)
+                HStack {
+                    Text(english ? "Only after you confirm a review." : "Chỉ khi bạn xác nhận gửi bản ghi.")
+                        .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+                    Spacer(minLength: 0)
+                    SpeaklyInfoButton(english ? "About recording fallback" : "Về dự phòng bản ghi", message: english
+                        ? "On a temporary or regional Gemini error, Groq may receive the recording, transcript and sentence. If a transcript exists, retries send text only. After a Groq error Speakly waits at least 5 s, retries once, then tries Gemini once more. Turning this off stops pending retries."
+                        : "Nếu Gemini tạm lỗi hoặc từ chối khu vực, Groq có thể nhận bản ghi, bản chép và câu mẫu. Khi đã có bản chép, các lượt sau chỉ gửi chữ. Nếu Groq lỗi, Speakly chờ ít nhất 5 giây, thử lại một lần rồi thử Gemini lần cuối. Tắt để dừng các lượt chưa gửi.")
+                }
             }
         }
     }
@@ -337,8 +366,8 @@ public struct AISettingsScreen: View {
         Section(english ? "Optional AI voice" : "Giọng AI tùy chọn") {
             let target = state.primary
             let first: AIVoice = target == .gemini ? .kore : .hannah
-            Text(english ? "Only when you tap Read: send the visible text to \(state.destination) for speech. No audio upload, no provider fallback. Offline playback remains available."
-                         : "Chỉ khi bấm Đọc: gửi đoạn chữ đang hiển thị tới \(state.destination) để tạo giọng. Không tải bản thu lên, không tự đổi dịch vụ. Vẫn dùng được giọng trên máy.")
+            Text(english ? "Sends the visible text to \(state.destination) only when you tap Read."
+                         : "Chỉ gửi đoạn chữ đang hiển thị tới \(state.destination) khi bạn bấm Đọc.")
             if target == .groq {
                 Text(english ? "Your Groq organization must already have accepted the Orpheus terms."
                              : "Tổ chức Groq của bạn cần chấp nhận điều khoản Orpheus trước.")
@@ -383,9 +412,8 @@ public struct AISettingsScreen: View {
                 Button(english ? "Try selected model" : "Thử model đã chọn") { inspect(list: false) }
                     .disabled(!state.ready).accessibilityIdentifier("ai.probe")
             }
-            Text(english ? "A model test sends a fixed greeting, uses quota and never switches providers. Listed models may not have free quota."
-                         : "Thử model gửi một lời chào cố định, dùng hạn mức và không đổi dịch vụ. Model trong danh sách chưa chắc còn lượt miễn phí.")
-                .font(.footnote)
+            Text(english ? "A test sends a fixed greeting and uses quota." : "Thử model gửi một lời chào cố định và dùng hạn mức.")
+                .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
             if !notice.isEmpty { Text(notice).accessibilityIdentifier("ai.notice") }
         }
     }
@@ -454,12 +482,15 @@ struct GeminiTermsNotice: View {
     let english: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(english
-                 ? "Gemini API is for professional or business development, ages 18+. Not for consumer apps or audiences likely to include minors. Check region and billing rules."
-                 : "Gemini API dành cho lập trình viên từ 18 tuổi, phục vụ công việc hoặc kinh doanh. Không dùng cho ứng dụng tiêu dùng hoặc có khả năng có người dưới 18 tuổi sử dụng. Hãy kiểm tra khu vực và gói dịch vụ.")
-            Text(english
-                 ? "On unpaid services Google may use inputs and outputs to improve products, including human review. Do not send personal, confidential or sensitive content."
-                 : "Ở gói miễn phí, Google có thể dùng dữ liệu gửi và nhận để cải tiến sản phẩm, kể cả qua người đánh giá. Không gửi dữ liệu cá nhân, bí mật hoặc nhạy cảm.")
+            HStack {
+                // The free-tier data use stays visible: it decides what a learner should send.
+                Text(english ? "18+. On the free tier Google may use what you send. Don't send private data."
+                             : "Từ 18 tuổi. Ở gói miễn phí, Google có thể dùng dữ liệu bạn gửi. Đừng gửi thông tin riêng tư.")
+                Spacer(minLength: 0)
+                SpeaklyInfoButton(english ? "Gemini API terms" : "Điều khoản Gemini API", message: english
+                    ? "Gemini API is for professional or business development, ages 18+, not for consumer apps likely to include minors. On unpaid services Google may use inputs and outputs to improve products, including human review. Check region and billing rules."
+                    : "Gemini API dành cho người từ 18 tuổi, phục vụ công việc hoặc kinh doanh, không dùng cho ứng dụng tiêu dùng có thể có người dưới 18 tuổi. Ở gói miễn phí, Google có thể dùng dữ liệu gửi và nhận để cải tiến sản phẩm, kể cả qua người đánh giá. Hãy kiểm tra khu vực và gói dịch vụ.")
+            }
             if let url = URL(string: "https://aistudio.google.com/docs/terms") {
                 Link(english ? "Read Gemini API terms" : "Đọc điều khoản Gemini API", destination: url)
                     .buttonStyle(.borderless)

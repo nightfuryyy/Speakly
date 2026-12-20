@@ -92,6 +92,8 @@ struct StudyNavigation: View {
     @State private var bundledSearchRows: [ReviewCard] = []
     @State private var advancedBusy = false
     @State private var diagnostics = SessionDiagnostics()
+    /// One dictation owner for the assistant overlay, kept across re-renders.
+    @State private var dictation = DeviceSpeechDictation()
     @State private var aiEpoch: UInt64 = 0
     @State private var reviewPath: [ReviewRoute] = []
     @State private var savedRecoveryPath: [ReviewRoute] = []
@@ -696,7 +698,7 @@ struct StudyNavigation: View {
                 dismissKeyboard()
                 assistantHandoff = .settings
             }, onClose: closeAssistant,
-               onLocateSample: assistantSampleAction)
+               onLocateSample: assistantSampleAction, dictation: dictation)
             .frame(width: max(0, min(376, size.width - 2 * margin)),
                    height: max(0, min(550, available - 2 * margin)))
             .padding(.trailing, margin)
@@ -780,7 +782,29 @@ struct StudyNavigation: View {
         case .topics: openPractice(.topics)
         case .youtube: openPractice(.lesson(.youtube))
         case .saved: openPractice(.saved)
+        case .fiveMinute:
+            guard selected == .today, controlsAvailable, practiceSheet == nil, !assistant, !settings else { return }
+            openRoutine()
+        case .nextTopic: openNextTopic()
         }
+    }
+
+    /// Opens the topic after the current one, at its first sentence not yet practiced.
+    /// Falls back to the topic picker until the catalog has loaded.
+    private func openNextTopic() {
+        guard selected == .today, controlsAvailable, practiceSheet == nil, !assistant, !settings,
+              model.mode == .idle else { return }
+        guard let all = learningShelf.catalog?.decks.compactMap(\.speakingLesson), !all.isEmpty else {
+            openPractice(.topics)
+            return
+        }
+        let current = all.firstIndex { $0.id == model.practice?.lesson.id } ?? -1
+        let next = all[(current + 1) % all.count]
+        let practiced = Set(review.page?.stats.done ?? [])
+        let index = next.lines.firstIndex { line in
+            line.webSentenceID.map { !practiced.contains($0) } ?? true
+        } ?? 0
+        model.openLesson(next, index: index)
     }
 
     @ViewBuilder private func shortcutSheet(_ sheet: PracticeSheet) -> some View {

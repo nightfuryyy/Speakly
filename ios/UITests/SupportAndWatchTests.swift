@@ -28,7 +28,9 @@ final class SupportAndWatchTests: XCTestCase {
         XCTAssertFalse(sentence.isEmpty)
         tap("audio.record", in: app)
         FixtureUI.wait(item("audio.issue", in: app),
-                       until: NSPredicate(format: "exists == true AND label CONTAINS 'MIC_DENIED'"))
+                       until: NSPredicate(format: "exists == true AND value == 'MIC_DENIED'"))
+        XCTAssertFalse(item("audio.issue", in: app).label.contains("MIC_DENIED"), "Codes stay off screen")
+        XCTAssertTrue(item("audio.issue.settings", in: app).exists)
         XCTAssertEqual(item("settings.open", in: app).label, "Settings")
         tap("settings.open", in: app)
         XCTAssertFalse(item("probe.marker", in: app).exists)

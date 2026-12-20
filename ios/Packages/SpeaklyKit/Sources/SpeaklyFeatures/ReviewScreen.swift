@@ -960,8 +960,8 @@ public struct ReviewProgressScreen: View {
         return VStack(alignment: .leading, spacing: 0) {
             SpeaklyDisplay(t("Tiến độ theo chủ đề", "Progress by topic"), style: .title2)
                 .accessibilityIdentifier("progress.topics.title")
-            Text(t("Mỗi câu được đánh dấu khi bạn hoàn thành một bản ghi có âm thanh. Lượt ghi âm gồm các bài luyện nói và lịch sử đã nhập.",
-                   "Finish a recording with sound to mark a sentence as practised. Recordings include Speaking exercises and imported history."))
+            Text(t("Câu được đánh dấu khi bạn ghi âm xong câu đó.",
+                   "A sentence is marked once you record it."))
                 .font(.footnote).lineSpacing(4).foregroundStyle(SpeaklyWeb.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10).padding(.bottom, 20)

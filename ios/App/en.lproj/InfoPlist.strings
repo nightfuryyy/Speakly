@@ -1,2 +1,2 @@
 "NSMicrophoneUsageDescription" = "Record for playback on this iPhone. Sending a take to your chosen AI service requires confirmation. Live streams to Google only when you explicitly start it. Fallback requires separate consent.";
-"NSSpeechRecognitionUsageDescription" = "Transcribe only the take you select, using on-device English recognition to compare your words. No online fallback.";
+"NSSpeechRecognitionUsageDescription" = "Turn spoken English into text on this iPhone: the take you select and questions you dictate to the assistant. No online recognition.";

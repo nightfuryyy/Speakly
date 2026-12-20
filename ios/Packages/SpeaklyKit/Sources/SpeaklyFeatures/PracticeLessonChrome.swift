@@ -6,6 +6,17 @@ import SwiftUI
 /// A request to open an existing native destination, not a provider/recording action.
 public enum PracticeShortcut: String, CaseIterable, Hashable, Sendable {
     case pronunciation, words, rhythm, studio, topics, youtube, saved
+    /// Offered on the end-of-lesson card and to newcomers.
+    case nextTopic, fiveMinute
+}
+
+/// First-run state for Today: hints stay until the first successful recording.
+/// UI tests always start as newcomers so one test's take never changes another's screen.
+public enum PracticeOnboarding {
+    public static let key = "speakly.today.practiced"
+    public static func done(_ stored: Bool) -> Bool {
+        stored && !ProcessInfo.processInfo.arguments.contains("-uiTesting")
+    }
 }
 
 struct PracticePageHeader: View {
@@ -13,6 +24,7 @@ struct PracticePageHeader: View {
     let widePhone: Bool
     let onShortcut: (@MainActor (PracticeShortcut) -> Void)?
     var compact = false
+    var newcomer = false
     @Environment(\.dynamicTypeSize) private var type
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
 
@@ -22,19 +34,21 @@ struct PracticePageHeader: View {
         VStack(alignment: .leading, spacing: widePhone ? 5 : 3) {
             SpeaklyDisplay(t("Luyện phát âm", "Pronunciation practice"), style: compact ? .headline : .largeTitle)
                 .accessibilityIdentifier("today.heading")
+            if newcomer || onShortcut == nil { lessonIntro }
             if let onShortcut {
-                // Keep the lesson and recorder in the first viewport. Secondary tools
-                // stay reachable without putting seven controls in front of the prompt.
+                // The three sound drills stay one tap away on a single row. Studio, YouTube
+                // and saved sentences sit behind Tools so the recorder stays in view.
+                actions([.pronunciation, .words, .rhythm], onShortcut, skills: true)
                 ViewThatFits(in: .horizontal) {
-                    HStack { topicButton(onShortcut); toolsButton }
-                    VStack(alignment: .leading) { topicButton(onShortcut); toolsButton }
+                    HStack { topicButton(onShortcut); toolsButton; if newcomer { fiveMinuteButton(onShortcut) } }
+                    VStack(alignment: .leading) {
+                        topicButton(onShortcut); toolsButton
+                        if newcomer { fiveMinuteButton(onShortcut) }
+                    }
                 }
                 if toolsExpanded {
-                    actions([.pronunciation, .words, .rhythm], onShortcut, skills: true)
                     actions([.studio, .youtube, .saved], onShortcut, skills: false)
                 }
-            } else {
-                lessonIntro
             }
         }
     }
@@ -45,6 +59,14 @@ struct PracticePageHeader: View {
         }
         .frame(minHeight: 44)
         .accessibilityIdentifier("today.shortcuts.topics")
+    }
+
+    private func fiveMinuteButton(_ open: @escaping @MainActor (PracticeShortcut) -> Void) -> some View {
+        Button { open(.fiveMinute) } label: {
+            Label(t("Luyện 5 phút", "5-minute practice"), systemImage: "timer")
+        }
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("today.shortcuts.fiveMinute")
     }
 
     private var toolsButton: some View {
@@ -109,6 +131,8 @@ struct PracticePageHeader: View {
         case .topics: t("Chọn chủ đề", "Choose topic")
         case .youtube: "YouTube"
         case .saved: t("Câu đã lưu", "Saved sentences")
+        case .nextTopic: t("Chủ đề tiếp theo", "Next topic")
+        case .fiveMinute: t("Luyện 5 phút", "5-minute practice")
         }
     }
 }

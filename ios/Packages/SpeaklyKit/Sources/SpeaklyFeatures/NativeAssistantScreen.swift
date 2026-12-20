@@ -14,6 +14,9 @@ public struct NativeAssistantScreen: View {
     private let openSettings: @MainActor () -> Void
     private let onClose: (@MainActor () -> Void)?
     private let onLocateSample: (@MainActor () -> Void)?
+    private let dictation: (any SpeechDictation)?
+    @State private var listening = false
+    @State private var dictationIssue: String?
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.speaklyAISettingsEpoch) private var aiEpoch
@@ -45,7 +48,9 @@ public struct NativeAssistantScreen: View {
                 openDraft: @escaping @MainActor (StudioDraft) -> Void,
                 openSettings: @escaping @MainActor () -> Void,
                 onClose: (@MainActor () -> Void)? = nil,
-                onLocateSample: (@MainActor () -> Void)? = nil) {
+                onLocateSample: (@MainActor () -> Void)? = nil,
+                dictation: (any SpeechDictation)? = nil) {
+        self.dictation = dictation
         self.english = english
         self.client = client
         self.context = context
@@ -85,7 +90,10 @@ public struct NativeAssistantScreen: View {
         .onChange(of: question) { _, _ in
             if lastReply != nil { previousReply = true }
         }
-        .onDisappear { if pending != nil { cancel(announce: false) } }
+        .onDisappear {
+            if pending != nil { cancel(announce: false) }
+            if listening { dictation?.stop() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background && pending != nil { cancel(announce: false) }
         }
@@ -426,6 +434,15 @@ public struct NativeAssistantScreen: View {
                     .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                     .accessibilityIdentifier("assistant.destination")
             }
+            if listening {
+                Label(copy("Đang nghe… Chữ hiện trong ô câu hỏi, chạm lại để dừng.",
+                           "Listening… Text appears in the field; tap again to stop."), systemImage: "waveform")
+                    .font(.footnote).foregroundStyle(SpeaklyWeb.accentDark)
+                    .accessibilityIdentifier("assistant.dictating")
+            } else if let dictationIssue {
+                Text(dictationIssue).font(.footnote).foregroundStyle(SpeaklyWeb.danger)
+                    .accessibilityIdentifier("assistant.dictate.issue")
+            }
             if question.utf16.count > 500 {
                 Text(copy("Câu hỏi tối đa 500 ký tự.", "Questions can be up to 500 characters."))
                     .font(.footnote)
@@ -455,6 +472,17 @@ public struct NativeAssistantScreen: View {
                     }
                     .accessibilityLabel(copy("Hỏi về cách học hoặc sử dụng Speakly", "Ask about learning or using Speakly"))
                     .accessibilityIdentifier("assistant.question")
+                if let dictation, pending == nil {
+                    Button { toggleDictation(dictation) } label: {
+                        Image(systemName: listening ? "stop.circle.fill" : "mic")
+                            .font(.headline).frame(minWidth: 44, minHeight: 44)
+                            .foregroundStyle(listening ? SpeaklyWeb.danger : SpeaklyWeb.accentDark)
+                            .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(listening ? copy("Dừng nói", "Stop dictation") : copy("Nói câu hỏi", "Speak your question"))
+                    .accessibilityIdentifier("assistant.dictate")
+                }
                 if pending != nil {
                     Button(role: .cancel) { cancel() } label: {
                         Image(systemName: "stop.fill").frame(minWidth: 44, minHeight: 44)
@@ -466,6 +494,7 @@ public struct NativeAssistantScreen: View {
                 } else {
                     Button {
                         editing = false
+                        if listening { dictation?.stop() }
                         submit()
                     } label: {
                         Image(systemName: "paperplane.fill")
@@ -487,6 +516,32 @@ public struct NativeAssistantScreen: View {
         .overlay(alignment: .top) { Rectangle().fill(SpeaklyWeb.line).frame(height: 1) }
     }
 
+    /// On-device dictation fills the question; nothing is sent until the learner taps Ask.
+    private func toggleDictation(_ dictation: any SpeechDictation) {
+        if listening {
+            dictation.stop()
+            return
+        }
+        dictationIssue = nil
+        editing = false
+        let base = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        listening = true
+        Task { @MainActor in
+            do {
+                try await dictation.start(onText: { spoken in
+                    question = base.isEmpty ? spoken : base + " " + spoken
+                }, onEnd: { listening = false })
+            } catch {
+                listening = false
+                dictationIssue = (error as? SpeechDictationError) == .permission
+                    ? copy("Hãy cho phép micrô và nhận dạng giọng nói trong Cài đặt iOS.",
+                           "Allow the microphone and speech recognition in iOS Settings.")
+                    : copy("iPhone chưa nhận dạng được tiếng Anh ngoại tuyến. Bạn vẫn có thể gõ.",
+                           "Offline English recognition isn't available on this iPhone. You can still type.")
+            }
+        }
+    }
+
     private var canAsk: Bool {
         pending == nil && !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && question.utf16.count <= 500
@@ -494,14 +549,17 @@ public struct NativeAssistantScreen: View {
 
     @ViewBuilder private var privacyNotice: some View {
         if ai.textReady, client != nil {
-            Text(copy(
-                "Hướng dẫn và bản nháp có sẵn chạy trên máy. Nếu phải hỏi AI, nút Hỏi trợ lý chỉ gửi câu hỏi văn bản mới tới \(ai.textDestination), không gửi lịch sử hay bản ghi. Bỏ thông tin riêng tư trước khi gửi.",
-                "Built-in help and drafts stay on this iPhone. When AI is needed, Ask assistant sends only the new question to \(ai.textDestination), not history or recordings. Leave out private details."
-            ))
+            HStack(alignment: .firstTextBaseline) {
+                Text(copy("Chỉ gửi câu hỏi mới tới \(ai.textDestination) khi bạn bấm Hỏi trợ lý.",
+                          "Only the new question goes to \(ai.textDestination), when you tap Ask assistant."))
+                Spacer(minLength: 0)
+                SpeaklyInfoButton(copy("Về Trợ lý", "About the assistant"), message: copy(
+                    "Hướng dẫn và bản nháp có sẵn chạy trên máy. Khi hỏi AI, Speakly không gửi lịch sử trò chuyện hay bản ghi. Bỏ thông tin riêng tư trước khi gửi.",
+                    "Built-in help and drafts stay on this iPhone. Asking AI never sends chat history or recordings. Leave out private details."))
+            }
             if !ai.useManagedText, ai.destination == "openrouter.ai" { OpenRouterDisclosure(english: english) }
             if !ai.useManagedText, ai.textFallback {
-                Text(copy("Cùng câu hỏi có thể được gửi tới Groq nếu dịch vụ chính gặp lỗi và cài đặt của bạn cho phép.",
-                          "The same question may go to Groq if the primary provider is unavailable and your settings allow it."))
+                Text(copy("Dự phòng Groq đang bật.", "Groq fallback is on."))
             }
         } else {
             Text(copy("Hướng dẫn dùng app, phương pháp luyện và bản nháp bài luyện vẫn dùng được khi chưa bật AI.",

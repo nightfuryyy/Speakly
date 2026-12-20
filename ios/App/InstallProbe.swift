@@ -152,8 +152,8 @@ private struct PronunciationPreferences: View {
                         Toggle(t("Tự chép sau khi dừng ghi", "Transcribe after recording"), isOn: $auto)
                             .accessibilityIdentifier("settings.autoReadAlong")
                         LabeledContent(t("Nhận dạng tiếng Anh Mỹ", "US English speech"), value: status)
-                        Text(t("Chép trên máy tối đa 45 giây. Lần đầu, nhấn Chép sau khi ghi để cấp quyền. Tỉ lệ khớp so sánh từ với câu mẫu, không đánh giá âm vị.",
-                               "Up to 45 seconds on device. Tap Transcribe after recording to allow speech recognition the first time. Match compares words, not pronunciation."))
+                        Text(t("Chép trên máy, so từ với câu mẫu, không chấm phát âm.",
+                               "On device; compares words, not pronunciation."))
                             .font(.footnote).foregroundStyle(.secondary)
                         if permission == .denied, let url = URL(string: UIApplication.openSettingsURLString) {
                             Button(t("Mở Cài đặt iOS", "Open iOS Settings")) { openURL(url) }
