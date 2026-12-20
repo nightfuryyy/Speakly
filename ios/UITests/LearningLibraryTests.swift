@@ -222,6 +222,9 @@ final class LearningLibraryTests: XCTestCase {
             format: "label == %@ OR label == %@", "Next review: " + preferredDay, "Next review: " + latestDay
         )).firstMatch
         FixtureUI.read(nextDay, in: app)
+        #if targetEnvironment(simulator)
+        assertStudyPalette()
+        #endif
         let savedDay = String(nextDay.label.suffix(10))
 
         // The test notification adapter is in memory. 'Scheduled' only

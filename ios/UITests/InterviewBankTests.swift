@@ -94,6 +94,9 @@ final class InterviewBankTests: XCTestCase {
         XCTAssertEqual(summary.label, "Interview summary")
         XCTAssertTrue(app.staticTexts["Answered: 1/3"].exists)
         XCTAssertTrue(app.staticTexts["AI reviews: 0"].exists)
+        #if targetEnvironment(simulator)
+        assertStudyPalette()
+        #endif
         let notes = app.buttons["interview.export"].firstMatch
         FixtureUI.reach(notes, in: app, towardEnd: true)
         XCTAssertTrue(notes.isEnabled, "Notes are available for an explicit export, not automatically shared")

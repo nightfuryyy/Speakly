@@ -153,6 +153,19 @@ public extension View {
             .toolbarBackground(SpeaklyWeb.canvas, for: .navigationBar)
     }
 
+    /// The same reading surface for prompts and results, including large text.
+    func speaklyStudyCard(alignment: Alignment = .leading) -> some View {
+        frame(maxWidth: .infinity, alignment: alignment)
+            .padding(16)
+            .speaklyPanel()
+    }
+
+    /// Standalone states lack the full-size scroll container of a loaded page.
+    func speaklyStatePage() -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity)
+            .speaklyStudyPage()
+    }
+
     func speaklyInput() -> some View {
         textFieldStyle(.plain)
             .font(SpeaklyWeb.lessonFont)

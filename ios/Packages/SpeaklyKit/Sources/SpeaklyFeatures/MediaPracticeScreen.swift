@@ -214,8 +214,9 @@ public struct MediaPracticeScreen: View {
                 } actions: {
                     Button(english ? "Try again" : "Thử lại") { Task { await session.load() } }
                 }
+                .speaklyStatePage()
             } else {
-                ProgressView(english ? "Opening lessons…" : "Đang mở bài…")
+                ProgressView(english ? "Opening lessons…" : "Đang mở bài…").speaklyStatePage()
             }
         }
         .navigationTitle(english ? "Listening practice" : "Luyện nghe")

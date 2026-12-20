@@ -26,16 +26,11 @@ struct StudyDocumentPractice: View {
                 if items.indices.contains(position ?? initial), finished.count < items.count {
                     practice(items[position ?? initial])
                 } else {
-                    VStack(spacing: 12) {
-                        Image(systemName: "checkmark.circle")
-                            .font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
-                        Text(t("Đã xong lượt học", "Practice complete"))
-                            .font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("documents.practice.completed")
+                    ViewThatFits(in: .vertical) {
+                        completion.fixedSize(horizontal: false, vertical: true)
+                        ScrollView { completion }
                     }
-                    .multilineTextAlignment(.center)
-                    .padding(20)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .speaklyStatePage()
                 }
             }
             .navigationTitle(t("Tài liệu của tôi", "My documents"))
@@ -48,6 +43,20 @@ struct StudyDocumentPractice: View {
             }
         }
         .interactiveDismissDisabled(busy)
+    }
+
+    private var completion: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.largeTitle).foregroundStyle(SpeaklyWeb.emerald).accessibilityHidden(true)
+            SpeaklyDisplay(t("Đã xong lượt học", "Practice complete"), style: .title2)
+                .accessibilityIdentifier("documents.practice.completed")
+        }
+        .multilineTextAlignment(.center)
+        .speaklyStudyCard(alignment: .center)
+        .frame(maxWidth: 560)
+        .padding(18)
+        .frame(maxWidth: .infinity)
     }
 
     private func practice(_ item: StudyLesson) -> some View {
@@ -138,11 +147,15 @@ private struct StudyDocumentTurn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if mode != .dictation {
-                Text(mode == .answer ? item.question : item.text).font(SpeaklyWeb.readingFont).lineSpacing(3)
-                    .accessibilityIdentifier("documents.prompt")
-                Label(item.tip, systemImage: "lightbulb").font(.callout)
-                Text(item.phrase + " · " + item.meaning)
-                if !item.source.isEmpty { Text(item.source).font(.caption).foregroundStyle(.secondary) }
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(mode == .answer ? item.question : item.text)
+                        .font(SpeaklyWeb.readingFont).foregroundStyle(SpeaklyWeb.ink).lineSpacing(3)
+                        .accessibilityIdentifier("documents.prompt")
+                    Label(item.tip, systemImage: "lightbulb").font(.callout).foregroundStyle(SpeaklyWeb.bodyText)
+                    Text(item.phrase + " · " + item.meaning)
+                    if !item.source.isEmpty { Text(item.source).font(.caption).foregroundStyle(SpeaklyWeb.muted) }
+                }
+                .speaklyStudyCard()
             }
             if let player {
                 LearningControls(model: player, english: english, canRecord: mode != .dictation,

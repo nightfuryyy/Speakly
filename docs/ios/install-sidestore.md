@@ -7,6 +7,12 @@
 3. Mở Speakly, chọn một số dễ nhớ khác 0; ghi số, phiên bản, build, bundle ID thực. Cài **đè** B cùng tài khoản, không xóa A. Kiểm lại các giá trị trong **Thông tin bản cài**. Nếu bundle ID thay đổi hoặc app mới cài song song, dừng thử, không xóa bản cũ.
 4. Khi có Wi-Fi và LocalDevVPN, chọn bộ đếm ngày trong My Apps để gia hạn thủ công. Với tài khoản miễn phí, đặt nhắc trước hạn 7 ngày; không dựa vào tự động. Thử khi thiếu Wi-Fi hoặc VPN, khôi phục kết nối rồi gia hạn lại. Khi hết hạn, thử ký lại cùng bản trước khi nghĩ đến gỡ app. Gỡ app có thể xóa toàn bộ dữ liệu.
 
+### Bản thử 0.3.0 (112)
+
+- Kiểm tra cả lúc đang tải, khi kho bài không mở được, màn chọn ngày ôn và kết quả cuối buổi. Nền trang và thẻ nội dung phải theo cùng giao diện khi chuyển giữa sáng và tối.
+- Hoàn tất lượt học tài liệu ở cỡ chữ lớn nhất và xoay ngang. Nếu thẻ không vừa chiều cao màn hình, cuộn được toàn bộ nội dung và vẫn bấm Đóng được.
+- Kết thúc phỏng vấn có cả câu trả lời và câu bỏ qua. Kiểm tra số liệu, xem ghi chú, quay lại và thử luyện lại.
+
 ### Bản thử 0.3.0 (111)
 
 - Trong Studio, mở danh sách mục từ thanh điều hướng khi đã cuộn xuống câu ví dụ. Kiểm tra hủy và chọn mục khác.

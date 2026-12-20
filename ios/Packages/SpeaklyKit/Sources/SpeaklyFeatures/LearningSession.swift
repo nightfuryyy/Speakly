@@ -26,12 +26,12 @@ struct LearningSession: View {
             VStack(alignment: .leading, spacing: 18) {
                 LearningStorageNotice(shelf: shelf, english: english)
                 if finished {
-                    done
+                    done.speaklyStudyCard()
                 } else {
                     header
                     if deck.kind == .reply || deck.kind == .roleplay { history }
                     if deck.kind == .routine && current == 3 {
-                        schedule
+                        schedule.speaklyStudyCard()
                     } else {
                         let card = deck.cards[current]
                         LearningExercise(shelf: shelf, deck: deck, index: current, english: english,
@@ -129,8 +129,7 @@ struct LearningSession: View {
     private var schedule: some View {
         let days = shelf.progress.recommendedDays(deck)
         return VStack(alignment: .leading, spacing: 12) {
-            Text(text("Khi nào bạn muốn ôn lại?", "When would you like to review?"))
-                .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            SpeaklyDisplay(text("Khi nào bạn muốn ôn lại?", "When would you like to review?"), style: .title2)
             Text(deck.cards[3].text)
             Text(text("Lịch này chỉ sắp bài đến hạn lên đầu danh sách. Không tự bật thông báo.",
                       "Due lessons appear first. Scheduling here does not turn on notifications."))
@@ -152,7 +151,8 @@ struct LearningSession: View {
     private var done: some View {
         VStack(alignment: .leading, spacing: 14) {
             Label(text("Bạn đã hoàn thành bài này", "Lesson complete"), systemImage: "checkmark.circle.fill")
-                .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                .font(SpeaklyWeb.readingFont).foregroundStyle(SpeaklyWeb.emerald)
+                .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("library.completed")
             if let date = shelf.progress.reviewDates[deck.id] {
                 Text(text("Lần ôn tiếp theo: ", "Next review: ") + date)
@@ -365,9 +365,7 @@ private struct LearningExercise: View {
                 .frame(minHeight: 44).accessibilityIdentifier("library.bookmark")
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .speaklyPanel()
+        .speaklyStudyCard()
     }
 
     private func entry(_ label: String, limit: Int) -> some View {
@@ -411,7 +409,8 @@ private struct LearningExercise: View {
     }
 
     private var answer: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let hints = self.hints
+        return VStack(alignment: .leading, spacing: 10) {
             entry(text("Gõ câu trả lời hoặc dùng micrô", "Type your reply or use the microphone"), limit: 600)
             ForEach(0..<min(hints.count, hintsSeen), id: \.self) { i in
                 Text(hints[i]).font(.callout)

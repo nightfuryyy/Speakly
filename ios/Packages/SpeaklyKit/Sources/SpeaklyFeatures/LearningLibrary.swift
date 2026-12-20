@@ -220,7 +220,8 @@ public struct LearningLibraryScreen: View {
                             }
                     } else if openedInitialSentence {
                         ContentUnavailableView(text("Không tìm thấy bài luyện", "Exercise unavailable"), systemImage: "book.closed")
-                    } else { ProgressView() }
+                            .speaklyStatePage()
+                    } else { ProgressView().speaklyStatePage() }
                 } else {
                     browser(library)
                 }
@@ -232,8 +233,9 @@ public struct LearningLibraryScreen: View {
                 } actions: {
                     Button(text("Thử lại", "Try again")) { Task { await shelf.load() } }
                 }
+                .speaklyStatePage()
             } else {
-                ProgressView(text("Đang mở kho bài…", "Opening your library…"))
+                ProgressView(text("Đang mở kho bài…", "Opening your library…")).speaklyStatePage()
             }
         }
         .navigationTitle(text("Kho bài học", "Lesson library"))

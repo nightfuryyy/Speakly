@@ -59,8 +59,7 @@ struct InterviewTurn: View {
                 Text(prompt.vi).foregroundStyle(SpeaklyWeb.bodyText)
                     .accessibilityIdentifier("interview.translation")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16).speaklyPanel()
+            .speaklyStudyCard()
             Button { showHint.toggle() } label: {
                 HStack {
                     Text(t("Gợi ý trả lời", "Answer strategy"))

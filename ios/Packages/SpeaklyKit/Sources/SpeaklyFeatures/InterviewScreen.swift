@@ -68,7 +68,7 @@ public struct InterviewScreen: View {
             } else if loaded {
                 setup
             } else {
-                ProgressView(t("Đang mở bài…", "Opening interview…"))
+                ProgressView(t("Đang mở bài…", "Opening interview…")).speaklyStatePage()
             }
         }
         .navigationTitle(t("Phỏng vấn", "Interview"))
@@ -282,11 +282,15 @@ private struct InterviewRound: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(t("Tổng kết buổi phỏng vấn", "Interview summary")).font(.title2.bold())
-                .accessibilityIdentifier("interview.summary")
-            Text(t("Đã trả lời: ", "Answered: ") + "\(run.answered)/\(run.entries.count)")
-            Text(t("Lượt AI góp ý: ", "AI reviews: ") + "\(run.reviewed)")
-            Text(t("Câu hỏi thêm: ", "Follow-ups: ") + "\(run.extraCount)")
+            VStack(alignment: .leading, spacing: 10) {
+                SpeaklyDisplay(t("Tổng kết buổi phỏng vấn", "Interview summary"), style: .title2)
+                    .accessibilityIdentifier("interview.summary")
+                Text(t("Đã trả lời: ", "Answered: ") + "\(run.answered)/\(run.entries.count)")
+                    .font(SpeaklyWeb.wordmarkFont).foregroundStyle(SpeaklyWeb.ink)
+                Text(t("Lượt AI góp ý: ", "AI reviews: ") + "\(run.reviewed)")
+                Text(t("Câu hỏi thêm: ", "Follow-ups: ") + "\(run.extraCount)")
+            }
+            .speaklyStudyCard()
             InterviewNotes(run: run, english: english)
             ForEach(run.entries) { entry in
                 Divider()

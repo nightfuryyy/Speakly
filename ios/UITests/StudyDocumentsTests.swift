@@ -96,6 +96,9 @@ final class StudyDocumentsTests: XCTestCase {
         XCTAssertTrue(summary.waitForExistence(timeout: 8),
                       "Expected the completion heading; save error visible: \(element("documents.practice.saveError").exists)")
         XCTAssertTrue(["Đã xong lượt học", "Practice complete"].contains(summary.label))
+        #if targetEnvironment(simulator)
+        assertStudyPalette()
+        #endif
         print("SPEAKLY_W16:completed")
         tap("documents.practice.close")
         // Return through the same visible lesson list. Establish the B2 row

@@ -54,7 +54,7 @@ jobs:
       needs.parity-proof.result == 'success') ||
       (github.ref == 'refs/heads/ios/learning-parity-tester-fixes' && contains(github.event.head_commit.message, '[tester-109]') &&
       needs.parity-proof.result == 'skipped') ||
-      (github.ref == 'refs/heads/ios/unified-study-ui' && contains(github.event.head_commit.message, '[tester-111]') &&
+      (github.ref == 'refs/heads/ios/unified-study-ui' && contains(github.event.head_commit.message, '[tester-112]') &&
       needs.parity-proof.result == 'skipped'))
     runs-on: xcode-27
     timeout-minutes: 25
@@ -100,7 +100,7 @@ jobs:
           build_number=107
           if [[ "$GITHUB_REF" == 'refs/heads/ios/speakly-learning-parity' ]]; then build_number=108; fi
           if [[ "$GITHUB_REF" == 'refs/heads/ios/learning-parity-tester-fixes' ]]; then build_number=109; fi
-          if [[ "$GITHUB_REF" == 'refs/heads/ios/unified-study-ui' ]]; then build_number=111; fi
+          if [[ "$GITHUB_REF" == 'refs/heads/ios/unified-study-ui' ]]; then build_number=112; fi
           GITHUB_SHA="$SOURCE_SHA" bash ios/scripts/package.sh B 0.3.0 "$build_number"
           ipa="Speakly-B-0.3.0-$build_number.ipa"
           python3 ios/scripts/verify-no-ui-fixtures.py "ios/out/$ipa"
@@ -133,14 +133,14 @@ jobs:
           irWJ
           -----END CERTIFICATE-----
           PUBLIC_CERT
-          if [[ "$build_number" == 109 || "$build_number" == 111 ]]; then
+          if [[ "$build_number" == 109 || "$build_number" == 112 ]]; then
             cp ios/Support/Tester109.crt "$RUNNER_TEMP/recipient.pem"
           fi
           openssl3="$(brew --prefix openssl@3)/bin/openssl"
           if [[ "$GITHUB_REF" != 'refs/heads/ios/0.3.0-tester' ]]; then
             "$openssl3" x509 -in "$RUNNER_TEMP/recipient.pem" -noout -checkend 0
             fingerprint=$("$openssl3" x509 -in "$RUNNER_TEMP/recipient.pem" -noout -fingerprint -sha256 | cut -d= -f2)
-            if [[ "$build_number" == 109 || "$build_number" == 111 ]]; then
+            if [[ "$build_number" == 109 || "$build_number" == 112 ]]; then
               test "$fingerprint" = 'E1:E8:04:61:BB:4F:CE:05:E8:A8:76:71:FE:D4:E4:B9:0D:C5:E5:81:84:9B:A8:BE:6D:28:18:58:27:0F:BE:3E'
             else
               test "$fingerprint" = '59:4D:8A:6D:74:34:95:3E:43:62:93:31:EA:BA:1D:F6:3A:3F:AD:FC:FA:EE:21:3E:FC:DA:6D:A6:FC:38:32:F1'
