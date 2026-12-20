@@ -210,7 +210,15 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                         Divider().padding(.top, -4).padding(.bottom, -2)
                         sourcePicker(wide: wide)
                         if let vocabularyRoute { vocabulary(vocabularyRoute) }
-                        searchPanel(wide: wide)
+                        searchPanel(wide: wide) {
+                            let submitted = query
+                            Task { @MainActor in
+                                // Release input focus before the result list takes the viewport.
+                                await Task.yield()
+                                guard !Task.isCancelled, query == submitted, navigationPath.isEmpty else { return }
+                                proxy.scrollTo("library.search.results", anchor: .top)
+                            }
+                        }
                         results
                     }
                     .padding(.horizontal, 14).padding(.top, 18).padding(.bottom, 24)
@@ -397,7 +405,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(SpeaklyWeb.line).allowsHitTesting(false) }
     }
 
-    private func searchPanel(wide: Bool) -> some View {
+    private func searchPanel(wide: Bool, showResults: @escaping () -> Void) -> some View {
         let layout = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 12))
                           : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
         return layout {
@@ -407,7 +415,10 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                                     "Find English or Vietnamese lines, topics, films or songs…")
                 TextField(placeholder, text: $query, prompt: Text(placeholder).foregroundColor(SpeaklyWeb.muted))
                     .textFieldStyle(.plain).autocorrectionDisabled().textInputAutocapitalization(.never)
-                    .focused($editing).submitLabel(.search).onSubmit { editing = false }
+                    .focused($editing).submitLabel(.search).onSubmit {
+                        editing = false
+                        showResults()
+                    }
                     .frame(minHeight: 44)
                     .accessibilityLabel(t("Tìm trong thư viện", "Search the library"))
                     .accessibilityIdentifier("library.home.search")
@@ -417,6 +428,16 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                     }
                     .accessibilityLabel(t("Xóa tìm kiếm", "Clear search"))
                     .accessibilityIdentifier("library.home.clear")
+                    if !HomeMatch.fold(query).isEmpty {
+                        Button {
+                            editing = false
+                            showResults()
+                        } label: {
+                            Image(systemName: "arrow.right.circle.fill").frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel(t("Xem kết quả tìm kiếm", "Show search results"))
+                        .accessibilityIdentifier("library.home.submitSearch")
+                    }
                 }
             }
             Menu {
@@ -465,6 +486,10 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
             let count = matches.count + min(hits.count, pageSize)
             let displayCount = String(count) + (hits.count > pageSize ? "+" : "")
             heading(displayCount + t(" kết quả", " results"))
+                .id("library.search.results")
+                .accessibilityIdentifier("library.home.searchResults")
+                .accessibilityValue(t("Từ khóa: ", "Search query: ") + query)
+                .privacySensitive()
             savedRows(hits)
             ForEach(matches.prefix(pageSize)) { match in matchLink(match) }
             if matches.isEmpty && hits.isEmpty {

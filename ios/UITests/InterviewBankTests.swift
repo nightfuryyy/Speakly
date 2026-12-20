@@ -80,8 +80,7 @@ final class InterviewBankTests: XCTestCase {
                 let answer = app.descendants(matching: .any).matching(identifier: "interview.answer").firstMatch
                 FixtureUI.tap(answer, in: app, towardEnd: true)
                 answer.typeText("I chose caching.")
-                let done = app.buttons["Done"].firstMatch
-                if done.exists && done.isHittable { done.tap() }
+                finishTyping(in: app)
             }
             FixtureUI.reach(next, in: app, towardEnd: true)
             XCTAssertEqual(next.label, i == 1 ? "Next question" : "Skip this question")
@@ -108,6 +107,13 @@ final class InterviewBankTests: XCTestCase {
             format: "label CONTAINS %@ AND label CONTAINS %@", expected[2], "Skipped"
         )).firstMatch
         FixtureUI.read(skipped, in: app, towardEnd: true)
+    }
+
+    private func finishTyping(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.exists else { return }
+        FixtureUI.tap(app.buttons["interview.answer.done"].firstMatch, in: app, towardEnd: false, file: file, line: line)
+        FixtureUI.wait(keyboard, until: NSPredicate(format: "exists == false"), file: file, line: line)
     }
 
     private func pinnedTap(_ control: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
@@ -176,20 +182,30 @@ final class InterviewBankTests: XCTestCase {
         pinnedTap(app.buttons["interview.generate.send"].firstMatch)
         let question = app.staticTexts["interview.question"].firstMatch
         FixtureUI.wait(question, until: NSPredicate(format: "exists == true AND label == %@", "Which release step 1 would you verify?"))
+        FixtureUI.wait(app.navigationBars[criteriaPage].firstMatch, until: NSPredicate(format: "exists == false"))
         print("SPEAKLY_PARITY:interview-start")
         let answer = app.descendants(matching: .any).matching(identifier: "interview.answer").firstMatch
         FixtureUI.tap(answer, in: app, towardEnd: true)
         answer.typeText("I tested rollback.")
+        let expectedDraft = NSPredicate(format: "exists == true AND value == %@", "I tested rollback.")
+        FixtureUI.wait(answer, until: expectedDraft)
+        finishTyping(in: app)
+        FixtureUI.wait(answer, until: expectedDraft)
+        print("SPEAKLY_PARITY:interview-answer-ready")
         FixtureUI.tap(app.buttons["interview.review"].firstMatch, in: app, towardEnd: true)
-        let typedReview = app.navigationBars["Confirm typed review"].firstMatch
-        XCTAssertTrue(typedReview.waitForExistence(timeout: 8), "The typed review approval must open")
+        print("SPEAKLY_PARITY:interview-review-tap")
+        let disclosure = app.staticTexts["interview.review.confirmation"].firstMatch
+        FixtureUI.read(disclosure, in: app, towardEnd: true)
+        XCTAssertEqual(disclosure.label, "Confirm typed review")
         XCTAssertEqual(app.staticTexts["interview.review.recipient"].firstMatch.label, "api.groq.com")
         XCTAssertEqual(app.staticTexts["interview.review.disclosed.question"].firstMatch.label,
                        "Which release step 1 would you verify?")
         XCTAssertEqual(app.staticTexts["interview.review.disclosed.answer"].firstMatch.label,
                        "I tested rollback.")
         XCTAssertFalse(app.staticTexts["You named the check."].exists, "Preview must not submit the answer")
-        pinnedTap(app.buttons["interview.review.send"].firstMatch)
+        print("SPEAKLY_PARITY:interview-review-consent")
+        FixtureUI.tap(app.buttons["interview.review.send"].firstMatch, in: app, towardEnd: true)
+        print("SPEAKLY_PARITY:interview-review-sent")
         XCTAssertTrue(app.staticTexts["You named the check."].firstMatch.waitForExistence(timeout: 8))
         print("SPEAKLY_PARITY:interview-review")
         FixtureUI.tap(app.buttons["interview.review.followup"].firstMatch, in: app, towardEnd: true)

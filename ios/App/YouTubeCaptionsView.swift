@@ -37,6 +37,7 @@ struct YouTubeCaptionsView: View {
     @State private var retryFailed = false
     @State private var looping = false
     @State private var dictating = false
+    @State private var transcriptOpen = false
     @FocusState private var writing: Bool
     @State private var answer = ""
     @State private var answerRevision = UUID()
@@ -279,7 +280,7 @@ struct YouTubeCaptionsView: View {
                         let title = (mode == .scenes ? t("Cảnh ", "Scene ") : t("Dòng ", "Line "))
                             + String(index + 1) + " · " + time(info.start) + "–" + time(info.end)
                         Button {
-                            resetDetail(); selected = index
+                            if selected != index { resetDetail(); selected = index }
                             showSelection()
                         } label: {
                             Label {
@@ -336,19 +337,28 @@ struct YouTubeCaptionsView: View {
                 .font(.caption).privacySensitive()
                 .accessibilityIdentifier("youtube.captions.savedVideo")
         }
-        DisclosureGroup(t("Lời thoại", "Show transcript")) {
+        Button {
+            transcriptOpen.toggle()
+        } label: {
+            Label(transcriptOpen ? t("Ẩn lời thoại", "Hide transcript") : t("Xem lời thoại", "Show transcript"),
+                  systemImage: transcriptOpen ? "chevron.up" : "chevron.down")
+                .frame(minHeight: 44, alignment: .leading)
+        }
+        .accessibilityValue(transcriptOpen ? t("Đã mở", "Expanded") : t("Đã thu", "Collapsed"))
+        .accessibilityIdentifier("youtube.captions.transcript")
+        if transcriptOpen {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(interval.cueIndices, id: \.self) { line in
                     Text(verbatim: track.cues[line].text).textSelection(.enabled).privacySensitive()
+                        .accessibilityIdentifier("youtube.captions.transcript.line.\(line)")
                 }
             }.padding(.vertical, 8)
         }
-        .accessibilityIdentifier("youtube.captions.transcript")
         let shift = (Double(offset) / 10).formatted(.number.precision(.fractionLength(1)))
-        Stepper(t("Độ lệch: ", "Offset: ") + shift + " s", value: Binding(get: { offset }, set: { next in resetDetail(); offset = next }), in: -100...100)
+        Stepper(t("Độ lệch: ", "Offset: ") + shift + " s", value: Binding(get: { offset }, set: { next in resetDetail(keepTranscript: true); offset = next }), in: -100...100)
             .accessibilityIdentifier("youtube.captions.offset")
         if offset != 0 {
-            Button(t("Đặt lại mốc", "Reset timing")) { resetDetail(); offset = 0 }.frame(minHeight: 44)
+            Button(t("Đặt lại mốc", "Reset timing")) { resetDetail(keepTranscript: true); offset = 0 }.frame(minHeight: 44)
         }
         TextField(t("Tên nguồn đã lưu (tùy chọn)", "Saved title (optional)"), text: Binding(
             get: { title }, set: { title = String($0.prefix(120)) })).privacySensitive()
@@ -459,9 +469,10 @@ struct YouTubeCaptionsView: View {
         } catch { issue = .size }
     }
 
-    private func resetDetail() {
+    private func resetDetail(keepTranscript: Bool = false) {
         stopLoop(); looping = false; answerRevision = UUID(); writing = false; answer = ""
         result = nil; dictating = false; savedNotice = false; retryFailed = false
+        if !keepTranscript { transcriptOpen = false }
     }
 
     private func choose(_ newMode: Mode, _ track: YouTubeCaptions) {

@@ -1,5 +1,32 @@
-#if os(iOS)
 import Foundation
+
+/// File chooser callbacks carry the requested slot, not mutable presentation state.
+nonisolated struct LocalMediaPickLedger {
+    enum Slot: Hashable, Sendable { case media, subtitles }
+
+    struct Request: Identifiable, Equatable, Sendable {
+        let id: UUID
+        let slot: Slot
+    }
+
+    private var pending: [Slot: UUID] = [:]
+
+    mutating func start(_ slot: Slot) -> Request {
+        let id = UUID()
+        pending[slot] = id
+        return Request(id: id, slot: slot)
+    }
+
+    mutating func finish(_ request: Request) -> Bool {
+        guard pending[request.slot] == request.id else { return false }
+        pending.removeValue(forKey: request.slot)
+        return true
+    }
+
+    mutating func discardAll() { pending.removeAll() }
+}
+
+#if os(iOS)
 import Observation
 import SpeaklyCore
 import SwiftUI
@@ -267,11 +294,12 @@ public struct LocalMediaScreen: View {
     private let english: Bool
     @Environment(\.scenePhase) private var phase
     @State private var session: LocalMediaSession
-    @State private var choosingSubtitles = false
+    @State private var picks = LocalMediaPickLedger()
+    @State private var systemPick: LocalMediaPickLedger.Request?
     @State private var showingPicker = false
     #if DEBUG && targetEnvironment(simulator)
-    @State private var fixturePicker = false
-    @State private var fixturePickID: UUID?
+    @State private var fixturePick: LocalMediaPickLedger.Request?
+    @State private var fixtureWrite: Task<Void, Never>?
     #endif
     private let initialPosition: MediaShelfPosition?
     private let review: ReviewModel?
@@ -290,6 +318,14 @@ public struct LocalMediaScreen: View {
     }
 
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
+
+    private var picking: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        systemPick != nil || fixturePick != nil || fixtureWrite != nil
+        #else
+        systemPick != nil
+        #endif
+    }
 
     private var lessonList: some View {
         List {
@@ -328,35 +364,37 @@ public struct LocalMediaScreen: View {
     }
 
     public var body: some View {
+        let request = systemPick
         ScrollViewReader { scroll in
-            lessonList.safeAreaInset(edge: .top, spacing: 0) {
-                if let issue = session.problem {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
-                            Text(message(issue)).accessibilityIdentifier("media.local.problem")
-                        }
-                        // A failed candidate never replaces the current lesson. Take the
-                        // learner directly back to its unchanged passage and controls.
-                        if session.track != nil {
-                            Button {
-                                scroll.scrollTo(ScrollTarget.currentCue, anchor: .center)
-                            } label: {
-                                Label(t("Về câu ", "Return to line ") + String(session.index + 1),
-                                      systemImage: "arrow.uturn.backward")
-                                    .frame(minHeight: 44)
+            lessonList.safeAreaInset(edge: .bottom, spacing: 0) { stagedImport }
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if let issue = session.problem {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+                                Text(message(issue)).accessibilityIdentifier("media.local.problem")
                             }
-                            .buttonStyle(.borderless)
-                            .accessibilityIdentifier("media.local.returnToCue")
+                            // A failed candidate never replaces the current lesson. Take the
+                            // learner directly back to its unchanged passage and controls.
+                            if session.track != nil {
+                                Button {
+                                    scroll.scrollTo(ScrollTarget.currentCue, anchor: .center)
+                                } label: {
+                                    Label(t("Về câu ", "Return to line ") + String(session.index + 1),
+                                          systemImage: "arrow.uturn.backward")
+                                        .frame(minHeight: 44)
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityIdentifier("media.local.returnToCue")
+                            }
                         }
+                        .font(.callout)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal)
+                        .padding(.vertical, 8)
+                        .background(.regularMaterial)
                     }
-                    .font(.callout)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal)
-                    .padding(.vertical, 8)
-                    .background(.regularMaterial)
                 }
-            }
         }
         .onChange(of: session.track?.id) { _, _ in unit = "" }
         .onChange(of: session.index) { _, _ in unit = "" }
@@ -387,13 +425,31 @@ public struct LocalMediaScreen: View {
             if let review { ReviewEditor(model: review, card: draft, english: english) }
         }
         .fileImporter(isPresented: $showingPicker,
-                      allowedContentTypes: choosingSubtitles ? [.data] : [.movie, .audio]) { result in
-            receiveSelection(result)
+                      allowedContentTypes: request?.slot == .subtitles ? [.data] : [.movie, .audio],
+                      allowsMultipleSelection: false) { result in
+            guard let request else { return }
+            switch result {
+            case .success(let urls):
+                if urls.count == 1, let file = urls.first { receiveSelection(.success(file), for: request) }
+                else { receiveSelection(.failure(LocalTrackError.invalidFile), for: request) }
+            case .failure(let error):
+                receiveSelection(.failure(error), for: request)
+            }
+        } onCancellation: {
+            guard let request else { return }
+            cancelPick(request)
         }
         #if DEBUG && targetEnvironment(simulator)
-        .sheet(isPresented: $fixturePicker) {
-            SimulatorMediaPicker(choices: choosingSubtitles ? [.localVTT, .oversized] : [.wave],
-                                 prefix: "media.local.fixture.choose.", pick: fixtureSelection)
+        .sheet(item: $fixturePick) { selected in
+            SimulatorMediaPicker(choices: selected.slot == .subtitles ? [.localVTT, .oversized] : [.wave],
+                                 prefix: "media.local.fixture.choose.") { option in
+                fixtureSelection(option, for: selected)
+            }
+            .disabled(fixtureWrite != nil)
+            .interactiveDismissDisabled(fixtureWrite != nil)
+        }
+        .onChange(of: fixturePick) { old, new in
+            if let old, new == nil { cancelPick(old) }
         }
         #endif
         .onChange(of: phase) { _, newValue in
@@ -401,8 +457,13 @@ public struct LocalMediaScreen: View {
         }
         .onDisappear {
             #if DEBUG && targetEnvironment(simulator)
-            fixturePickID = nil
+            fixtureWrite?.cancel()
+            fixtureWrite = nil
+            fixturePick = nil
             #endif
+            picks.discardAll()
+            systemPick = nil
+            showingPicker = false
             session.clear()
         }
     }
@@ -416,41 +477,25 @@ public struct LocalMediaScreen: View {
             Text(t("Chọn hai tệp bạn có quyền sử dụng, từ cùng một bản phim. Chỉ phát âm thanh.",
                    "Choose a matching pair of files you have the right to use. Only audio plays."))
             Button {
-                choose(captions: false)
+                choose(.media)
             } label: {
                 Label(session.media == nil ? t("Chọn phim hoặc âm thanh", "Choose movie or audio")
                                           : t("Đã chọn âm thanh. Đổi tệp", "Audio selected. Change file"),
                       systemImage: session.media == nil ? "waveform" : "checkmark.circle")
             }
-            .disabled(session.opening)
+            .disabled(session.opening || picking)
             .accessibilityIdentifier("media.local.media")
-            if let name = session.media?.lastPathComponent {
-                Text(verbatim: name).font(.caption).foregroundStyle(.secondary).privacySensitive()
-            }
             Button {
-                choose(captions: true)
+                choose(.subtitles)
             } label: {
                 Label(session.captions == nil ? t("Chọn phụ đề", "Choose subtitles")
                                              : t("Đã chọn phụ đề. Đổi tệp", "Subtitles selected. Change file"),
                       systemImage: session.captions == nil ? "captions.bubble" : "checkmark.circle")
             }
-            .disabled(session.opening)
+            .disabled(session.opening || picking)
             .accessibilityIdentifier("media.local.subtitles")
-            if let name = session.captions?.lastPathComponent {
-                Text(verbatim: name).font(.caption).foregroundStyle(.secondary).privacySensitive()
-            }
             Toggle(t("Ghép hai dòng khi câu còn dang dở", "Join nearby unfinished lines"), isOn: $session.join)
-                .disabled(session.opening || session.restoring)
-            if session.opening {
-                ProgressView(t("Đang kiểm tra tệp…", "Checking files…"))
-                Button(t("Hủy nhập", "Cancel import"), role: .cancel) { session.stop() }
-            } else {
-                Button(session.track == nil ? t("Mở bài", "Open lesson") : t("Thay bài đang mở", "Replace current lesson")) {
-                    session.open()
-                }
-                .disabled(session.media == nil || session.captions == nil)
-                .accessibilityIdentifier("media.local.open")
-            }
+                .disabled(session.opening || session.restoring || picking)
         } header: {
             Text(t("Phim hoặc âm thanh + phụ đề", "Media + subtitles"))
         } footer: {
@@ -459,42 +504,98 @@ public struct LocalMediaScreen: View {
         }
     }
 
-    private func choose(captions: Bool) {
+    @ViewBuilder private var stagedImport: some View {
+        if session.track == nil || session.media != nil || session.captions != nil || session.opening {
+            VStack(alignment: .leading, spacing: 4) {
+                if let file = session.media {
+                    stagedName(file, prefix: t("Âm thanh: ", "Audio: "), id: "media.local.mediaName")
+                }
+                if let file = session.captions {
+                    stagedName(file, prefix: t("Phụ đề: ", "Subtitles: "), id: "media.local.subtitlesName")
+                }
+                if session.opening {
+                    HStack {
+                        ProgressView(t("Đang kiểm tra tệp…", "Checking files…"))
+                        Spacer(minLength: 0)
+                        Button(t("Hủy nhập", "Cancel import"), role: .cancel) { session.stop() }
+                            .frame(minHeight: 44)
+                    }
+                } else {
+                    Button(session.track == nil ? t("Mở bài", "Open lesson") : t("Thay bài đang mở", "Replace current lesson")) {
+                        session.open()
+                    }
+                    .frame(minHeight: 44)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(session.media == nil || session.captions == nil || picking)
+                    .accessibilityIdentifier("media.local.open")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal)
+            .padding(.vertical, 6)
+            .background(.regularMaterial)
+        }
+    }
+
+    private func stagedName(_ file: URL, prefix: String, id: String) -> some View {
+        Text(verbatim: prefix + file.lastPathComponent)
+            .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            .privacySensitive().accessibilityIdentifier(id)
+    }
+
+    private func choose(_ slot: LocalMediaPickLedger.Slot) {
+        guard !picking, !session.opening else { return }
         session.stop()
-        choosingSubtitles = captions
+        let request = picks.start(slot)
         #if DEBUG && targetEnvironment(simulator)
         if session.fixtureFiles != nil {
-            fixturePickID = nil
-            fixturePicker = true
+            fixturePick = request
             return
         }
         #endif
+        systemPick = request
         showingPicker = true
     }
 
-    private func receiveSelection(_ result: Result<URL, any Error>) {
+    private func cancelPick(_ request: LocalMediaPickLedger.Request) {
+        guard picks.finish(request) else { return }
+        if systemPick == request { systemPick = nil }
+    }
+
+    private func receiveSelection(_ result: Result<URL, any Error>, for request: LocalMediaPickLedger.Request) {
+        guard picks.finish(request) else { return }
+        if systemPick == request { systemPick = nil }
         switch result {
         case .success(let selected):
-            if choosingSubtitles { session.captions = selected }
-            else { session.media = selected }
-        case .failure:
-            session.problem = .invalidFile
+            switch request.slot {
+            case .media: session.media = selected
+            case .subtitles: session.captions = selected
+            }
+        case .failure(let error):
+            if (error as? CocoaError)?.code != .userCancelled && !(error is CancellationError) {
+                session.problem = .invalidFile
+            }
         }
     }
 
     #if DEBUG && targetEnvironment(simulator)
-    private func fixtureSelection(_ option: SimulatorMediaChoice?) {
-        fixturePicker = false
-        guard let option, let fixtureFiles = session.fixtureFiles else { return }
-        let ticket = UUID()
-        fixturePickID = ticket
-        Task {
+    private func fixtureSelection(_ option: SimulatorMediaChoice?, for request: LocalMediaPickLedger.Request) {
+        guard fixturePick == request, fixtureWrite == nil else { return }
+        guard let option, let fixtureFiles = session.fixtureFiles else {
+            cancelPick(request)
+            fixturePick = nil
+            return
+        }
+        fixtureWrite = Task {
             let result: Result<URL, any Error>
             do { result = .success(try await fixtureFiles.fixtureURL(option)) }
             catch { result = .failure(error) }
-            guard fixturePickID == ticket else { return }
-            receiveSelection(result)
-            fixturePickID = nil
+            guard !Task.isCancelled, fixturePick == request else { return }
+            // Commit the correct slot before dismissing the picker. A second
+            // presenter cannot outrun an outstanding synthetic file write.
+            receiveSelection(result, for: request)
+            fixtureWrite = nil
+            fixturePick = nil
         }
     }
     #endif

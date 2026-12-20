@@ -21,7 +21,7 @@ struct InterviewTurn: View {
         let settingsEpoch: UInt64
     }
 
-    private struct ReviewApproval: Identifiable {
+    private struct ReviewApproval {
         let id = UUID()
         let destination: ReviewDestination
         let questionID: String
@@ -43,6 +43,10 @@ struct InterviewTurn: View {
     private var canProceed: Bool { model?.mode == .idle && request == nil }
     private var destination: ReviewDestination? {
         reviewer.map { ReviewDestination(provider: $0.provider, settingsEpoch: settingsEpoch) }
+    }
+    private var reviewPayload: InterviewRequest? { try? run.request(reply).typedOnly }
+    private var mayPreviewReview: Bool {
+        scenePhase == .active && canProceed && destination != nil && reviewPayload != nil
     }
 
     var body: some View {
@@ -73,6 +77,17 @@ struct InterviewTurn: View {
                 }.padding(.vertical, 10)
             }
             InterviewSTAR(english: english)
+            // Keep keyboard completion on the answer itself. The software
+            // keyboard toolbar can outlive the previous navigation item.
+            if editing {
+                Button {
+                    editing = false
+                } label: {
+                    Text(t("Gõ xong", "Done typing")).frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("interview.answer.done")
+            }
             TextField(t("Gõ câu trả lời hoặc ghi âm", "Type an answer or record"), text: $draft, axis: .vertical)
                 .autocorrectionDisabled().lineLimit(2...8).focused($editing)
                 .textFieldStyle(.roundedBorder)
@@ -89,29 +104,25 @@ struct InterviewTurn: View {
                     review = nil
                     failed = false
                 }
-            if reviewer != nil { reviewPanel }
-            if let model {
-                LearningControls(model: model, english: english, canRecord: true, deviceVoice: true,
-                                 feedbackPrompt: .freeResponse)
-                    .disabled(request != nil)
+            // This state is part of the same turn and keeps the draft's view
+            // identity. Showing it does not present or dismiss a native modal
+            // while the keyboard is resigning focus.
+            if let approval {
+                reviewConsent(approval)
+            } else {
+                if reviewer != nil { reviewPanel }
+                if let model {
+                    LearningControls(model: model, english: english, canRecord: true, deviceVoice: true,
+                                     feedbackPrompt: .freeResponse)
+                        .disabled(request != nil)
+                }
+                if reviewer == nil {
+                    Text(t("Luyện ngoại tuyến. So sánh với gợi ý; chưa có dịch vụ AI nhận xét.",
+                           "Offline practice. Compare with the example; AI review is not connected."))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                navigation
             }
-            if reviewer == nil {
-                Text(t("Luyện ngoại tuyến. So sánh với gợi ý; chưa có dịch vụ AI nhận xét.",
-                       "Offline practice. Compare with the example; AI review is not connected."))
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            navigation
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button(t("Xong", "Done")) { editing = false }
-            }
-        }
-        // Present from the stable turn rather than an action sheet anchored
-        // to the scrolling review controls while the keyboard is closing.
-        .sheet(item: $approval) { item in
-            reviewConsent(item)
         }
         .task {
             guard model == nil else { return }
@@ -162,7 +173,7 @@ struct InterviewTurn: View {
                        "AI reviews only the typed answer, not your voice.")).font(.footnote)
                 Button(t("Nhận xét câu đã gõ", "Review typed answer")) { previewReview() }
                     .accessibilityIdentifier("interview.review")
-                    .disabled(reply.isEmpty || !canProceed)
+                    .disabled(!mayPreviewReview)
                     .buttonStyle(.bordered).controlSize(.large)
             } else {
                 ProgressView(t("Đang nhận xét…", "Reviewing…"))
@@ -188,53 +199,51 @@ struct InterviewTurn: View {
     }
 
     private func previewReview() {
-        guard scenePhase == .active, canProceed, let destination,
-              let payload = try? run.request(reply).typedOnly else { return }
+        guard mayPreviewReview, let destination, let payload = reviewPayload else { return }
         editing = false
         approval = ReviewApproval(destination: destination, questionID: run.questionID, payload: payload)
     }
 
     private func reviewConsent(_ item: ReviewApproval) -> some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                Form {
-                    Section(t("Nơi nhận", "Recipient")) {
-                        Text(verbatim: item.destination.provider)
-                            .accessibilityIdentifier("interview.review.recipient")
-                    }
-                    Section(t("Nội dung sẽ gửi", "What will be sent")) {
-                        disclosureText(t("Câu hỏi hiện tại", "Current question"), item.payload.question, "question")
-                        disclosureText(t("Câu trả lời đã gõ", "Typed answer"), item.payload.answer, "answer")
-                        Text(t("Không gửi hồ sơ, lượt trước hay âm thanh. Hãy bỏ thông tin riêng tư trước khi gửi.",
-                               "No profile, previous turn or audio is sent. Remove private details before sending."))
-                            .font(.footnote)
-                    }
-                }
-                Divider()
-                Button(t("Gửi để nhận xét", "Send for review")) { assess(item) }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
-                    .accessibilityIdentifier("interview.review.send")
-                    .disabled(!canProceed || scenePhase != .active || !matchesCurrentAnswer(item))
-                    .frame(maxWidth: .infinity)
-                    .padding(12)
-                    .background(.regularMaterial)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(t("Xác nhận gửi nhận xét", "Confirm typed review"))
+                .font(.headline).accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("interview.review.confirmation")
+            Button {
+                approval = nil
+            } label: {
+                Text(t("Không gửi", "Do not send")).frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
-            .navigationTitle(t("Xác nhận gửi nhận xét", "Confirm typed review"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(t("Không gửi", "Do not send")) { approval = nil }
-                        .accessibilityIdentifier("interview.review.cancel")
-                }
+            .accessibilityIdentifier("interview.review.cancel")
+            disclosureText(t("Nơi nhận", "Recipient"), item.destination.provider, identifier: "interview.review.recipient")
+            disclosureText(t("Câu hỏi hiện tại", "Current question"), item.payload.question,
+                           identifier: "interview.review.disclosed.question")
+            disclosureText(t("Câu trả lời đã gõ", "Typed answer"), item.payload.answer,
+                           identifier: "interview.review.disclosed.answer")
+            Text(t("Không gửi hồ sơ, lượt trước hay âm thanh. Hãy bỏ thông tin riêng tư trước khi gửi.",
+                   "No profile, previous turn or audio is sent. Remove private details before sending."))
+                .font(.footnote)
+            Button {
+                assess(item)
+            } label: {
+                Text(t("Gửi để nhận xét", "Send for review"))
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("interview.review.send")
+            .disabled(!canProceed || scenePhase != .active || !matchesCurrentAnswer(item))
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
     }
 
-    private func disclosureText(_ title: String, _ value: String, _ id: String) -> some View {
+    private func disclosureText(_ title: String, _ value: String, identifier: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption)
             Text(verbatim: value).privacySensitive()
-                .accessibilityIdentifier("interview.review.disclosed." + id)
+                .accessibilityIdentifier(identifier)
         }
     }
 

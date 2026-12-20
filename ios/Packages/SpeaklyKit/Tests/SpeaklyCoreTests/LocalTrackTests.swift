@@ -1,5 +1,6 @@
 import Foundation
 import SpeaklyCore
+@testable import SpeaklyFeatures
 import Testing
 
 @Test func localTrackRejectsInvalidInputBeforeUse() throws {
@@ -71,4 +72,25 @@ import Testing
     #expect(!LocalTrack.matchesHeader(Data("0000ftypheic".utf8), fileExtension: "mp4"))
     #expect(!LocalTrack.matchesHeader(Data("#EXTM3U\n#EXTINF".utf8), fileExtension: "m4a"))
     #expect(LocalTrack.matchesHeader(Data("ID3abcdefghi".utf8), fileExtension: "mp3"))
+}
+
+
+@Test func localMediaPickerRejectsStaleAndCancelledTicketsWithoutChangingTheOtherSlot() {
+    var picks = LocalMediaPickLedger()
+    let audio = picks.start(.media)
+    let firstSubtitle = picks.start(.subtitles)
+    let secondSubtitle = picks.start(.subtitles)
+    #expect(audio.slot == .media && secondSubtitle.slot == .subtitles)
+    let oldSubtitle = picks.finish(firstSubtitle)
+    let committedAudio = picks.finish(audio)
+    let cancelledSubtitle = picks.finish(secondSubtitle)
+    let lateCancelled = picks.finish(secondSubtitle)
+    #expect(!oldSubtitle && committedAudio && cancelledSubtitle && !lateCancelled)
+
+    let delayedAudio = picks.start(.media)
+    let delayedCaptions = picks.start(.subtitles)
+    picks.discardAll() // The owning view closed.
+    let afterCloseAudio = picks.finish(delayedAudio)
+    let afterCloseCaptions = picks.finish(delayedCaptions)
+    #expect(!afterCloseAudio && !afterCloseCaptions)
 }
