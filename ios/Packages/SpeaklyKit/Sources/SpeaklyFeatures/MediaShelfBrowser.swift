@@ -54,7 +54,10 @@ public struct MediaShelfBrowser: View {
                                 Text((english ? "Resume scene · Lines " : "Mở lại cảnh · Câu ") + String(index + 1) + "–" + String(end))
                                     .font(.caption)
                             }
-                        }.buttonStyle(.borderless)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("media.shelf.line." + position.sourceID.uuidString
+                            + (position.resumeSelection ? ".scene." : ".") + String(index))
                     }
                     Button(english ? "Remove saved source" : "Xóa nguồn đã lưu", role: .destructive) {
                         pendingDelete = source.id; confirmDelete = true

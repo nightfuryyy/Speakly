@@ -19,25 +19,50 @@ public enum SimulatorMediaFiles {
         return try await Writer().make(option, root: root)
     }
 
-    /// Arrange one synthetic, colliding catalog entry for a cold-restore UI test.
-    /// The learner route still queries, resolves and opens both real persisted sources.
-    public static func seedMatchingSavedVideo() async throws -> Bool {
+    private static let shortVTT = """
+    WEBVTT
+
+    02:03.000 --> 02:05.000
+    The short fixture keeps every original line.
+
+    02:11.000 --> 02:14.000
+    This line is nearby in time but not contiguous.
+    """
+
+    /// Arrange only previously saved synthetic captions, never answers, grades or due state.
+    /// The learner still searches or grades through the real UI and durable shelf.
+    public static func seedSavedCaptionFixture() async throws -> Bool {
         let args = ProcessInfo.processInfo.arguments
-        guard root != nil, args.filter({ $0 == "-mediaCompareSourceFixture" }).count == 1 else { return false }
-        let video = "QATest05678"
+        guard root != nil else { return false }
+        let comparison = args.filter { $0 == "-mediaCompareSourceFixture" }.count
+        let due = args.filter { $0 == "-mediaDueSourceFixture" }.count
+        let video: String, selected: Int, text: String
+        switch (comparison, due) {
+        case (1, 0):
+            video = "QATest05678"
+            selected = 0
+            text = """
+            WEBVTT
+
+            03:32.000 --> 03:34.000
+            Another video preserved on this device.
+
+            03:41.000 --> 03:44.000
+            This line is nearby in time but not contiguous.
+            """
+        case (0, 1):
+            video = "QATest01234"
+            selected = 1
+            text = Self.shortVTT
+        default:
+            return false
+        }
         if try await MediaShelf.shared.all().contains(where: { $0.videoID == video }) { return false }
-        let text = """
-        WEBVTT
-
-        03:32.000 --> 03:34.000
-        Another video preserved on this device.
-
-        03:41.000 --> 03:44.000
-        This line is nearby in time but not contiguous.
-        """
+        // A fresh fixture can supply a source but must never start with a mistake already due.
+        guard try await MediaShelf.shared.retryCount() == 0 else { throw LocalTrackError.invalidFile }
         let captions = try YouTubeCaptions(data: Data(text.utf8))
         let source = try MediaShelfSource(id: UUID(), title: "YouTube · " + video, videoID: video,
-                                         cues: captions.cues, selection: 0, offset: 0)
+                                         cues: captions.cues, selection: selected, offset: 0)
         try Task.checkCancellation()
         try await MediaShelf.shared.save(source)
         return true
@@ -88,16 +113,7 @@ public enum SimulatorMediaFiles {
                 """
                 try Data(text.utf8).write(to: url, options: .atomic)
             case .shortVTT:
-                let text = """
-                WEBVTT
-
-                02:03.000 --> 02:05.000
-                The short fixture keeps every original line.
-
-                02:11.000 --> 02:14.000
-                This line is nearby in time but not contiguous.
-                """
-                try Data(text.utf8).write(to: url, options: .atomic)
+                try Data(SimulatorMediaFiles.shortVTT.utf8).write(to: url, options: .atomic)
             case .oversized:
                 try Data().write(to: url, options: .atomic)
                 // Exercise the real byte limit without allocating a multi-megabyte fixture.

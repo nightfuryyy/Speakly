@@ -54,6 +54,7 @@ MARKERS = (
     b"SimulatorMediaChoice",
     b"-mediaFilesFixture",
     b"-mediaCompareSourceFixture",
+    b"-mediaDueSourceFixture",
     b"speakly-ui-media-fixture-",
     b"media.local.fixture.choose.",
     b"youtube.captions.fixture.choose.",

@@ -53,6 +53,8 @@ class BuildContract(unittest.TestCase):
         files = {path.relative_to(lesson.parent).as_posix(): path.read_bytes()
                  for folder in ("Lesson", "Review", "Learning", "Pronunciation", "Media")
                  for path in (lesson.parent / folder).rglob("*") if path.is_file()}
+        notice = "PronunciationReferenceNotice.txt"
+        files[notice] = (scripts.parent / notice).read_bytes()
         design = scripts.parent / "Packages/SpeaklyKit/Sources/SpeaklyDesign"
         bundle = "SpeaklyKit_SpeaklyDesign.bundle/"
         files[bundle + "topic-progress-atlas.png"] = (design / "Resources/topic-progress-atlas.png").read_bytes()
@@ -113,6 +115,13 @@ class BuildContract(unittest.TestCase):
 
     def test_allowed_layout(self):
         self.check_archive(valid=True)
+
+    def test_package_requires_exact_pronunciation_attribution(self):
+        notice = "PronunciationReferenceNotice.txt"
+        self.check_archive(valid=True)
+        self.check_archive(omit=(notice,), reason="Missing or altered pronunciation reference attribution")
+        self.check_archive(extra={notice: b"replacement"}, reason="Missing or altered pronunciation reference attribution")
+        self.check_archive(extra={"UnreviewedAttribution.txt": b"extra"}, reason="Unreviewed file outside the lesson")
 
     def test_wrong_device_or_permission(self):
         self.check_archive(info={"NSSpeechRecognitionUsageDescription": ""})

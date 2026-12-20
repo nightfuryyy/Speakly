@@ -114,11 +114,12 @@ DOCUMENT_STAGES = {"SPEAKLY_W16:" + name for name in
 PARITY_STAGES = {"SPEAKLY_PARITY:" + phase for phase in (
     "media-selected", "media-saved", "media-restored", "media-rejected", "media-closed",
     "interview-preview", "interview-start", "interview-review", "interview-followup",
-    "review-saved", "review-restored", "review-confirmed", "review-absent",
+    "review-created", "review-saved", "review-restored", "review-confirmed", "review-absent",
     "interview-answer-ready", "interview-review-tap", "interview-review-consent", "interview-review-sent",
     "media-both-saved", "media-restart-begin", "media-terminated", "media-cold-launched", "media-library-loaded",
     "media-search-submitted", "media-hits", "media-restored-a", "media-restored-b", "media-audio-ready",
-    "media-subtitles-ready",
+    "media-subtitles-ready", "media-due-source", "media-due-wrong", "media-due-cold", "media-due-counted",
+    "media-due-cue", "media-due-correct", "media-due-cleared",
 )}
 
 

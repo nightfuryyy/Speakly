@@ -63,7 +63,7 @@ struct YouTubeScreen: View {
     @State private var requestedJump: EmbeddedJump?
     @State private var jumpStatus: JumpStatus?
     #if DEBUG && targetEnvironment(simulator)
-    @State private var comparisonSeedFailed = false
+    @State private var savedCaptionFixtureFailed = false
     #endif
     @FocusState private var editing: Bool
     @Environment(\.scenePhase) private var phase
@@ -152,9 +152,9 @@ struct YouTubeScreen: View {
             // No fixture changes the search, restore or player behavior.
             guard initialPosition == nil else { return }
             do {
-                if try await SimulatorMediaFiles.seedMatchingSavedVideo() { shelfRevision += 1 }
+                if try await SimulatorMediaFiles.seedSavedCaptionFixture() { shelfRevision += 1 }
             } catch is CancellationError {} catch {
-                comparisonSeedFailed = true
+                savedCaptionFixtureFailed = true
             }
         }
         #endif
@@ -191,7 +191,7 @@ struct YouTubeScreen: View {
                 .privacySensitive()
                 .accessibilityIdentifier("youtube.address")
             #if DEBUG && targetEnvironment(simulator)
-            if comparisonSeedFailed {
+            if savedCaptionFixtureFailed {
                 Text("Synthetic saved caption setup failed.")
                     .accessibilityIdentifier("youtube.captions.fixture.seedFailed")
             }

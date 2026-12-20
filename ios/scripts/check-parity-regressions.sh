@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Optional fast feedback on the learning-parity branch only. The normal full
-# suite, logs and strict completeness gate run separately on the same commit.
+# On marked regression pushes, the full suite is a separate job. For the
+# owner-requested tester handoff, only the two reported user journeys run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${RUNNER_TEMP:?Missing job workspace}" "${SPEAKLY_SIM_RUNTIME:?Missing iOS runtime}" "${GITHUB_SHA:?Missing exact build}"
@@ -14,6 +14,15 @@ cases=(
 native=()
 case "${SPEAKLY_PARITY_SCOPE:-initial}" in
   initial) ;;
+  tester-two)
+    # Only the two previously timed-out user journeys; the real manual-card
+    # edit/keep and delete/relaunch operations have independent case budgets.
+    cases=(
+      MediaFixtureTests/testSavedVideoMistakeReopensInReviewAndClearsWithoutLoadingYouTube
+      ReviewRegressionTests/testManualFlashcardEditsCommitOnlyOnSaveAcrossRelaunch
+      ReviewRegressionTests/testManualFlashcardDeletionRequiresConfirmationAndSurvivesRelaunch
+    )
+    ;;
   extended)
     cases+=(
       InterviewBankTests/testTypedCriteriaRequirePreviewBeforeGeneratedRoundAndAdaptiveFollowUp
@@ -23,7 +32,8 @@ case "${SPEAKLY_PARITY_SCOPE:-initial}" in
       MediaFixtureTests/testSavedVideoMistakeReopensInReviewAndClearsWithoutLoadingYouTube
       MediaFixtureTests/testW31LocalImportValidThenBadReplacementKeepsLessonAndCanClose
       PublicCurriculumTests/testRefreshFailureKeepsLastGoodLessonsOpenable
-      ReviewRegressionTests/testManualFlashcardEditsCommitOnlyOnSaveAndDeletionSurvivesRelaunch
+      ReviewRegressionTests/testManualFlashcardEditsCommitOnlyOnSaveAcrossRelaunch
+      ReviewRegressionTests/testManualFlashcardDeletionRequiresConfirmationAndSurvivesRelaunch
       StudioTopicListenFirstTests/testC19TopicListHidesAnswersUntilRevealedAndResetsOnSelection
       TodayTopicUITests/testLearningRoutesKeepBothCursorsWhenReturningToAnotherTab
       VisualParityUITests/testLibraryFilmMatchOpensSpecificNonfirstCue
@@ -57,16 +67,37 @@ expectations=("${cases[@]}")
 if [[ "${SPEAKLY_PARITY_SCOPE:-initial}" == extended ]]; then expectations+=("${native[@]}"); fi
 python3 - "$log" "${expectations[@]}" <<'PYREPORT'
 from pathlib import Path
+import os
 import re
 import sys
 expected = sorted(name.replace("/", ".") for name in sys.argv[2:])
 observed = []
+started = []
 for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
+    begin = re.fullmatch(r"(?:XCTest|Swift Testing) (\w+(?:[.]\w+)?): started", line)
+    if begin:
+        started.append(begin.group(1))
     match = re.fullmatch(r"XCTest (\w+\.\w+): (passed|failed) \([0-9.]+ seconds\)", line)
     if not match:
         match = re.fullmatch(r"Swift Testing (\w+): (passed|failed) after [0-9.]+ seconds", line)
     if match:
         observed.append(match.groups())
+if os.environ.get("SPEAKLY_PARITY_SCOPE") == "tester-two" and sorted(started) != expected:
+    sys.exit("An unrequested or duplicate tester case started, or an expected case did not start")
 if sorted(observed) != [(name, "passed") for name in expected]:
     sys.exit("The marked Simulator scope did not pass each requested identity exactly once")
 PYREPORT
+
+if [[ "${SPEAKLY_PARITY_SCOPE:-initial}" == tester-two ]]; then
+  # The stream proves identity and uniqueness. The independent xcresult total
+  # also rejects hidden extra or skipped cases outside the allowlisted stream.
+  xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/SpeaklyParityRegressions.xcresult" |
+    python3 -c 'import json, sys
+s = json.load(sys.stdin)
+keys = ("passedTests", "failedTests", "skippedTests")
+nums = [s.get(k) for k in keys]
+total = s.get("totalTestCount", int(sys.argv[1]))
+if any(type(n) is not int for n in nums) or nums != [int(sys.argv[1]), 0, 0] or type(total) is not int or total != int(sys.argv[1]) or s.get("expectedFailures", 0) or s.get("testFailures"):
+    sys.exit("The exact tester journeys did not pass without extras, skips or failures")
+print(f"Tester handoff: {nums[0]} named cases across two journeys, 0 failed, 0 skipped.")' "${#cases[@]}"
+fi

@@ -13,12 +13,15 @@ concurrency:
   # Head checks must never cancel the PR merge-ref build, or vice versa.
   # A marked fix on the parity feature branch may run beside its existing full evidence run.
   # Ordinary pushes and every PR/base retain the exact original concurrency group.
-  group: speakly-ios-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'push' && github.ref == 'refs/heads/ios/speakly-learning-parity' && contains(github.event.head_commit.message, '[parity-regression]') && ':parity-regression' || '' }}
+  group: speakly-ios-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'push' && github.repository == 'nightfuryyy/Speakly' && github.ref == 'refs/heads/ios/speakly-learning-parity' && contains(github.event.head_commit.message, '[parity-tester-two]') && ':tester-two' || github.event_name == 'push' && github.ref == 'refs/heads/ios/speakly-learning-parity' && contains(github.event.head_commit.message, '[parity-regression]') && ':parity-regression' || '' }}
   cancel-in-progress: true
 
 jobs:
   # Not evidence of an iOS build. Fast feedback while the macOS runner queues.
   core:
+    # A separately authorized tester handoff runs just the two previously failed journeys.
+    if: >-
+      !(github.event_name == 'push' && github.repository == 'nightfuryyy/Speakly' && github.ref == 'refs/heads/ios/speakly-learning-parity' && contains(github.event.head_commit.message, '[parity-tester-two]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -64,7 +67,8 @@ jobs:
   ios:
     needs: diagnostic-scope
     if: >-
-      !cancelled() && (needs.diagnostic-scope.result == 'success' || needs.diagnostic-scope.result == 'skipped') &&
+      !cancelled() && !(github.event_name == 'push' && github.repository == 'nightfuryyy/Speakly' && github.ref == 'refs/heads/ios/speakly-learning-parity' && contains(github.event.head_commit.message, '[parity-tester-two]')) &&
+      (needs.diagnostic-scope.result == 'success' || needs.diagnostic-scope.result == 'skipped') &&
       (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios-main' || github.ref == 'refs/heads/ios/speakly-learning-parity')
     # For an explicitly marked feature push only, the focused Simulator has its own
     # finished job archive. Its failures never stop the independent complete suite.

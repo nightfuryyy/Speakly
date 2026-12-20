@@ -228,55 +228,97 @@ final class MediaFixtureTests: XCTestCase {
         }
     }
 
+    private func checkSavedCaption(_ answer: String, score: String, in app: XCUIApplication,
+                                   file: StaticString = #filePath, line: UInt = #line) {
+        let input = element("youtube.captions.dictation.answer", in: app)
+        tapReady(input, file: file, line: line)
+        input.typeText(answer)
+        tapReady(app.buttons["youtube.captions.keyboardCheck"].firstMatch, file: file, line: line)
+        FixtureUI.wait(app.keyboards.firstMatch, until: NSPredicate(format: "exists == false"), file: file, line: line)
+        let result = app.staticTexts["youtube.captions.dictation.score"].firstMatch
+        FixtureUI.wait(result, until: NSPredicate(format: "exists == true AND label == %@", "Text match: " + score),
+                       file: file, line: line)
+        // The receipt follows the real actor write, not merely the on-screen score.
+        let committed = app.staticTexts["youtube.captions.dictation.committed"].firstMatch
+        FixtureUI.wait(committed, until: NSPredicate(format: "exists == true AND label == %@", "Review updated on this device."),
+                       file: file, line: line)
+        XCTAssertFalse(app.webViews.firstMatch.exists, file: file, line: line)
+    }
+
+    private func assertSavedCaptionCue(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let selected = app.staticTexts["youtube.captions.selected"].firstMatch
+        FixtureUI.wait(selected, until: NSPredicate(format: "exists == true AND label == %@", "Selected passage · 02:11–02:14"),
+                       file: file, line: line)
+        let video = app.staticTexts["youtube.captions.savedVideo"].firstMatch
+        FixtureUI.wait(video, until: NSPredicate(format: "exists == true AND label == %@", "Saved video: QATest01234"),
+                       file: file, line: line)
+        XCTAssertFalse(app.webViews.firstMatch.exists, file: file, line: line)
+    }
+
     func testSavedVideoMistakeReopensInReviewAndClearsWithoutLoadingYouTube() {
-        let app = openLibrary()
+        let reference = "This line is nearby in time but not contiguous."
+        // Arrange an existing saved source only. A learner still supplies both actual grades.
+        let app = openLibrary(extra: ["-mediaDueSourceFixture"])
         tap("library.youtube", in: app)
-        let url = element("youtube.address", in: app)
-        FixtureUI.tap(url, in: app); url.typeText("QATest01234")
-        tap("youtube.captions.open", in: app); tap("youtube.captions.choose", in: app)
-        tap("youtube.captions.fixture.choose.short-vtt", in: app)
-        tap("youtube.captions.choice.1", in: app); tap("youtube.captions.save", in: app)
-        FixtureUI.read(app.staticTexts["Saved on this device."].firstMatch, in: app)
-        tap("youtube.captions.dictate", in: app)
-        let answer = element("youtube.captions.dictation.answer", in: app)
-        FixtureUI.tap(answer, in: app); answer.typeText("different")
-        FixtureUI.reach(app.buttons["youtube.captions.keyboardDone"].firstMatch, in: app)
-        tap("youtube.captions.keyboardCheck", in: app)
-        FixtureUI.wait(app.keyboards.firstMatch, until: NSPredicate(format: "exists == false"))
-        FixtureUI.tap(app.tabBars.buttons.element(boundBy: 2), in: app)
-        let due = element("review.openDictation", in: app)
-        FixtureUI.reach(due, in: app)
-        XCTAssertEqual(due.label, "Review dictation mistakes · 1")
-        FixtureUI.tap(app.tabBars.buttons.element(boundBy: 0), in: app)
-        let today = element("today.resumeDue", in: app)
-        FixtureUI.reach(today, in: app)
-        XCTAssertEqual(today.label, "Continue and review · 1")
-        FixtureUI.tap(today, in: app)
-        FixtureUI.tap(app.buttons["Review dictation mistakes · 1"].firstMatch, in: app)
-        let heading = app.staticTexts["media.dictation.retry"].firstMatch
-        FixtureUI.read(heading, in: app)
-        XCTAssertEqual(heading.label, "Review mistakes: 1")
-        let retry = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+        let shelf = app.buttons["media.shelf"].firstMatch
+        FixtureUI.wait(shelf, until: NSPredicate(format: "exists == true AND enabled == true AND value == %@",
+                                                  "1 source, collapsed"))
+        tapReady(shelf)
+        let passage = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
+            "media.shelf.line.", "2 · " + reference)).firstMatch
+        tapReady(passage)
+        assertSavedCaptionCue(in: app)
+        print("SPEAKLY_PARITY:media-due-source")
+        tapReady(app.buttons["youtube.captions.dictate"].firstMatch)
+        checkSavedCaption("different", score: "0%", in: app)
+        print("SPEAKLY_PARITY:media-due-wrong")
+
+        let args = app.launchArguments
+        print("SPEAKLY_PARITY:media-restart-begin")
+        app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5), "The original process must stop")
+        print("SPEAKLY_PARITY:media-terminated")
+        let cold = XCUIApplication()
+        cold.launchArguments = args
+        cold.launch()
+        print("SPEAKLY_PARITY:media-due-cold")
+
+        let reviewTab = cold.tabBars.buttons.element(boundBy: 2)
+        let todayTab = cold.tabBars.buttons.element(boundBy: 0)
+        tapReady(reviewTab)
+        let due = cold.buttons["review.openDictation"].firstMatch
+        FixtureUI.wait(due, until: NSPredicate(format: "exists == true AND label == %@", "Review dictation mistakes · 1"))
+        tapReady(todayTab)
+        let today = cold.buttons["today.resumeDue"].firstMatch
+        FixtureUI.wait(today, until: NSPredicate(format: "exists == true AND label == %@", "Continue and review · 1"))
+        print("SPEAKLY_PARITY:media-due-counted")
+
+        tapReady(today)
+        tapReady(cold.buttons["Review dictation mistakes · 1"].firstMatch)
+        let heading = cold.staticTexts["media.dictation.retry"].firstMatch
+        FixtureUI.wait(heading, until: NSPredicate(format: "exists == true AND label == %@", "Review mistakes: 1"))
+        let retry = cold.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
             "media.dictation.retry.saved.", "QATest01234 · Line 2")).firstMatch
-        FixtureUI.tap(retry, in: app)
-        let selected = element("youtube.captions.selected", in: app)
-        FixtureUI.read(selected, in: app)
-        XCTAssertTrue(selected.label.contains("02:11–02:14"), selected.label)
-        FixtureUI.tap(answer, in: app); answer.typeText("This line is nearby in time but not contiguous.")
-        tap("youtube.captions.keyboardCheck", in: app)
-        FixtureUI.wait(app.keyboards.firstMatch, until: NSPredicate(format: "exists == false"))
-        let score = app.staticTexts["youtube.captions.dictation.score"].firstMatch
-        FixtureUI.read(score, in: app)
-        XCTAssertEqual(score.label, "Text match: 100%")
-        XCTAssertFalse(app.webViews.firstMatch.exists)
-        FixtureUI.tap(app.navigationBars.buttons.element(boundBy: 0), in: app)
-        let empty = app.staticTexts["media.dictation.emptyDue"].firstMatch
-        FixtureUI.read(empty, in: app)
-        XCTAssertEqual(empty.label, "No dictation mistakes are due.")
-        FixtureUI.tap(app.navigationBars.buttons["Done"].firstMatch, in: app)
+        tapReady(retry)
+        assertSavedCaptionCue(in: cold)
+        print("SPEAKLY_PARITY:media-due-cue")
+        checkSavedCaption(reference, score: "100%", in: cold)
+        let reveal = cold.buttons["youtube.captions.transcript"].firstMatch
+        tapReady(reveal)
+        let original = cold.staticTexts["youtube.captions.transcript.line.1"].firstMatch
+        FixtureUI.wait(original, until: NSPredicate(format: "exists == true AND label == %@", reference))
+        XCTAssertFalse(original.frame.intersection(cold.frame).isEmpty, "The exact saved caption must be visible")
+        XCTAssertFalse(cold.webViews.firstMatch.exists)
+        print("SPEAKLY_PARITY:media-due-correct")
+
+        tapReady(cold.navigationBars.buttons.element(boundBy: 0))
+        let empty = cold.staticTexts["media.dictation.emptyDue"].firstMatch
+        FixtureUI.wait(empty, until: NSPredicate(format: "exists == true AND label == %@", "No dictation mistakes are due."))
+        tapReady(cold.buttons["practice.shortcut.close"].firstMatch)
         FixtureUI.wait(today, until: NSPredicate(format: "exists == false"))
-        FixtureUI.tap(app.tabBars.buttons.element(boundBy: 2), in: app)
+        tapReady(reviewTab)
         FixtureUI.wait(due, until: NSPredicate(format: "exists == false"))
+        print("SPEAKLY_PARITY:media-due-cleared")
     }
 
     func testC24CaptionsRenderContiguousScenesBeyondTwoMinutesAndGatedSeek() {

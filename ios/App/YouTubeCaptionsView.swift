@@ -26,6 +26,7 @@ struct YouTubeCaptionsView: View {
         let url: URL
     }
     private enum Mode: String, Hashable { case scenes, lines }
+    private enum ReviewUpdate { case idle, saving, saved, failed }
     @State private var picker = false
     @State private var pasted = ""
     @State private var pasteID: UUID?
@@ -34,7 +35,7 @@ struct YouTubeCaptionsView: View {
     @State private var savedNotice = false
     @State private var isSaved = false
     @State private var retryWrite: Task<Void, Never>?
-    @State private var retryFailed = false
+    @State private var reviewUpdate = ReviewUpdate.idle
     @State private var looping = false
     @State private var dictating = false
     @State private var transcriptOpen = false
@@ -337,6 +338,7 @@ struct YouTubeCaptionsView: View {
                 .font(.caption).privacySensitive()
                 .accessibilityIdentifier("youtube.captions.savedVideo")
         }
+        dictationPanel(track, interval)
         Button {
             transcriptOpen.toggle()
         } label: {
@@ -382,44 +384,6 @@ struct YouTubeCaptionsView: View {
              t("Chỉ khi bấm lưu, Speakly mới giữ phụ đề và mốc trên máy. Không tải video.",
                "Saving keeps the captions and timing locally, not the video."))
             .font(.caption).foregroundStyle(.secondary)
-        Button(dictating ? t("Trở lại đoạn đang luyện", "Back to this passage") : t("Nghe chép đoạn này", "Dictate this passage")) {
-            answerRevision = UUID(); answer = ""; result = nil; writing = false; dictating.toggle()
-        }.accessibilityIdentifier("youtube.captions.dictate")
-        if dictating {
-            let reference = interval.cueIndices.map { track.cues[$0].text }
-            let usable = MediaDictation.supports(reference)
-            if !usable {
-                Text(t("Đoạn dài quá để chấm cùng lúc. Chuyển sang Dòng và chọn một câu.",
-                       "This passage is too long to check in one turn. Switch to Lines and choose one cue."))
-            }
-            if result == nil {
-                TextField(t("Nhập lời nghe được", "Type what you hear"), text: dictationInput, axis: .vertical)
-                    .id(answerRevision)
-                    .privacySensitive().autocorrectionDisabled()
-                    .focused($writing)
-                    .accessibilityIdentifier("youtube.captions.dictation.answer")
-            } else {
-                Text(verbatim: answer).lineLimit(3).privacySensitive()
-            }
-            DisclosureGroup(t("Gợi ý lần đầu", "Show fill-in hint")) {
-                Text(MediaDictation.hint(reference, focusing: []).joined(separator: " ")).privacySensitive()
-            }
-            if result == nil {
-                Button(t("Đối chiếu chữ", "Check typed words")) { grade(reference, interval) }
-                    .disabled(!usable || !MediaDictation.containsWords(answer))
-                    .accessibilityIdentifier("youtube.captions.dictation.check")
-            }
-            if retryFailed {
-                Text(t("Chưa cập nhật được danh sách cần ôn.", "The saved review queue could not be updated."))
-            } else if !isSaved {
-                Text(t("Lưu nguồn nếu muốn giữ lỗi để ôn lại trên máy.", "Save this source to keep its mistakes in Review on this device."))
-            }
-            if let grade = result {
-                Text(t("Độ khớp văn bản: ", "Text match: ") + "\(grade.score)%")
-                    .accessibilityIdentifier("youtube.captions.dictation.score")
-                Button(t("Sửa câu trả lời", "Edit answer")) { answerRevision = UUID(); self.result = nil }
-            }
-        }
         if playerReady {
             if let begin {
                 Button {
@@ -451,6 +415,64 @@ struct YouTubeCaptionsView: View {
         }
     }
 
+    @ViewBuilder private func dictationPanel(_ track: YouTubeCaptions, _ interval: Segment) -> some View {
+        Button(dictating ? t("Trở lại đoạn đang luyện", "Back to this passage") : t("Nghe chép đoạn này", "Dictate this passage")) {
+            answerRevision = UUID(); answer = ""; result = nil; writing = false
+            reviewUpdate = .idle; dictating.toggle()
+            if dictating { showSelection() }
+        }
+        .frame(minHeight: 44, alignment: .leading)
+        .accessibilityIdentifier("youtube.captions.dictate")
+        if dictating {
+            let reference = interval.cueIndices.map { track.cues[$0].text }
+            let usable = MediaDictation.supports(reference)
+            if !usable {
+                Text(t("Đoạn dài quá để chấm cùng lúc. Chuyển sang Dòng và chọn một câu.",
+                       "This passage is too long to check in one turn. Switch to Lines and choose one cue."))
+            }
+            if result == nil {
+                TextField(t("Nhập lời nghe được", "Type what you hear"), text: dictationInput, axis: .vertical)
+                    .id(answerRevision)
+                    .privacySensitive().autocorrectionDisabled()
+                    .focused($writing)
+                    .accessibilityIdentifier("youtube.captions.dictation.answer")
+            } else {
+                Text(verbatim: answer).lineLimit(3).privacySensitive()
+            }
+            DisclosureGroup(t("Gợi ý lần đầu", "Show fill-in hint")) {
+                Text(MediaDictation.hint(reference, focusing: []).joined(separator: " ")).privacySensitive()
+            }
+            if result == nil {
+                Button(t("Đối chiếu chữ", "Check typed words")) { grade(reference, interval) }
+                    .disabled(!usable || !MediaDictation.containsWords(answer))
+                    .accessibilityIdentifier("youtube.captions.dictation.check")
+            }
+            if !isSaved {
+                Text(t("Lưu nguồn nếu muốn giữ lỗi để ôn lại trên máy.", "Save this source to keep its mistakes in Review on this device."))
+            }
+            if let grade = result {
+                Text(t("Độ khớp văn bản: ", "Text match: ") + "\(grade.score)%")
+                    .accessibilityIdentifier("youtube.captions.dictation.score")
+                switch reviewUpdate {
+                case .idle:
+                    EmptyView()
+                case .saving:
+                    ProgressView(t("Đang cập nhật mục cần ôn…", "Updating Review…"))
+                case .saved:
+                    Text(t("Đã cập nhật mục ôn tập trên máy.", "Review updated on this device."))
+                        .font(.caption)
+                        .accessibilityIdentifier("youtube.captions.dictation.committed")
+                case .failed:
+                    Text(t("Chưa cập nhật được danh sách cần ôn.", "The saved review queue could not be updated."))
+                        .accessibilityIdentifier("youtube.captions.dictation.commitFailed")
+                }
+                Button(t("Sửa câu trả lời", "Edit answer")) {
+                    answerRevision = UUID(); self.result = nil; reviewUpdate = .idle
+                }
+            }
+        }
+    }
+
     private func grade(_ reference: [String], _ interval: Segment) {
         guard result == nil, MediaDictation.supports(reference), MediaDictation.containsWords(answer) else { return }
         do {
@@ -459,11 +481,16 @@ struct YouTubeCaptionsView: View {
             if isSaved {
                 let position = MediaShelfPosition(sourceID: sourceID, line: interval.cueIndices.lowerBound,
                     youtube: true, retryEnd: mode == .scenes ? interval.cueIndices.upperBound : nil)
-                let previous = retryWrite, shift = offset
+                let previous = retryWrite, shift = offset, entry = answerRevision
+                reviewUpdate = .saving
                 retryWrite = Task {
                     await previous?.value
-                    do { try await MediaShelf.shared.record(position, exact: checked.corrections.isEmpty, offset: shift) }
-                    catch { retryFailed = true }
+                    do {
+                        try await MediaShelf.shared.record(position, exact: checked.corrections.isEmpty, offset: shift)
+                        if answerRevision == entry { reviewUpdate = .saved }
+                    } catch {
+                        if answerRevision == entry { reviewUpdate = .failed }
+                    }
                 }
             }
         } catch { issue = .size }
@@ -471,7 +498,7 @@ struct YouTubeCaptionsView: View {
 
     private func resetDetail(keepTranscript: Bool = false) {
         stopLoop(); looping = false; answerRevision = UUID(); writing = false; answer = ""
-        result = nil; dictating = false; savedNotice = false; retryFailed = false
+        result = nil; dictating = false; savedNotice = false; reviewUpdate = .idle
         if !keepTranscript { transcriptOpen = false }
     }
 

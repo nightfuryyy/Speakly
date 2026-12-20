@@ -209,7 +209,7 @@
 - PARTIAL: Đảo chiều, gõ lại, chấm có chủ đích, tìm và nhập trùng. Có ca tự tạo, hủy sửa, lưu sửa rồi mở lại, xóa và mở lại lần nữa. Ca chấm thẻ kiểm lịch mới và dữ liệu thẻ sau khi mở lại. Chưa đo thời gian lưu bộ thẻ lớn trên iPhone.
 - Mã: `RecallCardView`, `ReviewScreen`, `ReviewSearch`, `ReviewWorkspace`, `WebStudyBackup`, `ReviewSnapshotStore`
 - U: `recallMatchesWebInBothDirectionsWithoutAssumingTranslationEquivalence`, `editsDoNotOrphanOrClobberSchedules`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `realOverdueCardsPrecedeNewStartersAndNeverCountAsNew`, `deckScopeAndSessionSkipNeverWriteGradesOrDueDates`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `largeBackupSearchUsesOneOffUIIndexAndReturnsAPageOfStableHits`, `bookmarksAndGradesSurviveReopeningAcrossTabs`
-- S: `testW06FlashcardsMergeNotReplaceAndReimportIsNoOp`, `testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer`, `testManualFlashcardEditsCommitOnlyOnSaveAndDeletionSurvivesRelaunch`
+- S: `testW06FlashcardsMergeNotReplaceAndReimportIsNoOp`, `testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer`, `testManualFlashcardEditsCommitOnlyOnSaveAcrossRelaunch`, `testManualFlashcardDeletionRequiresConfirmationAndSurvivesRelaunch`
 
 ### W19 · Tiến độ và lịch sử
 
@@ -458,7 +458,7 @@
 
 ### C23 · Nguồn phụ đề
 
-- PARTIAL: Nhận tệp/dán SRT/VTT và lưu khi người học chọn; không lấy phụ đề hay sinh từ dịch vụ. Tách việc mở phụ đề khỏi khởi chạy trình phát.
+- PARTIAL: Nhận tệp/dán SRT/VTT và lưu khi người học chọn; không lấy phụ đề hay sinh từ dịch vụ. Tách việc mở phụ đề khỏi khởi chạy trình phát. Ca ôn video chỉ chuẩn bị nguồn có sẵn trong fixture; người học gõ và chấm cả hai lượt, khởi động lạnh khi còn đúng một lỗi và kiểm số ở Hôm nay/Ôn tập đều về 0 sau khi sửa đúng.
 - Mã: `YouTubeCaptionsView`, `YouTubeCaptions`
 - U: `youTubeCaptionGroupsKeepContiguousCuesAndCoverLaterTimestamps`, `youTubeCaptionsDropVTTNotesMarkupAndExactDuplicateOnly`, `youTubeCaptionAlignmentDoesNotSeekBeforeZeroOrBeyondCeiling`, `youTubeCaptionInputIsBoundedAndMalformedDataFailsClosed`, `savedVideoRestoresOnlySanctionedVideoIdentityAndExactCues`, `privateMediaRetryCountAndQueueStayInSyncForFileAndSpecificVideoScene`
 - S: `testCaptionsEntryIsSeparateFromStartingTheYouTubePlayer`, `testSavedVideoMistakeReopensInReviewAndClearsWithoutLoadingYouTube`

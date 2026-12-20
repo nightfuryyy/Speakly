@@ -7,6 +7,12 @@
 3. Mở Speakly, chọn một số dễ nhớ khác 0; ghi số, phiên bản, build, bundle ID thực. Cài **đè** B cùng tài khoản, không xóa A. Kiểm lại các giá trị trong **Thông tin bản cài**. Nếu bundle ID thay đổi hoặc app mới cài song song, dừng thử, không xóa bản cũ.
 4. Khi có Wi-Fi và LocalDevVPN, chọn bộ đếm ngày trong My Apps để gia hạn thủ công. Với tài khoản miễn phí, đặt nhắc trước hạn 7 ngày; không dựa vào tự động. Thử khi thiếu Wi-Fi hoặc VPN, khôi phục kết nối rồi gia hạn lại. Khi hết hạn, thử ký lại cùng bản trước khi nghĩ đến gỡ app. Gỡ app có thể xóa toàn bộ dữ liệu.
 
+### Bản thử 0.3.0 (108) từ nhánh đối chiếu
+
+Nhánh `ios/speakly-learning-parity` đóng gói build 108 chỉ sau khi Simulator chạy đúng hai luồng đã báo lỗi: ôn lại câu sai của video đã lưu và sửa/xóa flashcard thủ công qua lần mở lại app. Hai thao tác sửa và xóa có ca kiểm riêng. Đây không thay thế kiểm thử toàn bộ hay thử trên iPhone thật.
+
+Bản cho chủ dự án là IPA iPhone arm64 **chưa ký**, không phải TestFlight. Quy trình nén IPA cùng tệp SHA-256 rồi mã hóa cho đúng người nhận đã dùng ở build 107. GitHub chỉ giữ gói `speakly-encrypted-ipa` (bên trong có `speakly.cms`) trong một ngày. Dùng quy trình nhận bản thử của chủ dự án, kiểm SHA-256 của IPA trước khi ký lại bằng SideStore; gói ZIP/CMS không cài trực tiếp. Không gửi khóa, thông tin Apple Account hoặc tệp ghép đôi cho ai.
+
 ## Kênh đóng gói
 
 Trên repo công khai, CI chỉ tạo và kiểm chứng IPA tạm trên runner. Không đưa IPA, dSYM, tệp ghép đôi hoặc log nhạy cảm lên Release, Pages hoặc artifact công khai. Bản thử có thể lấy từ GitHub Actions **trong repo private** do chủ dự án kiểm soát, có cùng mã đã rà, push vào `ios-main`; tệp hết hạn sau 3 ngày. Kiểm hạn mức của repo riêng trước khi build. Không cần đăng nhập ChatGPT trong app.

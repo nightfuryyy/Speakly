@@ -1,12 +1,57 @@
 name: Package Speakly preview IPA (encrypted)
 on:
   push:
-    branches: ['ios/0.3.0-tester']
+    branches: ['ios/0.3.0-tester', 'ios/speakly-learning-parity']
 permissions:
   contents: read
 jobs:
+  parity-proof:
+    name: Only the two reported tester journeys
+    if: >-
+      github.repository == 'nightfuryyy/Speakly' && github.ref == 'refs/heads/ios/speakly-learning-parity' &&
+      contains(github.event.head_commit.message, '[parity-tester-two]')
+    runs-on: macos-15
+    timeout-minutes: 32
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      SPEAKLY_SIM_RUNTIME: '26-2'
+      SPEAKLY_PARITY_SCOPE: tester-two
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22.22.0'
+          package-manager-cache: false
+      - name: Prepare exact feature commit and device resources for Simulator
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -x "$DEVELOPER_DIR/usr/bin/xcodebuild"
+          xcodebuild -version
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o xcodegen.zip
+          echo '85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip' | shasum -a 256 -c -
+          unzip -q xcodegen.zip
+          cd "$GITHUB_WORKSPACE"
+          bash ios/scripts/prepare-tester-content.sh
+          cd ios
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate --spec project.yml
+      - name: Build for testing without executing other tests
+        run: bash ios/scripts/ci.sh compile
+      - name: Verify saved-video error correction and durable manual-card editing and deletion only
+        run: bash ios/scripts/check-parity-regressions.sh
+
   package:
-    if: github.repository == 'nightfuryyy/Speakly' && contains(github.event.head_commit.message, '[tester-ipa]')
+    needs: parity-proof
+    if: >-
+      !cancelled() && github.repository == 'nightfuryyy/Speakly' &&
+      ((github.ref == 'refs/heads/ios/0.3.0-tester' && contains(github.event.head_commit.message, '[tester-ipa]') &&
+      needs.parity-proof.result == 'skipped') ||
+      (github.ref == 'refs/heads/ios/speakly-learning-parity' && contains(github.event.head_commit.message, '[parity-tester-two]') &&
+      needs.parity-proof.result == 'success'))
     runs-on: xcode-27
     timeout-minutes: 25
     env:
@@ -34,7 +79,12 @@ jobs:
           unzip -q xcodegen.zip
           cd "$GITHUB_WORKSPACE"
           python3 ios/scripts/check-functional-coverage.py
-          bash ios/scripts/check-content.sh
+          if [[ "$GITHUB_REF" == 'refs/heads/ios/speakly-learning-parity' ]]; then
+            bash ios/scripts/prepare-tester-content.sh
+            bash ios/scripts/arch-guard.sh
+          else
+            bash ios/scripts/check-content.sh
+          fi
           cd ios
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate --spec project.yml
       - name: Build unsigned iPhone archive and encrypt before upload
@@ -44,6 +94,7 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/speakly-transfer.tar"' EXIT
           mkdir -p ios/out "$RUNNER_TEMP/encrypted"
           build_number=107
+          if [[ "$GITHUB_REF" == 'refs/heads/ios/speakly-learning-parity' ]]; then build_number=108; fi
           GITHUB_SHA="$SOURCE_SHA" bash ios/scripts/package.sh B 0.3.0 "$build_number"
           ipa="Speakly-B-0.3.0-$build_number.ipa"
           python3 ios/scripts/verify-no-ui-fixtures.py "ios/out/$ipa"
@@ -77,8 +128,16 @@ jobs:
           -----END CERTIFICATE-----
           PUBLIC_CERT
           openssl3="$(brew --prefix openssl@3)/bin/openssl"
+          if [[ "$GITHUB_REF" == 'refs/heads/ios/speakly-learning-parity' ]]; then
+            "$openssl3" x509 -in "$RUNNER_TEMP/recipient.pem" -noout -checkend 0
+            fingerprint=$("$openssl3" x509 -in "$RUNNER_TEMP/recipient.pem" -noout -fingerprint -sha256 | cut -d= -f2)
+            test "$fingerprint" = '59:4D:8A:6D:74:34:95:3E:43:62:93:31:EA:BA:1D:F6:3A:3F:AD:FC:FA:EE:21:3E:FC:DA:6D:A6:FC:38:32:F1'
+          fi
           "$openssl3" cms -encrypt -binary -aes-256-gcm -in "$RUNNER_TEMP/speakly-transfer.tar" -outform DER -out "$RUNNER_TEMP/encrypted/speakly.cms" "$RUNNER_TEMP/recipient.pem"
           test -s "$RUNNER_TEMP/encrypted/speakly.cms"
+          if [[ "$GITHUB_REF" == 'refs/heads/ios/speakly-learning-parity' ]]; then
+            printf 'Unsigned tester IPA: %s; source: %s; SHA-256: %s\n' "$ipa" "$SOURCE_SHA" "$(awk '{print $1}' "ios/out/$ipa.sha256")" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload ciphertext only
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

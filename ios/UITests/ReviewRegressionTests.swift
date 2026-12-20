@@ -30,123 +30,165 @@ final class ReviewRegressionTests: XCTestCase {
         FixtureUI.tap(app.buttons["review.startFlashcards"].firstMatch, in: app, towardEnd: false)
     }
 
-    func testManualFlashcardEditsCommitOnlyOnSaveAndDeletionSurvivesRelaunch() {
-        let app = launch()
-        executionTimeAllowance = 240
-        openFlashcards(app)
-        let front = "Orbit"
-        let originalBack = "Quay"
-        let cancelBack = "Bay"
-        let editedBack = "Dock"
-        let save = app.buttons["card.save"].firstMatch
-        let search = app.textFields["review.collection.search"].firstMatch
+    private let manualFront = "Orbit"
+    private let originalBack = "Quay"
+    private var visibleAction: NSPredicate {
+        NSPredicate(format: "exists == true AND enabled == true AND hittable == true")
+    }
 
-        func field(_ id: String) -> XCUIElement {
-            app.descendants(matching: .any).matching(identifier: id).firstMatch
-        }
-        func replace(_ entry: XCUIElement, from original: String, with word: String,
-                     file: StaticString = #filePath, line: UInt = #line) {
-            FixtureUI.reach(entry, in: app, file: file, line: line)
-            XCTAssertEqual(entry.value as? String, original, file: file, line: line)
-            // For a short, single-line word in this multiline control, tap
-            // after the word. A centered accessibility tap can insert inside it.
-            entry.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-            entry.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: original.utf16.count))
-            entry.typeText(word)
-            FixtureUI.wait(entry, until: NSPredicate(format: "exists == true AND value == %@", word),
-                           file: file, line: line)
-        }
-        func searchForCard() {
-            FixtureUI.tap(search, in: app)
-            search.typeText(front + "\n")
-            FixtureUI.wait(app.keyboards.firstMatch, until: NSPredicate(format: "exists == false"))
-        }
-        func revealCard(file: StaticString = #filePath, line: UInt = #line) {
-            // The recall prompt shows the same text. Only the actual
-            // collection header toggles expanded editing actions.
-            let row = app.buttons.matching(NSPredicate(
-                format: "identifier BEGINSWITH %@ AND label == %@", "review.collection.row.", front
-            )).firstMatch
-            FixtureUI.reach(row, in: app, towardEnd: true, file: file, line: line)
-            if row.value as? String != "Expanded" {
-                XCTAssertEqual(row.value as? String, "Collapsed", file: file, line: line)
-                row.tap()
-            }
+    private func pressVisible(_ control: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        FixtureUI.wait(control, until: visibleAction, file: file, line: line)
+        control.tap()
+    }
+
+    private func manualField(_ id: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func manualEditor(_ app: XCUIApplication, file: StaticString = #filePath,
+                              line: UInt = #line) -> XCUIElement {
+        let toolbar = app.navigationBars["Flashcard"].firstMatch
+        XCTAssertTrue(toolbar.waitForExistence(timeout: 6), file: file, line: line)
+        return toolbar
+    }
+
+    private func addManualCard(_ app: XCUIApplication) {
+        FixtureUI.tap(app.buttons["review.add"].firstMatch, in: app, towardEnd: true)
+        let editor = manualEditor(app)
+        let save = editor.buttons["card.save"].firstMatch
+        FixtureUI.wait(save, until: NSPredicate(format: "exists == true AND enabled == false"))
+        let front = manualField("card.front", in: app)
+        FixtureUI.tap(front, in: app)
+        front.typeText(manualFront)
+        XCTAssertFalse(save.isEnabled, "One side is not a complete flashcard")
+        let back = manualField("card.back", in: app)
+        FixtureUI.tap(back, in: app)
+        back.typeText(originalBack)
+        pressVisible(save)
+        FixtureUI.wait(editor, until: NSPredicate(format: "exists == false"))
+        print("SPEAKLY_PARITY:review-created")
+    }
+
+    private func manualRow(_ app: XCUIApplication) -> XCUIElement {
+        // The recall prompt can also say Orbit. Only the collection's
+        // exact, identifiable row may expose edit or delete actions.
+        app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label == %@", "review.collection.row.", manualFront
+        )).firstMatch
+    }
+
+    private func showManualCard(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        // Personal cards precede starter cards in a fresh collection. Open
+        // the only manually added row directly; no second trip to search.
+        let row = manualRow(app)
+        FixtureUI.reach(row, in: app, file: file, line: line)
+        let state = row.value as? String
+        if state != "Expanded" {
+            XCTAssertEqual(state, "Collapsed", file: file, line: line)
+            row.tap()
             FixtureUI.wait(row, until: NSPredicate(format: "exists == true AND value == %@", "Expanded"),
                            file: file, line: line)
-            let edit = app.buttons["review.collection.edit"].firstMatch
-            FixtureUI.reach(edit, in: app, towardEnd: true, file: file, line: line)
         }
+    }
 
-        tap("review.add", in: app)
-        XCTAssertFalse(save.isEnabled)
-        let forward = field("card.front")
-        let backward = field("card.back")
-        FixtureUI.tap(forward, in: app)
-        forward.typeText(front)
-        XCTAssertFalse(save.isEnabled, "One side is not a complete flashcard")
-        FixtureUI.tap(backward, in: app)
-        backward.typeText(originalBack)
-        FixtureUI.tap(save, in: app)
-        FixtureUI.wait(save, until: NSPredicate(format: "exists == false"))
-        searchForCard()
-        revealCard()
+    private func replaceBack(_ new: String, app: XCUIApplication,
+                             file: StaticString = #filePath, line: UInt = #line) {
+        let field = manualField("card.back", in: app)
+        FixtureUI.reach(field, in: app, file: file, line: line)
+        XCTAssertEqual(field.value as? String, originalBack, file: file, line: line)
+        // Tap after the short word in the native multiline field. Send a
+        // single ordered edit instead of two keyboard automation commands.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: originalBack.utf16.count) + new)
+        FixtureUI.wait(field, until: NSPredicate(format: "exists == true AND value == %@", new), file: file, line: line)
+    }
 
-        tap("review.collection.edit", in: app)
-        replace(backward, from: originalBack, with: cancelBack)
-        tap("card.cancel", in: app)
-        FixtureUI.wait(save, until: NSPredicate(format: "exists == false"))
-        revealCard()
-        tap("review.collection.edit", in: app)
-        replace(backward, from: originalBack, with: editedBack)
-        FixtureUI.tap(save, in: app)
-        FixtureUI.wait(save, until: NSPredicate(format: "exists == false"))
-        print("SPEAKLY_PARITY:review-saved")
-
-        app.terminate()
-        app.launch() // Same isolated directory, a fresh process.
+    func testManualFlashcardEditsCommitOnlyOnSaveAcrossRelaunch() {
+        let app = launch()
         openFlashcards(app)
-        searchForCard()
-        revealCard()
-        let savedBack = app.staticTexts[editedBack].firstMatch
-        FixtureUI.read(savedBack, in: app, towardEnd: true)
-        XCTAssertFalse(app.staticTexts[originalBack].exists)
-        print("SPEAKLY_PARITY:review-restored")
-        let confirmation = app.navigationBars["Delete flashcard"].firstMatch
-        let visibleAction = NSPredicate(format: "exists == true AND enabled == true AND hittable == true")
+        addManualCard(app)
+        showManualCard(app)
 
-        func openConfirmation() {
-            tap("review.collection.delete", in: app)
-            XCTAssertTrue(confirmation.waitForExistence(timeout: 6))
-            let target = app.staticTexts["review.collection.deleteTarget"].firstMatch
-            FixtureUI.wait(target, until: NSPredicate(format: "exists == true AND label == %@", front))
+        let edit = app.buttons["review.collection.edit"].firstMatch
+        FixtureUI.tap(edit, in: app, towardEnd: true)
+        let editor = manualEditor(app)
+        replaceBack("Bay", app: app)
+        pressVisible(editor.buttons["card.cancel"].firstMatch)
+        FixtureUI.wait(editor, until: NSPredicate(format: "exists == false"))
+
+        // Reopen the same card. The editor must still contain Quay, not
+        // the discarded draft. Commit a different value before relaunch.
+        showManualCard(app)
+        FixtureUI.tap(edit, in: app, towardEnd: true)
+        replaceBack("Dock", app: app)
+        pressVisible(editor.buttons["card.save"].firstMatch)
+        FixtureUI.wait(editor, until: NSPredicate(format: "exists == false"))
+
+        print("SPEAKLY_PARITY:review-saved")
+        app.terminate()
+        app.launch() // Same isolated fixture directory and a fresh app process.
+        openFlashcards(app)
+        showManualCard(app)
+        FixtureUI.read(app.staticTexts["Dock"].firstMatch, in: app, towardEnd: true)
+        XCTAssertFalse(app.staticTexts[originalBack].exists)
+        XCTAssertFalse(app.staticTexts["Bay"].exists)
+        print("SPEAKLY_PARITY:review-restored")
+    }
+
+    func testManualFlashcardDeletionRequiresConfirmationAndSurvivesRelaunch() {
+        let app = launch()
+        openFlashcards(app)
+        addManualCard(app)
+        showManualCard(app)
+        // Exercise Keep on a card whose back was actually changed and
+        // committed, not merely on the original freshly created card.
+        FixtureUI.tap(app.buttons["review.collection.edit"].firstMatch, in: app, towardEnd: true)
+        let editor = manualEditor(app)
+        replaceBack("Dock", app: app)
+        pressVisible(editor.buttons["card.save"].firstMatch)
+        FixtureUI.wait(editor, until: NSPredicate(format: "exists == false"))
+        showManualCard(app)
+
+        let confirmation = app.navigationBars["Delete flashcard"].firstMatch
+        let delete = app.buttons["review.collection.delete"].firstMatch
+        let target = manualField("review.collection.deleteTarget", in: app)
+        func openConfirmation(file: StaticString = #filePath, line: UInt = #line) {
+            FixtureUI.tap(delete, in: app, towardEnd: true, file: file, line: line)
+            XCTAssertTrue(confirmation.waitForExistence(timeout: 6), file: file, line: line)
+            FixtureUI.wait(target, until: NSPredicate(format: "exists == true AND label == %@", manualFront),
+                           file: file, line: line)
         }
 
-        // A canceled confirmation keeps the same saved card and its edit.
         openConfirmation()
-        let keep = confirmation.buttons["review.collection.keepCard"].firstMatch
-        FixtureUI.wait(keep, until: visibleAction)
-        keep.tap()
+        pressVisible(confirmation.buttons["review.collection.keepCard"].firstMatch)
         FixtureUI.wait(confirmation, until: NSPredicate(format: "exists == false"))
-        revealCard()
-        FixtureUI.read(savedBack, in: app, towardEnd: true)
+        showManualCard(app)
+        FixtureUI.read(app.staticTexts["Dock"].firstMatch, in: app, towardEnd: true)
+        XCTAssertFalse(app.staticTexts[originalBack].exists)
 
         openConfirmation()
-        let remove = app.buttons["review.collection.confirmDelete"].firstMatch
-        FixtureUI.wait(remove, until: visibleAction)
-        remove.tap()
+        pressVisible(app.buttons["review.collection.confirmDelete"].firstMatch)
         FixtureUI.wait(confirmation, until: NSPredicate(format: "exists == false"))
-        FixtureUI.read(app.staticTexts["review.collection.empty"].firstMatch, in: app, towardEnd: true)
+        FixtureUI.wait(manualRow(app), until: NSPredicate(format: "exists == false"))
         print("SPEAKLY_PARITY:review-confirmed")
 
         app.terminate()
         app.launch()
         openFlashcards(app)
-        searchForCard()
-        FixtureUI.read(app.staticTexts["review.collection.empty"].firstMatch, in: app, towardEnd: true)
         let fallback = app.staticTexts["review.front"].firstMatch
-        FixtureUI.read(fallback, in: app, towardEnd: false)
+        FixtureUI.read(fallback, in: app)
         XCTAssertEqual(fallback.label, "Could I get an iced latte, please?")
+
+        // Inspect the actual search on a fresh process, including the
+        // settled exact missing result rather than merely an offscreen row.
+        let search = app.textFields["review.collection.search"].firstMatch
+        FixtureUI.tap(search, in: app, towardEnd: true)
+        search.typeText(manualFront + "\n")
+        FixtureUI.wait(search, until: NSPredicate(format: "exists == true AND value == %@", manualFront))
+        FixtureUI.wait(app.keyboards.firstMatch, until: NSPredicate(format: "exists == false"))
+        let empty = app.staticTexts["review.collection.empty"].firstMatch
+        FixtureUI.read(empty, in: app, towardEnd: true)
+        XCTAssertEqual(empty.label, "No matches.")
         print("SPEAKLY_PARITY:review-absent")
     }
 

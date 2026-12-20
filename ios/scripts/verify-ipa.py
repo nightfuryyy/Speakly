@@ -170,6 +170,15 @@ with ZipFile(file) as ipa:
     actual_files = {name for name in names if name.startswith(lesson) and not name.endswith("/")}
     allowed_app = {"Speakly", "Info.plist", "PkgInfo", "PrivacyInfo.xcprivacy",
                    "en.lproj/InfoPlist.strings", "vi.lproj/InfoPlist.strings", "Assets.car"} | icon_files
+    # This single attribution is an explicit app resource, not a general
+    # allowance for text files. Require exactly its reviewed source bytes.
+    notice = "PronunciationReferenceNotice.txt"
+    original_notice = source.parents[1] / notice
+    if (original_notice.is_symlink() or not original_notice.is_file()
+            or not 0 < original_notice.stat().st_size <= 65536
+            or root + notice not in names or ipa.read(root + notice) != original_notice.read_bytes()):
+        raise ValueError("Missing or altered pronunciation reference attribution")
+    allowed_app.add(notice)
     # Only the source-controlled design atlas, typefaces and their notices.
     # SwiftPM bundle metadata may exist; unrelated archives/sidecars may not.
     design_bundle = "SpeaklyKit_SpeaklyDesign.bundle/"
