@@ -48,11 +48,25 @@ public final class DeviceAudio: PracticeAudio {
             guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
                   let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
             switch reason {
-            case .newDeviceAvailable, .oldDeviceUnavailable, .noSuitableRouteForCategory,
-                 .routeConfigurationChange:
+            case .newDeviceAvailable, .oldDeviceUnavailable, .noSuitableRouteForCategory:
+                // A headset or Bluetooth device was really connected or removed.
                 Task { @MainActor [weak self] in self?.interrupt() }
             default:
-                break  // Our own playback/record category changes are expected.
+                // Category and configuration changes also follow our own switch between
+                // playback and recording (for example A2DP to HFP). A hardware format
+                // change that stops the engine is reported separately below.
+                break
+            }
+        })
+        observers.tokens.append(center.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main
+        ) { [weak self] note in
+            // The engine has stopped itself. End the take instead of letting the clock
+            // run over silence; ignore notifications from other engines.
+            guard let source = note.object.map({ ObjectIdentifier($0 as AnyObject) }) else { return }
+            Task { @MainActor [weak self] in
+                guard let self, let engine = self.engine, ObjectIdentifier(engine) == source else { return }
+                self.interrupt()
             }
         })
         observers.tokens.append(center.addObserver(

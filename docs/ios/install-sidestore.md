@@ -40,6 +40,14 @@ Nhánh `ios/speakly-learning-parity` đóng gói build 108 chỉ sau khi Simulat
 
 Bản cho chủ dự án là IPA iPhone arm64 **chưa ký**, không phải TestFlight. Quy trình nén IPA cùng tệp SHA-256 rồi mã hóa cho đúng người nhận đã dùng ở build 107. GitHub chỉ giữ gói `speakly-encrypted-ipa` (bên trong có `speakly.cms`) trong một ngày. Dùng quy trình nhận bản thử của chủ dự án, kiểm SHA-256 của IPA trước khi ký lại bằng SideStore; gói ZIP/CMS không cài trực tiếp. Không gửi khóa, thông tin Apple Account hoặc tệp ghép đôi cho ai.
 
+### Đóng gói bản thử từ nhánh `ios/*`
+
+1. Push commit có `[tester-ipa]` trong tiêu đề lên một nhánh `ios/...`.
+2. Workflow **Speakly iOS** chỉ đóng gói sau khi cả ba job đạt trên **đúng commit đó**: `core` (Ubuntu), bộ Simulator đầy đủ (Xcode 26) và biên dịch + khởi động trên iOS 27 (Xcode 27, cùng Xcode dùng để đóng gói).
+3. Build number = `112 + số lượt chạy workflow`, luôn tăng. Phiên bản lấy từ `MARKETING_VERSION` trong `ios/project.yml`.
+4. Gói mã hóa chứa IPA, `*.dSYM.zip` (để giải mã crash report `.ips`) và tệp SHA-256. dSYM chỉ nằm trong gói mã hóa, không công khai.
+5. **Đổi người nhận / chứng chỉ hết hạn:** thay `ios/Support/tester-recipient.crt` và ghi SHA-256 fingerprint mới vào `ios/Support/tester-recipient.sha256` (`openssl x509 -in tester-recipient.crt -noout -fingerprint -sha256`). Không cần sửa workflow. `ios/scripts/check-recipient.sh` báo lỗi khi chứng chỉ hết hạn và cảnh báo trước 3 ngày.
+
 ## Kênh đóng gói
 
 Trên repo công khai, CI chỉ tạo và kiểm chứng IPA tạm trên runner. Không đưa IPA, dSYM, tệp ghép đôi hoặc log nhạy cảm lên Release, Pages hoặc artifact công khai. Bản thử có thể lấy từ GitHub Actions **trong repo private** do chủ dự án kiểm soát, có cùng mã đã rà, push vào `ios-main`; tệp hết hạn sau 3 ngày. Kiểm hạn mức của repo riêng trước khi build. Không cần đăng nhập ChatGPT trong app.

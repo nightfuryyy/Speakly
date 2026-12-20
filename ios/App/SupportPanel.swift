@@ -6,23 +6,32 @@ import SwiftUI
 import UIKit
 
 /// App-level metadata never includes bundle/team identifiers or device names.
+/// The list mirrors the persisted SupportLog, so it survives relaunches and crashes.
 @MainActor @Observable
 final class SessionDiagnostics {
-    private(set) var report = SupportReport()
+    private(set) var report = SupportLog.shared.current
     private let audio = Logger(subsystem: "Speakly", category: "practice")
     private let storage = Logger(subsystem: "Speakly", category: "storage")
     private let notifications = Logger(subsystem: "Speakly", category: "reminders")
 
     func add(_ code: SupportReport.Code) {
-        report.append(code)
+        // Notice level is kept by the unified log, unlike debug; the code is a closed value.
         switch code {
-        case .library, .position, .conflict: storage.debug("\(code.rawValue, privacy: .public)")
-        case .reminder: notifications.debug("\(code.rawValue, privacy: .public)")
-        default: audio.debug("\(code.rawValue, privacy: .public)")
+        case .library, .position, .conflict: storage.notice("\(code.rawValue, privacy: .public)")
+        case .reminder: notifications.notice("\(code.rawValue, privacy: .public)")
+        default: audio.notice("\(code.rawValue, privacy: .public)")
         }
+        SupportLog.shared.record(code)
+        refresh()
     }
 
-    func clear() { report.clear() }
+    /// Codes recorded by services and features (AI, Live, YouTube, media) arrive here.
+    func refresh() { report = SupportLog.shared.current }
+
+    func clear() {
+        SupportLog.shared.clear()
+        refresh()
+    }
 }
 
 struct SupportPanel: View {
@@ -43,8 +52,8 @@ struct SupportPanel: View {
         let preview = details
         SpeaklyForm {
             Section {
-                Text(t("Xem tối đa 24 lỗi gần đây của bài mở đầu, tiến độ và nhắc ôn trong phiên này. Không có nội dung bài, bản thu hay khóa cá nhân.",
-                       "Up to 24 recent issues with the first lesson, progress and reminders this session. No lesson text, recordings or personal keys."))
+                Text(t("Xem tối đa 24 mã lỗi gần đây (ghi âm, tiến độ, nhắc ôn, AI, Live, YouTube, nhập media), giữ lại qua các lần mở app. Không có nội dung bài, bản thu hay khóa cá nhân.",
+                       "Up to 24 recent issue codes (recording, progress, reminders, AI, Live, YouTube, media import), kept across app launches. No lesson text, recordings or personal keys."))
                 if log.report.isEmpty {
                     Text(t("Chưa ghi nhận lỗi trong các mục này.", "No issues recorded in these areas."))
                         .accessibilityIdentifier("support.empty")

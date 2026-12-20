@@ -253,6 +253,7 @@ private final class LocalMediaSession {
                 self.captions = nil
             } catch {
                 if self?.revision == ticket && !(error is CancellationError) {
+                    SupportLog.shared.record(.media)
                     self?.problem = error as? LocalTrackError ?? .invalidFile
                 }
             }

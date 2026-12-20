@@ -2,7 +2,7 @@ import json
 import sys
 
 runtime = sys.argv[1]
-if runtime not in ("26-2", "26-5"):
+if runtime not in ("26-2", "26-5", "27-0"):
     sys.exit("Expected a reviewed iOS runtime")
 devices = json.load(sys.stdin)["devices"]
 # simctl's enumeration order can vary between runner images. Pick the same

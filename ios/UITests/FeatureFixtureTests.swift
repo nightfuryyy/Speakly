@@ -34,7 +34,12 @@ final class FeatureFixtureTests: XCTestCase {
     private func openReview(_ app: XCUIApplication) {
         selectTab(2, in: app)
         tap("review.transfer.open", in: app)
-        FixtureUI.reach(app.buttons["review.transfer.import.study"].firstMatch, in: app)
+        // Wait for the pushed screen before scrolling. At accessibility text sizes the
+        // import button sits below a long intro, so search only toward the end.
+        let titles = ["Backup and restore", "Sao lưu và khôi phục"]
+        let screen = app.navigationBars.matching(NSPredicate(format: "identifier IN %@", titles)).firstMatch
+        XCTAssertTrue(screen.waitForExistence(timeout: 12))
+        FixtureUI.reach(app.buttons["review.transfer.import.study"].firstMatch, in: app, towardEnd: true)
     }
 
     private func openStudio(_ app: XCUIApplication) {

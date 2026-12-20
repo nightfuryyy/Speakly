@@ -67,7 +67,7 @@
 ### C01 · Kho công khai
 
 - PARTIAL: Lưu lựa chọn nguồn, tải thủ công, có 10 loại nội dung và kho đi kèm khi mất mạng. Kiểm định dạng từ bộ xuất Worker, hủy và giữ bộ đệm qua lỗi; chưa thử máy chủ thật hoặc tải âm thanh gốc.
-- Mã: `PublicCurriculum`, `PublicCurriculumScreen`, `DevicePublicCurriculum`, `CurriculumAdapter`, `SimulatorLessonFixtures`, `PublicMediaCurriculum`, `PublicSourceSelection`
+- Mã: `PublicCurriculum`, `PublicCurriculumScreen`, `DevicePublicCurriculum`, `ServiceHosts`, `CurriculumAdapter`, `SimulatorLessonFixtures`, `PublicMediaCurriculum`, `PublicSourceSelection`
 - U: `publicWireEnvelopesAreTypedAndBoundedForAllKindNames`, `publicTransportOnlyFormsAnonymousGETsToTheFixedEndpoint`, `publicPagingSkipsDamagedRowsAndPreservesStableIDs`, `publicFailedRefreshNeverDiscardsTheLastGoodSnapshot`, `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `publicAdaptersDoNotCarryStaleChecksOrProviderMetadata`, `publicCancellationDoesNotPublishLateResults`, `publicRefreshSharesOneDeadlineAndLeavesUsableEarlierResults`, `publicLateTransportCannotPublishAfterCancelAndUnsupportedKindsNeverFetch`, `publicWorkerMediaRendersAllFourKindsAndKeepsBundledFallbackStable`, `publicMediaRejectsUnusableRowsAndNeverBuildsPlaybackURLs`, `publicSourcePersistsOnlyPreferenceAndRejectsLateOverwrites`, `publicSharedLearningKeepsExactBookmarksAndIncludesDownloadedReplies`
 - S: `testPublicCatalogStartsOnBundledLessonsUntilUserFetches`, `testRefreshFailureKeepsLastGoodLessonsOpenable`, `testDownloadedPublicTopicAppearsInMainLibraryAndBundleSwitchClearsIt`
 
@@ -89,7 +89,7 @@
 
 - PARTIAL: Tệp lỗi, trạng thái cũ, nhóm rỗng, gián đoạn ghi và khôi phục chọn lọc. Chưa mô phỏng hết đĩa iPhone hay giết tiến trình lúc ghi thực.
 - Mã: `ReviewSnapshotStore`, `ReviewFileTransfer`, `LocalReviewWorkspace`
-- U: `interruptedReviewSnapshotPublishesOnlyWholeGenerations`, `reviewGenerationCleanupIgnoresLookalikeFoldersAndLinks`, `filesCancellationAndStaleConfirmationDoNotOverwriteNewerProgress`, `filesAreBoundedAndDirectoriesOrWrongFormatsLeaveStoreUntouched`, `ambiguousCardsNeverReplaceAReadableSnapshot`, `savedHistoryCannotDiscardPendingPracticeOrToggleImportedStars`
+- U: `interruptedReviewSnapshotPublishesOnlyWholeGenerations`, `unreadableCurrentGenerationIsNotTreatedAsCorruption`, `reviewGenerationCleanupIgnoresLookalikeFoldersAndLinks`, `filesCancellationAndStaleConfirmationDoNotOverwriteNewerProgress`, `filesAreBoundedAndDirectoriesOrWrongFormatsLeaveStoreUntouched`, `ambiguousCardsNeverReplaceAReadableSnapshot`, `savedHistoryCannotDiscardPendingPracticeOrToggleImportedStars`
 - S: `testW06W07BackupPreviewCancelThenSelectiveRestoreAndExport`, `testW06W07InvalidFileAndProfileOptInAreIndependent`, `testW06W07EmptyRestoreSelectionBlocksReplacementAndCancelPreservesBookmark`
 
 ### C02 · Đăng nhập sau khi ký
@@ -537,7 +537,7 @@
 
 - PARTIAL: Kiểm dữ liệu cho phép và xóa danh sách. Không công khai nhật ký hoặc suy ra dịch vụ báo lỗi thực đã bật. Từ chối mic giả → xem mã lỗi → xóa, không mở trình chia sẻ.
 - Mã: `SupportReport`, `SupportPanel`
-- U: `supportPreviewCannotIncludeUnknownErrorFields`, `supportListIsBoundedAndCanBeCleared`
+- U: `supportPreviewCannotIncludeUnknownErrorFields`, `supportHistorySurvivesRelaunchAndNotesOnlyForegroundEnds`, `supportListIsBoundedAndCanBeCleared`
 - S: `testG07LocalReportShowsOnlySafeDetailsAndCanBeClearedWithoutSharing`
 
 ### G08 · Hiệu năng

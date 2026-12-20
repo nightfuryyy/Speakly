@@ -481,8 +481,10 @@ public actor PersonalAI: ManagedInviteClient {
             throw AIFailure(.cancelled)
         } catch let failure as AIFailure {
             guard activeID == id, !Task.isCancelled else { throw AIFailure(.cancelled) }
+            SupportLog.shared.record(failure)  // Closed kind only; never a body or key.
             throw failure
         } catch {
+            SupportLog.shared.record(AIFailure(.network))
             throw AIFailure(.network)
         }
     }

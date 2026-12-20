@@ -60,6 +60,12 @@ private final class LiveTurn {
                 else { throw AIFailure(.settings) }
                 try Task.checkCancellation()
                 try await capture.prepare()
+                // The first microphone prompt leaves the app briefly inactive, and the
+                // permission reply can arrive before it is active again. Wait for that
+                // instead of treating it as a cancellation; leaving the app cancels via scenePhase.
+                for _ in 0..<30 where version == id && UIApplication.shared.applicationState != .active {
+                    try await Task.sleep(for: .milliseconds(100))
+                }
                 guard permits(id) else { throw CancellationError() }
                 phase = .connecting
                 input = stream
@@ -76,6 +82,7 @@ private final class LiveTurn {
                 }
             } catch {
                 guard version == id else { return }
+                SupportLog.shared.record(.live)
                 self.error = (error as? AIFailure)?.message(english: english) ??
                     (english ? "Live stopped. Check the microphone and connection." : "Live đã dừng. Kiểm tra mic và mạng.")
             }
@@ -233,8 +240,16 @@ private struct LiveConversation: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: RunLoop.main)) { _ in turn.cancel() }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: RunLoop.main)) { event in
-            if let type = event.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-               type != AVAudioSession.RouteChangeReason.categoryChange.rawValue { turn.cancel() }
+            // Only a device actually connected or removed ends the turn. Category and
+            // configuration changes also follow Live's own switch to recording.
+            let ended: Set<AVAudioSession.RouteChangeReason> = [.newDeviceAvailable, .oldDeviceUnavailable,
+                                                                .noSuitableRouteForCategory]
+            if let raw = event.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+               let reason = AVAudioSession.RouteChangeReason(rawValue: raw), ended.contains(reason) { turn.cancel() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .AVAudioEngineConfigurationChange).receive(on: RunLoop.main)) { _ in
+            // The microphone engine stopped itself (for example a sample-rate change).
+            if turn.phase == .listening || turn.phase == .finishing { turn.cancel() }
         }
     }
 }

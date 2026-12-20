@@ -1,4 +1,5 @@
 import Foundation
+import SpeaklyCore
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -20,7 +21,7 @@ public struct OwnerTrack: Decodable, Identifiable, Sendable {
 
 /// A separate short-lived session for each presentation. No shared cookies, redirects or stored credentials.
 public actor OwnerLibrary {
-    static let origin = "https://speakly-redesign.vigilanthibiscus32.chatgpt.site"
+    static let origin = ServiceHosts.siteOrigin
     enum Route {
         case login, status, logout, text, audio(Bool), track(Int)
         var auth: Bool {
@@ -114,14 +115,18 @@ public actor OwnerLibrary {
         guard http.statusCode == 200, http.mimeType == mime, http.expectedContentLength <= Int64(limit) else {
             throw OwnerIssue.unavailable
         }
-        var data = Data()
+        // Pre-size from the declared length (already checked against the cap) and keep
+        // enforcing the cap while streaming, instead of growing Data one byte at a time.
+        var buffer = [UInt8]()
+        let declared = http.expectedContentLength
+        buffer.reserveCapacity(declared > 0 ? Int(min(declared, Int64(limit))) : 64 * 1024)
         for try await byte in stream {
-            if data.count.isMultiple(of: 8192) { try Task.checkCancellation() }
-            guard data.count < limit else { throw OwnerIssue.invalid }
-            data.append(byte)
+            guard buffer.count < limit else { throw OwnerIssue.invalid }
+            buffer.append(byte)
+            if buffer.count & 0xFFFF == 0 { try Task.checkCancellation() }
         }
         try Task.checkCancellation()
-        return data
+        return Data(buffer)
     }
 
     private struct Status: Decodable, Sendable { let authenticated: Bool; let expiresAt: Double }

@@ -7,7 +7,7 @@ number=$3
 output="$RUNNER_TEMP/speakly-$label"
 xcodebuild -project Speakly.xcodeproj -scheme Speakly -configuration Release \
     -destination 'generic/platform=iOS' -derivedDataPath "$output" \
-    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEBUG_INFORMATION_FORMAT=dwarf-with-dsym \
     CURRENT_PROJECT_VERSION="$number" MARKETING_VERSION="$version" SPEAKLY_SHA="$GITHUB_SHA" \
     SWIFT_ACTIVE_COMPILATION_CONDITIONS="INSTALL_$label" build -quiet
 app="$output/Build/Products/Release-iphoneos/Speakly.app"

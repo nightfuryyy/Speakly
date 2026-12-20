@@ -1,4 +1,5 @@
 import AVFoundation
+import SpeaklyCore
 import SpeaklyServices
 import SpeaklyDesign
 import SwiftUI
@@ -39,7 +40,7 @@ struct OwnerLibraryView: View {
                     } footer: {
                         Text(t("Dùng tài khoản chủ kho Speakly đã thiết lập trên Site. Thư viện chỉ mở trong phiên này.",
                                "Use the library owner's existing Speakly Site login. Access lasts for this session only."))
-                        Text("speakly-redesign.vigilanthibiscus32.chatgpt.site")
+                        Text(verbatim: ServiceHosts.site)
                     }
                 } else {
                     Picker(t("Nội dung", "Content"), selection: $audio) {

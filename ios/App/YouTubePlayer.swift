@@ -119,6 +119,7 @@ struct YouTubeScreen: View {
         guard active?.id == id else { return }
         status = state
         if state != .ready && state != .loading {
+            if state != .idle { SupportLog.shared.record(.youtube) }
             active = nil
             requestedJump = nil
             jumpStatus = nil
@@ -130,6 +131,7 @@ struct YouTubeScreen: View {
         clearPlayer()
         // SideStore may change the identifier. Never substitute the web app's domain.
         guard let origin = YouTubeClip.origin(installedID: Bundle.main.bundleIdentifier) else {
+            SupportLog.shared.record(.youtube)
             status = .identity
             return
         }

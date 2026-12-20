@@ -284,6 +284,9 @@ struct StudyNavigation: View {
         .onChange(of: reminders.phase) { _, state in
             if state == .failed { diagnostics.add(.reminder) }
         }
+        .onReceive(NotificationCenter.default.publisher(for: SupportLog.didChange).receive(on: RunLoop.main)) { _ in
+            diagnostics.refresh()
+        }
         .task {
             if review.page == nil { review.refresh() }
             await learningShelf.load()

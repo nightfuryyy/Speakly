@@ -119,7 +119,7 @@ struct ManagedStoredGrant: Codable, Sendable {
 struct ManagedTextChannel: Sendable {
     let transport: any AIHTTPTransport
     let vault: any ManagedTokenVault
-    static let origin = "https://speakly-gemini-probe-sg.onrender.com"
+    static let origin = ServiceHosts.managedAIOrigin
     enum Route: String, CaseIterable { case session, refresh, text }
     static func isAllowedURL(_ url: URL) -> Bool {
         Route.allCases.contains { url.absoluteString == origin + "/v1/mobile/" + $0.rawValue }

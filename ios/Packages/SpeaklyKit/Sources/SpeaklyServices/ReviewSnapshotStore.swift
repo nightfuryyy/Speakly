@@ -80,6 +80,10 @@ public actor ReviewSnapshotStore {
         guard manifest.version == 1 else { throw ReviewDataError.unsupportedVersion }
         do {
             return try load(manifest.current, activeGeneration: manifest.current, fallback: false)
+        } catch let error as CocoaError where error.code == .fileReadNoPermission {
+            // Data protection right after the device locks, or a permission problem: the newer
+            // generation is unreadable for now, not corrupt. Never offer the older copy for it.
+            throw error
         } catch {
             guard let previous = manifest.previous else { throw error }
             return try load(previous, activeGeneration: manifest.current, fallback: true)

@@ -36,7 +36,7 @@ public actor DevicePublicCurriculum: PublicCurriculumTransport {
         guard CurriculumKind.loadable.contains(kind) else { throw PublicCurriculumError.unsupported }
         var parts = URLComponents()
         parts.scheme = "https"
-        parts.host = "speakly-redesign.vigilanthibiscus32.chatgpt.site"
+        parts.host = ServiceHosts.site
         parts.path = "/__speakly/content"
         var query = [URLQueryItem(name: "kind", value: kind.rawValue)]
         if let after {
@@ -113,14 +113,16 @@ public actor DevicePublicCurriculum: PublicCurriculumTransport {
         defer { bytes.task.cancel() }
         guard let http = response as? HTTPURLResponse else { throw PublicCurriculumError.unavailable }
         try Self.validate(http, request: request)
-        var data = Data()
+        var buffer = [UInt8]()
+        let declared = http.expectedContentLength
+        buffer.reserveCapacity(declared > 0 ? Int(min(declared, Int64(PublicCurriculum.pageLimit))) : 64 * 1024)
         for try await byte in bytes {
-            if data.count % 4_096 == 0 { try Task.checkCancellation() }
-            guard data.count < PublicCurriculum.pageLimit else { throw PublicCurriculumError.overLimit }
-            data.append(byte)
+            guard buffer.count < PublicCurriculum.pageLimit else { throw PublicCurriculumError.overLimit }
+            buffer.append(byte)
+            if buffer.count & 0xFFFF == 0 { try Task.checkCancellation() }
         }
         try Task.checkCancellation()
-        return data
+        return Data(buffer)
     }
 #endif
 }

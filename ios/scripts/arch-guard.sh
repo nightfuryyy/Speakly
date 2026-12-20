@@ -12,3 +12,14 @@ if grep -rEn "$rule" "$folder"; then echo 'Move I/O out of Features'; exit 1; fi
 if grep -rEn 'import (SwiftUI|AVFAudio|AVFoundation|SpeaklyServices|SpeaklyFeatures)' Packages/SpeaklyKit/Sources/SpeaklyCore; then
     echo 'Core must not import UI or Services'; exit 1
 fi
+# App screens must not add new direct dependencies on SpeaklyServices: put new UI in
+# SpeaklyFeatures behind protocols and wire services in the composition root. The
+# files below predate this rule; remove a name once its screen has been split out.
+legacy='SpeaklyApp|StudyNavigation|LiveConversation|OwnerLibraryView|PhoneScore|ReviewTransferScreen|SimulatorLessonFixtures|SimulatorReviewFiles|StudioRoute|TodayTopics|YouTubeCaptionsView|YouTubePlayer'
+while IFS= read -r file; do
+    name="$(basename "$file" .swift)"
+    if [[ ! "$name" =~ ^($legacy)$ ]]; then
+        echo "App/$name.swift imports SpeaklyServices; move the screen into SpeaklyFeatures or wire it in SpeaklyApp"
+        exit 1
+    fi
+done < <(grep -rlE '^import SpeaklyServices$' App --include='*.swift' || true)

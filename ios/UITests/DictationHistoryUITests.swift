@@ -33,6 +33,8 @@ final class DictationHistoryUITests: XCTestCase {
     }
 
     func testBundledDictationRestoresScoreButNeverRestoresDraft() {
+        // Two launches plus typed input; slow shared runners exceeded the 180 s default.
+        executionTimeAllowance = 240
         let app = launch()
         let answer = element("media.dictation.answer", in: app)
         FixtureUI.tap(answer, in: app)

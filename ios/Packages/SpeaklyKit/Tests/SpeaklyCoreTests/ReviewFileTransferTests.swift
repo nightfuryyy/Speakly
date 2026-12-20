@@ -65,6 +65,15 @@ private func sampleImport(_ directory: URL) throws -> URL {
     let explicitlyIncluded = try await outgoing.export(selecting: requested, includeProfile: true)
     #expect(try WebStudyBackup.read(explicitlyIncluded, includeProfile: true).includedGroups == requested.sorted())
     #expect(try await store.read().revision == restored.revision)
+
+    // Carried from PR #20: a preview prepared before the profile was removed must not export it.
+    let profiles = InterviewProfiles(store: store)
+    _ = try await profiles.replace(nil, expected: restored.revision)
+    await #expect(throws: ReviewDataError.staleRevision) {
+        _ = try await outgoing.export(selecting: requested, includeProfile: true)
+    }
+    let refreshed = try await ReviewFileTransfer.prepareExport(kind: .study, store: store)
+    #expect(!refreshed.availableGroups.contains(profile))
 }
 
 @Test func filesFlashcardImportShowsCountsAndMergesWithoutOverwriting() async throws {
@@ -264,6 +273,31 @@ private func sampleImport(_ directory: URL) throws -> URL {
     }
     #expect(try await database.read().revision == migrated.revision)
     #expect(try await upgraded.progress() == live)
+}
+
+@Test func unreadableCurrentGenerationIsNotTreatedAsCorruption() async throws {
+    let directory = try transferScratch()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = ReviewSnapshotStore(directory: directory)
+    var first = WebStudyBackup()
+    try first.setGroup("speakly-stars", value: ["0-1"])
+    let older = try await store.commit(first, replacing: nil)
+    var second = first
+    try second.setGroup("speakly-stars", value: ["0-2"])
+    let newest = try await store.commit(second, replacing: older.revision)
+    let current = directory.appendingPathComponent("SpeaklyReview-v1")
+        .appendingPathComponent(try #require(newest.revision).uuidString + ".json")
+    let manager = FileManager.default
+    try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: current.path)
+    defer { try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: current.path) }
+    // A privileged runner can still read the file; the permission case cannot be simulated there.
+    guard !manager.isReadableFile(atPath: current.path) else { return }
+    await #expect(throws: CocoaError.self) { _ = try await store.read() }
+    await #expect(throws: CocoaError.self) { _ = try await store.commit(first, replacing: newest.revision) }
+    try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: current.path)
+    let restored = try await store.read()
+    #expect(restored.revision == newest.revision && !restored.recoveredPrevious)
+    #expect(try restored.study.group("speakly-stars", as: [String].self) == ["0-2"])
 }
 
 @Test func recoveredReviewRejectsRoutineWritesAndAllowsConfirmedStudyRestore() async throws {

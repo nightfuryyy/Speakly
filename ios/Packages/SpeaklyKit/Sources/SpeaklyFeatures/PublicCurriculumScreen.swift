@@ -171,8 +171,8 @@ public struct PublicCurriculumScreen: View {
             .onChange(of: kind) { previous, _ in
                 searching = false; cancel(previous); failed = false; query = ""
             }
-            Text(t("Tải nhóm đã chọn từ speakly-redesign.vigilanthibiscus32.chatgpt.site. Máy chủ thấy địa chỉ IP và nhóm bài, không nhận hồ sơ, khóa API hay bản ghi.",
-                   "Fetch this category from speakly-redesign.vigilanthibiscus32.chatgpt.site. The site sees your IP and category, not your profile, API keys or recordings."))
+            Text(t("Tải nhóm đã chọn từ \(ServiceHosts.site). Máy chủ thấy địa chỉ IP và nhóm bài, không nhận hồ sơ, khóa API hay bản ghi.",
+                   "Fetch this category from \(ServiceHosts.site). The site sees your IP and category, not your profile, API keys or recordings."))
                 .font(.callout).foregroundStyle(.secondary)
             if request != nil {
                 ProgressView(t("Đang tải (tối đa 30 giây). Bạn vẫn có thể mở bài bên dưới.",

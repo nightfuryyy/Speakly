@@ -15,8 +15,10 @@ Mốc so sánh: Speakly Site **v60** (`afe790a66aa61b02d1a8b12a451ece6d38711f66`
 
 ## Vì sao không thể lấy nguyên đăng nhập của web?
 
+> Mã worker của Site v60 cho kho riêng (`privateAuth.js`, `privateText.js`, `privateLibrary.js`) **chưa có trong repo này**; các tên tệp dưới đây chỉ để đối chiếu. Mã cổng AI thử nghiệm nằm ở nhánh `probe/render-gemini-singapore` (`render-probe/mobile.mjs`). App lấy địa chỉ cả hai dịch vụ từ `ServiceHosts` trong SpeaklyCore.
+
 - [Giao diện web](../../src/ProgressSync.jsx) điều hướng trình duyệt đến `/signin-with-chatgpt?return_to=/%23tien-do`. [Bộ định tuyến v60](../../worker/index.js) dựa vào danh tính do môi trường Sites cung cấp. Đó không phải API đăng nhập native. App không tự điền header nhận diện, giả lập nguồn web, sao chép cookie hay dùng `scope` làm chứng thực.
-- Kho bài công khai, tiến độ người học, [phiên chủ kho](../../worker/privateAuth.js) và quyền AI máy chủ là bốn luồng khác nhau. `owner-auth` có GET `status/settings` và POST `login/enroll/reset/logout` dành cho web; [văn bản](../../worker/privateText.js) và [âm thanh](../../worker/privateLibrary.js) kiểm quyền riêng. Các POST `config/provider/captions` ràng buộc nguồn web và có thể chỉ mở cho chủ site; số khóa bằng 0 không chứng minh người dùng đã đăng nhập hay thiếu khóa. Không gọi các luồng này để dò quyền.
+- Kho bài công khai, tiến độ người học, phiên chủ kho (`worker/privateAuth.js` của Site v60) và quyền AI máy chủ là bốn luồng khác nhau. `owner-auth` có GET `status/settings` và POST `login/enroll/reset/logout` dành cho web; văn bản (`worker/privateText.js`) và âm thanh (`worker/privateLibrary.js`) kiểm quyền riêng. Các POST `config/provider/captions` ràng buộc nguồn web và có thể chỉ mở cho chủ site; số khóa bằng 0 không chứng minh người dùng đã đăng nhập hay thiếu khóa. Không gọi các luồng này để dò quyền.
 - Có khóa AI riêng không cấp quyền tài khoản, đồng bộ hoặc truy cập kho riêng. Không gộp khóa vào tệp sao lưu hay tiến độ.
 
 ## Điều kiện phải đạt trước khi thử tài khoản thật

@@ -84,8 +84,8 @@ struct ManagedInviteFlow: ViewModifier {
     @State private var confirm = false
 
     private var consent: String { t(
-        "Khi kích hoạt, chỉ mã mời được gửi tới máy chủ Speakly (speakly-gemini-probe-sg.onrender.com). Khi bạn chủ động dùng AI, văn bản mới được gửi qua Speakly tới Gemini. Bạn có thể cho phép dùng thêm Groq nếu Gemini không sẵn sàng. Không gửi bản ghi qua quyền này; đừng gửi dữ liệu riêng tư hoặc nhạy cảm.",
-        "Activation sends only your code to Speakly (speakly-gemini-probe-sg.onrender.com). Only when you request AI is text sent through Speakly to Gemini. You may also allow Groq if Gemini is unavailable. This permission never sends recordings; do not send private or sensitive information."
+        "Khi kích hoạt, chỉ mã mời được gửi tới máy chủ Speakly (\(ServiceHosts.managedAI)). Khi bạn chủ động dùng AI, văn bản mới được gửi qua Speakly tới Gemini. Bạn có thể cho phép dùng thêm Groq nếu Gemini không sẵn sàng. Không gửi bản ghi qua quyền này; đừng gửi dữ liệu riêng tư hoặc nhạy cảm.",
+        "Activation sends only your code to Speakly (\(ServiceHosts.managedAI)). Only when you request AI is text sent through Speakly to Gemini. You may also allow Groq if Gemini is unavailable. This permission never sends recordings; do not send private or sensitive information."
     ) }
 
     func body(content: Content) -> some View {
@@ -394,6 +394,8 @@ struct SpeaklyApp: App {
         }))
         store = database
         folder = directory
+        // Restore the closed-code history and note a previous run that ended in the foreground.
+        SupportLog.shared.open(directory: directory)
         studio = LocalStudioShelf(directory: directory)
         loadBundledSearchRows = { try await workspace.bundledSearchRows() }
         _review = State(initialValue: reviewModel)
@@ -421,6 +423,9 @@ struct SpeaklyApp: App {
                             loadBundledSearchRows: loadBundledSearchRows, english: language == "en")
                 .onChange(of: phase) { _, state in
                     if state == .background { Task { await ai.cancel() } }
+                    // Only a run that ends while active leaves the session marker behind.
+                    if state == .background { SupportLog.shared.sessionActive(false) }
+                    if state == .active { SupportLog.shared.sessionActive(true) }
                 }
             #endif
         }

@@ -49,13 +49,18 @@ struct DirectAITransport: AIHTTPTransport {
         let speech = [AISpeechService.google, AISpeechService.groq].contains(url.absoluteString)
         let maxBytes = speech && (200..<300).contains(http.statusCode) ? AISpeechService.maxWire : 512 * 1024
         guard http.expectedContentLength <= Int64(maxBytes) else { throw AIFailure(.schema) }
-        var result = Data()
+        // Collect into a buffer sized from the declared length (bounded by the cap), not
+        // a Data grown byte by byte. The cap is still enforced while the bytes arrive.
+        var buffer = [UInt8]()
+        let declared = http.expectedContentLength
+        buffer.reserveCapacity(declared > 0 ? Int(min(declared, Int64(maxBytes))) : 64 * 1024)
         for try await byte in bytes {
-            if result.count % 4096 == 0 { try Task.checkCancellation() }
-            guard result.count < maxBytes else { throw AIFailure(.schema) }
-            result.append(byte)
+            guard buffer.count < maxBytes else { throw AIFailure(.schema) }
+            buffer.append(byte)
+            if buffer.count & 0xFFFF == 0 { try Task.checkCancellation() }
         }
         try Task.checkCancellation()
+        let result = Data(buffer)
         return AIHTTPReply(status: http.statusCode, data: result,
                            retryAfter: http.value(forHTTPHeaderField: "Retry-After"))
     }
