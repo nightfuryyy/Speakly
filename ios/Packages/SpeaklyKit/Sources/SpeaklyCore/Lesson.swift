@@ -183,3 +183,7 @@ public extension PracticeAudio {
     func importTake(from url: URL, window: RecordingWindow) async throws
     func exportLocalTake() throws -> Data
 }
+
+@MainActor public protocol LocalScoringSource: PracticeAudio {
+    func localScoringWave() throws -> Data
+}

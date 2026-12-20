@@ -14,6 +14,7 @@ int sp_is_full(const SpeaklyBuffer *buffer);
 // publishes complete little-endian frames; consumers never modify them.
 typedef struct SpeaklyRetellBuffer SpeaklyRetellBuffer;
 SpeaklyRetellBuffer *sp_retell_allocate(uint32_t inputRate, uint32_t seconds);
+SpeaklyRetellBuffer *sp_live_allocate(uint32_t inputRate);
 void sp_retell_release(SpeaklyRetellBuffer *buffer);
 void sp_retell_push(SpeaklyRetellBuffer *buffer, const float *channel, uint32_t frames, uint32_t stride);
 uint32_t sp_retell_count(const SpeaklyRetellBuffer *buffer);

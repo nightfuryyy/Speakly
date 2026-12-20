@@ -39,7 +39,7 @@
 ### W01 · Điều hướng giữa các nhóm
 
 - PARTIAL: Các lối vào đang có; còn phải đối chiếu toàn bộ 14 đường dẫn, trạng thái quay lại và ID cũ.
-- Mã: `StudyNavigation`, `LearningLibrary`, `LearningSession`, `SavedConversationShelf`, `MediaPracticeScreen`, `SpeaklyWeb`, `SpeaklyLibraryHome`, `PracticeLessonChrome`, `TodayTopics`
+- Mã: `StudyNavigation`, `LearningLibrary`, `PhoneScore`, `LearningSession`, `SavedConversationShelf`, `MediaPracticeScreen`, `SpeaklyWeb`, `SpeaklyLibraryHome`, `PracticeLessonChrome`, `TodayTopics`
 - U: `nativeLearningProjectionAndWebBookmarkIDs`, `learningCursorBookmarksAndTurnBounds`, `directEntryKeepsContextAndResumesTheActualRoutine`
 - S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testReadingAllowsFullPassageAndReturnsToSentence`, `testScriptedRoleplayAndEmptyDraftGuard`, `testRoutineRequiresListeningBeforeAdvancing`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testQuickInterviewBackReturnsToLibraryWithoutOpeningSetup`, `testBookmarkReviewAndTransferEntry`, `testPronunciationAndMediaOpenInTheLibrary`, `testAllAdvancedModesOpenWithoutPermission`, `testCaptureBundledRootsAndAssistant`, `testFiveVisibleTabTargetsAndWebSectionHeadings`, `testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine`
 
@@ -186,8 +186,8 @@
 ### W16 · Tài liệu học cá nhân
 
 - PARTIAL: Kiểm kích thước, xem trước, xóa, phục hồi, chỉ mục hỏng và nguồn âm thanh. Chưa kiểm đủ Files, iCloud hoặc giao diện mọi bước. Có ca hủy xem trước, mở gói tạm và giữ tài liệu trước đó.
-- Mã: `StudyDocumentsScreen`, `LabeledSwitchRow`, `StudyDocumentPractice`, `StudyDocuments`, `LocalStudyDocuments`, `StudyDocumentReader`, `StudyDocumentAudio`, `SimulatorLessonFixtures`
-- U: `studyCancelsAStalledProviderWithoutBlockingTheLocalStore`, `studyDeadlineCompletesWithoutWaitingForProviderAndDoesNotPublish`, `studyPreviewKeepsOriginalAndRejectsSymbolicOrOversizedInput`, `studyStartupOnlyRemovesOwnedOrphansBeforeAndAfterIndexPublication`, `studyCleanupDoesNotGuessWhenIndexIsUnreadableOrFollowAnArchiveLink`, `studyPreindexSearchPreservesStableOrderingAndAllSixFieldsAtCapacity`, `studyConfirmedIsolationPreservesExactOldBytesAndLetsTheUserStartFresh`, `studyIsolationRechecksProofAndNeverOffersItForForeignFilesOrReadFailures`, `studyHashUsesWebUTF16AndJSONEscapes`, `studyBoundsAndWholeFileRejection`, `studyRestrictsOriginAndRejectsNonAudio`, `previewDoesNotSaveOrDeleteTheSourceAndStaleWritesFail`, `interruptedDeleteFinishesOnRelaunchAndKeepsUnrelatedFiles`, `studyPermissionDenialDoesNotTouchConfirmedPackOrMakeItRepairable`
+- Mã: `StudyDocumentsScreen`, `LabeledSwitchRow`, `StudyDocumentPractice`, `StudyDocuments`, `LocalStudyDocuments`, `OwnerLibrary`, `OwnerLibraryView`, `StudyDocumentReader`, `StudyDocumentAudio`, `SimulatorLessonFixtures`
+- U: `siteLibraryUsesOnlyOwnerRoutesAndRejectsInvalidTracks`, `studyCancelsAStalledProviderWithoutBlockingTheLocalStore`, `studyDeadlineCompletesWithoutWaitingForProviderAndDoesNotPublish`, `studyPreviewKeepsOriginalAndRejectsSymbolicOrOversizedInput`, `studyStartupOnlyRemovesOwnedOrphansBeforeAndAfterIndexPublication`, `studyCleanupDoesNotGuessWhenIndexIsUnreadableOrFollowAnArchiveLink`, `studyPreindexSearchPreservesStableOrderingAndAllSixFieldsAtCapacity`, `studyConfirmedIsolationPreservesExactOldBytesAndLetsTheUserStartFresh`, `studyIsolationRechecksProofAndNeverOffersItForForeignFilesOrReadFailures`, `studyHashUsesWebUTF16AndJSONEscapes`, `studyBoundsAndWholeFileRejection`, `studyRestrictsOriginAndRejectsNonAudio`, `previewDoesNotSaveOrDeleteTheSourceAndStaleWritesFail`, `interruptedDeleteFinishesOnRelaunchAndKeepsUnrelatedFiles`, `studyPermissionDenialDoesNotTouchConfirmedPackOrMakeItRepairable`
 - S: `testMyDocumentsEntryDoesNotAutomaticallyOpenFiles`, `testSpeakingStarterIsSeparateFromModelAnswer`, `testCancelPreviewThenOpenTemporaryPack`
 
 ### C07 · Năng lực kho cá nhân
@@ -388,9 +388,9 @@
 
 ### C16 · Chép lời, nhận xét và Live
 
-- PARTIAL: Kiểm PCM, phản hồi đến muộn và hợp đồng kết nối bằng dữ liệu thử. Chưa nối mic vào Live hay kiểm dịch vụ thật.
-- Mã: `CloudReview`, `CloudWire`, `LiveInput`, `LiveDriver`, `LiveSocket`, `LiveWire`
-- U: `primaryGoogleHearsTakeButRecognizerGetsNoHint`, `primaryGroqUsesMultipartWhisperAndTextOnlyCoaching`, `rejectMalformedOrCredentialEchoBeforeHandoff`, `liveOneShotNeverPromotesDraftOrUsesKeyInURL`, `liveRequiresExplicitGrantAndFreshForegroundRoute`, `liveBufferIncludesInFlightFrameAndFailsClosedOnOverrun`, `liveRejectsWrongPCMAndRedirectOrRelayTickets`, `liveCancellationDoesNotFinishOrReplay`, `liveKeyRemovalClosesActiveSocket`, `liveOnlyStableFinalAndNoCredentialEcho`, `liveSetupAndFinalDeadlinesCloseSocketWithoutAutomaticRetry`, `liveThrottleNeverOpensSocketOrFallsBack`, `recordingLateSuccessCannotAttachToANewSentenceEvenWithoutViewCancellation`
+- PARTIAL: Kiểm PCM, phản hồi đến muộn và hợp đồng kết nối bằng dữ liệu thử. Mic Live và phản hồi theo lượt cần kiểm trên iPhone với khóa cá nhân.
+- Mã: `CloudReview`, `CloudWire`, `LiveInput`, `LiveDriver`, `LiveSocket`, `LiveConversation`, `LiveMicrophone`, `LiveWire`
+- U: `primaryGoogleHearsTakeButRecognizerGetsNoHint`, `primaryGroqUsesMultipartWhisperAndTextOnlyCoaching`, `rejectMalformedOrCredentialEchoBeforeHandoff`, `liveMicrophoneProducesBoundedContiguousPacketsAcrossInputRates`, `liveOneShotNeverPromotesDraftOrUsesKeyInURL`, `liveRequiresExplicitGrantAndFreshForegroundRoute`, `liveBufferIncludesInFlightFrameAndFailsClosedOnOverrun`, `liveRejectsWrongPCMAndRedirectOrRelayTickets`, `liveCancellationDoesNotFinishOrReplay`, `liveKeyRemovalClosesActiveSocket`, `liveOnlyStableFinalAndNoCredentialEcho`, `liveSetupAndFinalDeadlinesCloseSocketWithoutAutomaticRetry`, `liveThrottleNeverOpensSocketOrFallsBack`, `recordingLateSuccessCannotAttachToANewSentenceEvenWithoutViewCancellation`
 - S: `testC13C16SameTakeFeedbackSurvivesCompareAndReplayButNotSentenceChange`
 
 ### C17 · Giọng đọc trực tuyến

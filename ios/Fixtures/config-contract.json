@@ -35,11 +35,11 @@
   },
   "live": {
     "model": "gemini-transcribe-live-1",
-    "uiConnected": false,
+    "uiConnected": true,
     "wireLimitBytes": 1048576,
     "maxFrameBytes": 6400,
     "setupMs": 13000,
     "finalMs": 5500
   },
-  "unconnectedModels": ["gemini-transcribe-live-1"]
+  "unconnectedModels": []
 }

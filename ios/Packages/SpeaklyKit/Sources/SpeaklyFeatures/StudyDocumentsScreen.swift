@@ -47,6 +47,8 @@ private struct StudyMatches {
 public struct StudyDocumentsScreen: View {
     private let english: Bool
     private let store: any StudyDocumentStore
+    private let siteLibrary: (@MainActor () -> AnyView)?
+    @State private var showLibrary = false
     private let makeAudio: @MainActor (LearningCard, Data?) -> any PracticeAudio
     @State private var saved: StudyDocumentSnapshot?
     @State private var memory: StudyPack?
@@ -73,9 +75,11 @@ public struct StudyDocumentsScreen: View {
     @State private var issue: String?
 
     public init(english: Bool, store: any StudyDocumentStore,
+                siteLibrary: (@MainActor () -> AnyView)? = nil,
                 makeAudio: @escaping @MainActor (LearningCard, Data?) -> any PracticeAudio) {
         self.english = english
         self.store = store
+        self.siteLibrary = siteLibrary
         self.makeAudio = makeAudio
     }
 
@@ -91,6 +95,14 @@ public struct StudyDocumentsScreen: View {
         let selectedQuery = query
         return List {
             Section {
+                if siteLibrary != nil {
+                    Button { showLibrary = true } label: {
+                        Label(t("Kho riêng Speakly", "Speakly private library"), systemImage: "lock.icloud")
+                            .frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("documents.site")
+                    .disabled(action != nil)
+                }
                 Button(action: openPicker) {
                     Label(t("Nhập bài học từ tệp JSON", "Import lessons from JSON"),
                           systemImage: "square.and.arrow.down").frame(minHeight: 44)
@@ -179,6 +191,7 @@ public struct StudyDocumentsScreen: View {
                 }
             }
         }
+        .sheet(isPresented: $showLibrary) { siteLibrary?() }
         .sheet(item: $preview) { pack in
             StudyPreview(pack: pack, english: english, replacing: saved != nil, readOnly: readOnly) { persist in
                 use(pack, retain: persist)

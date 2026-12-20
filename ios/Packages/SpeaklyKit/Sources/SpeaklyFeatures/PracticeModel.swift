@@ -40,6 +40,12 @@ public final class PracticeModel {
             model.acceptValidTake(imported: true)
         }
     }
+    public func takeForLocalScoring() throws -> Data {
+        guard mode == .idle, shareableTakeID != nil, !window.isRetell,
+              let source = audio as? any LocalScoringSource else { throw PracticeError.unavailable }
+        return try source.localScoringWave()
+    }
+
     public func exportLocalTake() throws -> Data {
         guard mode == .idle, hasTake, let files = audio as? any LocalTakeFiles else { throw PracticeError.unavailable }
         return try files.exportLocalTake()

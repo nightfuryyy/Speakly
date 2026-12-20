@@ -182,6 +182,7 @@ private struct LearningExercise: View {
     @State private var matched = false
     @State private var wrong = false
     @State private var draft = ""
+    @Environment(\.studyTools) private var studyTools
     @State private var hintsSeen = 0
     @FocusState private var editing: Bool
     @Environment(\.scenePhase) private var scenePhase
@@ -233,6 +234,12 @@ private struct LearningExercise: View {
                                      canReviewOnline: card.webSentenceID != nil && shelf.session != nil,
                                      feedbackPrompt: deck.feedbackPrompt(at: index),
                                      feedbackSession: card.webSentenceID == nil ? nil : shelf.session)
+                    if deck.kind == .reply || deck.kind == .roleplay {
+                        studyTools?.live(card.text, english).disabled(!idle)
+                    }
+                    if deck.kind == .reading, card.targetSounds != nil, let take = player.shareableTakeID {
+                        studyTools?.score(player, card.text, english).id(take).disabled(!idle)
+                    }
                 }
             }
             actions
@@ -443,5 +450,22 @@ private struct LearningExercise: View {
             }
         }
     }
+}
+#endif
+
+#if os(iOS)
+public struct StudyTools: Sendable {
+    public let live: @MainActor @Sendable (String, Bool) -> AnyView
+    public let score: @MainActor @Sendable (PracticeModel, String, Bool) -> AnyView
+
+    public init(live: @escaping @MainActor @Sendable (String, Bool) -> AnyView,
+                score: @escaping @MainActor @Sendable (PracticeModel, String, Bool) -> AnyView) {
+        self.live = live
+        self.score = score
+    }
+}
+
+public extension EnvironmentValues {
+    @Entry var studyTools: StudyTools? = nil
 }
 #endif

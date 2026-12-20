@@ -262,3 +262,22 @@ private func oneFrame(_ input: LiveInput) async {
     let count = await provider.calls
     #expect(count == 1)
 }
+
+@Test func liveMicrophoneProducesBoundedContiguousPacketsAcrossInputRates() throws {
+    for hz: UInt32 in [8000, 16000, 44100, 48000] {
+        let capture = try LiveFrames(rate: hz)
+        var sent = 0
+        for _ in 0..<10 {
+            let samples = [Float](repeating: 0.25, count: Int(hz / 10))
+            samples.withUnsafeBufferPointer { raw in
+                if let first = raw.baseAddress { capture.append(first, count: UInt32(samples.count), stride: 1) }
+            }
+            let bytes = try capture.read(after: sent)
+            #expect(bytes.count == 3200)
+            #expect(bytes.first != 0)
+            sent += bytes.count / 2
+            #expect(try capture.read(after: sent).isEmpty)
+        }
+        #expect(sent == 16000)
+    }
+}

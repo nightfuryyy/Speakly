@@ -4,7 +4,14 @@ import SpeaklyCore
 import AVFoundation
 #endif
 
-enum ReviewWaveConversion {
+public enum ReviewWaveConversion {
+    public static func localPCM(_ bytes: Data) async throws -> Data {
+        let rate = try ReviewWave.validate(bytes, ready: false)
+        guard bytes.count - 44 <= rate * 60 else { throw AIFailure(.audio) }
+        let wave = try await prepare(bytes)
+        return Data(wave.dropFirst(44))
+    }
+
     @concurrent static func prepare(_ data: Data) async throws -> Data {
         let rate = try ReviewWave.validate(data, ready: false)
         try Task.checkCancellation()

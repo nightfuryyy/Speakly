@@ -120,14 +120,14 @@ def home_icon_files(ipa, root, info):
 
 
 file, version, number, sha = sys.argv[1:]
-if not 0 < Path(file).stat().st_size <= 10_000_000:
+if not 0 < Path(file).stat().st_size <= 100_000_000:
     raise ValueError("Unexpected package size")
 root = "Payload/Speakly.app/"
 with ZipFile(file) as ipa:
     names = ipa.namelist()
     if any(stat.S_ISLNK(info.external_attr >> 16) for info in ipa.infolist()):
         raise ValueError("Unexpected symbolic link")
-    if sum(entry.file_size for entry in ipa.infolist()) > 32_000_000:
+    if sum(entry.file_size for entry in ipa.infolist()) > 140_000_000:
         raise ValueError("Unexpected expanded size")
     if len(names) != len(set(names)) or ipa.testzip():
         raise ValueError("Duplicate or corrupt ZIP entry")
@@ -200,6 +200,14 @@ with ZipFile(file) as ipa:
         if ipa.getinfo(plist).file_size > 32768 or not isinstance(plistlib.loads(ipa.read(plist)), dict):
             raise ValueError("Invalid design bundle metadata")
         allowed_app.add(design_bundle + "Info.plist")
+    if sha != "fixture":
+        for name in ("index.html", "engine.js", "wasm.js", "bundle.js", "model.js", "notice.txt"):
+            relative = "Phonemes/" + name
+            original = source.parent / relative
+            if (original.is_symlink() or not original.is_file() or root + relative not in names
+                    or ipa.read(root + relative) != original.read_bytes()):
+                raise ValueError("Missing or altered local scorer")
+            allowed_app.add(relative)
     # Byte-for-byte copies of the reviewed, generated text projections only.
     for path in ("Review/index.json", "Learning/library.json", "Learning/manifest.json",
                  "Pronunciation/catalog.json", "Pronunciation/content-manifest.json",

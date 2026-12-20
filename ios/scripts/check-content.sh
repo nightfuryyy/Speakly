@@ -10,6 +10,7 @@ node scripts/prepare-pronunciation.mjs --device-voice
 node --test scripts/test-pronunciation.mjs
 node scripts/test-learning-library.mjs
 node scripts/export-media.mjs
+if [[ "$(uname)" == Darwin ]]; then node scripts/prepare-phonemes.mjs; fi
 node scripts/check-advanced.mjs
 node scripts/check-studio-fixtures.mjs
 node scripts/check-ai-contract.mjs

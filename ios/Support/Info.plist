@@ -39,7 +39,7 @@
         <key>UIApplicationSupportsMultipleScenes</key><false/>
     </dict>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Ghi để bạn tự nghe trên iPhone. Chỉ gửi bản thu tới dịch vụ AI bạn chọn khi bạn xác nhận. Gửi dự phòng cần quyền riêng.</string>
+    <string>Ghi để bạn tự nghe trên iPhone. Chỉ gửi bản thu tới dịch vụ AI bạn chọn khi bạn xác nhận. Live gửi giọng trực tiếp đến Google khi bạn đồng ý bật. Dự phòng cần quyền riêng.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>Chép bản ghi bạn chọn bằng nhận dạng tiếng Anh trên thiết bị để đối chiếu từng từ. Không chuyển sang nhận dạng trực tuyến.</string>
     <key>UILaunchScreen</key><dict/>

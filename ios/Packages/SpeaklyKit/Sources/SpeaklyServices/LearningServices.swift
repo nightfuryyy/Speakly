@@ -244,3 +244,12 @@ extension LearningAudio: ReviewTakeSource {
     }
 }
 #endif
+
+#if os(iOS)
+extension LearningAudio: LocalScoringSource {
+    public func localScoringWave() throws -> Data {
+        guard let source = device as? any LocalTakeFiles else { throw PracticeError.unavailable }
+        return try source.exportLocalTake()
+    }
+}
+#endif

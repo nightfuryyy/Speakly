@@ -13,9 +13,8 @@ struct SpeaklyRetellBuffer {
     uint8_t pcm[];
 };
 
-SpeaklyRetellBuffer *sp_retell_allocate(uint32_t inputRate, uint32_t seconds) {
-    if (inputRate < 8000 || inputRate > 192000 ||
-        !(seconds == 30 || seconds == 120 || seconds == 180 || seconds == 240)) return NULL;
+static SpeaklyRetellBuffer *allocate(uint32_t inputRate, uint32_t seconds) {
+    if (inputRate < 8000 || inputRate > 192000) return NULL;
     const uint32_t outputRate = inputRate < 16000 ? inputRate : 16000;
     const uint32_t frames = outputRate * seconds;
     SpeaklyRetellBuffer *buffer = calloc(1, sizeof(*buffer) + 2u * frames);
@@ -25,6 +24,16 @@ SpeaklyRetellBuffer *sp_retell_allocate(uint32_t inputRate, uint32_t seconds) {
     buffer->capacity = frames;
     atomic_init(&buffer->count, 0);
     return buffer;
+}
+
+SpeaklyRetellBuffer *sp_retell_allocate(uint32_t inputRate, uint32_t seconds) {
+    if (!(seconds == 30 || seconds == 120 || seconds == 180 || seconds == 240)) return NULL;
+    return allocate(inputRate, seconds);
+}
+
+// Live uses its own allocation. No bytes from a prior recording can enter the stream.
+SpeaklyRetellBuffer *sp_live_allocate(uint32_t inputRate) {
+    return allocate(inputRate, 45);
 }
 
 void sp_retell_release(SpeaklyRetellBuffer *b) { free(b); }

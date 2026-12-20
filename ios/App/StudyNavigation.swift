@@ -263,6 +263,11 @@ struct StudyNavigation: View {
         presentedViewport
         .modifier(ManagedInviteFlow(ai: ai, english: english) { aiEpoch &+= 1 })
         .environment(review)
+        .environment(\.studyTools, StudyTools(live: { prompt, english in
+            AnyView(ConversationLauncher(prompt: prompt, english: english, ai: ai))
+        }, score: { player, text, english in
+            AnyView(PhoneScoreLauncher(player: player, text: text, english: english))
+        }))
         .environment(\.speaklyAISettingsEpoch, aiEpoch)
         .onChange(of: settings || assistant) { _, visible in
             if !visible { aiEpoch &+= 1 }
@@ -915,6 +920,7 @@ struct StudyNavigation: View {
 
     private var documentsDestination: some View {
         StudyDocumentsScreen(english: english, store: documentsStore,
+                                 siteLibrary: { AnyView(OwnerLibraryView(english: english)) },
                                  makeAudio: { card, sample in
                                      #if DEBUG && targetEnvironment(simulator)
                                      if SimulatorReviewReminder.isolated, ProcessInfo.processInfo.arguments.contains("-localSpeechFixture") {

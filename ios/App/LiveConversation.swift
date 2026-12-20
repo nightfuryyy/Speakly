@@ -1,0 +1,231 @@
+import AVFoundation
+import SpeaklyCore
+import SpeaklyServices
+import SwiftUI
+
+struct ConversationLauncher: View {
+    let prompt: String
+    let english: Bool
+    let ai: any AIClient
+    @State private var open = false
+    var body: some View {
+        Button { open = true } label: {
+            Label(english ? "Live conversation" : "Hội thoại Live", systemImage: "waveform.circle")
+                .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("conversation.live")
+        .sheet(isPresented: $open) {
+            LiveConversation(prompt: prompt, english: english, ai: ai)
+        }
+    }
+}
+
+@Observable @MainActor
+private final class LiveTurn {
+    enum Phase { case idle, permission, connecting, listening, finishing, responding }
+    var phase = Phase.idle
+    var transcript = ""
+    var interim = ""
+    var reply = ""
+    var error = ""
+    var question = ""
+    private var version = UUID()
+    private var input: LiveInput?
+    private var mic = LiveMicrophone()
+    private var job: Task<Void, Never>?
+    private var producer: Task<Void, Never>?
+    private let speech = AVSpeechSynthesizer()
+
+    private func permits(_ id: UUID) -> Bool {
+        id == version && UIApplication.shared.applicationState == .active && phase != .idle
+    }
+
+    func begin(_ client: any AIClient, english: Bool) {
+        guard phase == .idle else { return }
+        speech.stopSpeaking(at: .immediate)
+        let id = UUID()
+        version = id
+        let capture = LiveMicrophone()
+        mic = capture
+        phase = .permission
+        error = ""
+        job = Task {
+            do {
+                let config = await client.snapshot()
+                guard let service = client as? any LiveTranscriptionClient,
+                      let stream = LiveInput(state: config, confirmedLiveSending: true, exercise: .sentence)
+                else { throw AIFailure(.settings) }
+                try Task.checkCancellation()
+                try await capture.prepare()
+                guard permits(id) else { throw CancellationError() }
+                phase = .connecting
+                input = stream
+                let final = try await service.transcribeLive(stream, permitted: { [weak self] in
+                    await self?.permits(id) == true
+                }, update: { [weak self] event in
+                    await self?.update(event, id: id, stream: stream, english: english)
+                })
+                guard permits(id), !Task.isCancelled else { throw CancellationError() }
+                transcript = final
+            } catch {
+                guard version == id else { return }
+                self.error = (error as? AIFailure)?.message(english: english) ??
+                    (english ? "Live stopped. Check the microphone and connection." : "Live đã dừng. Kiểm tra mic và mạng.")
+            }
+            if version == id { cancel() }
+        }
+    }
+
+    private func update(_ event: LiveProgress, id: UUID, stream: LiveInput, english: Bool) {
+        guard permits(id) else { return }
+        switch event {
+        case .listening:
+            do { try mic.start() } catch {
+                self.error = english ? "Cannot start microphone." : "Không mở được mic."
+                cancel()
+                return
+            }
+            transcript = ""; interim = ""; reply = ""
+            phase = .listening
+            producer = Task { [weak self, mic] in
+                do { try await mic.stream(to: stream) }
+                catch {
+                    guard let self, version == id, !Task.isCancelled else { return }
+                    self.error = english ? "No usable audio. Try again." : "Chưa nhận được âm thanh. Thử lại."
+                    cancel()
+                }
+            }
+        case .transcript(let final, let draft):
+            transcript = final; interim = draft
+        case .finishing:
+            phase = .finishing
+        }
+    }
+    func finish() {
+        guard phase == .listening else { return }
+        phase = .finishing
+        mic.finish()
+    }
+    func cancel() {
+        version = UUID()
+        mic.close()
+        job?.cancel(); producer?.cancel()
+        job = nil; producer = nil
+        if let input { Task { await input.abort() } }
+        input = nil
+        interim = ""
+        phase = .idle
+        speech.stopSpeaking(at: .immediate)
+    }
+    func readReply() {
+        speech.stopSpeaking(at: .immediate)
+        let line = AVSpeechUtterance(string: reply)
+        line.voice = AVSpeechSynthesisVoice(language: "en-US")
+        speech.speak(line)
+    }
+    func respond(_ client: any AIClient, english: Bool) {
+        guard phase == .idle, !transcript.isEmpty else { return }
+        let id = UUID()
+        version = id
+        error = ""
+        phase = .responding
+        job = Task {
+            defer { if id == version { phase = .idle; job = nil } }
+            do {
+                let config = await client.snapshot()
+                guard permits(id), config.ready, config.primary == .gemini,
+                      !config.useManagedText, !config.textFallback else {
+                    if id == version {
+                        error = english ? "Select personal Gemini and turn off text fallback to send only to Google."
+                                        : "Chọn Gemini cá nhân và tắt dự phòng văn bản để chỉ gửi Google."
+                    }
+                    return
+                }
+                let answer = try await client.generate(
+                    system: "Have a natural English practice conversation. Respond in one short sentence, then ask one relevant follow-up question. Plain English only.",
+                    user: "Question: " + question + "\nLearner: " + transcript, revision: config.revision)
+                guard permits(id), !Task.isCancelled else { return }
+                reply = String(answer.text.prefix(1000))
+                readReply()
+            } catch {
+                if version == id {
+                    self.error = (error as? AIFailure)?.message(english: english) ??
+                        (english ? "No reply. Try again." : "Chưa có phản hồi. Thử lại.")
+                }
+            }
+        }
+    }
+}
+
+private struct LiveConversation: View {
+    let prompt: String
+    let english: Bool
+    let ai: any AIClient
+    @State private var turn = LiveTurn()
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
+    private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section(t("Câu hỏi", "Question")) { Text(verbatim: turn.question) }
+                Section {
+                    Text(t("Mỗi lần bật Live, mic gửi giọng nói trực tiếp tới Google Gemini trong tối đa 45 giây. Dùng khóa cá nhân và có thể tính phí. Không lưu bản thu.",
+                           "Each Live turn streams your microphone to Google Gemini for up to 45 seconds. Uses your personal key and may incur charges. Audio is not saved."))
+                    if turn.phase == .idle {
+                        Button(t("Đồng ý gửi giọng nói và bật Live", "Allow audio streaming and start Live")) {
+                            turn.begin(ai, english: english)
+                        }.accessibilityIdentifier("live.start")
+                    } else {
+                        if turn.phase == .listening {
+                            Button(t("Kết thúc lượt nói", "Finish speaking")) { turn.finish() }
+                        } else {
+                            ProgressView(turn.phase == .finishing ? t("Đang chốt lời…", "Finishing…") :
+                                turn.phase == .responding ? t("Đang trả lời…", "Responding…") : t("Đang kết nối…", "Connecting…"))
+                        }
+                        Button(t("Hủy", "Cancel"), role: .cancel) { turn.cancel() }
+                    }
+                    if !turn.error.isEmpty { Text(turn.error).foregroundStyle(.secondary) }
+                }
+                if !turn.interim.isEmpty {
+                    Section(t("Tạm thời", "Draft")) { Text(verbatim: turn.interim).foregroundStyle(.secondary) }
+                }
+                if !turn.transcript.isEmpty {
+                    Section(t("Bạn đã nói", "You said")) {
+                        Text(verbatim: turn.transcript)
+                        if turn.phase == .idle && turn.reply.isEmpty {
+                            Button(t("Gửi câu hỏi và lời trên tới Gemini để nghe trả lời", "Send question and transcript to Gemini for a spoken reply")) {
+                                turn.respond(ai, english: english)
+                            }
+                        }
+                    }
+                }
+                if !turn.reply.isEmpty {
+                    Section(t("Gemini trả lời", "Gemini reply")) {
+                        Text(verbatim: turn.reply)
+                        Button(t("Nghe lại bằng giọng máy", "Replay device voice")) { turn.readReply() }
+                        Button(t("Tiếp tục với câu này", "Continue with this question")) {
+                            turn.cancel()
+                            turn.question = turn.reply
+                            turn.reply = ""; turn.transcript = ""
+                        }
+                    }.disabled(turn.phase != .idle)
+                }
+            }
+            .privacySensitive()
+            .navigationTitle(t("Hội thoại Live", "Live conversation"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button(t("Đóng", "Close")) { turn.cancel(); dismiss() } }
+        }
+        .onAppear { turn.question = prompt }
+        .onDisappear { turn.cancel() }
+        .onChange(of: phase) { _, state in
+            if state == .background || (state == .inactive && turn.phase != .permission) { turn.cancel() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in turn.cancel() }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { event in
+            if let type = event.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+               type != AVAudioSession.RouteChangeReason.categoryChange.rawValue { turn.cancel() }
+        }
+    }
+}

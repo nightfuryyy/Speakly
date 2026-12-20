@@ -136,3 +136,20 @@ private func wire(_ rows: [[String: String]]) throws -> Data {
     #expect(replacement.revision != first.revision)
     #expect(try await reopened.saved()?.revision == replacement.revision)
 }
+
+@Test func siteLibraryUsesOnlyOwnerRoutesAndRejectsInvalidTracks() throws {
+    let login = try OwnerLibrary.Route.login.request(input: Data("{}".utf8))
+    #expect(login.url?.path == "/__speakly/owner-auth/login")
+    #expect(login.httpMethod == "POST")
+    #expect(login.value(forHTTPHeaderField: "Origin") == OwnerLibrary.origin)
+    #expect(login.value(forHTTPHeaderField: "x-speakly") == "owner-auth")
+    #expect(try OwnerLibrary.Route.track(1).request().url?.path == "/__speakly/private-audio/1.mp3")
+    #expect(throws: OwnerIssue.self) { try OwnerLibrary.Route.track(201).request() }
+    #expect(throws: OwnerIssue.self) { try OwnerLibrary.Route.text.request(input: Data()) }
+    let track = #"{"id":1,"seconds":10,"group":"tech","vi":"a","en":"b","source":"c","line":"d","ready":true}"#
+    func data(_ state: String) -> Data {
+        Data("{\"availability\":{\"state\":\"\(state)\"},\"rows\":[\(track)]}".utf8)
+    }
+    #expect(try OwnerLibrary.tracks(data("confirmed")).count == 1)
+    #expect(throws: OwnerIssue.self) { try OwnerLibrary.tracks(data("stale")) }
+}
