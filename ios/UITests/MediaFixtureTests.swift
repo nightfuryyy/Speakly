@@ -115,7 +115,19 @@ final class MediaFixtureTests: XCTestCase {
         // Set up exactly one duplicate through the real shelf; the other must be imported and saved in the UI.
         let app = openLibrary(extra: ["-mediaCompareSourceFixture"])
         tap("library.youtube", in: app)
-        XCTAssertTrue(element("media.shelf", in: app).waitForExistence(timeout: 8))
+        let shelf = app.buttons["media.shelf"].firstMatch
+        let seedProblem = app.staticTexts["youtube.captions.fixture.seedFailed"].firstMatch
+        let seedOutcome = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@",
+            ["media.shelf", "youtube.captions.fixture.seedFailed"])).firstMatch
+        XCTAssertTrue(seedOutcome.waitForExistence(timeout: 8), "No durable synthetic caption fixture was shown.")
+        XCTAssertFalse(seedProblem.exists, "The synthetic caption fixture could not be saved.")
+        FixtureUI.wait(shelf, until: NSPredicate(format: "exists == true AND enabled == true AND value == %@",
+                                                  "1 source, collapsed"))
+        FixtureUI.tap(shelf, in: app)
+        let seeded = app.staticTexts["YouTube · QATest05678"].firstMatch
+        FixtureUI.read(seeded, in: app, towardEnd: true)
+        XCTAssertEqual(seeded.label, "YouTube · QATest05678")
+        FixtureUI.tap(shelf, in: app, towardEnd: false)
         let address = element("youtube.address", in: app)
         FixtureUI.tap(address, in: app)
         address.typeText("QATest01234")

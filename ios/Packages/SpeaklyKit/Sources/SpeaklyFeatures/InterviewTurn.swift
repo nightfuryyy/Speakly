@@ -16,18 +16,34 @@ struct InterviewTurn: View {
     @State private var model: PracticeModel?
     @State private var draft = ""
     @State private var showHint = false
-    @State private var confirmation = false
-    @State private var confirmedText: String?
+    private struct ReviewDestination: Equatable {
+        let provider: String
+        let settingsEpoch: UInt64
+    }
+
+    private struct ReviewApproval: Identifiable {
+        let id = UUID()
+        let destination: ReviewDestination
+        let questionID: String
+        let payload: InterviewRequest
+    }
+
+    @State private var approval: ReviewApproval?
+    @State private var inFlightApproval: ReviewApproval?
     @State private var review: InterviewReview?
     @State private var failed = false
     @State private var request: Task<Void, Never>?
     @State private var token = UUID()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.speaklyAISettingsEpoch) private var settingsEpoch
     @FocusState private var editing: Bool
 
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
     private var reply: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canProceed: Bool { model?.mode == .idle && request == nil }
+    private var destination: ReviewDestination? {
+        reviewer.map { ReviewDestination(provider: $0.provider, settingsEpoch: settingsEpoch) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -64,12 +80,16 @@ struct InterviewTurn: View {
                 .accessibilityIdentifier("interview.answer")
                 .onChange(of: draft) { _, next in
                     if next.utf16.count > 4_096 { draft = InterviewProfile.clip(next, 4_096) }
-                    confirmedText = nil
-                    confirmation = false
+                    // A real edit revokes approval; equivalent keyboard
+                    // normalization does not dismiss a fresh preview.
+                    if let approval, !matchesCurrentAnswer(approval) { self.approval = nil }
+                    // Once an actual edit changes the disclosed request, reverting the words
+                    // later cannot revive the response to the previous approval.
+                    if let inFlightApproval, !matchesCurrentAnswer(inFlightApproval) { cancel() }
                     review = nil
                     failed = false
                 }
-            if let reviewer { reviewPanel(reviewer) }
+            if reviewer != nil { reviewPanel }
             if let model {
                 LearningControls(model: model, english: english, canRecord: true, deviceVoice: true,
                                  feedbackPrompt: .freeResponse)
@@ -87,6 +107,11 @@ struct InterviewTurn: View {
                 Spacer()
                 Button(t("Xong", "Done")) { editing = false }
             }
+        }
+        // Present from the stable turn rather than an action sheet anchored
+        // to the scrolling review controls while the keyboard is closing.
+        .sheet(item: $approval) { item in
+            reviewConsent(item)
         }
         .task {
             guard model == nil else { return }
@@ -106,7 +131,10 @@ struct InterviewTurn: View {
                 model?.interrupt()
             }
         }
-        .onChange(of: reviewer?.provider) { _, _ in cancel(); review = nil; confirmation = false }
+        .onChange(of: destination) { _, _ in
+            cancel()
+            review = nil
+        }
         // A tab switch pauses tools and clears any sending permission but
         // does not discard text or a completed take. Changing questionID or
         // confirming Leave destroys this view's private, session-only state.
@@ -127,16 +155,12 @@ struct InterviewTurn: View {
         .disabled(!canProceed)
     }
 
-    private func reviewPanel(_ reviewer: any InterviewReviewer) -> some View {
+    private var reviewPanel: some View {
         VStack(alignment: .leading, spacing: 10) {
             if request == nil {
                 Text(t("AI chỉ góp ý câu bạn gõ, không chấm giọng nói.",
                        "AI reviews only the typed answer, not your voice.")).font(.footnote)
-                Button(t("Nhận xét câu đã gõ", "Review typed answer")) {
-                    editing = false
-                    confirmedText = reply
-                    confirmation = true
-                }
+                Button(t("Nhận xét câu đã gõ", "Review typed answer")) { previewReview() }
                     .accessibilityIdentifier("interview.review")
                     .disabled(reply.isEmpty || !canProceed)
                     .buttonStyle(.bordered).controlSize(.large)
@@ -161,42 +185,98 @@ struct InterviewTurn: View {
                        "No valid review received. Your answer is still here."))
             }
         }
-        .confirmationDialog(t("Gửi phần văn bản tới ", "Send text to ") + reviewer.provider + "?",
-                            isPresented: $confirmation, titleVisibility: .visible) {
-            Button(t("Gửi để nhận xét", "Send for review")) { assess(reviewer) }
-                .accessibilityIdentifier("interview.review.send")
-            Button(t("Không gửi", "Do not send"), role: .cancel) { confirmedText = nil }
-        } message: {
-            Text(t("Chỉ gửi câu hỏi hiện tại và câu trả lời đã gõ. Không gửi hồ sơ, lượt trước hay âm thanh. Hãy bỏ thông tin riêng tư khỏi câu trả lời.",
-                   "Only the current question and typed answer are sent. No profile, previous turn or audio. Remove private details before sending."))
+    }
+
+    private func previewReview() {
+        guard scenePhase == .active, canProceed, let destination,
+              let payload = try? run.request(reply).typedOnly else { return }
+        editing = false
+        approval = ReviewApproval(destination: destination, questionID: run.questionID, payload: payload)
+    }
+
+    private func reviewConsent(_ item: ReviewApproval) -> some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                Form {
+                    Section(t("Nơi nhận", "Recipient")) {
+                        Text(verbatim: item.destination.provider)
+                            .accessibilityIdentifier("interview.review.recipient")
+                    }
+                    Section(t("Nội dung sẽ gửi", "What will be sent")) {
+                        disclosureText(t("Câu hỏi hiện tại", "Current question"), item.payload.question, "question")
+                        disclosureText(t("Câu trả lời đã gõ", "Typed answer"), item.payload.answer, "answer")
+                        Text(t("Không gửi hồ sơ, lượt trước hay âm thanh. Hãy bỏ thông tin riêng tư trước khi gửi.",
+                               "No profile, previous turn or audio is sent. Remove private details before sending."))
+                            .font(.footnote)
+                    }
+                }
+                Divider()
+                Button(t("Gửi để nhận xét", "Send for review")) { assess(item) }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .accessibilityIdentifier("interview.review.send")
+                    .disabled(!canProceed || scenePhase != .active || !matchesCurrentAnswer(item))
+                    .frame(maxWidth: .infinity)
+                    .padding(12)
+                    .background(.regularMaterial)
+            }
+            .navigationTitle(t("Xác nhận gửi nhận xét", "Confirm typed review"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(t("Không gửi", "Do not send")) { approval = nil }
+                        .accessibilityIdentifier("interview.review.cancel")
+                }
+            }
         }
     }
 
+    private func disclosureText(_ title: String, _ value: String, _ id: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption)
+            Text(verbatim: value).privacySensitive()
+                .accessibilityIdentifier("interview.review.disclosed." + id)
+        }
+    }
+
+    private func matchesCurrentAnswer(_ item: ReviewApproval) -> Bool {
+        guard item.destination == destination, item.questionID == run.questionID,
+              let current = try? run.request(reply).typedOnly else { return false }
+        return item.payload.question == current.question && item.payload.answer == current.answer
+    }
+
     private func cancel() {
-        confirmation = false
-        confirmedText = nil
+        approval = nil
+        inFlightApproval = nil
         token = UUID()
         request?.cancel()
         request = nil
     }
 
-    private func assess(_ reviewer: any InterviewReviewer) {
-        guard scenePhase == .active, canProceed, confirmedText == reply,
-              let payload = try? run.request(reply).typedOnly else { failed = true; return }
-        confirmedText = nil
+    private func assess(_ item: ReviewApproval) {
+        guard approval?.id == item.id, scenePhase == .active, canProceed,
+              matchesCurrentAnswer(item), let reviewer else {
+            approval = nil
+            return
+        }
+        approval = nil
+        inFlightApproval = item
         let ticket = UUID()
         token = ticket
         failed = false
         review = nil
         request = Task { @MainActor in
-            defer { if token == ticket { request = nil } }
+            defer {
+                if token == ticket { request = nil; inFlightApproval = nil }
+            }
             do {
                 try Task.checkCancellation()
-                let output = try await reviewer.assess(payload)
-                guard !Task.isCancelled, token == ticket else { return }
+                let output = try await reviewer.assess(item.payload)
+                guard !Task.isCancelled, token == ticket, scenePhase == .active,
+                      matchesCurrentAnswer(item) else { return }
                 review = try InterviewReview.decode(output)
             } catch {
-                guard !Task.isCancelled, token == ticket else { return }
+                guard !Task.isCancelled, token == ticket, scenePhase == .active,
+                      matchesCurrentAnswer(item) else { return }
                 failed = true
             }
         }

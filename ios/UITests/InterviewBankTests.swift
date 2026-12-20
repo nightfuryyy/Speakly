@@ -181,11 +181,15 @@ final class InterviewBankTests: XCTestCase {
         FixtureUI.tap(answer, in: app, towardEnd: true)
         answer.typeText("I tested rollback.")
         FixtureUI.tap(app.buttons["interview.review"].firstMatch, in: app, towardEnd: true)
-        // A SwiftUI confirmation dialog can expose its label instead of its
-        // identifier. Match only this specific affirmative text action.
-        let send = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
-                                                    "interview.review.send", "Send for review")).firstMatch
-        pinnedTap(send)
+        let typedReview = app.navigationBars["Confirm typed review"].firstMatch
+        XCTAssertTrue(typedReview.waitForExistence(timeout: 8), "The typed review approval must open")
+        XCTAssertEqual(app.staticTexts["interview.review.recipient"].firstMatch.label, "api.groq.com")
+        XCTAssertEqual(app.staticTexts["interview.review.disclosed.question"].firstMatch.label,
+                       "Which release step 1 would you verify?")
+        XCTAssertEqual(app.staticTexts["interview.review.disclosed.answer"].firstMatch.label,
+                       "I tested rollback.")
+        XCTAssertFalse(app.staticTexts["You named the check."].exists, "Preview must not submit the answer")
+        pinnedTap(app.buttons["interview.review.send"].firstMatch)
         XCTAssertTrue(app.staticTexts["You named the check."].firstMatch.waitForExistence(timeout: 8))
         print("SPEAKLY_PARITY:interview-review")
         FixtureUI.tap(app.buttons["interview.review.followup"].firstMatch, in: app, towardEnd: true)

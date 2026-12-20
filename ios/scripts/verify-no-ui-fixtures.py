@@ -57,6 +57,7 @@ MARKERS = (
     b"speakly-ui-media-fixture-",
     b"media.local.fixture.choose.",
     b"youtube.captions.fixture.choose.",
+    b"youtube.captions.fixture.seedFailed",
 )
 
 

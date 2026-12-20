@@ -62,6 +62,9 @@ struct YouTubeScreen: View {
     @State private var shelfRevision = 0
     @State private var requestedJump: EmbeddedJump?
     @State private var jumpStatus: JumpStatus?
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var comparisonSeedFailed = false
+    #endif
     @FocusState private var editing: Bool
     @Environment(\.scenePhase) private var phase
 
@@ -148,7 +151,11 @@ struct YouTubeScreen: View {
             // This fixture writes to the same per-test shelf as the real Save button.
             // No fixture changes the search, restore or player behavior.
             guard initialPosition == nil else { return }
-            if (try? await SimulatorMediaFiles.seedMatchingSavedVideo()) == true { shelfRevision += 1 }
+            do {
+                if try await SimulatorMediaFiles.seedMatchingSavedVideo() { shelfRevision += 1 }
+            } catch is CancellationError {} catch {
+                comparisonSeedFailed = true
+            }
         }
         #endif
         .task(id: requestedRestore?.id) {
@@ -183,6 +190,12 @@ struct YouTubeScreen: View {
                 .id(addressRevision)
                 .privacySensitive()
                 .accessibilityIdentifier("youtube.address")
+            #if DEBUG && targetEnvironment(simulator)
+            if comparisonSeedFailed {
+                Text("Synthetic saved caption setup failed.")
+                    .accessibilityIdentifier("youtube.captions.fixture.seedFailed")
+            }
+            #endif
             if restoreTicket != nil {
                 ProgressView(t("Đang mở đoạn đã lưu…", "Opening saved passage…"))
             }
