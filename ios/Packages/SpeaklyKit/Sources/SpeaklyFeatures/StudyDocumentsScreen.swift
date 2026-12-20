@@ -104,20 +104,7 @@ public struct StudyDocumentsScreen: View {
                     .accessibilityIdentifier("documents.site")
                     .disabled(action != nil)
                 }
-                Button(action: openPicker) {
-                    Label(t("Nhập bài học từ tệp JSON", "Import lessons from JSON"),
-                          systemImage: "square.and.arrow.down").frame(minHeight: 44)
-                }
-                .accessibilityIdentifier("documents.import")
-                .disabled(action != nil || !loaded)
-                if action?.operation == .preview {
-                    ProgressView(t("Đang mở tệp đã chọn…", "Opening the selected file…"))
-                        .accessibilityIdentifier("documents.importing")
-                    Button(role: .cancel, action: cancelPreview) {
-                        Text(t("Hủy nhập", "Cancel import")).frame(minHeight: 44)
-                    }
-                    .accessibilityIdentifier("documents.cancelImport")
-                } else if writeInProgress || !loaded {
+                if writeInProgress || !loaded {
                     ProgressView()
                 }
                 if let issue {
@@ -167,6 +154,34 @@ public struct StudyDocumentsScreen: View {
             }
         }
         .navigationTitle(t("Tài liệu của tôi", "My documents"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if action?.operation == .preview {
+                    Button(role: .cancel, action: cancelPreview) {
+                        Text(t("Hủy nhập", "Cancel import")).frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("documents.cancelImport")
+                } else {
+                    Button(action: openPicker) {
+                        Label(t("Nhập JSON", "Import JSON"), systemImage: "square.and.arrow.down")
+                            .labelStyle(.titleAndIcon)
+                            .frame(minHeight: 44)
+                    }
+                    .accessibilityLabel(t("Nhập bài học từ tệp JSON", "Import lessons from JSON"))
+                    .accessibilityIdentifier("documents.import")
+                    .disabled(action != nil || !loaded)
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if action?.operation == .preview {
+                ProgressView(t("Đang mở tệp đã chọn…", "Opening the selected file…"))
+                    .padding(10).frame(maxWidth: .infinity)
+                    .background(SpeaklyWeb.surface)
+                    .accessibilityIdentifier("documents.importing")
+            }
+        }
         .searchable(text: Binding(get: { filters.query },
                                   set: { filters.query = StudyFilters.limitedQuery($0) }),
                     isPresented: $searchPresented, prompt: Text(verbatim: t("Tìm bài hoặc cụm từ", "Find a lesson or phrase")))

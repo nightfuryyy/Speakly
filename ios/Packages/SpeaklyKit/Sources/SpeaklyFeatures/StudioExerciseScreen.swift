@@ -46,6 +46,19 @@ struct StudioExerciseScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { audioControls }
         .navigationTitle(english ? exercise.title.english : exercise.title.vietnamese)
         .navigationBarTitleDisplayMode(.inline)
+        // Keep item navigation reachable while the answer expands or playback changes the inset.
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if case .topic(let terms) = exercise.activity, terms.indices.contains(topicIndex) {
+                    Button { choosingTopic = true } label: {
+                        Label(copy("Chọn mục", "Choose an item"), systemImage: "list.number")
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .accessibilityValue(topicLabel(topicIndex, terms: terms))
+                    .accessibilityIdentifier("studio.topic.picker")
+                }
+            }
+        }
         .sheet(isPresented: $choosingTopic) {
             if case .topic(let terms) = exercise.activity {
                 topicChoices(terms)
@@ -184,21 +197,6 @@ struct StudioExerciseScreen: View {
             let number = index + 1
             let sample = copy("câu mẫu mục \(number)", "example sentence for item \(number)")
             Section {
-                let pickerTitle = copy("Chọn mục", "Choose an item")
-                let currentLabel = topicLabel(index, terms: terms)
-                Button { choosingTopic = true } label: {
-                    HStack {
-                        Text(pickerTitle)
-                        Spacer()
-                        Text(verbatim: currentLabel).foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right").accessibilityHidden(true)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .accessibilityLabel(pickerTitle)
-                .accessibilityValue(currentLabel)
-                .accessibilityIdentifier("studio.topic.picker")
                 LabeledSwitchRow(title: copy("Nghe trước, ẩn tiếng Anh", "Listen first, hide English"),
                                  identifier: "studio.topic.listenFirst", isOn: Binding(
                                     get: { listenFirst }, set: { listenFirst = $0; topicRevealed = false }

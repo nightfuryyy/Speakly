@@ -7,7 +7,10 @@
 3. Mở Speakly, chọn một số dễ nhớ khác 0; ghi số, phiên bản, build, bundle ID thực. Cài **đè** B cùng tài khoản, không xóa A. Kiểm lại các giá trị trong **Thông tin bản cài**. Nếu bundle ID thay đổi hoặc app mới cài song song, dừng thử, không xóa bản cũ.
 4. Khi có Wi-Fi và LocalDevVPN, chọn bộ đếm ngày trong My Apps để gia hạn thủ công. Với tài khoản miễn phí, đặt nhắc trước hạn 7 ngày; không dựa vào tự động. Thử khi thiếu Wi-Fi hoặc VPN, khôi phục kết nối rồi gia hạn lại. Khi hết hạn, thử ký lại cùng bản trước khi nghĩ đến gỡ app. Gỡ app có thể xóa toàn bộ dữ liệu.
 
-### Bản thử 0.3.0 (110)
+### Bản thử 0.3.0 (111)
+
+- Trong Studio, mở danh sách mục từ thanh điều hướng khi đã cuộn xuống câu ví dụ. Kiểm tra hủy và chọn mục khác.
+- Trong Tài liệu, chọn Nhập JSON trên thanh điều hướng. Khi đang đọc tệp, nút đổi thành Hủy nhập và tiến độ nằm cuối màn hình. Thử hủy, kiểm tra bộ cũ còn nguyên, rồi nhập lại.
 
 - Cài đè bằng cùng tài khoản ký. Giữ tiến độ, câu đã lưu, quyền thử nghiệm và ngôn ngữ từ 109.
 - Từ Kho bài mở Đọc, Theo phim, Bài hát, Nghe chép, Tài liệu. Kiểm tra nền giấy, màu chữ, đường viền và các nút khi vào sâu rồi quay lại.
