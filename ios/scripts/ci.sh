@@ -49,7 +49,28 @@ print(f"Simulator boot alone: {time.monotonic() - start:.1f}s")
 PYTHON
     boot=$!
     build=0
-    xcodebuild "${common[@]}" build-for-testing -quiet || build=$?
+    compile_log="$RUNNER_TEMP/compile.log"
+    xcodebuild "${common[@]}" build-for-testing -quiet > "$compile_log" 2>&1 || build=$?
+    cat "$compile_log"
+    if (( build != 0 )); then
+        # Job logs need a GitHub sign-in; annotations do not. Surface the first compiler errors.
+        python3 - "$compile_log" "${GITHUB_WORKSPACE:-$PWD/..}" <<'PYTHON' || true
+import re, sys
+
+root = sys.argv[2].rstrip("/") + "/"
+seen = set()
+for line in open(sys.argv[1], errors="replace"):
+    m = re.match(r"^(/[^:]+):(\d+):(\d+): error: (.*)$", line.rstrip())
+    if not m or m.groups() in seen:
+        continue
+    seen.add(m.groups())
+    path = m[1][len(root):] if m[1].startswith(root) else m[1]
+    message = m[4].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::error file={path},line={m[2]},col={m[3]}::{message}")
+    if len(seen) >= 10:
+        break
+PYTHON
+    fi
     echo "App and test compilation alone: $(( SECONDS - began ))s"
     if ! wait "$boot"; then exit 1; fi
     if (( build != 0 )); then exit "$build"; fi
