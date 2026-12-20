@@ -307,7 +307,7 @@ public struct LocalMediaScreen: View {
     @State private var confirmErase = false
     @State private var speaking = false
     @State private var repeatCue = false
-    @State private var unit = ""
+    @State private var wordRange: ClosedRange<Int>?
     @FocusState private var writing: Bool
 
     public init(english: Bool, service: any LocalMediaService, initialPosition: MediaShelfPosition? = nil,
@@ -396,8 +396,8 @@ public struct LocalMediaScreen: View {
                     }
                 }
         }
-        .onChange(of: session.track?.id) { _, _ in unit = "" }
-        .onChange(of: session.index) { _, _ in unit = "" }
+        .onChange(of: session.track?.id) { _, _ in wordRange = nil }
+        .onChange(of: session.index) { _, _ in wordRange = nil }
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -642,14 +642,6 @@ public struct LocalMediaScreen: View {
         }
     }
 
-    private static func practiceUnits(_ text: String) -> [String] {
-        var seen = Set<String>()
-        let phrases = text.components(separatedBy: CharacterSet(charactersIn: ",;:.!?"))
-        let words = text.components(separatedBy: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
-        return (phrases + words).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && $0 != text && seen.insert($0).inserted }
-    }
-
     private func cueStep(_ delta: Int, total: Int) -> some View {
         let forward = delta > 0
         let next = session.index + delta
@@ -670,6 +662,8 @@ public struct LocalMediaScreen: View {
 
     @ViewBuilder
     private func exercise(_ track: LocalTrack, cue: LocalTrack.Cue) -> some View {
+        let phrase = MediaPhrase(cue.text)
+        let unit = phrase.text(in: wordRange) ?? ""
         Section {
             Stepper(t("Câu ", "Line ") + "\(session.index + 1)/\(track.cues.count)",
                     value: Binding(get: { session.index }, set: { session.select($0) }),
@@ -704,18 +698,14 @@ public struct LocalMediaScreen: View {
             Toggle(t("Lặp đoạn theo hai mốc", "Repeat between cue boundaries"), isOn: $repeatCue)
                 .onChange(of: repeatCue) { _, _ in session.stop() }
             if let speakingSource = session.speakingSource {
-                let units = Self.practiceUnits(cue.text)
-                if !units.isEmpty {
-                    Picker(t("Phần luyện nói", "Speech practice selection"), selection: $unit) {
-                        Text(t("Cả câu", "Whole line")).tag("")
-                        ForEach(units, id: \.self) { part in Text(verbatim: part).tag(part) }
-                    }
+                if phrase.words.count > 1 {
+                    MediaPhrasePicker(phrase: phrase, english: english, selection: $wordRange)
                     Text(t("Âm thanh gốc phát cả câu. Khi luyện từ hoặc cụm từ, mẫu đọc là giọng máy.",
                            "The original audio uses the whole timed line. Word and phrase samples use the device voice."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Button(t("Nói theo và nghe lại", "Speak and listen back")) { session.stop(); speaking = true }
-                    .sheet(isPresented: $speaking) { MediaSpeakingTurn(text: unit.isEmpty ? cue.text : unit, english: english, source: speakingSource) }
+                    .sheet(isPresented: $speaking) { MediaSpeakingTurn(text: unit.isEmpty ? cue.text : unit, english: english, source: speakingSource, progress: review) }
             }
             DisclosureGroup(t("Gợi ý điền từ", "Fill-in hint")) {
                 ForEach(MediaDictation.hint([cue.text], focusing: []), id: \.self) { Text(verbatim: $0).privacySensitive() }

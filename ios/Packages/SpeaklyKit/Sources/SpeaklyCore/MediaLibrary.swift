@@ -6,6 +6,7 @@ public struct MediaLibrary: Decodable, Sendable {
         public struct Cue: Decodable, Identifiable, Sendable {
             public let id, text, vi: String
             public let start, end: Double
+            public var phrase: [Int]? = nil
         }
         public let id, title, credit: String
         public let year: Int
@@ -138,4 +139,26 @@ public protocol MediaFileIdentitySource {
 public protocol MediaSpeakingSource {
     /// A fresh, foreground-only recorder. Never an AI or transcription route.
     func makeMediaSpeakingAudio() -> any PronunciationAudio
+}
+
+/// Word positions distinguish repeated words and preserve contractions in captions.
+public struct MediaPhrase: Sendable {
+    public let words: [String]
+    public let suggestion: ClosedRange<Int>?
+
+    public init(_ text: String, suggestion: [Int]? = nil) {
+        let tokens = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        words = tokens
+        if let suggestion, suggestion.count == 2, suggestion[0] >= 0,
+           suggestion[0] <= suggestion[1], suggestion[1] < tokens.count {
+            self.suggestion = suggestion[0]...suggestion[1]
+        } else {
+            self.suggestion = nil
+        }
+    }
+
+    public func text(in range: ClosedRange<Int>?) -> String? {
+        guard let range, words.indices.contains(range.lowerBound), words.indices.contains(range.upperBound) else { return nil }
+        return words[range].joined(separator: " ")
+    }
 }

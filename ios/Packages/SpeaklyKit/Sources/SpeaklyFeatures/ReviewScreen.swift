@@ -121,6 +121,18 @@ public struct ReviewScreen: View {
             }
             .safeAreaInset(edge: .top, spacing: 0) { modeRail }
             .scrollDismissesKeyboard(.interactively)
+            .onChange(of: model.requestedSentenceList, initial: true) { _, request in
+                guard let request else { return }
+                sentences = request
+                scope = .all
+                skipped.removeAll()
+                revealedID = nil
+                editingSearch = false
+                query = ""
+                offset = 0
+                model.requestedSentenceList = nil
+                proxy.scrollTo("review.top", anchor: .top)
+            }
             .onChange(of: sentences) {
                 skipped.removeAll()
                 revealedID = nil
@@ -138,13 +150,6 @@ public struct ReviewScreen: View {
         }
         .onChange(of: model.page?.searchIdentity) { _, _ in offset = 0 }
         .onChange(of: presented != nil, initial: true) { _, active in onEditing(active) }
-        .onChange(of: model.requestedSentenceList, initial: true) { _, request in
-            guard let request else { return }
-            sentences = request
-            revealedID = nil
-            query = ""
-            model.requestedSentenceList = nil
-        }
         .task { if model.page == nil { model.refresh() } }
         // One app-owned presentation route. A destructive confirmation is
         // not anchored to a scrolling card or the retiring search keyboard.
@@ -246,7 +251,7 @@ public struct ReviewScreen: View {
                     }
                     .accessibilityIdentifier("review.openRoutine")
                 }
-                Button { sentences = false } label: {
+                Button { model.openScheduled(sentences: false) } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "plus.square.on.square")
                             .foregroundStyle(SpeaklyWeb.accentDark).accessibilityHidden(true)
@@ -272,8 +277,7 @@ public struct ReviewScreen: View {
                 .accessibilityIdentifier("review.openDictation")
             }
             TimelineView(.periodic(from: Date(), by: 60)) { context in
-                let cards = page.queue(.flashcard, deck: scope).summary(now: context.date).dueCount
-                let saved = page.queue(.sentence).summary(now: context.date).dueCount
+                let (cards, saved) = page.reviewCounts(now: context.date)
                 let items: [String] = [
                     cards > 0 ? t("\(cards) thẻ", "\(cards) cards") : nil,
                     saved > 0 ? t("\(saved) câu ôn", "\(saved) saved sentences") : nil,

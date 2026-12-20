@@ -104,6 +104,11 @@ public struct ReviewPage: Sendable {
         }
     }
 
+    /// Global entry points include every new bookmark but exclude unstudied starter cards.
+    public func reviewCounts(now: Date) -> (cards: Int, sentences: Int) {
+        (flashcardQueue.summary(now: now).dueCount, sentenceQueue.summary(now: now).total)
+    }
+
     /// Never count unscheduled starter cards or unresolved remote IDs.
     public func firstDeadline(_ kind: ReviewKind) -> Date? { queue(kind).deadline }
 

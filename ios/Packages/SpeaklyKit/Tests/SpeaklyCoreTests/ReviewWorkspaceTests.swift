@@ -19,12 +19,16 @@ private var publicIndex: URL {
     #expect(fresh.starterIDs.count == 28)
     #expect(fresh.firstDeadline(.flashcard) == nil)
     let now = Date(timeIntervalSince1970: 1_700_000_000)
+    #expect(fresh.reviewCounts(now: now).cards == 0)
     let saved = try await workspace.save(.toggle("0-2"), revision: fresh.revision)
     #expect(saved.due(.sentence, now: now).first?.front == "A medium, please.")
     let graded = try await workspace.save(.grade(.sentence, "0-2", .again, now.timeIntervalSince1970 * 1000),
                                           revision: saved.revision)
     #expect(graded.due(.sentence, now: now).isEmpty)
     #expect(saved.firstDeadline(.sentence) == nil)
+    #expect(saved.reviewCounts(now: now).sentences == 1)
+    #expect(graded.reviewCounts(now: now).sentences == 0)
+    #expect(graded.reviewCounts(now: now.addingTimeInterval(600)).sentences == 1)
     #expect(graded.firstDeadline(.sentence) == now.addingTimeInterval(600))
     #expect(graded.due(.sentence, now: now.addingTimeInterval(600)).count == 1)
     let current = try await workspace.save(.grade(.flashcard, "starter-0-0", .easy, now.timeIntervalSince1970 * 1000),
@@ -218,6 +222,9 @@ private actor DelayedPracticeWrites: ReviewWorkspace {
     let page = try ReviewPage(study, catalog: catalog, revision: nil, recovered: false)
     let summary = page.queue(.flashcard).summary(now: now)
     #expect(summary.first?.id == "user-b")
+    #expect(page.queue(.flashcard, deck: .starter).summary(now: now).dueCount == 0)
+    #expect(page.queue(.flashcard).summary(now: now, skipping: ["user-b"]).dueCount == 0)
+    #expect(page.reviewCounts(now: now).cards == 1)
     #expect(summary.dueCount == 1 && summary.newCount == 28)
     #expect(page.due(.flashcard, now: now)[1].id == "user-a")
 }

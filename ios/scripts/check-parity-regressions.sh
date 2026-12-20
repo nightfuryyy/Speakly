@@ -41,6 +41,7 @@ case "${SPEAKLY_PARITY_SCOPE:-initial}" in
     native=(
       voiceFailuresAndCancellationNeverUnlockAnswers
       pronunciationRecordingIsOptInBoundedAndClearedOnChange
+      mediaProgressCountsFirstValidManualOrTimedTakeOnly
       retellRecorderStartsOnlyAfterPermissionAndStopsBeforeReplay
       pickerAudioValidatesBeforeReplacingAndNeverEntersApprovedReview
       pickerDecodesStereoTailWithoutReadingBeyondEnd

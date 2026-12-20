@@ -4,6 +4,7 @@ import SpeaklyCore
 import SwiftUI
 
 struct MediaFilmScreen: View {
+    @Environment(ReviewModel.self) private var studyDays: ReviewModel?
     let film: MediaLibrary.Film
     let session: MediaSession
     let english: Bool
@@ -15,7 +16,7 @@ struct MediaFilmScreen: View {
     let review: ReviewModel?
     @State private var card: ReviewCard?
     @State private var speaking = false
-    @State private var unit = ""
+    @State private var wordRange: ClosedRange<Int>?
     @State private var showText = true
     @State private var showMeaning = true
 
@@ -37,7 +38,8 @@ struct MediaFilmScreen: View {
                     }
                 }
                 .accessibilityIdentifier("media.film.cue")
-                .onChange(of: selected) { _, _ in session.stop(); unit = "" }
+                .onChange(of: selected) { _, _ in session.stop(); wordRange = nil }
+                .onChange(of: wordRange) { _, _ in session.stop() }
                 cueActions
                 Toggle(english ? "English transcript" : "Hiện phụ đề", isOn: $showText)
                 Toggle(english ? "Vietnamese translation" : "Hiện bản dịch", isOn: $showMeaning)
@@ -50,24 +52,17 @@ struct MediaFilmScreen: View {
                     if showMeaning { Text(cue.vi).foregroundStyle(.secondary) }
                     MediaPlay(session: session, id: cue.id, source: .speak(cue.text),
                               label: english ? "Read this line aloud" : "Nghe giọng máy đọc câu", english: english)
-                    let parts = cue.text.split(whereSeparator: { ",;:!?.".contains($0) })
-                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    let choices = Array(Set(parts + cue.text.split(whereSeparator: { $0.isWhitespace }).map(String.init)))
-                        .filter { !$0.isEmpty && $0 != cue.text }.sorted()
-                    if !choices.isEmpty {
-                        Picker(english ? "Word or phrase" : "Từ hoặc cụm từ", selection: $unit) {
-                            Text(english ? "Whole line" : "Cả câu").tag("")
-                            ForEach(choices, id: \.self) { part in Text(verbatim: part).tag(part) }
-                        }
-                        if !unit.isEmpty {
-                            MediaPlay(session: session, id: cue.id + ".phrase", source: .speak(unit),
-                                      label: english ? "Listen to selection" : "Nghe phần đã chọn", english: english)
-                        }
+                    let phrase = MediaPhrase(cue.text, suggestion: cue.phrase)
+                    let unit = phrase.text(in: wordRange).flatMap { $0 == cue.text ? nil : $0 } ?? ""
+                    MediaPhrasePicker(phrase: phrase, english: english, selection: $wordRange)
+                    if !unit.isEmpty {
+                        MediaPlay(session: session, id: cue.id + ".phrase", source: .speak(unit),
+                                  label: english ? "Listen to selection" : "Nghe phần đã chọn", english: english)
                     }
                     if let source = session.speakingSource {
                         Button(english ? "Speak and listen back" : "Nói theo và nghe lại") { session.stop(); speaking = true }
                             .sheet(isPresented: $speaking) {
-                                MediaSpeakingTurn(text: unit.isEmpty ? cue.text : unit, english: english, source: source)
+                                MediaSpeakingTurn(text: unit.isEmpty ? cue.text : unit, english: english, source: source, progress: studyDays ?? review)
                             }
                     }
                     if let library = library ?? session.library {

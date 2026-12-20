@@ -165,3 +165,17 @@ private func mediaForHistory() throws -> MediaLibrary {
     let emptyProjection = try MediaDictationHistory.transferProjection(privateOnly)
     #expect(emptyProjection.includedGroups == [MediaDictationHistory.mistakesGroup])
 }
+
+@Test func filmPhraseSelectionPreservesWebSuggestionsAndRepeatedWords() throws {
+    let cues = try mediaForHistory().films.flatMap(\.cues)
+    for cue in cues {
+        let phrase = MediaPhrase(cue.text, suggestion: cue.phrase)
+        let suggestion = try #require(phrase.text(in: phrase.suggestion))
+        if cue.id == "films:0-0" { #expect(suggestion == "would you mind") }
+    }
+    let local = MediaPhrase("I know I can't go", suggestion: [4, 1])
+    #expect(local.suggestion == nil)
+    #expect(local.text(in: 2...3) == "I can't")
+    #expect(local.text(in: 2...2) == "I")
+    #expect(local.text(in: 0...9) == nil)
+}

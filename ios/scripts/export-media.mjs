@@ -49,9 +49,12 @@ const films = [...parse('films'), ...parse('modernFilms')].map(({title, year, so
   assert.ok(credit)
   const id = 'film:' + sha(source).slice(0, 16)
   return {id,title,year,source:external(source),credit,
-    cues:cues.map(({url,text,vi,start,end}) => {
+    cues:cues.map(({url,text,vi,start,end,words,phrase}) => {
       assert.ok(text && vi && Number.isFinite(start) && start >= 0 && end > start)
-      return {id:clipID(url),text,vi,start,end}
+      assert.deepEqual(words.map(w => w.word), text.split(/\s+/))
+      assert.ok(phrase.length === 2 && phrase.every(Number.isInteger) &&
+        phrase[0] >= 0 && phrase[0] <= phrase[1] && phrase[1] < words.length)
+      return {id:clipID(url),text,vi,start,end,phrase}
     })}
 })
 const dialogues = parse('dialogues').map(({film, url, start, lines}) => {

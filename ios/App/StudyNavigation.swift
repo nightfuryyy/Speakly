@@ -867,8 +867,7 @@ struct StudyNavigation: View {
 
     @ViewBuilder private func todayReturnActions(_ page: ReviewPage) -> some View {
         TimelineView(.periodic(from: Date(), by: 60)) { context in
-            let words = page.queue(.flashcard).summary(now: context.date).dueCount
-            let sentences = page.queue(.sentence).summary(now: context.date).dueCount
+            let (words, sentences) = page.reviewCounts(now: context.date)
             let retry = dictationRetryCount ?? 0
             let scheduled = routineDue.map { $0 <= context.date } ?? false
             let ongoing = learningShelf.hasRoutineInProgress

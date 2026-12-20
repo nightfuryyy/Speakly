@@ -439,8 +439,8 @@
 
 - PARTIAL: Kiểm dữ liệu, ID và cửa vào. Chưa xác minh âm thanh gốc, xuất WAV hay điều chỉnh mốc qua mọi màn hình. Kiểm nhãn, thay câu và thao tác thông thường; không chứng minh phát thật hoặc VoiceOver.
 - Mã: `MediaFilmScreen`, `MediaLibrary`, `MediaPracticeScreen`, `DeviceMediaService`, `MediaSpeakingTurn`
-- U: `mediaExportDecodesAndCoversPublicExercises`, `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `mediaCardOriginsRoundTripWithoutPathsOrExternalLinks`
-- S: `testPronunciationAndMediaOpenInTheLibrary`, `testFilmChangesCueWithoutMixingItsTranscriptOrTranslation`, `testLibraryFilmMatchOpensSpecificNonfirstCue`, `testFilmDictationOpensSelectedCueAndReturnsToSameFilmLine`, `testContextualFilmErrorClearsTheReviewDueCountWhenRetriedExactly`
+- U: `filmPhraseSelectionPreservesWebSuggestionsAndRepeatedWords`, `mediaExportDecodesAndCoversPublicExercises`, `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `mediaCardOriginsRoundTripWithoutPathsOrExternalLinks`
+- S: `mediaProgressCountsFirstValidManualOrTimedTakeOnly`, `testPronunciationAndMediaOpenInTheLibrary`, `testFilmChangesCueWithoutMixingItsTranscriptOrTranslation`, `testLibraryFilmMatchOpensSpecificNonfirstCue`, `testFilmDictationOpensSelectedCueAndReturnsToSameFilmLine`, `testContextualFilmErrorClearsTheReviewDueCountWhenRetriedExactly`
 
 ### W31 · Video và phụ đề cục bộ
 

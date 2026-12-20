@@ -22,8 +22,21 @@ final class PronunciationPlayback {
 
     var busy: Bool { state == .requesting || state == .recording || state == .saving }
 
-    init(_ audio: any PronunciationAudio) {
+    @ObservationIgnored private var onFirstTake: (@MainActor () -> Void)?
+
+    init(_ audio: any PronunciationAudio, onFirstTake: (@MainActor () -> Void)? = nil) {
         self.audio = audio
+        self.onFirstTake = onFirstTake
+    }
+
+    private func saveTake() async throws {
+        let key = generation
+        try await audio.recorder.finish()
+        try Task.checkCancellation()
+        guard key == generation, audio.recorder.hasTake else { return }
+        let completed = onFirstTake
+        onFirstTake = nil
+        completed?()
     }
 
     func interrupt() {
@@ -121,7 +134,7 @@ final class PronunciationPlayback {
             try Task.checkCancellation()
             stopShadow()
             state = .saving
-            try await audio.recorder.finish()
+            try await saveTake()
         }
     }
 
@@ -134,7 +147,7 @@ final class PronunciationPlayback {
         state = .saving
         work = Task { @MainActor [weak self] in
             guard let self, !Task.isCancelled, key == generation else { return }
-            do { try await audio.recorder.finish() }
+            do { try await saveTake() }
             catch {
                 if key == generation { self.fail((error as? PracticeError) ?? .unavailable) }
             }

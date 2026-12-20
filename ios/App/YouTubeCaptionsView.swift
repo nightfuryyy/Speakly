@@ -352,10 +352,15 @@ struct YouTubeCaptionsView: View {
             }.padding(.vertical, 8)
         }
         let shift = (Double(offset) / 10).formatted(.number.precision(.fractionLength(1)))
-        Stepper(t("Độ lệch: ", "Offset: ") + shift + " s", value: Binding(get: { offset }, set: { next in resetDetail(keepTranscript: true); offset = next }), in: -100...100)
+        Stepper(t("Độ lệch: ", "Offset: ") + shift + " s", value: $offset, in: -100...100)
+            .onChange(of: offset) { _, _ in
+                stopLoop()
+                looping = false
+                savedNotice = false
+            }
             .accessibilityIdentifier("youtube.captions.offset")
         if offset != 0 {
-            Button(t("Đặt lại mốc", "Reset timing")) { resetDetail(keepTranscript: true); offset = 0 }.frame(minHeight: 44)
+            Button(t("Đặt lại mốc", "Reset timing")) { offset = 0 }.frame(minHeight: 44)
         }
         TextField(t("Tên nguồn đã lưu (tùy chọn)", "Saved title (optional)"), text: Binding(
             get: { title }, set: { title = String($0.prefix(120)) })).privacySensitive()
@@ -512,10 +517,10 @@ struct YouTubeCaptionsView: View {
         } catch { issue = .size }
     }
 
-    private func resetDetail(keepTranscript: Bool = false) {
+    private func resetDetail() {
         stopLoop(); looping = false; answerRevision = UUID(); writing = false; answer = ""
         result = nil; dictating = false; savedNotice = false; reviewUpdate = .idle
-        if !keepTranscript { transcriptOpen = false }
+        transcriptOpen = false
     }
 
     private func choose(_ newMode: Mode, _ track: YouTubeCaptions) {

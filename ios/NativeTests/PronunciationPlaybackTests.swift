@@ -28,7 +28,11 @@ private final class PronunciationFakeAudio: PronunciationAudio, PracticeAudio {
         windows.append(window)
         try await begin()
     }
-    func finish() async throws { hasTake = true; events.append("end") }
+    func finish() async throws {
+        if let refusal { throw refusal }
+        hasTake = true
+        events.append("end")
+    }
     func replay() async throws { events.append("replay") }
     func cancel() {}
     func clear() { hasTake = false }
@@ -85,6 +89,34 @@ private func awaitPronunciation(_ player: PronunciationPlayback, _ target: Pronu
     #expect(fake.paces == [.brisk])
     #expect(player.location == .example)
     #expect(fake.events == ["sample"])
+}
+
+@MainActor @Test func mediaProgressCountsFirstValidManualOrTimedTakeOnly() async throws {
+    for timed in [false, true] {
+        let fake = PronunciationFakeAudio()
+        var count = 0
+        let player = PronunciationPlayback(fake) { count += 1 }
+        player.record(seconds: 6)
+        try await awaitPronunciation(player, .recording)
+        player.cancel()
+        player.record(seconds: 6)
+        try await awaitPronunciation(player, .recording)
+        fake.refusal = .unavailable
+        player.finish()
+        try await awaitPronunciation(player, .idle)
+        #expect(count == 0)
+        fake.refusal = nil
+        player.record(seconds: timed ? 1 : 6)
+        try await awaitPronunciation(player, .recording)
+        if !timed { player.finish() }
+        try await awaitPronunciation(player, .idle)
+        #expect(count == 1)
+        player.record(seconds: 6)
+        try await awaitPronunciation(player, .recording)
+        player.finish()
+        try await awaitPronunciation(player, .idle)
+        #expect(count == 1)
+    }
 }
 
 @MainActor @Test func pronunciationRecordingIsOptInBoundedAndClearedOnChange() async throws {

@@ -87,7 +87,7 @@ enum PublicMediaAdapter {
             }
             return try MediaLibrary.Film.Cue(id: id + ":cue:" + String(index),
                                              text: CurriculumAdapter.text(row["text"]),
-                                             vi: CurriculumAdapter.text(row["vi"]), start: start, end: end)
+                                             vi: CurriculumAdapter.text(row["vi"]), start: start, end: end, phrase: [first, last])
         }
         return MediaLibrary.Film(id: id, title: title, credit: credit, year: year, source: source, cues: cues,
                                  license: license, licenseName: licenseName)
