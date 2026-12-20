@@ -17,9 +17,15 @@ public final class DeviceSpeechDictation: SpeechDictation {
 
     public init() {}
 
+    /// The request accepts buffers from the audio thread; it is only appended to there.
+    private final class Feed: @unchecked Sendable {
+        let request: SFSpeechAudioBufferRecognitionRequest
+        init(_ request: SFSpeechAudioBufferRecognitionRequest) { self.request = request }
+    }
+
     // Built outside MainActor isolation: the tap runs on the realtime audio thread.
-    private nonisolated static func tap(_ request: SFSpeechAudioBufferRecognitionRequest) -> AVAudioNodeTapBlock {
-        { buffer, _ in request.append(buffer) }
+    private nonisolated static func tap(_ feed: Feed) -> AVAudioNodeTapBlock {
+        { buffer, _ in feed.request.append(buffer) }
     }
 
     public func start(onText: @escaping @MainActor (String) -> Void,
@@ -54,7 +60,7 @@ public final class DeviceSpeechDictation: SpeechDictation {
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
             guard format.channelCount > 0, format.sampleRate > 0 else { throw SpeechDictationError.unavailable }
-            input.installTap(onBus: 0, bufferSize: 1024, format: format, block: Self.tap(request))
+            input.installTap(onBus: 0, bufferSize: 1024, format: format, block: Self.tap(Feed(request)))
             engine.prepare()
             try engine.start()
         } catch {
