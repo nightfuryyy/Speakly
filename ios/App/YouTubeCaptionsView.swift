@@ -19,6 +19,7 @@ struct YouTubeCaptionsView: View {
     let stopLoop: () -> Void
     let loop: (YouTubeCaptions.Seek, YouTubeCaptions.Seek) -> Void
     let showSelection: () -> Void
+    let showComposer: () -> Void
     let jump: (YouTubeCaptions.Seek) -> Void
 
     private struct Import: Identifiable {
@@ -73,11 +74,12 @@ struct YouTubeCaptionsView: View {
     init(clip: YouTubeClip, english: Bool, playerReady: Bool, restored: YouTubeCaptions.RestoredPassage?,
          loopFailed: Bool, saved: @escaping () -> Void, stopLoop: @escaping () -> Void,
          loop: @escaping (YouTubeCaptions.Seek, YouTubeCaptions.Seek) -> Void,
-         showSelection: @escaping () -> Void, jump: @escaping (YouTubeCaptions.Seek) -> Void) {
+         showSelection: @escaping () -> Void, showComposer: @escaping () -> Void,
+         jump: @escaping (YouTubeCaptions.Seek) -> Void) {
         self.clip = clip; self.english = english; self.playerReady = playerReady
         resumed = restored != nil
         self.loopFailed = loopFailed; self.saved = saved; self.stopLoop = stopLoop
-        self.loop = loop; self.showSelection = showSelection; self.jump = jump
+        self.loop = loop; self.showSelection = showSelection; self.showComposer = showComposer; self.jump = jump
         if let restored {
             let index: Int
             switch restored.location {
@@ -187,18 +189,11 @@ struct YouTubeCaptionsView: View {
             }
             if job?.id == request.id { job = nil }
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                if writing, let track = captions, let interval = selection(track, index: selected) {
-                    let reference = interval.cueIndices.map { track.cues[$0].text }
-                    Button(t("Chấm", "Check")) { grade(reference, interval) }
-                        .disabled(!MediaDictation.supports(reference) || !MediaDictation.containsWords(answer))
-                        .accessibilityIdentifier("youtube.captions.keyboardCheck")
-                    Spacer()
-                    Button(t("Xong", "Done")) { writing = false }
-                        .accessibilityIdentifier("youtube.captions.keyboardDone")
-                }
-            }
+        .onChange(of: writing) { _, focused in
+            if focused && dictating && result == nil { showComposer() }
+        }
+        .onChange(of: result?.score) { _, score in
+            if score != nil { showSelection() }
         }
         .onDisappear {
             #if DEBUG && targetEnvironment(simulator)
@@ -430,26 +425,6 @@ struct YouTubeCaptionsView: View {
                 Text(t("Đoạn dài quá để chấm cùng lúc. Chuyển sang Dòng và chọn một câu.",
                        "This passage is too long to check in one turn. Switch to Lines and choose one cue."))
             }
-            if result == nil {
-                TextField(t("Nhập lời nghe được", "Type what you hear"), text: dictationInput, axis: .vertical)
-                    .id(answerRevision)
-                    .privacySensitive().autocorrectionDisabled()
-                    .focused($writing)
-                    .accessibilityIdentifier("youtube.captions.dictation.answer")
-            } else {
-                Text(verbatim: answer).lineLimit(3).privacySensitive()
-            }
-            DisclosureGroup(t("Gợi ý lần đầu", "Show fill-in hint")) {
-                Text(MediaDictation.hint(reference, focusing: []).joined(separator: " ")).privacySensitive()
-            }
-            if result == nil {
-                Button(t("Đối chiếu chữ", "Check typed words")) { grade(reference, interval) }
-                    .disabled(!usable || !MediaDictation.containsWords(answer))
-                    .accessibilityIdentifier("youtube.captions.dictation.check")
-            }
-            if !isSaved {
-                Text(t("Lưu nguồn nếu muốn giữ lỗi để ôn lại trên máy.", "Save this source to keep its mistakes in Review on this device."))
-            }
             if let grade = result {
                 Text(t("Độ khớp văn bản: ", "Text match: ") + "\(grade.score)%")
                     .accessibilityIdentifier("youtube.captions.dictation.score")
@@ -466,11 +441,52 @@ struct YouTubeCaptionsView: View {
                     Text(t("Chưa cập nhật được danh sách cần ôn.", "The saved review queue could not be updated."))
                         .accessibilityIdentifier("youtube.captions.dictation.commitFailed")
                 }
+                Text(verbatim: answer).lineLimit(3).privacySensitive()
                 Button(t("Sửa câu trả lời", "Edit answer")) {
                     answerRevision = UUID(); self.result = nil; reviewUpdate = .idle
                 }
+            } else {
+                dictationComposer(reference, interval, usable: usable)
+            }
+            DisclosureGroup(t("Gợi ý lần đầu", "Show fill-in hint")) {
+                Text(MediaDictation.hint(reference, focusing: []).joined(separator: " ")).privacySensitive()
+            }
+            if !isSaved {
+                Text(t("Lưu nguồn nếu muốn giữ lỗi để ôn lại trên máy.", "Save this source to keep its mistakes in Review on this device."))
             }
         }
+    }
+
+    private func dictationComposer(_ reference: [String], _ interval: Segment, usable: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Review opens in a nested navigation sheet. Keep the real actions by the input
+            // rather than relying on SwiftUI to surface this destination's keyboard toolbar.
+            HStack {
+                Button { grade(reference, interval) } label: {
+                    Text(t("Đối chiếu chữ", "Check typed words")).frame(minHeight: 32)
+                }
+                .frame(minHeight: 44)
+                .buttonStyle(.borderedProminent)
+                .disabled(!usable || !MediaDictation.containsWords(answer))
+                .accessibilityIdentifier("youtube.captions.dictation.check")
+                if writing {
+                    Button { writing = false } label: {
+                        Text(t("Xong", "Done")).frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("youtube.captions.dictation.done")
+                }
+            }
+            TextField(t("Nhập lời nghe được", "Type what you hear"), text: dictationInput, axis: .vertical)
+                .lineLimit(2...4)
+                .textFieldStyle(.roundedBorder)
+                .id(answerRevision)
+                .privacySensitive()
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .focused($writing)
+                .accessibilityIdentifier("youtube.captions.dictation.answer")
+        }
+        .id("youtube.captions.dictation.composer")
     }
 
     private func grade(_ reference: [String], _ interval: Segment) {

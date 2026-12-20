@@ -120,6 +120,7 @@ PARITY_STAGES = {"SPEAKLY_PARITY:" + phase for phase in (
     "media-search-submitted", "media-hits", "media-restored-a", "media-restored-b", "media-audio-ready",
     "media-subtitles-ready", "media-due-source", "media-due-wrong", "media-due-cold", "media-due-counted",
     "media-due-cue", "media-due-correct", "media-due-cleared",
+    "media-due-input", "media-due-draft", "media-due-submitted", "media-due-scored", "media-due-persisted",
 )}
 
 

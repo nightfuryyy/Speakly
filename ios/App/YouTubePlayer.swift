@@ -252,6 +252,7 @@ struct YouTubeScreen: View {
                             scroll.scrollTo("youtube.player", anchor: .top)
                         },
                         showSelection: { scroll.scrollTo("youtube.captions.selected", anchor: .top) },
+                        showComposer: { scroll.scrollTo("youtube.captions.dictation.composer", anchor: .top) },
                         jump: { target in
                             guard status == .ready, active != nil else { return }
                             jumpStatus = nil

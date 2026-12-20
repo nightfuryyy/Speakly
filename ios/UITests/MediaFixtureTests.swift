@@ -228,21 +228,34 @@ final class MediaFixtureTests: XCTestCase {
         }
     }
 
-    private func checkSavedCaption(_ answer: String, score: String, in app: XCUIApplication,
-                                   file: StaticString = #filePath, line: UInt = #line) {
+    private func checkSavedCaption(_ answer: String, score: String, in app: XCUIApplication) {
+        let check = app.buttons["youtube.captions.dictation.check"].firstMatch
+        FixtureUI.wait(check, until: NSPredicate(format: "exists == true AND enabled == false"))
         let input = element("youtube.captions.dictation.answer", in: app)
-        tapReady(input, file: file, line: line)
+        tapReady(input)
+        let keyboard = app.keyboards.firstMatch
+        FixtureUI.wait(keyboard, until: NSPredicate(format: "exists == true"))
+        print("SPEAKLY_PARITY:media-due-input")
         input.typeText(answer)
-        tapReady(app.buttons["youtube.captions.keyboardCheck"].firstMatch, file: file, line: line)
-        FixtureUI.wait(app.keyboards.firstMatch, until: NSPredicate(format: "exists == false"), file: file, line: line)
+        FixtureUI.wait(input, until: NSPredicate(format: "exists == true AND value == %@", answer))
+        print("SPEAKLY_PARITY:media-due-draft")
+
+        // The practice's own Check remains actionable while the keyboard is open,
+        // even when the retry is pushed inside the Today/Review navigation sheet.
+        FixtureUI.wait(check, until: NSPredicate(format: "exists == true AND enabled == true AND hittable == true"))
+        check.tap()
+        print("SPEAKLY_PARITY:media-due-submitted")
+        FixtureUI.wait(keyboard, until: NSPredicate(format: "exists == false"))
         let result = app.staticTexts["youtube.captions.dictation.score"].firstMatch
-        FixtureUI.wait(result, until: NSPredicate(format: "exists == true AND label == %@", "Text match: " + score),
-                       file: file, line: line)
+        FixtureUI.wait(result, until: NSPredicate(format: "exists == true AND label == %@", "Text match: " + score))
+        XCTAssertFalse(result.frame.intersection(app.frame).isEmpty, "The grade must stay visible in the same exercise")
+        print("SPEAKLY_PARITY:media-due-scored")
         // The receipt follows the real actor write, not merely the on-screen score.
         let committed = app.staticTexts["youtube.captions.dictation.committed"].firstMatch
-        FixtureUI.wait(committed, until: NSPredicate(format: "exists == true AND label == %@", "Review updated on this device."),
-                       file: file, line: line)
-        XCTAssertFalse(app.webViews.firstMatch.exists, file: file, line: line)
+        FixtureUI.wait(committed, until: NSPredicate(format: "exists == true AND label == %@", "Review updated on this device."))
+        XCTAssertFalse(committed.frame.intersection(app.frame).isEmpty, "The saved correction must stay visible")
+        print("SPEAKLY_PARITY:media-due-persisted")
+        XCTAssertFalse(app.webViews.firstMatch.exists)
     }
 
     private func assertSavedCaptionCue(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
