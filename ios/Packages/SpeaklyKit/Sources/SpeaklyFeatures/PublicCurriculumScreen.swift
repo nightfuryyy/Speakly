@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 /// Explicit, anonymous opt-in for one public category at a time. No download
@@ -58,7 +59,7 @@ public struct PublicCurriculumScreen: View {
     public var body: some View {
         Group {
             if let offline = shelf.catalog {
-                List {
+                SpeaklyList {
                     sourcePicker
                     LearningStorageNotice(shelf: shelf, english: english)
                     if CurriculumKind.media.contains(kind) { mediaLessons }

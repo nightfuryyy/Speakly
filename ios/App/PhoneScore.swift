@@ -1,5 +1,6 @@
 import SpeaklyFeatures
 import SpeaklyServices
+import SpeaklyDesign
 import SwiftUI
 import WebKit
 
@@ -41,7 +42,7 @@ private struct PhoneScoreView: View {
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
     var body: some View {
         NavigationStack {
-            List {
+            SpeaklyList {
                 Text(verbatim: text).font(.headline)
                 Text(t("Điểm ước lượng từ bản thu tối đa 30 giây. Mô hình chạy trên máy. Dấu — nghĩa là chưa đủ rõ để chấm.",
                        "Estimates from up to 30 seconds of audio, processed on this device. A dash means the sound was unclear."))

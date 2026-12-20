@@ -170,7 +170,7 @@ struct TodayTopicPicker: View {
         let extra = all.dropFirst(4)
         let fifth = extra.first(where: { $0.id == current }) ?? extra.first
         let quick = Array(all.prefix(4)) + (fifth.map { [$0] } ?? [])
-        return List {
+        return SpeaklyList {
             Section(expanded ? t("Tất cả chủ đề", "All topics") : t("Chủ đề hay dùng", "Quick choices")) {
                 ForEach(expanded ? all : quick) { lesson in row(lesson) }
                 if !expanded && quick.count < all.count {

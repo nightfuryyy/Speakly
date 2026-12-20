@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 struct MediaFilmScreen: View {
@@ -28,9 +29,12 @@ struct MediaFilmScreen: View {
     }
 
     var body: some View {
-        List {
+        SpeaklyList {
             Section {
-                Text(film.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "film").foregroundStyle(SpeaklyWeb.accent).accessibilityHidden(true)
+                    SpeaklyDisplay(film.title, style: .title2)
+                }
                 PublicLessonSourceLabel(online: MediaLibrary.isPublic(film.id), english: english)
                 Picker(english ? "Line" : "Chọn câu", selection: $selected) {
                     ForEach(film.cues.indices, id: \.self) { index in
@@ -48,8 +52,12 @@ struct MediaFilmScreen: View {
             if film.cues.indices.contains(selected) {
                 let cue = film.cues[selected]
                 Section {
-                    if showText { Text(cue.text).font(.title3.bold()).textSelection(.enabled) }
-                    if showMeaning { Text(cue.vi).foregroundStyle(.secondary) }
+                    if showText {
+                        Text(cue.text).font(SpeaklyWeb.readingFont).lineSpacing(3)
+                            .foregroundStyle(SpeaklyWeb.ink).textSelection(.enabled)
+                            .padding(.vertical, 6)
+                    }
+                    if showMeaning { Text(cue.vi).foregroundStyle(SpeaklyWeb.bodyText) }
                     MediaPlay(session: session, id: cue.id, source: .speak(cue.text),
                               label: english ? "Read this line aloud" : "Nghe giọng máy đọc câu", english: english)
                     let phrase = MediaPhrase(cue.text, suggestion: cue.phrase)
@@ -126,7 +134,7 @@ struct MediaFilmScreen: View {
             .disabled(selected + 1 >= film.cues.count)
         }
         // Separate buttons inside a List row must not inherit row-wide activation.
-        .buttonStyle(.bordered)
+        .buttonStyle(SpeaklySecondaryButtonStyle())
     }
 
     private func clock(_ value: Double) -> String {

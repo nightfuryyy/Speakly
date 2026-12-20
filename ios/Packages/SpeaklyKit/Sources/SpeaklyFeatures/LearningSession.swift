@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 struct LearningSession: View {
@@ -56,16 +57,17 @@ struct LearningSession: View {
             if !finished {
                 HStack {
                     Text(text("Bước \(current + 1)/\(total)", "Step \(current + 1) of \(total)"))
-                        .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).layoutPriority(1)
+                        .speaklyStep().layoutPriority(1)
                         .accessibilityIdentifier("library.counter")
                     ProgressView(value: Double(current + 1), total: Double(total)).accessibilityHidden(true)
                 }
                 .padding(.horizontal, 20).padding(.vertical, 6)
-                .background(.bar)
+                .background(SpeaklyWeb.canvas)
+                .overlay(alignment: .bottom) { Divider() }
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color(uiColor: .systemGroupedBackground))
+        .speaklyStudyPage()
         .navigationTitle(deck.title.title(english: english))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -137,11 +139,11 @@ struct LearningSession: View {
                              : text("Ôn sau \(days) ngày", "Review in \(days) days")) {
                 review(tomorrow: false)
             }
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .buttonStyle(SpeaklyPrimaryButtonStyle()).controlSize(.large)
             .accessibilityIdentifier("library.schedule")
             if days > 1 {
                 Button(text("Tôi muốn ôn ngày mai", "I'd prefer tomorrow")) { review(tomorrow: true) }
-                    .buttonStyle(.bordered).controlSize(.large)
+                    .buttonStyle(SpeaklySecondaryButtonStyle()).controlSize(.large)
             }
             Button(text("Quay lại", "Back")) { move(-1) }.frame(minHeight: 44)
         }
@@ -159,7 +161,7 @@ struct LearningSession: View {
                 shelf.change { $0.select(0, in: deck) }
                 finished = false
             }
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .buttonStyle(SpeaklyPrimaryButtonStyle()).controlSize(.large)
         }
     }
 }
@@ -221,9 +223,9 @@ private struct LearningExercise: View {
             if let gap = card.gap, masked {
                 cloze(gap)
             } else if masked, let recall = card.recall {
-                Text(recall).font(.title3.bold())
+                Text(recall).font(SpeaklyWeb.readingFont)
                 Button(text("Xem và nghe mẫu", "Reveal example")) { revealed = true }
-                    .buttonStyle(.bordered).controlSize(.large)
+                    .buttonStyle(SpeaklySecondaryButtonStyle()).controlSize(.large)
             } else {
                 prompt
                 if card.answer != nil || deck.kind == .roleplay { answer }
@@ -312,17 +314,17 @@ private struct LearningExercise: View {
 
     private var prompt: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let level = card.level { Text(level).font(.subheadline).foregroundStyle(.secondary) }
+            if let level = card.level { Text(level).speaklyStep() }
             if matched { Label(text("Điền đúng!", "Correct!"), systemImage: "checkmark.circle") }
             if let phrase = card.phrase, let meaning = card.meaning {
                 Text(phrase + " · " + meaning).font(.headline)
             }
             Text(card.text)
-                .font(.system(.title2, design: .rounded, weight: .bold))
+                .font(SpeaklyWeb.readingFont).foregroundStyle(SpeaklyWeb.ink).lineSpacing(3)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("library.prompt")
             if let ipa = card.ipa { Text("/\(ipa)/").foregroundStyle(.secondary) }
-            if let vi = card.vi { Text(vi) }
+            if let vi = card.vi { Text(vi).foregroundStyle(SpeaklyWeb.bodyText) }
             if let tip = card.tip {
                 Label(tip.title(english: english), systemImage: "lightbulb").font(.callout)
             }
@@ -365,12 +367,12 @@ private struct LearningExercise: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+        .speaklyPanel()
     }
 
     private func entry(_ label: String, limit: Int) -> some View {
         TextField(label, text: $draft, axis: .vertical)
-            .focused($editing).textFieldStyle(.roundedBorder).lineLimit(1...6)
+            .focused($editing).speaklyInput().lineLimit(1...6)
             .autocorrectionDisabled().textInputAutocapitalization(.never)
             .onChange(of: draft) { _, new in
                 if new.count > limit { draft = String(new.prefix(limit)) }
@@ -381,7 +383,7 @@ private struct LearningExercise: View {
 
     private func cloze(_ gap: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(gap).font(.title2.bold())
+            Text(gap).font(SpeaklyWeb.readingFont)
             if let meaning = card.meaning { Text(meaning) }
             entry(text("Điền cụm từ còn thiếu", "Fill in the missing phrase"), limit: 140)
             if wrong {
@@ -393,7 +395,7 @@ private struct LearningExercise: View {
                 matched = card.accepts(draft)
                 wrong = !matched
             }
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .buttonStyle(SpeaklyPrimaryButtonStyle()).controlSize(.large)
             .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Button(text("Xem đáp án", "Reveal answer")) { editing = false; revealed = true }
                 .frame(minHeight: 44)
@@ -441,7 +443,7 @@ private struct LearningExercise: View {
                 Text(last ? text("Hoàn thành", "Finish") : text("Tiếp theo", "Next"))
                     .font(.headline).frame(maxWidth: .infinity, minHeight: 36)
             }
-            .buttonStyle(.borderedProminent).disabled(!ready)
+            .buttonStyle(SpeaklyPrimaryButtonStyle()).disabled(!ready)
             .accessibilityIdentifier("library.next")
             if index > 0 {
                 Button(text("Quay lại", "Back"), action: previous)

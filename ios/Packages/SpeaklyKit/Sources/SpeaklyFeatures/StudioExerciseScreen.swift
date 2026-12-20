@@ -2,6 +2,7 @@
 import Accessibility
 import Foundation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 @MainActor
@@ -32,7 +33,7 @@ struct StudioExerciseScreen: View {
     private func copy(_ vi: String, _ en: String) -> String { english ? en : vi }
 
     var body: some View {
-        Form {
+        SpeaklyForm {
             Section {
                 Text(exercise.mode.title(english: english) + " · " + exercise.level.rawValue)
                 if media == nil {
@@ -87,7 +88,7 @@ struct StudioExerciseScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal)
             .padding(.top, 8)
-            .background(.regularMaterial)
+            .background(SpeaklyWeb.surface)
     }
 
     @ViewBuilder private var exerciseRows: some View {
@@ -271,7 +272,9 @@ struct StudioExerciseScreen: View {
                 .accessibilityLabel(label)
                 .accessibilityAddTraits(index == topicIndex ? .isSelected : [])
                 .accessibilityIdentifier("studio.topic.option.\(index)")
+                .listRowBackground(SpeaklyWeb.surface)
             }
+            .speaklyStudyPage()
             .navigationTitle(copy("Chọn mục", "Choose an item"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

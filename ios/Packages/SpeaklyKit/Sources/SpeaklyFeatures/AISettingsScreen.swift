@@ -41,7 +41,7 @@ public struct AISettingsScreen: View {
     }
 
     public var body: some View {
-        Form {
+        SpeaklyForm {
             if state.managedBuild { managed }
             if state.managedSessionAvailable && state.useManagedText && !state.enabled {
                 Section {
@@ -58,7 +58,6 @@ public struct AISettingsScreen: View {
                 personalControls
             }
         }
-        .speaklyPage()
         .disabled(!ready || saving)
         .navigationTitle(english ? "AI settings" : "Cài đặt AI")
         .task(id: managedInviteEpoch) { state = await session.snapshot(); ready = true }

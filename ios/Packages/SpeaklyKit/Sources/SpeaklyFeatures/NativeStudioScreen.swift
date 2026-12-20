@@ -2,6 +2,7 @@
 import Accessibility
 import Foundation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -49,7 +50,7 @@ public struct NativeStudioScreen: View {
     private func copy(_ vi: String, _ en: String) -> String { english ? en : vi }
 
     public var body: some View {
-        Form {
+        SpeaklyForm {
             draftFields
             if let status { Text(status).accessibilityIdentifier("studio.status") }
             if let preview {

@@ -187,7 +187,7 @@ private struct AdvancedExercise: View {
     }
 
     var body: some View {
-        Form {
+        SpeaklyForm {
             Section {
                 Picker(english ? "Exercise" : "Bài luyện", selection: Binding(get: { index }, set: { move($0) })) {
                     ForEach(0..<count, id: \.self) { slot in Text(title(slot)).tag(slot) }

@@ -53,6 +53,10 @@ public enum SpeaklyWeb {
     public static let webDockHeight: CGFloat = 61
     public static func guideWidth(for viewport: CGFloat) -> CGFloat { viewport <= 420 ? 80 : 96 }
 
+    @MainActor public static let readingFont = WebTypeface.font(.newsreader, size: 23, relativeTo: .title2)
+    @MainActor public static let lessonFont = WebTypeface.font(.geist, size: 16, relativeTo: .body)
+    @MainActor public static let stepFont = WebTypeface.font(.mono, size: 13, relativeTo: .footnote, weight: .medium)
+
     @MainActor public static var headerLabel: Font {
         WebTypeface.font(.geist, size: 13, relativeTo: .footnote, weight: .medium)
     }
@@ -111,7 +115,62 @@ public enum SpeaklyWeb {
     }
 }
 
+/// Keep native row virtualization, picker navigation, swipe actions and keyboard handling.
+/// Row paint belongs on the content inside List/Form, not on the enclosing navigation stack.
+public struct SpeaklyList<Rows: View>: View {
+    private let rows: Rows
+    public init(@ViewBuilder content: () -> Rows) { rows = content() }
+
+    public var body: some View {
+        List { rows.listRowBackground(SpeaklyWeb.surface) }
+            .listStyle(.insetGrouped)
+            .speaklyRows()
+    }
+}
+
+public struct SpeaklyForm<Rows: View>: View {
+    private let rows: Rows
+    public init(@ViewBuilder content: () -> Rows) { rows = content() }
+
+    public var body: some View {
+        Form { rows.listRowBackground(SpeaklyWeb.surface) }
+            .speaklyRows()
+    }
+}
+
+private extension View {
+    func speaklyRows() -> some View {
+        listSectionSpacing(.custom(16))
+            .environment(\.defaultMinListRowHeight, 48)
+            .speaklyStudyPage()
+    }
+}
+
 public extension View {
+    func speaklyStudyPage() -> some View {
+        speaklyPage()
+            .font(SpeaklyWeb.lessonFont)
+            .toolbarBackground(SpeaklyWeb.canvas, for: .navigationBar)
+    }
+
+    func speaklyInput() -> some View {
+        textFieldStyle(.plain)
+            .font(SpeaklyWeb.lessonFont)
+            .padding(.horizontal, 12).padding(.vertical, 9)
+            .frame(minHeight: 46, alignment: .leading)
+            .background(SpeaklyWeb.surface)
+            .overlay {
+                RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius)
+                    .strokeBorder(SpeaklyWeb.lineStrong).allowsHitTesting(false)
+            }
+    }
+
+    func speaklyStep() -> some View {
+        font(SpeaklyWeb.stepFont)
+            .foregroundStyle(SpeaklyWeb.accentDark)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     /// Surface only. Callers own padding so control hit targets and full-bleed artwork stay intact.
     func speaklyPanel() -> some View {
         let shape = RoundedRectangle(cornerRadius: SpeaklyWeb.cardRadius, style: .continuous)
@@ -284,7 +343,7 @@ private struct WebControl: ViewModifier {
         let foreground = !enabled ? SpeaklyWeb.muted : filled ? SpeaklyWeb.nightInk : SpeaklyWeb.ink
         let shape = RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous)
         content
-            .font(.subheadline.weight(.semibold))
+            .font(SpeaklyWeb.contextLabel(selected: true))
             .multilineTextAlignment(.center)
             .foregroundStyle(foreground)
             .padding(.horizontal, 12)
@@ -297,6 +356,19 @@ private struct WebControl: ViewModifier {
             }
             .opacity(pressed && enabled ? 0.85 : 1)
             .contentShape(Rectangle())
+    }
+}
+
+/// A single prominent control tracks the current audio action, without recoloring adjacent controls.
+public struct SpeaklyAudioButtonStyle: ButtonStyle {
+    public enum Mode { case idle, primary, stop }
+    private let mode: Mode
+
+    public init(_ mode: Mode) { self.mode = mode }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.modifier(WebControl(filled: mode != .idle, night: mode == .stop,
+                                                 pressed: configuration.isPressed))
     }
 }
 

@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 /// Separate from the local profile editor and the per-answer review. Neither
@@ -43,7 +44,7 @@ struct InterviewQuestionSetup<SetupRows: View>: View {
     }
 
     var body: some View {
-        Form {
+        SpeaklyForm {
             setupRows()
             questionSetup
         }
@@ -105,7 +106,7 @@ struct InterviewQuestionSetup<SetupRows: View>: View {
                 editorActions
                     .frame(maxWidth: .infinity)
                     .padding(12)
-                    .background(.regularMaterial)
+                    .background(SpeaklyWeb.surface)
             }
             .navigationTitle(preview == nil ? t("Tạo câu hỏi phỏng vấn", "Create interview questions")
                                            : t("Xác nhận trước khi gửi", "Review before sending"))
@@ -131,7 +132,7 @@ struct InterviewQuestionSetup<SetupRows: View>: View {
     }
 
     private var criteria: some View {
-        Form {
+        SpeaklyForm {
             Section {
                 input(t("Vị trí muốn luyện", "Target role"), $typed.role, 90, "role")
                 DisclosureGroup(t("Tiêu chí khác (tùy chọn)", "More criteria (optional)")) {
@@ -156,7 +157,7 @@ struct InterviewQuestionSetup<SetupRows: View>: View {
     }
 
     private func disclosure(_ item: Preview) -> some View {
-        Form {
+        SpeaklyForm {
             Section(t("Nơi nhận", "Recipient")) {
                 Text(verbatim: item.recipient)
                     .accessibilityIdentifier("interview.generate.recipient")
@@ -179,7 +180,7 @@ struct InterviewQuestionSetup<SetupRows: View>: View {
         if let preview {
             VStack(spacing: 4) {
                 Button(t("Gửi và tạo bộ câu hỏi", "Send and create questions")) { send(preview) }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(SpeaklyPrimaryButtonStyle()).controlSize(.large)
                     .accessibilityIdentifier("interview.generate.send")
                 Button(t("Quay lại sửa", "Go back and edit")) { self.preview = nil }
                     .frame(minHeight: 44)
@@ -198,7 +199,7 @@ struct InterviewQuestionSetup<SetupRows: View>: View {
                 editing = nil
                 preview = Preview(request: request, recipient: generator.provider, revision: generator.revision)
             }
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .buttonStyle(SpeaklyPrimaryButtonStyle()).controlSize(.large)
             .accessibilityIdentifier("interview.generate.preview")
             .disabled(request == nil || generator == nil)
         }

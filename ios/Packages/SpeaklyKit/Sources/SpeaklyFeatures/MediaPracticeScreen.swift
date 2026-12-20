@@ -2,6 +2,7 @@
 import Foundation
 import Observation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 @MainActor @Observable
@@ -162,9 +163,9 @@ struct MediaPlay: View {
         } label: {
             Label(active ? (english ? "Stop" : "Dừng") : label,
                   systemImage: active ? "stop.fill" : "play.fill")
-                .frame(minHeight: 44, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(SpeaklyAudioButtonStyle(active ? .stop : .idle))
         .accessibilityIdentifier("media.play." + id)
     }
 }
@@ -224,7 +225,7 @@ public struct MediaPracticeScreen: View {
     }
 
     private func menu(_ library: MediaLibrary) -> some View {
-        List {
+        SpeaklyList {
             Section {
                 NavigationLink {
                     MediaDictationScreen(library: library, session: session, english: english, review: review,
@@ -394,7 +395,8 @@ struct MediaWatchScreen: View {
 
     var body: some View {
         let destination = opener
-        List {
+        let visibleItems = results
+        SpeaklyList {
             Section {
                 Picker(english ? "Filter" : "Lọc nguồn", selection: $filter) {
                     Text(english ? "All" : "Tất cả").tag("all")
@@ -408,7 +410,7 @@ struct MediaWatchScreen: View {
                 Text(english ? "Links open external websites. Availability varies by region."
                              : "Liên kết mở trang ngoài. Khả năng xem tùy nguồn và khu vực.")
             }
-            if results.isEmpty {
+            if visibleItems.isEmpty {
                 Button(english ? "No results. Clear filters" : "Không có kết quả. Bỏ bộ lọc") {
                     search = ""
                     filter = "all"
@@ -416,7 +418,7 @@ struct MediaWatchScreen: View {
                 }
                 .accessibilityIdentifier("watch.clear")
             }
-            ForEach(results) { item in
+            ForEach(visibleItems) { item in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(label(item)).font(.headline)
                     PublicLessonSourceLabel(online: MediaLibrary.isPublic(item.id), english: english)

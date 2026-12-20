@@ -347,7 +347,7 @@ public struct ReviewScreen: View {
                                 HStack { grades(card.id) }
                                 VStack(alignment: .leading) { grades(card.id) }
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(SpeaklySecondaryButtonStyle())
                             .controlSize(.large)
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
@@ -463,7 +463,7 @@ public struct ReviewScreen: View {
                         Button(t("Tiếp", "Next")) { offset += ReviewSearchRequest.pageSize }
                             .disabled(offset + displayed.cards.count >= displayed.total)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SpeaklySecondaryButtonStyle())
                 }
             } else if searchFailed {
                 Text(t("Chưa lọc được danh sách.", "Could not filter the collection."))
@@ -529,7 +529,7 @@ public struct ReviewScreen: View {
                     HStack { grades(card.id) }
                     VStack(alignment: .leading) { grades(card.id) }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(SpeaklySecondaryButtonStyle())
                 .controlSize(.large)
             } else {
                 Text(translation == nil
@@ -601,7 +601,7 @@ public struct ReviewScreen: View {
                     }
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(SpeaklySecondaryButtonStyle())
             .disabled(model.saving)
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
@@ -726,6 +726,7 @@ private struct ReviewDeleteConfirmation: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 8)
                 }
+                .speaklyStudyPage()
                 Button(role: .destructive) {
                     guard unchanged, model.canEdit else { return }
                     model.change(.delete(card.id)) { dismiss() }
@@ -777,7 +778,7 @@ public struct ReviewEditor: View {
 
     public var body: some View {
         NavigationStack {
-            Form {
+            SpeaklyForm {
                 Section {
                     TextField(english ? "Front" : "Mặt trước", text: $front, axis: .vertical)
                         .accessibilityIdentifier("card.front")

@@ -95,7 +95,7 @@ struct OfflineFeedback: View {
                       systemImage: "text.bubble")
                     .frame(minHeight: 44)
             }
-            .buttonStyle(.borderedProminent).tint(SpeaklyWeb.brandFill).disabled(!ready)
+            .buttonStyle(SpeaklyPrimaryButtonStyle()).tint(SpeaklyWeb.brandFill).disabled(!ready)
             .accessibilityIdentifier("compare.transcribe")
         } else if !state.expanded {
             Button(t("Xem lại bản chép", "View transcript")) { state.expanded = true }
@@ -122,7 +122,7 @@ struct OfflineFeedback: View {
             if let result = state.comparison { summary(result) }
             TextField(t("Lời bạn vừa nói", "What you said"), text: Binding(get: { state.draft }, set: { state.edit($0) }),
                       axis: .vertical)
-                .textFieldStyle(.roundedBorder).lineLimit(1...6)
+                .speaklyInput().lineLimit(1...6)
                 .autocorrectionDisabled().textInputAutocapitalization(.never)
                 .focused($focus).disabled(state.reading)
                 .accessibilityIdentifier("compare.draft")
@@ -137,7 +137,7 @@ struct OfflineFeedback: View {
                         .disabled(state.reading).accessibilityIdentifier("compare.clear")
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(SpeaklySecondaryButtonStyle())
             if let value = state.comparison { differences(value) }
             if !model.importedTake, let session, let take = model.shareableTakeID, !state.draft.isEmpty, ready {
                 TranscriptCoach(session: session, english: english)

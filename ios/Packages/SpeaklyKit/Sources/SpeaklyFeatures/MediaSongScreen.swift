@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 struct MediaSongScreen: View {
@@ -53,9 +54,12 @@ struct MediaSongScreen: View {
     }
 
     private var songList: some View {
-        List {
+        SpeaklyList {
             Section {
-                Text(song.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "music.note").foregroundStyle(SpeaklyWeb.accent).accessibilityHidden(true)
+                    SpeaklyDisplay(song.title, style: .title2)
+                }
                 PublicLessonSourceLabel(online: MediaLibrary.isPublic(song.id), english: english)
                 Picker(english ? "Practice" : "Cách học", selection: $mode) {
                     Text(english ? "Lyrics" : "Xem lời").tag(0)

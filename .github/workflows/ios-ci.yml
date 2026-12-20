@@ -69,16 +69,16 @@ jobs:
     if: >-
       !cancelled() && !(github.event_name == 'push' && github.repository == 'nightfuryyy/Speakly' && github.ref == 'refs/heads/ios/speakly-learning-parity' && contains(github.event.head_commit.message, '[parity-tester-two]')) &&
       (needs.diagnostic-scope.result == 'success' || needs.diagnostic-scope.result == 'skipped') &&
-      (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios-main' || (github.ref == 'refs/heads/ios/speakly-learning-parity' || github.ref == 'refs/heads/ios/learning-parity-tester-fixes'))
+      (github.event_name == 'pull_request' || github.ref == 'refs/heads/ios-main' || (github.ref == 'refs/heads/ios/speakly-learning-parity' || github.ref == 'refs/heads/ios/learning-parity-tester-fixes' || github.ref == 'refs/heads/ios/unified-study-ui'))
     # For an explicitly marked feature push only, the focused Simulator has its own
     # finished job archive. Its failures never stop the independent complete suite.
     strategy:
       fail-fast: false
       matrix:
         lane: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/ios/speakly-learning-parity' && (contains(github.event.head_commit.message, '[parity-regression]') || contains(github.event.head_commit.message, '[parity-acceptance]')) && '["full","parity-check"]' || '["full"]') }}
-    name: ${{ matrix.lane == 'parity-check' && 'Speakly learning parity regressions (no IPA)' || needs.diagnostic-scope.outputs.focused == 'true' && 'Focused Simulator diagnostics (no IPA)' || (github.ref == 'refs/heads/ios/speakly-learning-parity' || github.ref == 'refs/heads/ios/learning-parity-tester-fixes') && 'Speakly learning parity Simulator (no IPA)' || github.event_name == 'push' && 'iOS base build and smoke (no IPA)' || 'ios' }}
+    name: ${{ matrix.lane == 'parity-check' && 'Speakly learning parity regressions (no IPA)' || needs.diagnostic-scope.outputs.focused == 'true' && 'Focused Simulator diagnostics (no IPA)' || (github.ref == 'refs/heads/ios/speakly-learning-parity' || github.ref == 'refs/heads/ios/learning-parity-tester-fixes' || github.ref == 'refs/heads/ios/unified-study-ui') && 'Speakly learning parity Simulator (no IPA)' || github.event_name == 'push' && 'iOS base build and smoke (no IPA)' || 'ios' }}
     runs-on: ${{ github.ref == 'refs/heads/ios-main' && 'macos-26' || 'macos-15' }}
-    timeout-minutes: ${{ matrix.lane == 'parity-check' && 60 || needs.diagnostic-scope.outputs.focused == 'true' && 55 || (github.ref == 'refs/heads/ios/speakly-learning-parity' || github.ref == 'refs/heads/ios/learning-parity-tester-fixes') && 150 || 90 }}
+    timeout-minutes: ${{ matrix.lane == 'parity-check' && 60 || needs.diagnostic-scope.outputs.focused == 'true' && 55 || (github.ref == 'refs/heads/ios/speakly-learning-parity' || github.ref == 'refs/heads/ios/learning-parity-tester-fixes' || github.ref == 'refs/heads/ios/unified-study-ui') && 150 || 90 }}
     env:
       DEVELOPER_DIR: ${{ github.ref == 'refs/heads/ios-main' && '/Applications/Xcode_26.5.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
       SPEAKLY_SIM_RUNTIME: ${{ github.ref == 'refs/heads/ios-main' && '26-5' || '26-2' }}
@@ -134,10 +134,10 @@ jobs:
       # The required full gate is on the PR merge ref. A base-branch push
       # checks the later toolchain and smoke launch but does not repeat it.
       - name: Exercise the simulator with synthetic data only
-        if: matrix.lane == 'full' && (github.event_name == 'pull_request' || (github.ref == 'refs/heads/ios/speakly-learning-parity' || github.ref == 'refs/heads/ios/learning-parity-tester-fixes')) && needs.diagnostic-scope.outputs.focused != 'true'
+        if: matrix.lane == 'full' && (github.event_name == 'pull_request' || (github.ref == 'refs/heads/ios/speakly-learning-parity' || github.ref == 'refs/heads/ios/learning-parity-tester-fixes' || github.ref == 'refs/heads/ios/unified-study-ui')) && needs.diagnostic-scope.outputs.focused != 'true'
         run: bash ios/scripts/ci.sh simulator
       - name: Require every mapped Swift and Simulator identity on this checkout
-        if: matrix.lane == 'full' && (github.event_name == 'pull_request' || (github.ref == 'refs/heads/ios/speakly-learning-parity' || github.ref == 'refs/heads/ios/learning-parity-tester-fixes')) && needs.diagnostic-scope.outputs.focused != 'true'
+        if: matrix.lane == 'full' && (github.event_name == 'pull_request' || (github.ref == 'refs/heads/ios/speakly-learning-parity' || github.ref == 'refs/heads/ios/learning-parity-tester-fixes' || github.ref == 'refs/heads/ios/unified-study-ui')) && needs.diagnostic-scope.outputs.focused != 'true'
         run: python3 ios/scripts/check-functional-coverage.py --full
       - name: Require the marked feature regression cases in addition to full coverage
         if: success() && matrix.lane == 'parity-check' && steps.parity_regression.outcome != 'success'

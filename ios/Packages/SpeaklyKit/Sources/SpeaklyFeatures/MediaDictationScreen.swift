@@ -46,6 +46,7 @@ nonisolated struct DictationTurn {
 
 #if os(iOS)
 import Combine
+import SpeaklyDesign
 import SwiftUI
 
 struct MediaDictationScreen: View {
@@ -142,7 +143,7 @@ struct MediaDictationScreen: View {
     }
 
     var body: some View {
-        List {
+        SpeaklyList {
             if !mistakesOnly {
                 Section {
                     Picker(english ? "Source" : "Nguồn", selection: Binding(
@@ -335,7 +336,7 @@ struct MediaDictationScreen: View {
     @ViewBuilder
     private func exercise(_ item: MediaLibrary.Dialogue, index: Int, count: Int) -> some View {
         Section {
-            Text(item.title == "Public dialogue" && !english ? "Hội thoại công khai" : item.title).font(.title3.bold())
+            Text(item.title == "Public dialogue" && !english ? "Hội thoại công khai" : item.title).font(SpeaklyWeb.readingFont)
             PublicLessonSourceLabel(online: MediaLibrary.isPublic(item.id), english: english)
             if MediaLibrary.isPublic(item.id) {
                 Text(english ? "This downloaded exercise is scored now. Its results are not added to saved review."

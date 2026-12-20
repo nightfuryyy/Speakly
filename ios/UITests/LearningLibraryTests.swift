@@ -87,6 +87,9 @@ final class LearningLibraryTests: XCTestCase {
         let app = open("Đọc và hiểu", "Read & understand")
         tap("library.deck.passage:passage-0", app)
         let sentence = prompt(app)
+        #if targetEnvironment(simulator)
+        assertStudyPalette()
+        #endif
         tap("library.whole", app)
         XCTAssertTrue(element("library.draft.close", app).waitForExistence(timeout: 6))
         XCTAssertTrue(prompt(app).contains(sentence))

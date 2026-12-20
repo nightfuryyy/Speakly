@@ -1,5 +1,6 @@
 import AVFoundation
 import SpeaklyServices
+import SpeaklyDesign
 import SwiftUI
 
 struct OwnerLibraryView: View {
@@ -27,7 +28,7 @@ struct OwnerLibraryView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            SpeaklyList {
                 if expiry == nil {
                     Section {
                         TextField(t("Tên đăng nhập", "Username"), text: $username)

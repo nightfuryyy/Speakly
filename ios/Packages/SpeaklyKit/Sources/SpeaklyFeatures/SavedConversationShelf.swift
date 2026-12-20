@@ -1,5 +1,6 @@
 #if os(iOS)
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 /// This is a local shelf read, never exercise generation or a provider request.
@@ -16,7 +17,7 @@ struct SavedConversationShelf: View {
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
     var body: some View {
         NavigationStack {
-            List {
+            SpeaklyList {
                 if !loaded { ProgressView() }
                 else if failed {
                     Text(t("Chưa đọc được kho. Bài có sẵn vẫn dùng được.", "Could not read this shelf. Bundled conversations still work."))

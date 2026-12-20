@@ -1,5 +1,6 @@
 #if os(iOS)
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 struct LearningControls: View {
@@ -56,7 +57,6 @@ struct LearningControls: View {
             control(text("Dừng ghi", "Stop recording") + " · \(model.seconds)/\(model.maxRecordingSeconds) s", "stop.circle", "stop") {
                 model.stop()
             }
-            .tint(.red)
         case .requesting, .processing:
             ProgressView(text("Đang chuẩn bị âm thanh…", "Preparing audio…")).frame(minHeight: 48)
         default:
@@ -80,7 +80,7 @@ struct LearningControls: View {
         Button(action: action) {
             Label(name, systemImage: icon).frame(maxWidth: .infinity, minHeight: 36)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(SpeaklyAudioButtonStyle((id == "stop" || id == "cancel") ? .stop : id == "record" ? .primary : .idle))
         .accessibilityIdentifier("library.audio." + id)
     }
 

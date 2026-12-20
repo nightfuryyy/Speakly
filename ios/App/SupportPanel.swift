@@ -1,6 +1,7 @@
 #if !INSTALL_A
 import OSLog
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 import UIKit
 
@@ -40,7 +41,7 @@ struct SupportPanel: View {
 
     var body: some View {
         let preview = details
-        Form {
+        SpeaklyForm {
             Section {
                 Text(t("Xem tối đa 24 lỗi gần đây của bài mở đầu, tiến độ và nhắc ôn trong phiên này. Không có nội dung bài, bản thu hay khóa cá nhân.",
                        "Up to 24 recent issues with the first lesson, progress and reminders this session. No lesson text, recordings or personal keys."))
@@ -65,7 +66,7 @@ struct SupportPanel: View {
                 .accessibilityIdentifier("support.clear")
             Section {
                 NavigationLink {
-                    Form { InstallValidationSection(english: english, showBuildDetails: true) }
+                    SpeaklyForm { InstallValidationSection(english: english, showBuildDetails: true) }
                         .navigationTitle(t("Kiểm tra cập nhật", "Update check"))
                         .navigationBarTitleDisplayMode(.inline)
                 } label: {

@@ -38,6 +38,9 @@ final class InterviewBankTests: XCTestCase {
         let question = app.staticTexts["interview.question"].firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: 8))
         let initial = question.label
+        #if targetEnvironment(simulator)
+        assertStudyPalette()
+        #endif
         FixtureUI.tap(app.buttons["interview.back"].firstMatch, in: app)
         answerExitPrompt(app, keep: true)
         XCTAssertEqual(question.label, initial)

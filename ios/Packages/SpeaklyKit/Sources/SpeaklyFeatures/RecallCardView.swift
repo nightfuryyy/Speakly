@@ -1,5 +1,6 @@
 #if os(iOS)
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 /// Transient answer only; a comparison never writes a schedule automatically.
@@ -50,7 +51,7 @@ struct RecallCardView<Grades: View>: View {
             } else {
                 if recall { entry }
                 Button(t("Xem đáp án", "Reveal answer")) { focused = false; revealed = true }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SpeaklySecondaryButtonStyle())
                     .accessibilityIdentifier("review.reveal")
             }
         }
@@ -76,7 +77,7 @@ struct RecallCardView<Grades: View>: View {
                 .lineLimit(1...6)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .textFieldStyle(.roundedBorder)
+                .speaklyInput()
                 .focused($focused)
                 .accessibilityIdentifier("review.typed")
                 .onChange(of: answer) { _, new in
@@ -87,7 +88,7 @@ struct RecallCardView<Grades: View>: View {
                 checked = true
                 revealed = true
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(SpeaklyPrimaryButtonStyle())
             .controlSize(.large)
             .fixedSize()
             .disabled(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

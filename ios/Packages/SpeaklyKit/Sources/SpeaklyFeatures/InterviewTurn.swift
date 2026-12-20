@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 struct InterviewTurn: View {
@@ -51,9 +52,15 @@ struct InterviewTurn: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(prompt.en).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("interview.question")
-            Text(prompt.vi).accessibilityIdentifier("interview.translation")
+            VStack(alignment: .leading, spacing: 10) {
+                Text(prompt.en).font(SpeaklyWeb.readingFont).lineSpacing(3)
+                    .foregroundStyle(SpeaklyWeb.ink).accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("interview.question")
+                Text(prompt.vi).foregroundStyle(SpeaklyWeb.bodyText)
+                    .accessibilityIdentifier("interview.translation")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16).speaklyPanel()
             Button { showHint.toggle() } label: {
                 HStack {
                     Text(t("Gợi ý trả lời", "Answer strategy"))
@@ -74,7 +81,7 @@ struct InterviewTurn: View {
                         Text(t("Ví dụ", "Example")).font(.headline)
                         Text(example)
                     }
-                }.padding(.vertical, 10)
+                }.padding(12).background(SpeaklyWeb.goldSoft, in: RoundedRectangle(cornerRadius: SpeaklyWeb.cardRadius))
             }
             InterviewSTAR(english: english)
             // Keep keyboard completion on the answer itself. The software
@@ -90,7 +97,7 @@ struct InterviewTurn: View {
             }
             TextField(t("Gõ câu trả lời hoặc ghi âm", "Type an answer or record"), text: $draft, axis: .vertical)
                 .autocorrectionDisabled().lineLimit(2...8).focused($editing)
-                .textFieldStyle(.roundedBorder)
+                .speaklyInput()
                 .disabled(request != nil)
                 .accessibilityIdentifier("interview.answer")
                 .onChange(of: draft) { _, next in
@@ -161,7 +168,7 @@ struct InterviewTurn: View {
             Button { advance(reply, model?.hasTake ?? false, review, false) } label: {
                 Text(title).font(.headline).frame(maxWidth: .infinity, minHeight: 38)
             }
-            .buttonStyle(.borderedProminent).accessibilityIdentifier("interview.next")
+            .buttonStyle(SpeaklyPrimaryButtonStyle()).accessibilityIdentifier("interview.next")
         }
         .disabled(!canProceed)
     }
@@ -174,7 +181,7 @@ struct InterviewTurn: View {
                 Button(t("Nhận xét câu đã gõ", "Review typed answer")) { previewReview() }
                     .accessibilityIdentifier("interview.review")
                     .disabled(!mayPreviewReview)
-                    .buttonStyle(.bordered).controlSize(.large)
+                    .buttonStyle(SpeaklySecondaryButtonStyle()).controlSize(.large)
             } else {
                 ProgressView(t("Đang nhận xét…", "Reviewing…"))
                 Button(t("Hủy yêu cầu", "Cancel request")) { cancel() }.frame(minHeight: 44)
@@ -187,7 +194,7 @@ struct InterviewTurn: View {
                     Button(t("Trả lời câu hỏi thêm", "Answer follow-up")) {
                         advance(reply, model?.hasTake ?? false, review, true)
                     }
-                    .buttonStyle(.bordered).controlSize(.large).disabled(!canProceed)
+                    .buttonStyle(SpeaklySecondaryButtonStyle()).controlSize(.large).disabled(!canProceed)
                     .accessibilityIdentifier("interview.review.followup")
                 }
             }
@@ -230,13 +237,13 @@ struct InterviewTurn: View {
                 Text(t("Gửi để nhận xét", "Send for review"))
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(SpeaklyPrimaryButtonStyle())
             .accessibilityIdentifier("interview.review.send")
             .disabled(!canProceed || scenePhase != .active || !matchesCurrentAnswer(item))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .speaklyPanel()
     }
 
     private func disclosureText(_ title: String, _ value: String, identifier: String) -> some View {

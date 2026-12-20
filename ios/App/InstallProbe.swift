@@ -20,7 +20,7 @@ struct InstallProbe: View {
     }
 
     var body: some View {
-        Form {
+        SpeaklyForm {
             Picker(english ? "Language" : "Ngôn ngữ", selection: $language) {
                 Text("Tiếng Việt").tag("vi")
                 Text("English").tag("en")
@@ -72,8 +72,6 @@ struct InstallProbe: View {
             }.font(.footnote)
         }
         #if !INSTALL_A
-        .scrollContentBackground(.hidden)
-        .speaklyPage()
         .tint(SpeaklyWeb.accentDark)
         #endif
         .navigationTitle(english ? "Settings" : "Cài đặt")
@@ -131,7 +129,7 @@ private struct PronunciationPreferences: View {
     var body: some View {
         Section {
             NavigationLink {
-                Form {
+                SpeaklyForm {
                     Section(t("Nghe mẫu", "Examples")) {
                         LabeledContent(t("Giọng máy", "Device voice"), value: t("Anh Mỹ", "US English"))
                         if let review, let page = review.page {
@@ -162,8 +160,6 @@ private struct PronunciationPreferences: View {
                         }
                     }
                 }
-                .scrollContentBackground(.hidden)
-                .speaklyPage()
                 .navigationTitle(t("Phát âm", "Pronunciation"))
                 .task(id: phase) {
                     guard phase == .active else { return }

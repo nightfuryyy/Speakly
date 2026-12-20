@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 /// This field has no binding to Speech output or lesson content.
@@ -74,7 +75,7 @@ struct TranscriptCoach: View {
                             oversized = tooLong
                             if !oversized { draft = value }
                         }))
-                        .textFieldStyle(.roundedBorder)
+                        .speaklyInput()
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .privacySensitive().disabled(request != nil)
                         .accessibilityIdentifier("transcript.coach.input")
@@ -117,7 +118,7 @@ struct TranscriptCoach: View {
         }
         .sheet(item: $approval) { item in
             NavigationStack {
-                Form {
+                SpeaklyForm {
                     Section(t("Nơi nhận", "Recipients")) {
                         Text(t("Speakly chuyển văn bản đến Gemini.", "Speakly sends the text to Gemini."))
                         Text(item.route.allowGroq

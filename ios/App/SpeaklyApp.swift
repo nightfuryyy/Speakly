@@ -1,3 +1,4 @@
+import SpeaklyDesign
 import SwiftUI
 #if !INSTALL_A
 import SpeaklyCore
@@ -207,7 +208,7 @@ private struct ManagedCodeEntry: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SpeaklyForm {
                 if let persistent = activated {
                     Text(english ? "Speakly confirmed: text AI is active on this iPhone."
                                  : "Speakly đã xác nhận: AI văn bản đã kích hoạt trên iPhone này.")

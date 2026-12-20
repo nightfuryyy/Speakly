@@ -1,5 +1,6 @@
 #if os(iOS)
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 struct MediaPhrasePicker: View {
@@ -59,8 +60,8 @@ struct MediaSpeakingTurn: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Text(verbatim: text).font(.title3).privacySensitive()
+            SpeaklyForm {
+                Text(verbatim: text).font(SpeaklyWeb.readingFont).privacySensitive()
                 Section {
                     Button(english ? "Hear the device voice" : "Nghe giọng máy") {
                         player.play(PronunciationSample(text: text))

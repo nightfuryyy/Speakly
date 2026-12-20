@@ -1,5 +1,6 @@
 #if os(iOS)
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 /// Keep contextual practice separate from the learner's library cursor.
@@ -44,7 +45,7 @@ public struct ReviewOriginScreen: View {
                     .safeAreaInset(edge: .bottom) {
                         Text(english ? "Reviewing here won’t change your place in Library."
                              : "Ôn ở đây không làm đổi vị trí trong Kho bài.")
-                            .font(.caption).padding(8).frame(maxWidth: .infinity).background(.thinMaterial)
+                            .font(.caption).padding(8).frame(maxWidth: .infinity).background(SpeaklyWeb.surface)
                     }
             } else if unavailable {
                 ContentUnavailableView(english ? "Original lesson unavailable" : "Chưa mở được bài gốc",

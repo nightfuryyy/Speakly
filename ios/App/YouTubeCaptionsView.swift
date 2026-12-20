@@ -2,6 +2,7 @@
 import Foundation
 import SpeaklyCore
 import SpeaklyServices
+import SpeaklyDesign
 import SwiftUI
 import UniformTypeIdentifiers
 #if DEBUG && targetEnvironment(simulator)
@@ -471,7 +472,7 @@ struct YouTubeCaptionsView: View {
                     Text(t("Đối chiếu chữ", "Check typed words")).frame(minHeight: 32)
                 }
                 .frame(minHeight: 44)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(SpeaklyPrimaryButtonStyle())
                 .disabled(!usable || !MediaDictation.containsWords(answer))
                 .accessibilityIdentifier("youtube.captions.dictation.check")
                 if writing {
@@ -483,7 +484,7 @@ struct YouTubeCaptionsView: View {
             }
             TextField(t("Nhập lời nghe được", "Type what you hear"), text: dictationInput, axis: .vertical)
                 .lineLimit(2...4)
-                .textFieldStyle(.roundedBorder)
+                .speaklyInput()
                 .id(answerRevision)
                 .privacySensitive()
                 .textInputAutocapitalization(.never)

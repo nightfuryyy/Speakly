@@ -1,6 +1,7 @@
 #if os(iOS)
 import Observation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 private nonisolated struct AISettingsEpoch: EnvironmentKey {
@@ -56,11 +57,11 @@ struct AIRecordingReviewView: View {
                 if state.busy {
                     ProgressView(status(state.stage))
                     Button(label("Dừng gửi và thử lại", "Stop request and retries"), role: .cancel) { state.stop() }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(SpeaklySecondaryButtonStyle())
                         .accessibilityIdentifier("recording.cancel")
                 } else {
                     Button(label("Xem lại trước khi gửi", "Review before sending")) { confirming = true }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(SpeaklySecondaryButtonStyle())
                         .accessibilityIdentifier("recording.review")
                         .alert(label("Gửi bản ghi này?", "Send this recording?"), isPresented: $confirming) {
                             Button(label("Gửi bản ghi", "Send recording")) {

@@ -4,6 +4,7 @@ import CoreTransferable
 import Foundation
 import SpeaklyCore
 import SpeaklyServices
+import SpeaklyDesign
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -72,7 +73,7 @@ struct ReviewTransferScreen: View {
     private func copy(_ vi: String, _ en: String) -> String { english ? en : vi }
 
     var body: some View {
-        Form {
+        SpeaklyForm {
             if let work {
                 Section {
                     ProgressView(workMessage(work))
@@ -484,7 +485,7 @@ struct ReviewTransferScreen: View {
     #if DEBUG && targetEnvironment(simulator) && !INSTALL_A
     private var fixturePickScreen: some View {
         NavigationStack {
-            List {
+            SpeaklyList {
                 Button("Valid synthetic fixture") {
                     fixtureChoice = .valid
                     fixturePicker = false
@@ -514,7 +515,7 @@ struct ReviewTransferScreen: View {
 
     private var fixtureExportScreen: some View {
         NavigationStack {
-            List {
+            SpeaklyList {
                 if let item = exportItem, let summary = item.fixtureSummary {
                     Text(summary).accessibilityIdentifier("review.fixture.export.summary")
                     Button("Save synthetic fixture") {

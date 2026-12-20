@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 public struct InterviewScreen: View {
@@ -61,7 +62,7 @@ public struct InterviewScreen: View {
                         if !publicTrackIDs.isEmpty && !active.isGenerated {
                             PublicLessonSourceLabel(online: publicTrackIDs.contains(active.track.id), english: english)
                                 .frame(maxWidth: .infinity).padding(.vertical, 4)
-                                .background(Color(uiColor: .systemGroupedBackground))
+                                .background(SpeaklyWeb.canvas)
                         }
                     }
             } else if loaded {
@@ -127,7 +128,9 @@ public struct InterviewScreen: View {
                 } label: {
                     Label(t("Bắt đầu phỏng vấn", "Start interview"), systemImage: "play.circle.fill")
                         .frame(minHeight: 44)
-                }.accessibilityIdentifier("interview.start")
+                }
+                .buttonStyle(SpeaklyPrimaryButtonStyle())
+                .accessibilityIdentifier("interview.start")
             } header: {
                 Text(t("Thiết lập phỏng vấn", "Set up interview"))
             } footer: {
@@ -219,11 +222,14 @@ private struct InterviewRound: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(run.isGenerated ? t("Bộ câu hỏi phỏng vấn AI", "AI interview questions")
                      : run.track.name(english) + " · " + run.profile.level.title(english))
-                    .font(.headline)
+                    .font(SpeaklyWeb.wordmarkFont).foregroundStyle(SpeaklyWeb.bodyText)
                 if let question = run.question {
                     let number = "\(run.index + 1)/\(run.questions.count)"
                     Text((run.followUp == nil ? t("Câu ", "Question ") : t("Câu hỏi thêm · ", "Follow-up · ")) + number)
+                        .speaklyStep()
                         .accessibilityIdentifier("interview.counter")
+                    ProgressView(value: Double(run.index + 1), total: Double(run.questions.count))
+                        .accessibilityHidden(true)
                     InterviewTurn(run: run, prompt: question, english: english, autoRead: autoRead,
                                   reviewer: reviewer, makeAudio: makeAudio, advance: move)
                         .id(run.questionID)
@@ -240,6 +246,7 @@ private struct InterviewRound: View {
             .frame(maxWidth: .infinity)
         }
         .id(run.questionID)
+        .speaklyStudyPage()
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {

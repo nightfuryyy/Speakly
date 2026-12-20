@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 struct StudyDocumentPractice: View {
@@ -52,7 +53,7 @@ struct StudyDocumentPractice: View {
     private func practice(_ item: StudyLesson) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(item.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                SpeaklyDisplay(item.title, style: .title2)
                 Text("\((position ?? initial) + 1)/\(items.count) · \(item.level) · \(item.category)")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .accessibilityIdentifier("documents.practice.position")
@@ -80,6 +81,7 @@ struct StudyDocumentPractice: View {
             .frame(maxWidth: 600, alignment: .leading).frame(maxWidth: .infinity)
             .disabled(busy)
         }
+        .speaklyStudyPage()
         .id(item.id)
         .scrollDismissesKeyboard(.interactively)
     }
@@ -136,7 +138,7 @@ private struct StudyDocumentTurn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if mode != .dictation {
-                Text(mode == .answer ? item.question : item.text).font(.title3.bold())
+                Text(mode == .answer ? item.question : item.text).font(SpeaklyWeb.readingFont).lineSpacing(3)
                     .accessibilityIdentifier("documents.prompt")
                 Label(item.tip, systemImage: "lightbulb").font(.callout)
                 Text(item.phrase + " · " + item.meaning)
@@ -152,7 +154,7 @@ private struct StudyDocumentTurn: View {
                                               : t("Gõ hoặc ghi âm câu trả lời", "Type or record your answer"),
                           text: $draft, axis: .vertical)
                     .focused($focused).autocorrectionDisabled().textInputAutocapitalization(.never)
-                    .textFieldStyle(.roundedBorder).lineLimit(2...8)
+                    .speaklyInput().lineLimit(2...8)
                     .accessibilityIdentifier("documents.practice.input")
                     .onChange(of: draft) { _, new in
                         result = nil
@@ -163,14 +165,14 @@ private struct StudyDocumentTurn: View {
             switch mode {
             case .shadow:
                 Button(t("Luyện trả lời", "Try your own answer")) { switchMode(.answer) }
-                    .buttonStyle(.borderedProminent).controlSize(.large).disabled(!idle)
+                    .buttonStyle(SpeaklyPrimaryButtonStyle()).controlSize(.large).disabled(!idle)
                     .accessibilityIdentifier("documents.practice.tryAnswer")
             case .answer:
                 Button(t("Hoàn tất bài", "Complete lesson")) {
                     focused = false
                     mark()
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(SpeaklyPrimaryButtonStyle()).controlSize(.large)
                 .disabled(!idle || !(supplied || player?.hasTake == true))
                 .accessibilityIdentifier("documents.practice.complete")
             case .dictation:
@@ -209,7 +211,7 @@ private struct StudyDocumentTurn: View {
             do { result = try MediaDictation.check([item.text], answer: draft) }
             catch { oversized = true }
         }
-        .buttonStyle(.borderedProminent).controlSize(.large).disabled(!idle || !supplied)
+        .buttonStyle(SpeaklyPrimaryButtonStyle()).controlSize(.large).disabled(!idle || !supplied)
         if oversized {
             Text(t("Đoạn này vượt giới hạn so sánh tự động. Hãy tự đối chiếu với câu mẫu.",
                    "This exceeds the automatic comparison limit. Compare with the reference instead."))
@@ -228,7 +230,7 @@ private struct StudyDocumentTurn: View {
         if oversized || result != nil {
             Text(item.text)
             Button(t("Luyện nói đoạn này", "Shadow this passage")) { switchMode(.shadow) }
-                .controlSize(.large).buttonStyle(.bordered).disabled(!idle)
+                .controlSize(.large).buttonStyle(SpeaklySecondaryButtonStyle()).disabled(!idle)
         }
     }
 }

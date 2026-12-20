@@ -1,7 +1,45 @@
 #if targetEnvironment(simulator)
 import CoreGraphics
 import Foundation
+import UIKit
 import XCTest
+
+/// Sample only synthetic UI in memory. No image files, attachments or learner content.
+@MainActor
+func assertStudyPalette(file: StaticString = #filePath, line: UInt = #line) {
+    let side = 96
+    var bytes = [UInt8](repeating: 0, count: side * side * 4)
+    guard let image = XCUIScreen.main.screenshot().image.cgImage,
+          let space = CGColorSpace(name: CGColorSpace.sRGB) else {
+        XCTFail("Could not sample simulator colors", file: file, line: line)
+        return
+    }
+    let rendered = bytes.withUnsafeMutableBytes { buffer -> Bool in
+        guard let context = CGContext(data: buffer.baseAddress, width: side, height: side,
+                                      bitsPerComponent: 8, bytesPerRow: side * 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        context.interpolationQuality = .none
+        context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        return true
+    }
+    XCTAssertTrue(rendered, file: file, line: line)
+    // Ignore navigation and tab bars. Require both the page and reading surface,
+    // allowing for antialiasing, appearance changes, localization and dynamic text.
+    var canvas = 0, paper = 0
+    for y in 20..<76 {
+        for x in 0..<side {
+            let i = (y * side + x) * 4
+            let r = Int(bytes[i]), g = Int(bytes[i + 1]), b = Int(bytes[i + 2])
+            func matches(_ red: Int, _ green: Int, _ blue: Int) -> Bool {
+                abs(r - red) <= 1 && abs(g - green) <= 1 && abs(b - blue) <= 1
+            }
+            if matches(248, 246, 241) || matches(29, 30, 27) { canvas += 1 }
+            if matches(253, 252, 249) || matches(40, 41, 37) { paper += 1 }
+        }
+    }
+    XCTAssertGreaterThan(canvas, 100, "Missing Speakly canvas", file: file, line: line)
+    XCTAssertGreaterThan(paper, 100, "Missing Speakly reading surface", file: file, line: line)
+}
 
 /// Only fresh, local fixture data. Screenshot observations are not a pixel-match or device gate.
 @MainActor

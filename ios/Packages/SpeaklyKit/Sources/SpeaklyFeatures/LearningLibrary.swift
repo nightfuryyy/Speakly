@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import SpeaklyCore
 #if os(iOS)
+import SpeaklyDesign
 import SwiftUI
 #endif
 
@@ -372,13 +373,17 @@ public struct LearningLibraryScreen: View {
         let list = kind == .speaking
             ? library.speakingLessons(libraryPreferences, completed: shelf.progress.completed)
             : library.matching(kind, goal: goal, level: level, query: query)
-        let matches = list.filter { deck in !savedOnly || deck.cards.contains { isSaved($0) } }
-        let due = matches.filter { shelf.progress.due($0, today: today) }
-        let remaining = due.isEmpty ? matches : matches.filter { !shelf.progress.due($0, today: today) }
+        let matches = savedOnly ? list.filter { deck in deck.cards.contains { isSaved($0) } } : list
         let online = publicDeckIDs
-        let downloaded = remaining.filter { online.contains($0.id) }
-        let bundled = remaining.filter { !online.contains($0.id) }
-        return List {
+        let progress = shelf.progress
+        // Compute each deadline once, preserving catalog order within each section.
+        var due: [LearningDeck] = [], downloaded: [LearningDeck] = [], bundled: [LearningDeck] = []
+        for deck in matches {
+            if progress.due(deck, today: today) { due.append(deck) }
+            else if online.contains(deck.id) { downloaded.append(deck) }
+            else { bundled.append(deck) }
+        }
+        return SpeaklyList {
             LearningStorageNotice(shelf: shelf, english: english)
             if let last = library.decks.first(where: { $0.id == shelf.progress.lastDeck }) {
                 Section(text("Tiếp tục", "Continue")) {
@@ -393,9 +398,9 @@ public struct LearningLibraryScreen: View {
             }
             filters
             if kind == .speaking {
-                let pending = matches.filter { !shelf.progress.completed.contains($0.id) }
-                Text(text("\(matches.count) bài phù hợp · \(matches.count - pending.count) đã học",
-                          "\(matches.count) matching lessons · \(matches.count - pending.count) completed"))
+                let completedCount = matches.reduce(0) { $0 + (progress.completed.contains($1.id) ? 1 : 0) }
+                Text(text("\(matches.count) bài phù hợp · \(completedCount) đã học",
+                          "\(matches.count) matching lessons · \(completedCount) completed"))
                     .font(.subheadline)
                 Button {
                     guard let deck = LearningCatalog.randomSpeakingPrompt(in: matches, completed: shelf.progress.completed) else { return }
@@ -429,7 +434,7 @@ public struct LearningLibraryScreen: View {
             }
             if !due.isEmpty {
                 Section(text("Đến lượt ôn", "Due for review") + " · \(due.count)") {
-                    ForEach(due) { row($0, online: online.contains($0.id)) }
+                    ForEach(due) { row($0, online: online.contains($0.id), due: true) }
                 }
             }
             if !downloaded.isEmpty {
@@ -446,9 +451,8 @@ public struct LearningLibraryScreen: View {
         .searchable(text: filterQuery, prompt: text("Tìm bài, cụm từ…", "Search lessons or phrases…"))
     }
 
-    private func row(_ deck: LearningDeck, online: Bool) -> some View {
+    private func row(_ deck: LearningDeck, online: Bool, due: Bool = false) -> some View {
         let progress = shelf.progress
-        let due = progress.due(deck, today: today)
         return Button {
             if savedOnly,
                let slot = deck.cards.firstIndex(where: { isSaved($0) }) {
@@ -460,8 +464,14 @@ public struct LearningLibraryScreen: View {
             selected = deck.id
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                Text(deck.title.title(english: english)).font(.headline)
-                if let label = deck.levelLabel { Text(label).font(.subheadline).foregroundStyle(.secondary) }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(deck.title.title(english: english)).font(SpeaklyWeb.wordmarkFont)
+                        .foregroundStyle(SpeaklyWeb.ink)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.forward").font(.footnote)
+                        .foregroundStyle(SpeaklyWeb.muted).accessibilityHidden(true)
+                }
+                if let label = deck.levelLabel { Text(label).speaklyStep() }
                 if curriculum?.preferred == .online { PublicLessonSourceLabel(online: online, english: english) }
                 if deck.kind == .routine {
                     Text(due ? (deck.cards[0].recall ?? "") : deck.cards[1].text)
@@ -471,8 +481,8 @@ public struct LearningLibraryScreen: View {
                     }
                 }
                 if progress.completed.contains(deck.id), !due {
-                    Label(text("Đã hoàn thành", "Completed"), systemImage: "checkmark.circle")
-                        .font(.footnote)
+                    Label(text("Đã hoàn thành", "Completed"), systemImage: "checkmark.circle.fill")
+                        .font(.footnote).foregroundStyle(SpeaklyWeb.emerald)
                 } else if progress.cursor[deck.id] != nil {
                     Text(text("Đang học", "In progress") +
                          " · \(progress.index(deck) + 1)/\(progress.count(deck))").font(.footnote)

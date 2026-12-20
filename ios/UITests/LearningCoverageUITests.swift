@@ -109,6 +109,7 @@ final class LearningCoverageUITests: XCTestCase {
         FixtureUI.tap(app.buttons["His Girl Friday"].firstMatch, in: app)
         let first = app.staticTexts["Well, would you mind if I sat down?"].firstMatch
         FixtureUI.reach(first, in: app)
+        assertStudyPalette()
         let previous = app.buttons["Previous line"].firstMatch
         FixtureUI.reach(previous, in: app)
         XCTAssertFalse(previous.isEnabled)

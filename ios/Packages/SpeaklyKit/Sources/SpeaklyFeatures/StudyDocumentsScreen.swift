@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -93,7 +94,7 @@ public struct StudyDocumentsScreen: View {
 
     public var body: some View {
         let selectedQuery = query
-        return List {
+        return SpeaklyList {
             Section {
                 if siteLibrary != nil {
                     Button { showLibrary = true } label: {
@@ -518,7 +519,7 @@ private struct StudyPreview: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            SpeaklyList {
                 Section {
                     Text(t("\(pack.lessons.count) bài · \(pack.audioCount) MP3 kèm theo",
                            "\(pack.lessons.count) lessons · \(pack.audioCount) embedded MP3s"))

@@ -29,6 +29,7 @@ nonisolated struct LocalMediaPickLedger {
 #if os(iOS)
 import Observation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -328,7 +329,7 @@ public struct LocalMediaScreen: View {
     }
 
     private var lessonList: some View {
-        List {
+        SpeaklyList {
             if let track = session.track, track.cues.indices.contains(session.index) {
                 exercise(track, cue: track.cues[session.index])
             }
@@ -392,7 +393,7 @@ public struct LocalMediaScreen: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal)
                         .padding(.vertical, 8)
-                        .background(.regularMaterial)
+                        .background(SpeaklyWeb.surface)
                     }
                 }
         }
@@ -525,7 +526,7 @@ public struct LocalMediaScreen: View {
                         session.open()
                     }
                     .frame(minHeight: 44)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(SpeaklyPrimaryButtonStyle())
                     .disabled(session.media == nil || session.captions == nil || picking)
                     .accessibilityIdentifier("media.local.open")
                 }
@@ -533,7 +534,7 @@ public struct LocalMediaScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal)
             .padding(.vertical, 6)
-            .background(.regularMaterial)
+            .background(SpeaklyWeb.surface)
         }
     }
 

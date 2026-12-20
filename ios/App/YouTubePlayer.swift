@@ -3,6 +3,7 @@ import Foundation
 import SpeaklyCore
 import SpeaklyFeatures
 import SpeaklyServices
+import SpeaklyDesign
 import SwiftUI
 import WebKit
 
@@ -139,6 +140,7 @@ struct YouTubeScreen: View {
     var body: some View {
         ScrollViewReader { scroll in
             ScrollView { contents(scroll: scroll) }
+            .speaklyStudyPage()
         }
         .navigationTitle("YouTube")
         .task(id: initialPosition) {
@@ -182,7 +184,7 @@ struct YouTubeScreen: View {
             Text(t("Dán liên kết hoặc mã video. Có thể kèm mốc bắt đầu, ví dụ t=102s.",
                    "Paste a video link or ID. A start time such as t=102s is supported."))
             TextField(t("Liên kết hoặc mã video", "YouTube link or ID"), text: addressEditing)
-                .textFieldStyle(.roundedBorder)
+                .speaklyInput()
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
@@ -212,7 +214,7 @@ struct YouTubeScreen: View {
             if let clip = YouTubeClip(address) {
                 if active == nil {
                     Button(t("Tải trình phát YouTube", "Load YouTube player")) { load(clip) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(SpeaklyPrimaryButtonStyle())
                         .accessibilityIdentifier("youtube.load")
                 }
                 if let active {

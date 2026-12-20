@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 struct LearningDraftSheet: View {
@@ -51,7 +52,7 @@ struct LearningDraftSheet: View {
     }
 
     private var editor: some View {
-        Form {
+        SpeaklyForm {
             Section {
                 if kind == .reading {
                     field(text("Dán đoạn văn tiếng Anh", "Paste a passage in English"), $passage, 1_300,

@@ -2,6 +2,7 @@ import AVFoundation
 import SpeaklyCore
 import SpeaklyFeatures
 import SpeaklyServices
+import SpeaklyDesign
 import SwiftUI
 
 struct ConversationLauncher: View {
@@ -175,7 +176,7 @@ private struct LiveConversation: View {
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
     var body: some View {
         NavigationStack {
-            Form {
+            SpeaklyForm {
                 Section(t("Câu hỏi", "Question")) { Text(verbatim: turn.question) }
                 Section {
                     Text(t("Mỗi lần bật Live, mic gửi giọng nói trực tiếp tới Google Gemini trong tối đa 45 giây. Dùng khóa cá nhân và có thể tính phí. Không lưu bản thu.",
