@@ -14,6 +14,7 @@ public final class DeviceSpeechDictation: SpeechDictation {
     private var limit: Task<Void, Never>?
     private var ended: (@MainActor () -> Void)?
     private var ticket = UUID()
+    private var observers: [NSObjectProtocol] = []
 
     public init() {}
 
@@ -71,6 +72,7 @@ public final class DeviceSpeechDictation: SpeechDictation {
         self.engine = engine
         self.request = request
         ended = onEnd
+        observe(id)
         running = recognizer.recognitionTask(with: request) { @Sendable [weak self] result, error in
             let text = result?.bestTranscription.formattedString
             let done = error != nil || result?.isFinal == true
@@ -87,10 +89,33 @@ public final class DeviceSpeechDictation: SpeechDictation {
         }
     }
 
-    public func stop() {
-        ticket = UUID()
-        limit?.cancel()
-        limit = nil
+    /// Calls, headphone changes and media resets end dictation, like a recording.
+    private func observe(_ id: UUID) {
+        let center = NotificationCenter.default
+        let end: @Sendable (Notification) -> Void = { [weak self] note in
+            if note.name == AVAudioSession.routeChangeNotification {
+                guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                      let reason = AVAudioSession.RouteChangeReason(rawValue: raw),
+                      [.newDeviceAvailable, .oldDeviceUnavailable, .noSuitableRouteForCategory].contains(reason)
+                else { return }
+            } else if note.name == AVAudioSession.interruptionNotification {
+                guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                      raw == AVAudioSession.InterruptionType.began.rawValue else { return }
+            }
+            Task { @MainActor [weak self] in
+                guard let self, self.ticket == id else { return }
+                self.stop()
+            }
+        }
+        observers = [AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification,
+                     AVAudioSession.mediaServicesWereResetNotification].map {
+            center.addObserver(forName: $0, object: nil, queue: nil, using: end)
+        }
+    }
+
+    private func closeMic() {
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        observers = []
         if let engine {
             engine.stop()
             engine.inputNode.removeTap(onBus: 0)
@@ -99,6 +124,26 @@ public final class DeviceSpeechDictation: SpeechDictation {
         engine = nil
         request?.endAudio()
         request = nil
+    }
+
+    public func finish() {
+        guard engine != nil, running != nil else { return stop() }
+        let id = ticket
+        closeMic()
+        // The recognizer sends a final result shortly after endAudio; stop() runs on it or after 2 s.
+        limit?.cancel()
+        limit = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            guard let self, self.ticket == id else { return }
+            self.stop()
+        }
+    }
+
+    public func stop() {
+        ticket = UUID()
+        limit?.cancel()
+        limit = nil
+        closeMic()
         running?.cancel()
         running = nil
         let done = ended

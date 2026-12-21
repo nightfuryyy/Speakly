@@ -96,6 +96,7 @@ public struct NativeAssistantScreen: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background && pending != nil { cancel(announce: false) }
+            if phase == .background && listening { dictation?.stop() }
         }
     }
 
@@ -195,6 +196,7 @@ public struct NativeAssistantScreen: View {
 
     private func clearConversation() {
         if pending != nil { cancel(announce: false) }
+        if listening { dictation?.stop() }
         editing = false
         lastReply = nil
         question = ""
@@ -519,7 +521,7 @@ public struct NativeAssistantScreen: View {
     /// On-device dictation fills the question; nothing is sent until the learner taps Ask.
     private func toggleDictation(_ dictation: any SpeechDictation) {
         if listening {
-            dictation.stop()
+            dictation.finish()
             return
         }
         dictationIssue = nil
@@ -531,6 +533,8 @@ public struct NativeAssistantScreen: View {
                 try await dictation.start(onText: { spoken in
                     question = base.isEmpty ? spoken : base + " " + spoken
                 }, onEnd: { listening = false })
+            } catch is CancellationError {
+                listening = false  // Stopped while iOS was still asking for permission.
             } catch {
                 listening = false
                 dictationIssue = (error as? SpeechDictationError) == .permission

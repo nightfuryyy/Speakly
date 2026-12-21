@@ -133,7 +133,13 @@ private final class LiveTurn {
         speech.stopSpeaking(at: .immediate)
     }
     func readReply() {
+        // Never switch the session (or speak into the mic) while a turn is being captured.
+        guard phase != .listening && phase != .finishing else { return }
         speech.stopSpeaking(at: .immediate)
+        // The mic leaves the session in play-and-record (earpiece); speak through the speaker or headphones.
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .spokenAudio)
+        try? session.setActive(true)
         let line = AVSpeechUtterance(string: reply)
         line.voice = AVSpeechSynthesisVoice(language: "en-US")
         speech.speak(line)
@@ -156,11 +162,13 @@ private final class LiveTurn {
                     }
                     return
                 }
+                // Text generation always asks the provider for JSON, so request one field and read it.
                 let answer = try await client.generate(
-                    system: "Have a natural English practice conversation. Respond in one short sentence, then ask one relevant follow-up question. Plain English only.",
+                    system: LiveReply.system,
                     user: "Question: " + question + "\nLearner: " + transcript, revision: config.revision)
                 guard permits(id), !Task.isCancelled else { return }
-                reply = String(answer.text.prefix(1000))
+                guard let spoken = LiveReply.text(answer.text) else { throw AIFailure(.schema) }
+                reply = spoken
                 readReply()
             } catch {
                 if version == id {

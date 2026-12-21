@@ -14,6 +14,7 @@ public actor PersonalAI: ManagedInviteClient {
     private let transport: any AIHTTPTransport
     private let clock: any AITime
     private let vault: (any AIKeyVault)?
+    private let activation: (any AIActivationStore)?
     private let player: (any AIVoicePlayer)?
     private var loaded = false
     private var state = AIState()
@@ -30,6 +31,7 @@ public actor PersonalAI: ManagedInviteClient {
         transport = DirectAITransport()
         managed = ManagedTextChannel(transport: DirectAITransport(managedOnly: true), vault: DeviceManagedTokenVault())
         vault = DeviceAIKeyVault()
+        activation = DeviceAIActivation()
         player = DeviceVoicePlayer()
         clock = SystemAITime()
     }
@@ -37,8 +39,9 @@ public actor PersonalAI: ManagedInviteClient {
 
     init(transport: any AIHTTPTransport, clock: any AITime = SystemAITime(),
          vault: (any AIKeyVault)? = nil, player: (any AIVoicePlayer)? = nil,
-         managed: ManagedTextChannel? = nil) {
+         managed: ManagedTextChannel? = nil, activation: (any AIActivationStore)? = nil) {
         self.managed = managed
+        self.activation = activation
         self.transport = transport
         self.vault = vault
         self.player = player
@@ -59,6 +62,11 @@ public actor PersonalAI: ManagedInviteClient {
         restoreManaged()
         guard vault != nil else { return }
         for vendor in AIVendor.allCases { restore(vendor) }
+        // Turn AI back on only for a provider whose saved keys opened; fallbacks stay off.
+        if let saved = activation?.read(), saved.enabled, (state.keyCounts[saved.primary] ?? 0) > 0 {
+            state.primary = saved.primary
+            state.enabled = true
+        }
     }
 
     private func restoreManaged() {
@@ -343,6 +351,10 @@ public actor PersonalAI: ManagedInviteClient {
         }
         next.revision = state.revision &+ 1
         state = next
+        switch change {
+        case .enabled, .primary, .clearAll: activation?.write(enabled: state.enabled, primary: state.primary)
+        default: if !state.enabled { activation?.write(enabled: false, primary: state.primary) }
+        }
         return next
     }
 

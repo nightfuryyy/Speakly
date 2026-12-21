@@ -217,6 +217,14 @@ with ZipFile(file) as ipa:
                 or ipa.read(root + path) != original.read_bytes()):
             raise ValueError("Missing or altered offline projection")
         allowed_app.add(path)
+    # Xcode writes App Intents (Siri/Shortcuts) metadata here: flat, small, generated data only.
+    intents = root + "Metadata.appintents/"
+    for name in names:
+        if name.startswith(intents) and not name.endswith("/"):
+            leaf = name.removeprefix(intents)
+            if "/" in leaf or not leaf.endswith((".actionsdata", ".json")) or ipa.getinfo(name).file_size > 1_048_576:
+                raise ValueError("Unexpected App Intents metadata")
+            allowed_app.add(name.removeprefix(root))
     for name in names:
         if (not name.endswith("/") and name not in expected_files
                 and name.removeprefix(root) not in allowed_app):

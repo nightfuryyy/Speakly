@@ -52,8 +52,8 @@ public final class DeviceMediaService: MediaPracticeService, MediaDictationPersi
             guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
                   let change = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
             switch change {
-            case .oldDeviceUnavailable, .newDeviceAvailable, .noSuitableRouteForCategory,
-                 .routeConfigurationChange:
+            // Not .routeConfigurationChange: a Bluetooth headset switching profiles is not a device change.
+            case .oldDeviceUnavailable, .newDeviceAvailable, .noSuitableRouteForCategory:
                 Task { @MainActor [weak self] in self?.stop() }
             default: break
             }

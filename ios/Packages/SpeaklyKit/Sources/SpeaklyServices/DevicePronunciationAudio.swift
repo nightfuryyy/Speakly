@@ -34,7 +34,8 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
             guard let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
                   let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
             switch reason {
-            case .newDeviceAvailable, .oldDeviceUnavailable, .noSuitableRouteForCategory, .routeConfigurationChange:
+            // Not .routeConfigurationChange: a Bluetooth headset switching profiles is not a device change.
+            case .newDeviceAvailable, .oldDeviceUnavailable, .noSuitableRouteForCategory:
                 break
             default: return
             }

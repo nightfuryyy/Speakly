@@ -32,8 +32,9 @@ public final class StudyDocumentAudio: NSObject, PracticeAudio {
         if note.name == AVAudioSession.routeChangeNotification {
             guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
                   let reason = AVAudioSession.RouteChangeReason(rawValue: raw),
-                  [.oldDeviceUnavailable, .newDeviceAvailable, .noSuitableRouteForCategory,
-                   .routeConfigurationChange].contains(reason) else { return }
+                  // Not .routeConfigurationChange: a Bluetooth headset switching profiles is not a device change.
+                  [.oldDeviceUnavailable, .newDeviceAvailable, .noSuitableRouteForCategory].contains(reason)
+            else { return }
         } else if note.name == AVAudioSession.interruptionNotification {
             guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }

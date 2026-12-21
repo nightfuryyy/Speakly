@@ -99,6 +99,8 @@ jobs:
         run: bash ios/scripts/ci.sh compile
       - name: Smoke test the first offline launch on iOS 27
         run: bash ios/scripts/ci.sh smoke
+      - name: Compile the unsigned Release build testers install
+        run: bash ios/scripts/ci.sh release
 
   # Opt-in per push with [tester-ipa] in the head commit message. Runs only
   # after both toolchains passed on this exact commit; never for PRs or forks.

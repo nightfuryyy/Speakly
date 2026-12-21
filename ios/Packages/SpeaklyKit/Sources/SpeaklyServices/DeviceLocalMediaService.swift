@@ -220,9 +220,16 @@ public final class DeviceLocalMediaService: NSObject, LocalMediaService, LocalCu
     }
 
     @objc private nonisolated func changed(_ note: Notification) {
-        if note.name == AVAudioSession.routeChangeNotification,
-           let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-           raw == AVAudioSession.RouteChangeReason.categoryChange.rawValue { return }
+        if note.name == AVAudioSession.routeChangeNotification {
+            // Only a real device change stops playback; a Bluetooth profile switch or category change does not.
+            guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  let reason = AVAudioSession.RouteChangeReason(rawValue: raw),
+                  [.oldDeviceUnavailable, .newDeviceAvailable, .noSuitableRouteForCategory].contains(reason)
+            else { return }
+        } else if note.name == AVAudioSession.interruptionNotification {
+            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  raw == AVAudioSession.InterruptionType.began.rawValue else { return }
+        }
         Task { @MainActor [weak self] in self?.stop() }
     }
 

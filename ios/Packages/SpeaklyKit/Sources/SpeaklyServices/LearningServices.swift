@@ -149,7 +149,8 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
     @objc nonisolated private func route(_ notification: Notification) {
         guard let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
               let reason = AVAudioSession.RouteChangeReason(rawValue: raw),
-              [.oldDeviceUnavailable, .newDeviceAvailable, .noSuitableRouteForCategory, .routeConfigurationChange].contains(reason)
+              // Not .routeConfigurationChange: a Bluetooth headset switching profiles is not a device change.
+              [.oldDeviceUnavailable, .newDeviceAvailable, .noSuitableRouteForCategory].contains(reason)
         else { return }
         Task { @MainActor [weak self] in self?.interruptedSpeech() }
     }

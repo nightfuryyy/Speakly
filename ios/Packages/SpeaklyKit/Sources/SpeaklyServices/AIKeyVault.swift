@@ -10,8 +10,15 @@ protocol AIKeyVault: Sendable {
     func delete(_ vendor: AIVendor) throws
 }
 
+/// The AI on/off switch and the chosen provider, like the web keeps AI on while keys exist.
+/// Never keys, cross-provider consent (fallbacks), voice or quota state.
+protocol AIActivationStore: Sendable {
+    func read() -> (enabled: Bool, primary: AIVendor)?
+    func write(enabled: Bool, primary: AIVendor)
+}
+
 /// Private to this service. Its encoding is never accepted as a backup or a
-/// learner file. No AI activation, cross-provider consent or quota flags persist.
+/// learner file. No AI activation, cross-provider consent or quota flags persist here.
 struct AIKeyRecord: Codable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     var description: String { "<redacted>" }
     var debugDescription: String { description }
@@ -47,9 +54,13 @@ struct AIKeyRecord: Codable, CustomStringConvertible, CustomDebugStringConvertib
             next.compatibleBase = record.base
             next.compatibleModel = record.model
         }
-        if vendor == .gemini { next.geminiModel = record.model }
+        // An update may retire a model. Keep the keys and move to the current default model.
+        if vendor == .gemini {
+            next.geminiModel = AIContract.gemini.contains(record.model) ? record.model : AIContract.gemini[0]
+        }
         let target = try AITarget(vendor: vendor, state: next)
-        guard target.origin == record.origin, target.model == record.model,
+        let appChosenModel = vendor == .gemini || vendor == .groq || vendor == .router
+        guard target.origin == record.origin, target.model == record.model || appChosenModel,
               (vendor == .compatible ? target.base : "") == record.base,
               record.values.allSatisfy({ credential in
                   AIContract.accepts(credential, vendor: vendor, base: target.base) &&
@@ -61,6 +72,19 @@ struct AIKeyRecord: Codable, CustomStringConvertible, CustomDebugStringConvertib
 }
 
 #if os(iOS)
+struct DeviceAIActivation: AIActivationStore {
+    private let key = "speakly.ai.personal.activation"
+    func read() -> (enabled: Bool, primary: AIVendor)? {
+        guard let raw = UserDefaults.standard.dictionary(forKey: key),
+              let enabled = raw["enabled"] as? Bool, let name = raw["primary"] as? String,
+              let primary = AIVendor(rawValue: name) else { return nil }
+        return (enabled, primary)
+    }
+    func write(enabled: Bool, primary: AIVendor) {
+        UserDefaults.standard.set(["enabled": enabled, "primary": primary.rawValue], forKey: key)
+    }
+}
+
 struct DeviceAIKeyVault: AIKeyVault {
     private let area = DeviceSecretArea(service: "com.nightfuryyy.speakly.ios.personal-ai.v1")
     func read(_ vendor: AIVendor) throws -> Data? { try area.read(vendor.rawValue) }

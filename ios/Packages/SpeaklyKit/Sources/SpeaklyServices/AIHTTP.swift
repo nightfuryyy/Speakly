@@ -39,7 +39,8 @@ struct DirectAITransport: AIHTTPTransport {
         config.httpShouldSetCookies = false
         config.waitsForConnectivity = false
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        config.timeoutIntervalForResource = min(50, request.timeoutInterval)
+        // Each request sets its own budget (text 45 s, audio 50 s, video captions 90 s).
+        config.timeoutIntervalForResource = min(95, request.timeoutInterval)
         let client = URLSession(configuration: config, delegate: DirectRestrictions(), delegateQueue: nil)
         defer { client.invalidateAndCancel() }
         try Task.checkCancellation()

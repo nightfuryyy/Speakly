@@ -3,8 +3,28 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${GITHUB_SHA:?Missing commit}" "${GITHUB_RUN_NUMBER:?Missing run number}" "${RUNNER_TEMP:?Missing runner workspace}"
 part="${1:-all}"
+
+# Job logs need a GitHub sign-in; annotations do not. Surface the first compiler errors.
+annotate_compile() {
+    python3 - "$1" "${GITHUB_WORKSPACE:-$PWD/..}" <<'PYTHON' || true
+import re, sys
+
+root = sys.argv[2].rstrip("/") + "/"
+seen = set()
+for line in open(sys.argv[1], errors="replace"):
+    m = re.match(r"^(/[^:]+):(\d+):(\d+): error: (.*)$", line.rstrip())
+    if not m or m.groups() in seen:
+        continue
+    seen.add(m.groups())
+    path = m[1][len(root):] if m[1].startswith(root) else m[1]
+    message = m[4].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::error file={path},line={m[2]},col={m[3]}::{message}")
+    if len(seen) >= 10:
+        break
+PYTHON
+}
 case "$part" in
-    all|prepare|compile|smoke|simulator|focused|package) ;;
+    all|prepare|compile|smoke|simulator|focused|package|release) ;;
     *) echo "Unknown CI phase"; exit 2 ;;
 esac
 if [[ "$part" == prepare || "$part" == all ]]; then
@@ -52,29 +72,24 @@ PYTHON
     compile_log="$RUNNER_TEMP/compile.log"
     xcodebuild "${common[@]}" build-for-testing -quiet > "$compile_log" 2>&1 || build=$?
     cat "$compile_log"
-    if (( build != 0 )); then
-        # Job logs need a GitHub sign-in; annotations do not. Surface the first compiler errors.
-        python3 - "$compile_log" "${GITHUB_WORKSPACE:-$PWD/..}" <<'PYTHON' || true
-import re, sys
-
-root = sys.argv[2].rstrip("/") + "/"
-seen = set()
-for line in open(sys.argv[1], errors="replace"):
-    m = re.match(r"^(/[^:]+):(\d+):(\d+): error: (.*)$", line.rstrip())
-    if not m or m.groups() in seen:
-        continue
-    seen.add(m.groups())
-    path = m[1][len(root):] if m[1].startswith(root) else m[1]
-    message = m[4].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-    print(f"::error file={path},line={m[2]},col={m[3]}::{message}")
-    if len(seen) >= 10:
-        break
-PYTHON
-    fi
+    if (( build != 0 )); then annotate_compile "$compile_log"; fi
     echo "App and test compilation alone: $(( SECONDS - began ))s"
     if ! wait "$boot"; then exit 1; fi
     if (( build != 0 )); then exit "$build"; fi
     echo "Compile and boot: $(( SECONDS - began ))s"
+fi
+
+# The configuration testers install: Release, device SDK, unsigned, same flags as package.sh.
+if [[ "$part" == release ]]; then
+    xcodegen generate --spec project.yml
+    release_log="$RUNNER_TEMP/release.log"
+    build=0
+    xcodebuild -project Speakly.xcodeproj -scheme Speakly -configuration Release \
+        -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/release" \
+        CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SPEAKLY_SHA="$GITHUB_SHA" \
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS="INSTALL_B" build -quiet > "$release_log" 2>&1 || build=$?
+    cat "$release_log"
+    if (( build != 0 )); then annotate_compile "$release_log"; exit "$build"; fi
 fi
 
 if [[ "$part" == smoke || "$part" == all ]]; then

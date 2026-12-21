@@ -112,3 +112,49 @@ private func vaultKey(_ provider: AIVendor, name: String = "sample") -> AIChange
     #expect(try vault.read(.groq) == nil)
     #expect(try vault.read(.compatible) == nil)
 }
+
+// Test-only activation preference.
+private final class MemoryActivation: AIActivationStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var saved: (enabled: Bool, primary: AIVendor)?
+    func read() -> (enabled: Bool, primary: AIVendor)? { lock.withLock { saved } }
+    func write(enabled: Bool, primary: AIVendor) { lock.withLock { saved = (enabled, primary) } }
+}
+
+@Test func relaunchRestoresOnlyTheAISwitchAndProviderWithOpenedKeys() async throws {
+    let vault = MemoryAIKeys()
+    let activation = MemoryActivation()
+    let first = PersonalAI(transport: NoProvider(), vault: vault, activation: activation)
+    try await editKeys(first, vaultKey(.gemini))
+    try await editKeys(first, vaultKey(.groq))
+    try await editKeys(first, .enabled(true))
+    try await editKeys(first, .textFallback(true))
+
+    let second = await PersonalAI(transport: NoProvider(), vault: vault, activation: activation).snapshot()
+    #expect(second.enabled && second.primary == .gemini)
+    #expect(!second.textFallback && !second.recordingFallback && second.voice == nil)
+
+    let third = PersonalAI(transport: NoProvider(), vault: vault, activation: activation)
+    try await editKeys(third, .enabled(false))
+    #expect(await PersonalAI(transport: NoProvider(), vault: vault, activation: activation).snapshot().enabled == false)
+
+    // A saved provider whose keys did not open never turns AI on.
+    activation.write(enabled: true, primary: .compatible)
+    #expect(await PersonalAI(transport: NoProvider(), vault: vault, activation: activation).snapshot().enabled == false)
+}
+
+@Test func retiredGeminiModelKeepsSavedKeys() async throws {
+    let vault = MemoryAIKeys()
+    let record = AIKeyRecord(version: 1, vendor: "gemini", origin: "generativelanguage.googleapis.com",
+                             base: "", model: "gemini-retired-model", values: ["AQ.sample"])
+    try vault.store(JSONEncoder().encode(record), for: .gemini)
+    let state = await PersonalAI(transport: NoProvider(), vault: vault).snapshot()
+    #expect(state.keyCounts[.gemini] == 1)
+    #expect(!state.locked.contains(.gemini))
+    #expect(state.geminiModel == AIContract.gemini[0])
+
+    let moved = AIKeyRecord(version: 1, vendor: "gemini", origin: "evil.example",
+                            base: "", model: "gemini-retired-model", values: ["AQ.sample"])
+    try vault.store(JSONEncoder().encode(moved), for: .gemini)
+    #expect(await PersonalAI(transport: NoProvider(), vault: vault).snapshot().locked.contains(.gemini))
+}
