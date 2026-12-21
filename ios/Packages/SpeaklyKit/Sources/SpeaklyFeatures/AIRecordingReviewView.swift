@@ -119,8 +119,8 @@ struct AIRecordingReviewView: View {
                             "Don't send personal data on the free Gemini tier.")
         let summary = own + "\n" + caution
         if config.canOfferBackup && config.recordingFallback {
-            return summary + "\n" + label("Dự phòng Groq đang bật: khi lỗi, api.groq.com có thể nhận bản ghi.",
-                                      "Groq fallback on: api.groq.com may receive the recording on failure.")
+            return summary + "\n" + label("Dự phòng Groq đang bật: khi lỗi, api.groq.com có thể nhận bản ghi; khi đã có bản chép, chỉ gửi văn bản.",
+                                      "Groq fallback on: api.groq.com may receive the recording on failure; once transcribed, retries send text only.")
         }
         return summary
     }
