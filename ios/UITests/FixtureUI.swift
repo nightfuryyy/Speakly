@@ -10,7 +10,7 @@ enum FixtureUI {
                      file: StaticString = #filePath, line: UInt = #line) {
         let pending = XCTNSPredicateExpectation(predicate: predicate, object: item)
         XCTAssertEqual(XCTWaiter.wait(for: [pending], timeout: timeout), .completed,
-                       "Expected UI state was not reached", file: file, line: line)
+                       "Expected UI state was not reached: \(predicate.predicateFormat)", file: file, line: line)
     }
 
     // Use a small controlled drag in the active form/sheet. App-wide swipes

@@ -184,6 +184,9 @@ def verify(summary, *, focused=False):
                                                            "execution time limit", "execution timeout"))
                 reason = " (case time allowance)" if timeout else ""
                 print(f"::error::Failed simulator test: {match}{reason}")
+                # Synthetic-fixture assertion text only, to tell which wait or check failed.
+                if detail and not timeout:
+                    print(f"::error::{match}: {detail[:300]}")
                 break
     if focused:
         _, expected, _ = focus_plan()
