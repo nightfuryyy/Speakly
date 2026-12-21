@@ -121,6 +121,8 @@ enum AIWireAction: Sendable {
     case list(token: String?)
     case generate(String)
     case speech(AIVoice, String)
+    /// Gemini only: captions for one public YouTube excerpt. Carries no learner text.
+    case video(url: String, start: Int)
 
     var voice: AIVoice? {
         if case .speech(let voice, _) = self { return voice }
@@ -129,7 +131,14 @@ enum AIWireAction: Sendable {
 
     var isGeneration: Bool {
         if case .generate = self { return true }
+        if case .video = self { return true }
         return false
+    }
+
+    /// Video understanding takes longer than a text reply.
+    var timeLimit: TimeInterval {
+        if case .video = self { return 90 }
+        return 45
     }
 }
 
@@ -161,6 +170,19 @@ struct AICredential: Sendable {
                   !input.contains(secret.raw) else { throw AIFailure(.permission) }
             url = URL(string: voice.vendor == .gemini ? AISpeechService.google : AISpeechService.groq)
             body = try AISpeechService.body(input, voice: voice)
+        case .video(let address, let start):
+            guard target.vendor == .gemini, !address.contains(secret.raw),
+                  address.hasPrefix("https://www.youtube.com/watch?v="), YouTubeAICaptions.validStart(start)
+            else { throw AIFailure(.permission) }
+            url = URL(string: target.base + "/models/" + target.model + ":generateContent")
+            var config: [String: Any] = ["responseMimeType": "application/json", "temperature": 0.1]
+            if target.model == "gemini-4-hydrogen" { config["thinkingConfig"] = ["thinkingLevel": "LOW"] }
+            let clip: [String: Any] = [
+                "fileData": ["fileUri": address],
+                "videoMetadata": ["startOffset": "\(start)s", "endOffset": "\(start + YouTubeAICaptions.window)s"]
+            ]
+            let content: [String: Any] = ["role": "user", "parts": [clip, ["text": YouTubeAICaptions.prompt]]]
+            body = try JSONSerialization.data(withJSONObject: ["contents": [content], "generationConfig": config])
         case .probe, .generate:
             let prompt: String
             if case .generate(let text) = action { prompt = text }

@@ -601,7 +601,7 @@ public actor PersonalAI: ManagedInviteClient {
         guard let slot = chosen else { throw pending ?? AIFailure(.unavailable) }
         let seconds = deadline?.timeIntervalSince(clock.now()) ?? 45
         guard seconds > 0 else { throw AIFailure(.timeout) }
-        let request = try pool[slot].request(target: target, action: action, seconds: min(seconds, 45))
+        let request = try pool[slot].request(target: target, action: action, seconds: min(seconds, action.timeLimit))
         try check(id)
         cursor[vendor] = (slot + 1) % pool.count
         state.requests[vendor, default: 0] += 1
@@ -633,6 +633,29 @@ public actor PersonalAI: ManagedInviteClient {
         if let deadline, clock.now() > deadline { throw AIFailure(.timeout) }
         return try AIWireOutput.read(reply.data, target: target, action: action,
                                      secrets: keys.values.joined().map(\.secret))
+    }
+}
+
+extension PersonalAI: YouTubeCaptionClient {
+    /// One Gemini request for one excerpt. No Groq or managed fallback, no retry with another key:
+    /// the learner sees the error and decides.
+    public func youtubeCaptions(for clip: YouTubeClip, start: Int, revision: UInt64) async throws -> String {
+        guard YouTubeAICaptions.validStart(start) else { throw AIFailure(.schema) }
+        guard state.enabled, (keys[.gemini] ?? []).isEmpty == false else { throw AIFailure(.disabled) }
+        let address = "https://www.youtube.com/watch?v=" + clip.id
+        let deadline = clock.now().addingTimeInterval(90)
+        let output = try await run(revision) { id in
+            try await self.send(id, vendor: .gemini, action: .video(url: address, start: start), deadline: deadline)
+        }
+        guard case .text(let text) = output else { throw AIFailure(.schema) }
+        do {
+            return try YouTubeAICaptions.webVTT(fromModelOutput: text, start: start)
+        } catch YouTubeAICaptions.Failure.noSpeech {
+            throw YouTubeAICaptions.Failure.noSpeech
+        } catch {
+            SupportLog.shared.record(AIFailure(.schema))
+            throw AIFailure(.schema)
+        }
     }
 }
 

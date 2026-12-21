@@ -51,6 +51,7 @@ private enum YouTubeStatus: Equatable {
 struct YouTubeScreen: View {
     let english: Bool
     var initialPosition: MediaShelfPosition? = nil
+    var captionAI: YouTubeAICaptionsPanel.Client? = nil
     @State private var restoreFailed = false
     @State private var address = ""
     @State private var addressRevision = UUID()
@@ -267,7 +268,8 @@ struct YouTubeScreen: View {
                             jumpStatus = nil
                             requestedJump = EmbeddedJump(time: target)
                             scroll.scrollTo("youtube.player", anchor: .top)
-                        }
+                        },
+                        captionAI: captionAI
                     )
                     .id(captionPractice.id)
                     Button(t("Đóng phụ đề", "Close captions")) { requestedJump = nil; self.captionPractice = nil }

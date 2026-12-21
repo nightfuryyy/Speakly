@@ -13,6 +13,8 @@ struct StudyNavigation: View {
     let store: ReviewSnapshotStore
     let directory: URL
     let ai: any AIClient
+    /// Personal Gemini captions for YouTube; nil for clients without that route (simulator fakes).
+    private var captionAI: YouTubeAICaptionsPanel.Client? { ai as? YouTubeAICaptionsPanel.Client }
     let studio: any StudioShelf
     let learningStore: LearningFileStore
     let learningShelf: LearningShelf
@@ -964,7 +966,7 @@ struct StudyNavigation: View {
     }
 
     @ViewBuilder private func savedMediaDestination(_ position: MediaShelfPosition) -> some View {
-        if position.youtube { YouTubeScreen(english: english, initialPosition: position) }
+        if position.youtube { YouTubeScreen(english: english, initialPosition: position, captionAI: captionAI) }
         else { LocalMediaScreen(english: english, service: DeviceLocalMediaService(), initialPosition: position, review: review) }
     }
 
@@ -1014,7 +1016,7 @@ struct StudyNavigation: View {
                 curriculum: publicCurriculum, makeMedia: { DeviceMediaService(content: root("Media")) },
                 makeAudio: { card in LearningAudio(card: card, device: DeviceAudio(content: root("Lesson"))) }
             )
-        case .youtube: YouTubeScreen(english: english)
+        case .youtube: YouTubeScreen(english: english, captionAI: captionAI)
         case .studio:
             StudioRoute(english: english, client: ai, shelf: studio, context: nil,
                         mediaRoot: root("Media"))

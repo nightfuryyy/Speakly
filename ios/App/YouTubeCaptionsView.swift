@@ -3,11 +3,9 @@ import Foundation
 import SpeaklyCore
 import SpeaklyServices
 import SpeaklyDesign
+import SpeaklyFeatures
 import SwiftUI
 import UniformTypeIdentifiers
-#if DEBUG && targetEnvironment(simulator)
-import SpeaklyFeatures
-#endif
 
 /// One selected file, one video, one view lifetime. Reading the captions does not load the player.
 struct YouTubeCaptionsView: View {
@@ -22,6 +20,7 @@ struct YouTubeCaptionsView: View {
     let showSelection: () -> Void
     let showComposer: () -> Void
     let jump: (YouTubeCaptions.Seek) -> Void
+    let captionAI: YouTubeAICaptionsPanel.Client?
 
     private struct Import: Identifiable {
         let id = UUID()
@@ -32,6 +31,7 @@ struct YouTubeCaptionsView: View {
     @State private var picker = false
     @State private var pasted = ""
     @State private var pasteID: UUID?
+    @State private var generated: String?
     @State private var sourceID = UUID()
     @State private var title = ""
     @State private var savedNotice = false
@@ -76,8 +76,9 @@ struct YouTubeCaptionsView: View {
          loopFailed: Bool, saved: @escaping () -> Void, stopLoop: @escaping () -> Void,
          loop: @escaping (YouTubeCaptions.Seek, YouTubeCaptions.Seek) -> Void,
          showSelection: @escaping () -> Void, showComposer: @escaping () -> Void,
-         jump: @escaping (YouTubeCaptions.Seek) -> Void) {
+         jump: @escaping (YouTubeCaptions.Seek) -> Void, captionAI: YouTubeAICaptionsPanel.Client? = nil) {
         self.clip = clip; self.english = english; self.playerReady = playerReady
+        self.captionAI = captionAI
         resumed = restored != nil
         self.loopFailed = loopFailed; self.saved = saved; self.stopLoop = stopLoop
         self.loop = loop; self.showSelection = showSelection; self.showComposer = showComposer; self.jump = jump
@@ -138,6 +139,11 @@ struct YouTubeCaptionsView: View {
                     job = nil; issue = nil; pasteID = UUID()
                 }.disabled(pasted.isEmpty)
             }
+            if let captionAI, job == nil {
+                YouTubeAICaptionsPanel(clip: clip, english: english, client: captionAI) { vtt in
+                    issue = nil; generated = vtt; pasteID = UUID()
+                }
+            }
             if let issue {
                 Label(message(issue), systemImage: "exclamationmark.triangle").font(.callout)
                     .accessibilityIdentifier("youtube.captions.issue")
@@ -153,15 +159,16 @@ struct YouTubeCaptionsView: View {
         .task(id: pasteID) {
             guard let id = pasteID else { return }
             do {
-                let decoded = try await importer.paste(pasted)
+                let decoded = try await importer.paste(generated ?? pasted)
                 try Task.checkCancellation()
                 guard pasteID == id else { return }
                 resetDetail()
                 captions = decoded; sourceID = UUID(); title = ""; isSaved = false; savedNotice = false
                 choose(decoded.scenes.isEmpty ? .lines : .scenes, decoded)
-                offset = 0; pasted = ""; issue = nil
+                offset = 0; issue = nil
+                if generated == nil { pasted = "" }
             } catch is CancellationError {} catch { issue = (error as? LocalTrackError) ?? .subtitles }
-            if pasteID == id { pasteID = nil }
+            if pasteID == id { pasteID = nil; generated = nil }
         }
         .fileImporter(isPresented: $picker, allowedContentTypes: Self.captionTypes) {
             receiveSelection($0)
