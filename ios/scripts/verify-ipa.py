@@ -240,10 +240,12 @@ with ZipFile(file) as ipa:
                 raise ValueError(f"Unexpected App Intents metadata: {leaf[:120]}")
             print(f"App Intents metadata: {leaf[:120]} ({size} bytes)")
             allowed_app.add(name.removeprefix(root))
-    for name in names:
-        if (not name.endswith("/") and name not in expected_files
-                and name.removeprefix(root) not in allowed_app):
-            raise ValueError("Unreviewed file outside the lesson")
+    unreviewed = sorted(name.removeprefix(root) for name in names
+                        if not name.endswith("/") and name not in expected_files
+                        and name.removeprefix(root) not in allowed_app)
+    if unreviewed:
+        listed = ", ".join(item[:100] for item in unreviewed[:8])
+        raise ValueError(f"Unreviewed file outside the lesson ({len(unreviewed)}): {listed}")
     if actual_files != expected_files or any(
         name.endswith(".mp3") and name not in expected_files for name in names
     ):
