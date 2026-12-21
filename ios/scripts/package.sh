@@ -5,11 +5,18 @@ label=$1
 version=$2
 number=$3
 output="$RUNNER_TEMP/speakly-$label"
-xcodebuild -project Speakly.xcodeproj -scheme Speakly -configuration Release \
+log="$RUNNER_TEMP/package-$label.log"
+if ! xcodebuild -project Speakly.xcodeproj -scheme Speakly -configuration Release \
     -destination 'generic/platform=iOS' -derivedDataPath "$output" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEBUG_INFORMATION_FORMAT=dwarf-with-dsym \
     CURRENT_PROJECT_VERSION="$number" MARKETING_VERSION="$version" SPEAKLY_SHA="$GITHUB_SHA" \
-    SWIFT_ACTIVE_COMPILATION_CONDITIONS="INSTALL_$label" build -quiet
+    SWIFT_ACTIVE_COMPILATION_CONDITIONS="INSTALL_$label" build -quiet > "$log" 2>&1; then
+    cat "$log"
+    python3 scripts/annotate-swift.py "$log" "${GITHUB_WORKSPACE:-$PWD/..}" || true
+    grep -m 5 -E "error:|failed" "$log" | sed 's/^/::error::Release build: /' | cut -c1-400 || true
+    exit 1
+fi
+cat "$log"
 app="$output/Build/Products/Release-iphoneos/Speakly.app"
 test -x "$app/Speakly"
 mkdir -p "$output/Payload"

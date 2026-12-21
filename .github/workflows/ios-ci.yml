@@ -155,6 +155,7 @@ jobs:
           set -euo pipefail
           umask 077
           trap 'rm -f "$RUNNER_TEMP/speakly-transfer.tar"' EXIT
+          trap 'echo "::error::Packaging failed at: $BASH_COMMAND"' ERR
           mkdir -p ios/out "$RUNNER_TEMP/encrypted"
           version="$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"$/\1/p' ios/project.yml)"
           test -n "$version"

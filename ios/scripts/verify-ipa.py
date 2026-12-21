@@ -119,6 +119,14 @@ def home_icon_files(ipa, root, info):
     return found
 
 
+def report_rejection(kind, value, trace):
+    # Job logs need a sign-in; an annotation shows why the package was rejected.
+    if issubclass(kind, ValueError):
+        print(f"::error::IPA check: {value}", flush=True)
+    sys.__excepthook__(kind, value, trace)
+
+
+sys.excepthook = report_rejection
 file, version, number, sha = sys.argv[1:]
 if not 0 < Path(file).stat().st_size <= 100_000_000:
     raise ValueError("Unexpected package size")
