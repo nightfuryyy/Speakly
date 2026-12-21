@@ -72,7 +72,8 @@ jobs:
   xcode27:
     name: iOS 27 compile and launch (Xcode 27)
     runs-on: xcode-27
-    timeout-minutes: 60
+    # Compile, smoke launch and the unsigned Release device build; 60 min was exceeded on 2026-12-21.
+    timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
       SPEAKLY_SIM_RUNTIME: '27-0'
