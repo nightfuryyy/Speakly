@@ -166,6 +166,8 @@ final class LearningCoverageUITests: XCTestCase {
     }
 
     func testContextualFilmErrorClearsTheReviewDueCountWhenRetriedExactly() {
+        // Two graded dictation rounds across two tabs; use the 4-minute cap like other multi-step cases.
+        executionTimeAllowance = 240
         let app = launch()
         tab(1, in: app); tap("library.nav.films", in: app)
         tap("media.film.choose", in: app)
