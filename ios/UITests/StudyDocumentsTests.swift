@@ -72,6 +72,9 @@ final class StudyDocumentsTests: XCTestCase {
         FixtureUI.tap(element("documents.level"), in: app, towardEnd: false)
         let b2 = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", "B2")).firstMatch
+        // A slow CI menu must be open before FixtureUI scrolls: scrolling the list closes it.
+        if !b2.waitForExistence(timeout: 6) { FixtureUI.tap(element("documents.level"), in: app, towardEnd: false) }
+        XCTAssertTrue(b2.waitForExistence(timeout: 8), "The level menu did not open")
         FixtureUI.tap(b2, in: app)
         tap("documents.random", towardEnd: true)
         let position = app.staticTexts["documents.practice.position"]
