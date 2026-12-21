@@ -4,6 +4,7 @@ import json
 import hashlib
 import sys
 import stat
+import re
 import struct
 import zlib
 from pathlib import Path, PurePosixPath
@@ -227,11 +228,13 @@ with ZipFile(file) as ipa:
         allowed_app.add(path)
     # Xcode writes App Intents (Siri/Shortcuts) metadata here: flat, small, generated data only.
     # Generated data only: bounded size, no executables, no path escapes.
+    # Siri phrase models from AppShortcutsProvider: <lang>.lproj/nlu.appintents/<generated file>.
     intents = root + "Metadata.appintents/"
+    phrase_models = re.compile(re.escape(root) + r"(en|vi)\.lproj/nlu\.appintents/[A-Za-z0-9._-]+")
     intents_total = 0
     for name in names:
-        if name.startswith(intents) and not name.endswith("/"):
-            leaf = name.removeprefix(intents)
+        if (name.startswith(intents) or phrase_models.fullmatch(name)) and not name.endswith("/"):
+            leaf = name.removeprefix(intents) if name.startswith(intents) else name.removeprefix(root)
             size = ipa.getinfo(name).file_size
             intents_total += size
             head = ipa.read(name)[:4]
