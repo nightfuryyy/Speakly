@@ -241,9 +241,9 @@
 
 ### N05 · Chạm lời nhắc an toàn
 
-- PARTIAL: Định tuyến sau khi xử lý trạng thái bảo vệ; cần thử khóa máy, Focus, chưa mở app và đang thu âm thật.
-- Mã: `SimulatorReviewReminder`, `StudyNavigation`, `ReviewReminderModel`
-- U: `reviewTapRoutingIsExplicitAndSurvivesColdStart`
+- PARTIAL: Định tuyến sau khi xử lý trạng thái bảo vệ; cần thử khóa máy, Focus, chưa mở app và đang thu âm thật. Phím tắt Siri (Bài hôm nay, Luyện 5 phút, Ôn tập) chờ cùng điều kiện an toàn; chưa thử trên iPhone.
+- Mã: `SimulatorReviewReminder`, `StudyNavigation`, `ReviewReminderModel`, `StudyShortcutInbox`, `SpeaklyShortcuts`
+- U: `reviewTapRoutingIsExplicitAndSurvivesColdStart`, `studyShortcutInboxKeepsOnlyTheLatestUntilConsumed`
 - S: `testReminderWaitsForProtectedPreviewAndEntersReview`
 
 ### W20 · IPA và nghe phân biệt
@@ -536,8 +536,8 @@
 ### G07 · Báo cáo lỗi có chọn lọc
 
 - PARTIAL: Kiểm dữ liệu cho phép và xóa danh sách. Không công khai nhật ký hoặc suy ra dịch vụ báo lỗi thực đã bật. Từ chối mic giả → xem mã lỗi → xóa, không mở trình chia sẻ.
-- Mã: `SupportReport`, `SupportPanel`
-- U: `supportPreviewCannotIncludeUnknownErrorFields`, `supportHistorySurvivesRelaunchAndNotesOnlyForegroundEnds`, `supportListIsBoundedAndCanBeCleared`
+- Mã: `SupportReport`, `SupportPanel`, `MetricReports`
+- U: `metricKitReportsUseClosedSupportCodes`, `supportPreviewCannotIncludeUnknownErrorFields`, `supportHistorySurvivesRelaunchAndNotesOnlyForegroundEnds`, `supportListIsBoundedAndCanBeCleared`
 - S: `testG07LocalReportShowsOnlySafeDetailsAndCanBeClearedWithoutSharing`
 
 ### G08 · Hiệu năng

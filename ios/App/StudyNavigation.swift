@@ -102,6 +102,8 @@ struct StudyNavigation: View {
     @State private var transferActive = false
     @State private var reviewEditing = false
     @Environment(\.timeZone) private var timeZone
+    @Environment(\.scenePhase) private var shortcutPhase
+    private let shortcuts = StudyShortcutInbox.shared
 
     private func root(_ name: String) -> URL { Bundle.main.bundleURL.appendingPathComponent(name) }
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
@@ -329,6 +331,10 @@ struct StudyNavigation: View {
         }
         .reviewReminderLifecycle(model: reminders, english: english, canOpenReview: safeToOpenReview) {
             openScheduledReview()
+        }
+        .onChange(of: shortcuts.pending != nil && shortcutPhase == .active && safeToOpenReview, initial: true) { _, ready in
+            guard ready, let shortcut = shortcuts.consume() else { return }
+            openShortcut(shortcut)
         }
     }
 
@@ -724,6 +730,19 @@ struct StudyNavigation: View {
         guard selected == .review, reviewPath.isEmpty, controlsAvailable,
               !settings, !assistant, practiceSheet == nil else { return }
         selected = .today
+    }
+
+    /// Siri/Shortcuts entries wait for the same idle gate as a reminder tap.
+    private func openShortcut(_ shortcut: StudyShortcut) {
+        switch shortcut {
+        case .today:
+            selected = .today
+        case .fiveMinute:
+            openRoutine()
+        case .review:
+            reviewPath = []
+            selected = .review
+        }
     }
 
     private func openRoutineFromReview() {

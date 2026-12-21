@@ -396,6 +396,7 @@ struct SpeaklyApp: App {
         folder = directory
         // Restore the closed-code history and note a previous run that ended in the foreground.
         SupportLog.shared.open(directory: directory)
+        MetricReports.shared.start()
         studio = LocalStudioShelf(directory: directory)
         loadBundledSearchRows = { try await workspace.bundledSearchRows() }
         _review = State(initialValue: reviewModel)

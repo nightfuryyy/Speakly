@@ -21,6 +21,9 @@ public struct SupportReport: Sendable {
         /// The previous run was still in the foreground when it ended: a crash, a
         /// watchdog or memory termination, or a forced quit. Not proof of a crash.
         case unclosed = "PREVIOUS_SESSION_NOT_CLOSED"
+        /// iOS delivered a crash or hang report for an earlier run (MetricKit).
+        case crash = "CRASH_REPORTED"
+        case hang = "HANG_REPORTED"
 
         public init(_ error: PracticeError) {
             switch error {

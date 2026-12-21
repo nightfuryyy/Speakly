@@ -1,3 +1,4 @@
+#if os(iOS)
 import SpeaklyCore
 import SpeaklyDesign
 import SwiftUI
@@ -105,3 +106,4 @@ public struct YouTubeAICaptionsPanel: View {
         return t("Chưa tạo được phụ đề. Thử lại hoặc dán phụ đề.", "Could not make captions. Retry or paste captions.")
     }
 }
+#endif
