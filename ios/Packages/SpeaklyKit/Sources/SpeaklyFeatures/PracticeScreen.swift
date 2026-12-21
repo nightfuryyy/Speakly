@@ -47,6 +47,25 @@ public struct PracticeScreen: View {
     private func text(_ vi: String, _ en: String) -> String { english ? en : vi }
 
     public var body: some View {
+        page
+            .sensoryFeedback(trigger: model.mode) { (old: PracticeModel.Mode, new: PracticeModel.Mode) -> SensoryFeedback? in
+                Self.recordingFeedback(old, new)
+            }
+            .onChange(of: model.recordedCount) { _, count in
+                if count > 0 && !practiced { practiced = true }
+            }
+            .fileImporter(isPresented: $pickingTake, allowedContentTypes: [.audio]) { result in
+                if case .success(let url) = result { model.importLocalTake(url) }
+            }
+    }
+
+    /// Kept out of `body` so the type checker solves two short modifier chains.
+    private static func recordingFeedback(_ old: PracticeModel.Mode, _ new: PracticeModel.Mode) -> SensoryFeedback? {
+        if new == .recording { return .start }
+        return old == .recording ? .stop : nil
+    }
+
+    private var page: some View {
         Group {
             if let session = model.practice {
                 lesson(session)
@@ -73,15 +92,6 @@ public struct PracticeScreen: View {
             }
         }
         .onDisappear { model.interrupt() }
-        .sensoryFeedback(trigger: model.mode) { old, new in
-            new == .recording ? .start : (old == .recording ? .stop : nil)
-        }
-        .onChange(of: model.recordedCount) { _, count in
-            if count > 0 && !practiced { practiced = true }
-        }
-        .fileImporter(isPresented: $pickingTake, allowedContentTypes: [.audio]) { result in
-            if case .success(let url) = result { model.importLocalTake(url) }
-        }
     }
 
     private func lesson(_ session: Practice) -> some View {
