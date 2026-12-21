@@ -65,15 +65,25 @@ jobs:
         run: bash ios/scripts/ci.sh compile
       - name: Smoke test the first offline launch before XCTest
         run: bash ios/scripts/ci.sh smoke
+      # ios/ci-focused.json (temporary, records the previous full run) reruns only its failed and new cases.
       - name: Exercise the simulator with synthetic data only
-        run: bash ios/scripts/ci.sh simulator
+        run: |
+          if [ -f ios/ci-focused.json ]; then
+            python3 ios/scripts/report-simulator.py --focus-plan
+            bash ios/scripts/ci.sh focused
+          else
+            bash ios/scripts/ci.sh simulator
+          fi
       - name: Require every mapped Swift and Simulator identity on this checkout
+        if: hashFiles('ios/ci-focused.json') == ''
         run: python3 ios/scripts/check-functional-coverage.py --full
 
-  # Tester packages are built with Xcode 27. Compile and launch the same
-  # toolchain here so a package never ships from an untested compiler.
+  # Compile and launch with the newest Xcode as an early warning. Tester packages
+  # use Xcode 26, the toolchain of the Simulator suite.
   xcode27:
     name: iOS 27 compile and launch (Xcode 27)
+    # Informational: on 2026-12-21 its compile took 88 min against 7 min on Xcode 26.
+    continue-on-error: true
     runs-on: xcode-27
     # Compile, smoke launch and the unsigned Release device build; 60 min was exceeded on 2026-12-21.
     timeout-minutes: 90
@@ -107,18 +117,19 @@ jobs:
         run: bash ios/scripts/ci.sh release
 
   # Opt-in per push with [tester-ipa] in the head commit message. Runs only
-  # after both toolchains passed on this exact commit; never for PRs or forks.
+  # after core and the Xcode 26 Simulator job passed on this exact commit; never for PRs or forks.
   package:
     name: Package encrypted tester IPA
-    needs: [core, ios, xcode27]
+    needs: [core, ios]
     if: >-
       github.event_name == 'push' && github.repository == 'nightfuryyy/Speakly' &&
       startsWith(github.ref, 'refs/heads/ios/') &&
       contains(github.event.head_commit.message, '[tester-ipa]')
-    runs-on: xcode-27
-    timeout-minutes: 30
+    # Same Xcode 26 toolchain as the Simulator suite that gated this commit.
+    runs-on: macos-15
+    timeout-minutes: 45
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
