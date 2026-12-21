@@ -32,7 +32,10 @@ jobs:
       - name: Test cross-platform Swift core
         run: |
           swift --version
-          swift test --package-path ios/Packages/SpeaklyKit
+          if ! swift test --package-path ios/Packages/SpeaklyKit 2>&1 | tee "$RUNNER_TEMP/core.log"; then
+            python3 ios/scripts/annotate-swift.py "$RUNNER_TEMP/core.log" "$GITHUB_WORKSPACE" || true
+            exit 1
+          fi
 
   # The complete gate: every push to an iOS branch, every PR and ios-main.
   ios:

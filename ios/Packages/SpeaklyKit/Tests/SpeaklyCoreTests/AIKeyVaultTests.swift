@@ -127,6 +127,7 @@ private final class MemoryActivation: AIActivationStore, @unchecked Sendable {
     let first = PersonalAI(transport: NoProvider(), vault: vault, activation: activation)
     try await editKeys(first, vaultKey(.gemini))
     try await editKeys(first, vaultKey(.groq))
+    try await editKeys(first, .remember(.gemini, true))  // Only remembered keys reach the Keychain.
     try await editKeys(first, .enabled(true))
     try await editKeys(first, .textFallback(true))
 

@@ -6,22 +6,7 @@ part="${1:-all}"
 
 # Job logs need a GitHub sign-in; annotations do not. Surface the first compiler errors.
 annotate_compile() {
-    python3 - "$1" "${GITHUB_WORKSPACE:-$PWD/..}" <<'PYTHON' || true
-import re, sys
-
-root = sys.argv[2].rstrip("/") + "/"
-seen = set()
-for line in open(sys.argv[1], errors="replace"):
-    m = re.match(r"^(/[^:]+):(\d+):(\d+): error: (.*)$", line.rstrip())
-    if not m or m.groups() in seen:
-        continue
-    seen.add(m.groups())
-    path = m[1][len(root):] if m[1].startswith(root) else m[1]
-    message = m[4].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-    print(f"::error file={path},line={m[2]},col={m[3]}::{message}")
-    if len(seen) >= 10:
-        break
-PYTHON
+    python3 scripts/annotate-swift.py "$1" "${GITHUB_WORKSPACE:-$PWD/..}" || true
 }
 case "$part" in
     all|prepare|compile|smoke|simulator|focused|package|release) ;;
@@ -38,7 +23,10 @@ if [[ "$part" == prepare || "$part" == all ]]; then
     head -n 8 "$lint"
     # Raw test output is ephemeral on this runner, never an uploaded artifact.
     # Keep only this run, not the separate round-trip checks below.
-    xcrun swift test --package-path Packages/SpeaklyKit 2>&1 | tee "$RUNNER_TEMP/speakly-core.log"
+    if ! xcrun swift test --package-path Packages/SpeaklyKit 2>&1 | tee "$RUNNER_TEMP/speakly-core.log"; then
+        annotate_compile "$RUNNER_TEMP/speakly-core.log"
+        exit 1
+    fi
     bash scripts/check-review-contract.sh
     xcodegen generate --spec project.yml
 fi
