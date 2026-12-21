@@ -60,15 +60,15 @@
 ### W04 · Hợp đồng gói nội dung
 
 - PARTIAL: Đối chiếu mẫu đóng gói và trường hỏng song song với các kiểm tra Node. Không chứng minh quyền phân phối hay toàn bộ bản thu web.
-- Mã: `Lesson`, `LearningCatalog`, `MediaLibrary`, `PronunciationCatalog`, `AdvancedSnapshot`
+- Mã: `Lesson`, `LearningCatalog`, `MediaLibrary`, `PronunciationCatalog`, `AdvancedSnapshot`, `AdvancedSnapshotContrasts`, `AdvancedSnapshotMoreContrasts`, `AdvancedSnapshotStories`, `AdvancedSnapshotGap`
 - U: `exportedContractRoundTrip`, `nativeLearningProjectionAndWebBookmarkIDs`, `learningCatalogRejectsDuplicateIDsAndOversize`, `mediaExportDecodesAndCoversPublicExercises`, `frozenPronunciationLessonsDecode`, `malformedPronunciationDataDoesNotExposeInvalidSelection`, `v60PackAndShapeGuard`
 - S: —
 
 ### C01 · Kho công khai
 
-- PARTIAL: Lưu lựa chọn nguồn, tải thủ công, có 10 loại nội dung và kho đi kèm khi mất mạng. Kiểm định dạng từ bộ xuất Worker, hủy và giữ bộ đệm qua lỗi; chưa thử máy chủ thật hoặc tải âm thanh gốc.
-- Mã: `PublicCurriculum`, `PublicCurriculumScreen`, `DevicePublicCurriculum`, `ServiceHosts`, `CurriculumAdapter`, `SimulatorLessonFixtures`, `PublicMediaCurriculum`, `PublicSourceSelection`
-- U: `publicWireEnvelopesAreTypedAndBoundedForAllKindNames`, `publicTransportOnlyFormsAnonymousGETsToTheFixedEndpoint`, `publicPagingSkipsDamagedRowsAndPreservesStableIDs`, `publicFailedRefreshNeverDiscardsTheLastGoodSnapshot`, `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `publicAdaptersDoNotCarryStaleChecksOrProviderMetadata`, `publicCancellationDoesNotPublishLateResults`, `publicRefreshSharesOneDeadlineAndLeavesUsableEarlierResults`, `publicLateTransportCannotPublishAfterCancelAndUnsupportedKindsNeverFetch`, `publicWorkerMediaRendersAllFourKindsAndKeepsBundledFallbackStable`, `publicMediaRejectsUnusableRowsAndNeverBuildsPlaybackURLs`, `publicSourcePersistsOnlyPreferenceAndRejectsLateOverwrites`, `publicSharedLearningKeepsExactBookmarksAndIncludesDownloadedReplies`
+- PARTIAL: Lưu lựa chọn nguồn, tải thủ công, có 15 loại nội dung và kho đi kèm khi mất mạng. Kiểm định dạng từ bộ xuất Worker, hủy và giữ bộ đệm qua lỗi; chưa thử máy chủ thật hoặc tải âm thanh gốc.
+- Mã: `PublicCurriculum`, `PublicCurriculumScreen`, `DevicePublicCurriculum`, `ServiceHosts`, `CurriculumAdapter`, `PublicPronunciation`, `SimulatorLessonFixtures`, `PublicMediaCurriculum`, `PublicSourceSelection`
+- U: `publicPronunciationPreservesNativeSlotsAndFallsBack`, `publicWireEnvelopesAreTypedAndBoundedForAllKindNames`, `publicTransportOnlyFormsAnonymousGETsToTheFixedEndpoint`, `publicPagingSkipsDamagedRowsAndPreservesStableIDs`, `publicFailedRefreshNeverDiscardsTheLastGoodSnapshot`, `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `publicAdaptersDoNotCarryStaleChecksOrProviderMetadata`, `publicCancellationDoesNotPublishLateResults`, `publicRefreshSharesOneDeadlineAndLeavesUsableEarlierResults`, `publicLateTransportCannotPublishAfterCancelAndUnsupportedKindsNeverFetch`, `publicWorkerMediaRendersAllFourKindsAndKeepsBundledFallbackStable`, `publicMediaRejectsUnusableRowsAndNeverBuildsPlaybackURLs`, `publicSourcePersistsOnlyPreferenceAndRejectsLateOverwrites`, `publicSharedLearningKeepsExactBookmarksAndIncludesDownloadedReplies`
 - S: `testPublicCatalogStartsOnBundledLessonsUntilUserFetches`, `testRefreshFailureKeepsLastGoodLessonsOpenable`, `testDownloadedPublicTopicAppearsInMainLibraryAndBundleSwitchClearsIt`
 
 ### W05 · Giữ ID và vị trí
@@ -200,7 +200,7 @@
 ### W17 · Ôn câu đã lưu
 
 - PARTIAL: Gợi ý tiếng Việt, ẩn câu tiếng Anh và nút nghe đến khi hiện đáp án, mở đúng bài gốc, chấm và lưu lịch. Cần nghe thử giọng tiếng Anh trên iPhone; chưa xác nhận mọi đường đi từ thẻ máy chủ.
-- Mã: `ReviewScreen`, `ReviewModel`, `ReviewOriginScreen`, `ReviewWorkspace`, `ReviewSchedule`, `LocalReviewWorkspace`, `SavedBookmarksScreen`
+- Mã: `ReviewScreen`, `ReviewScreenHeader`, `ReviewEditor`, `ReviewProgressScreen`, `ReviewModel`, `ReviewOriginScreen`, `ReviewWorkspace`, `ReviewSchedule`, `LocalReviewWorkspace`, `SavedBookmarksScreen`
 - U: `webReviewCadenceAndDSTBoundaries`, `bookmarksAndGradesSurviveReopeningAcrossTabs`, `missingRemoteRowsAreKeptButNeverMatchedToLocalSlots`, `reviewIgnoresBadSlotAndDuplicateUserCardIDs`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `originResolvesEachKnownSentenceAndStarterButNotLookalikes`
 - S: `testBookmarkReviewAndTransferEntry`, `testBookmarkOpensExactLineWithoutMovingLibrary`, `testReviewStartsWithSavedSentencesAndOpensActualPracticeActions`, `testTodayBookmarkSheetOpensExactLineThenRemovesItWithoutOpeningReview`, `testRecoveredBookmarksStayReadOnlyAndCanExport`
 
@@ -458,9 +458,9 @@
 
 ### C23 · Nguồn phụ đề
 
-- PARTIAL: Nhận tệp/dán SRT/VTT và lưu khi người học chọn; không lấy phụ đề hay sinh từ dịch vụ. Tách việc mở phụ đề khỏi khởi chạy trình phát. Ca ôn video chỉ chuẩn bị nguồn có sẵn trong fixture; người học gõ và chấm cả hai lượt, khởi động lạnh khi còn đúng một lỗi và kiểm số ở Hôm nay/Ôn tập đều về 0 sau khi sửa đúng.
-- Mã: `YouTubeCaptionsView`, `YouTubeCaptions`
-- U: `youTubeCaptionGroupsKeepContiguousCuesAndCoverLaterTimestamps`, `youTubeCaptionsDropVTTNotesMarkupAndExactDuplicateOnly`, `youTubeCaptionAlignmentDoesNotSeekBeforeZeroOrBeyondCeiling`, `youTubeCaptionInputIsBoundedAndMalformedDataFailsClosed`, `savedVideoRestoresOnlySanctionedVideoIdentityAndExactCues`, `privateMediaRetryCountAndQueueStayInSyncForFileAndSpecificVideoScene`
+- PARTIAL: Nhận tệp/dán SRT/VTT và lưu khi người học chọn. Có thể nhờ Gemini (khóa riêng) tạo phụ đề cho từng đoạn 2 phút: chỉ gửi link video và mốc, không chuyển sang Groq; phản hồi được kiểm rồi đi qua cùng bộ nhập VTT. Chưa thử với dịch vụ thật. Tách việc mở phụ đề khỏi khởi chạy trình phát. Ca ôn video chỉ chuẩn bị nguồn có sẵn trong fixture; người học gõ và chấm cả hai lượt, khởi động lạnh khi còn đúng một lỗi và kiểm số ở Hôm nay/Ôn tập đều về 0 sau khi sửa đúng.
+- Mã: `YouTubeCaptionsView`, `YouTubeCaptions`, `YouTubeAICaptions`, `YouTubeAICaptionsPanel`
+- U: `youTubeAICaptionsShiftValidRowsAndRenderImportableVTT`, `youTubeAICaptionsRejectMalformedEmptyAndOutOfRangeReplies`, `youTubeAICaptionsSendOnlyTheVideoAndExcerptToGemini`, `youTubeAICaptionsNeverFallBackAfterGeminiFails`, `youTubeCaptionGroupsKeepContiguousCuesAndCoverLaterTimestamps`, `youTubeCaptionsDropVTTNotesMarkupAndExactDuplicateOnly`, `youTubeCaptionAlignmentDoesNotSeekBeforeZeroOrBeyondCeiling`, `youTubeCaptionInputIsBoundedAndMalformedDataFailsClosed`, `savedVideoRestoresOnlySanctionedVideoIdentityAndExactCues`, `privateMediaRetryCountAndQueueStayInSyncForFileAndSpecificVideoScene`
 - S: `testCaptionsEntryIsSeparateFromStartingTheYouTubePlayer`, `testSavedVideoMistakeReopensInReviewAndClearsWithoutLoadingYouTube`
 
 ### C24 · Chia cảnh

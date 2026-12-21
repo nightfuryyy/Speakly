@@ -94,6 +94,7 @@ struct SoundPracticeView: View {
         let info = english ? row.en : row.vi
         let chosen = session.answers[row.id]
         return PronunciationCard(row.level + " · " + mode.title(english)) {
+            PublicLessonSourceLabel(online: data.downloadedIDs.contains(row.id), english: english)
             prompt(row, info, answered: chosen != nil)
             Divider()
             if let chosen {

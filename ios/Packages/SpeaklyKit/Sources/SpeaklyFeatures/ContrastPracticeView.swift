@@ -240,6 +240,7 @@ struct ContrastPracticeView: View {
         let coach = english ? guide.en : guide.vi
         let selected = modelSample(guide)
         return PronunciationCard {
+            PublicLessonSourceLabel(online: data.downloadedIDs.contains(guide.id), english: english)
             PronunciationGuideHeading(title: english ? "Make the sound" : "Tạo âm", icon: "waveform")
                 .accessibilityFocused($walkthroughFocused)
                 .task {

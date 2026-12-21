@@ -29,7 +29,15 @@ final class PublicLessonRestrictions: NSObject, URLSessionTaskDelegate {
 
 /// No configurable origin, identity, database, key, referrer, private library,
 /// or signed URL. Never copy the session of a signed-in web user.
-public actor DevicePublicCurriculum: PublicCurriculumTransport {
+public actor DevicePublicCurriculum: PublicCurriculumTransport, PronunciationLibrary {
+    private let pronunciation = BundlePronunciationLibrary(
+        root: Bundle.main.bundleURL.appendingPathComponent("Pronunciation")
+    )
+
+    public func catalog() async throws -> PronunciationCatalog {
+        try await pronunciation.catalog()
+    }
+
     public init() {}
 
     static func request(kind: CurriculumKind, after: String?) throws -> URLRequest {

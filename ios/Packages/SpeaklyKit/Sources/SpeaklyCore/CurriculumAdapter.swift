@@ -8,6 +8,7 @@ enum CurriculumAdapter {
         case decks([LearningDeck])
         case track(InterviewTrack)
         case vocabulary(group: LearningDeck, item: LearningCard)
+        case pronunciation(PublicPronunciation)
         case film(MediaLibrary.Film)
         case dialogue(PublicDialogue)
         case song(MediaLibrary.Song)
@@ -45,7 +46,7 @@ enum CurriculumAdapter {
     }
 
     static func project(_ kind: CurriculumKind, id: String, item: Object,
-                        offline: LearningCatalog) throws -> Projection {
+                        offline: LearningCatalog, pronunciation: PronunciationCatalog? = nil) throws -> Projection {
         let slug = String(id.dropFirst(kind.rawValue.count + 1))
         if let nestedID = item["id"], !(nestedID is NSNull), nestedID as? String != slug {
             throw PublicCurriculumError.invalidPage
@@ -170,9 +171,9 @@ enum CurriculumAdapter {
             return .vocabulary(group: deck, item: entry)
         case .film, .dialogue, .song, .watch:
             return try PublicMediaAdapter.project(kind, id: id, item: item)
-        default:
-            // These pronunciation guides still use their separately audited bundle.
-            throw PublicCurriculumError.unsupported
+        case .ipa, .word, .stress, .endings, .linking:
+            guard let pronunciation else { throw PublicCurriculumError.unsupported }
+            return .pronunciation(try PublicPronunciation(kind, id: id, item: item, bundled: pronunciation))
         }
     }
 }

@@ -998,7 +998,7 @@ struct StudyNavigation: View {
             default: nil // Library > Pronunciation still opens the full catalog.
             }
             PronunciationScreen(english: english, library: BundlePronunciationLibrary(root: root("Pronunciation")),
-                                audio: soundPracticeAudio(), initialSection: entry)
+                                audio: soundPracticeAudio(), initialSection: entry, publicSource: publicCurriculum)
         case .media, .dictationDue:
             MediaPracticeScreen(english: english, service: DeviceMediaService(
                 content: root("Media"), history: store, onHistoryChange: { review.refresh() }), review: review,

@@ -39,9 +39,9 @@ private actor LateLessonPage: PublicCurriculumTransport {
     """#.utf8)
     let unsupported = LateLessonPage(validPage)
     await unsupported.release()
-    let nonRendered: Set<CurriculumKind> = [.ipa, .word, .stress, .endings, .linking]
-    #expect(Set(CurriculumKind.allCases).subtracting(CurriculumKind.loadable) == nonRendered)
-    for kind in nonRendered {
+    // A transport without the native pronunciation catalog cannot validate these slots.
+    #expect(Set(CurriculumKind.allCases) == Set(CurriculumKind.loadable))
+    for kind in CurriculumKind.pronunciation {
         await #expect(throws: PublicCurriculumError.unsupported) {
             _ = try await PublicCurriculum.read(kind, offline: offline, using: unsupported)
         }

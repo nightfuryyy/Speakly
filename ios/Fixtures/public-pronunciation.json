@@ -1,0 +1,328 @@
+{
+  "endings": [
+    {
+      "exercise": {
+        "answer": 1,
+        "choices": [
+          "z",
+          "s",
+          "ʃ"
+        ],
+        "en": {
+          "explanation": "Keep the /s/ hiss at the end of “rice”, then round your lips for “with”. No extra vowel goes between them.",
+          "focus": "What is the final sound in rice?"
+        },
+        "id": "ending-rice",
+        "ipa": "ɹaɪs",
+        "level": "A1",
+        "phrase": "Can I have some rice with my soup?",
+        "source": "https://dictionary.cambridge.org/us/pronunciation/english/rice",
+        "vi": {
+          "explanation": "Giữ tiếng xì /s/ cuối “rice” rồi tròn môi vào “with”. Đừng chen tiếng “sờ” trước khi tròn môi.",
+          "focus": "Âm cuối của rice là âm nào?",
+          "meaning": "Cho mình xin thêm cơm để ăn với súp được không?"
+        },
+        "word": "rice"
+      },
+      "id": "endings:ending-rice"
+    },
+    {
+      "exercise": {
+        "answer": 0,
+        "choices": [
+          "z",
+          "s",
+          "ʃ"
+        ],
+        "en": {
+          "explanation": "“Prize” ends in /z/, unlike /s/ in “price”. Feel the buzz in an isolated /z/, then move on to the /f/ in “for”. The buzz may fade before the end.",
+          "focus": "What is the final sound in prize?"
+        },
+        "id": "ending-prize",
+        "ipa": "pɹaɪz",
+        "level": "A2",
+        "phrase": "Maya won a prize for her photo.",
+        "source": "https://dictionary.cambridge.org/us/pronunciation/english/prize",
+        "vi": {
+          "explanation": "“Prize” kết thúc bằng /z/, khác /s/ trong “price”. Tập riêng /z/ để cảm nhận độ rung, rồi chuyển sang /f/ của “for” mà không cần giữ rung đến tận cuối.",
+          "focus": "Âm cuối của prize là âm nào?",
+          "meaning": "Maya đoạt giải nhờ bức ảnh của mình."
+        },
+        "word": "prize"
+      },
+      "id": "endings:ending-prize"
+    }
+  ],
+  "ipa": [
+    {
+      "exercise": {
+        "en": {
+          "air": "Let your voice flow through your mouth. Don't cut the air off to force a short sound.",
+          "bridge": "Start with the vowel in Vietnamese “đi”. Drop the initial consonant, open slightly and relax the front of your tongue down a little. It is a starting point, not a spelling of ship.",
+          "check": "Say ship, sheep, ship at the same slow pace. Can you hear two different vowel sounds even at that pace?",
+          "cue": "Say /i/. Relax your jaw and tongue until the sound changes. Keep that shape, add /ʃ/ and close your lips at the end: ship.",
+          "mistake": "If ship sounds like sheep, lower your tongue a little rather than just speaking faster.",
+          "mouth": "Open a little wider than for /i/. Relax the corners of your lips without rounding them.",
+          "name": "Near-high, relaxed vowel",
+          "tongue": "Rest the tip near your lower teeth. Raise the front of your tongue, a little lower and farther back than for /i/."
+        },
+        "phrase": "a small ship",
+        "phraseVi": "một con tàu nhỏ",
+        "sentence": "A small ship left the port.",
+        "sentenceVi": "Một con tàu nhỏ đã rời cảng.",
+        "sound": "ɪ",
+        "vi": {
+          "air": "Cho giọng vang đều qua miệng. Đừng cố ngắt hơi để làm âm ngắn.",
+          "bridge": "Mượn âm “i” trong “đi”. Bỏ âm đầu, hé hàm thêm và thả phần trước lưỡi xuống một chút. Đó là điểm xuất phát, không phải cách viết ship bằng tiếng Việt.",
+          "check": "Đọc ship – sheep – ship chậm như nhau. Hai âm giữa có khác nhau ngay cả khi bạn không đổi tốc độ không?",
+          "cue": "Nói /i/, thả nhẹ hàm và lưỡi cho đến khi âm đổi màu. Giữ vị trí mới, ghép /ʃ/ ở đầu và khép môi ở cuối: ship.",
+          "mistake": "Nếu ship nghe như sheep, hạ lưỡi một chút thay vì chỉ nói nhanh hơn.",
+          "mouth": "Hé hàm nhỉnh hơn khi nói /i/. Thả hai khóe môi, không chu môi.",
+          "name": "Lưỡi cao vừa, môi thả lỏng",
+          "tongue": "Để đầu lưỡi thấp gần răng dưới. Nâng phần trước lưỡi, nhưng thấp và lùi hơn một chút so với /i/."
+        },
+        "word": "ship"
+      },
+      "id": "ipa:u-26a"
+    },
+    {
+      "exercise": {
+        "en": {
+          "air": "Keep your voice on without making friction against the roof of your mouth.",
+          "bridge": "Use the vowel in Vietnamese “đi” as a guide. Keep the tongue high, leave out the first consonant and move into the English ending with no extra vowel.",
+          "check": "Say sit and then seat. Can you feel the smaller gap between tongue and palate in seat?",
+          "cue": "Hold /i/ for a beat, add /ʃ/ before it and close your lips for final /p/: sheep. Repeat at speaking speed.",
+          "mistake": "If it sounds like ship, raise the front of your tongue and close your jaw slightly. Length alone won't do it.",
+          "mouth": "Keep a small jaw opening. Spread the corners of your lips in a slight smile without forcing it.",
+          "name": "High front vowel",
+          "tongue": "Keep the tip near the lower teeth. Lift the front of your tongue high toward the hard palate, leaving room for air."
+        },
+        "phrase": "three sheep",
+        "phraseVi": "ba con cừu",
+        "sentence": "I can see three sheep.",
+        "sentenceVi": "Tôi nhìn thấy ba con cừu.",
+        "sound": "i",
+        "vi": {
+          "air": "Giữ giọng vang, không để hơi rít giữa lưỡi và vòm miệng.",
+          "bridge": "Lấy âm “i” trong “đi” làm mốc. Giữ phần lưỡi cao, bỏ phụ âm đầu và nối thẳng sang âm cuối tiếng Anh, không thêm “ơ”.",
+          "check": "Nói sit rồi seat. Ở seat, bạn có cảm thấy khoảng trống giữa lưỡi và vòm miệng nhỏ hơn không?",
+          "cue": "Giữ /i/ một nhịp, ghép /ʃ/ ở trước rồi khép môi thành /p/ ở cuối: sheep. Lặp lại ở tốc độ nói thường.",
+          "mistake": "Nếu nghe thành ship, nâng phần trước lưỡi và khép hàm thêm một chút. Chỉ kéo dài âm chưa đủ.",
+          "mouth": "Hé hàm ít. Hai khóe môi hơi kéo sang hai bên như cười nhẹ, không cần nhe răng.",
+          "name": "Lưỡi cao phía trước",
+          "tongue": "Đầu lưỡi ở gần răng dưới. Đưa phần trước mặt lưỡi lên cao sát vòm cứng nhưng chừa đường cho hơi đi."
+        },
+        "word": "sheep"
+      },
+      "id": "ipa:u-69"
+    }
+  ],
+  "linking": [
+    {
+      "exercise": {
+        "answer": 0,
+        "distractor": 1,
+        "en": {
+          "drill": "Say “pick‿it up” in one breath, then say the sentence as a quick reminder to a friend.",
+          "explanation": "Close the back of your tongue for /k/, then release directly into /ɪ/ in “it”. “It‿up” may link too, but not with /k/.",
+          "focus": "Which pair can link a final /k/ to a vowel?"
+        },
+        "id": "link-pick-it",
+        "kind": "consonant-vowel",
+        "level": "A1",
+        "phrase": "Pick it up before the dog does.",
+        "sound": "k",
+        "source": "https://iastate.pressbooks.pub/teachingpronunciation/chapter/chapter-10-connected-speech/",
+        "tokens": [
+          "Pick",
+          "it",
+          "up",
+          "before",
+          "the",
+          "dog",
+          "does."
+        ],
+        "vi": {
+          "drill": "Đọc “pick‿it up” liền một hơi, rồi nói cả câu như đang nhắc một người bạn.",
+          "explanation": "Khép phần sau lưỡi cho /k/, rồi mở thẳng sang /ɪ/ của “it”. “It‿up” cũng có thể nối nhưng không có /k/ ở đó.",
+          "focus": "Ở cặp nào, âm cuối /k/ có thể nối sang một nguyên âm?",
+          "meaning": "Nhặt nó lên trước khi chú chó kịp tha đi."
+        }
+      },
+      "id": "linking:link-pick-it"
+    },
+    {
+      "exercise": {
+        "answer": 1,
+        "distractor": 0,
+        "en": {
+          "drill": "Try “come‿in” alone, then add “please” and invite your guest to sit down.",
+          "explanation": "Close your lips for /m/ with air through the nose, then open straight into /ɪ/ in “in”. No extra vowel is needed.",
+          "focus": "Which pair can link a final /m/ to a vowel?"
+        },
+        "id": "link-come-in",
+        "kind": "consonant-vowel",
+        "level": "A1",
+        "phrase": "Please come in and sit down.",
+        "sound": "m",
+        "source": "https://iastate.pressbooks.pub/teachingpronunciation/chapter/chapter-10-connected-speech/",
+        "tokens": [
+          "Please",
+          "come",
+          "in",
+          "and",
+          "sit",
+          "down."
+        ],
+        "vi": {
+          "drill": "Thử “come‿in” trước, sau đó thêm “please” và mời khách ngồi.",
+          "explanation": "Khép hai môi cho /m/, để hơi qua mũi rồi mở ngay vào /ɪ/ của “in”. Không tách /m/ thành tiếng “mờ”.",
+          "focus": "Ở cặp nào, âm cuối /m/ có thể nối sang một nguyên âm?",
+          "meaning": "Mời bạn vào nhà ngồi."
+        }
+      },
+      "id": "linking:link-come-in"
+    }
+  ],
+  "stress": [
+    {
+      "exercise": {
+        "answer": 0,
+        "en": {
+          "explanation": "Give /æn/ the beat, keep /sɚ/ light and skip the silent w. Say it again with “lunch” in focus to stress the deadline.",
+          "focus": "Syllable 1: /æn/"
+        },
+        "id": "stress-answer",
+        "ipa": "ˈæn.sɚ",
+        "level": "A1",
+        "phrase": "I need your answer before lunch.",
+        "source": "https://dictionary.cambridge.org/pronunciation/english/answer",
+        "syllables": [
+          "æn",
+          "sɚ"
+        ],
+        "vi": {
+          "explanation": "Nhấn /æn/, lướt qua /sɚ/ và bỏ chữ w câm. Nói lại câu, nhấn “lunch” nếu bạn muốn nhắc hạn trả lời.",
+          "focus": "Âm tiết 1: /æn/",
+          "meaning": "Mình cần câu trả lời của bạn trước bữa trưa."
+        },
+        "word": "answer"
+      },
+      "id": "stress:stress-answer"
+    },
+    {
+      "exercise": {
+        "answer": 1,
+        "en": {
+          "explanation": "Keep /ɹɪ/ light and lean on /sit/. The p is silent. Emphasize “email” on a second reading if you prefer it to a paper copy.",
+          "focus": "Syllable 2: /sit/"
+        },
+        "id": "stress-receipt",
+        "ipa": "ɹɪˈsit",
+        "level": "A2",
+        "phrase": "Could you email me the receipt for these shoes?",
+        "source": "https://dictionary.cambridge.org/us/pronunciation/english/receipt",
+        "syllables": [
+          "ɹɪ",
+          "sit"
+        ],
+        "vi": {
+          "explanation": "Đọc nhẹ /ɹɪ/ rồi nhấn /sit/. Chữ p không tạo âm. Lần hai, nhấn “email” nếu bạn không muốn lấy bản giấy.",
+          "focus": "Âm tiết 2: /sit/",
+          "meaning": "Bạn gửi hóa đơn mua đôi giày này qua email cho mình được không?"
+        },
+        "word": "receipt"
+      },
+      "id": "stress:stress-receipt"
+    }
+  ],
+  "word": [
+    {
+      "exercise": {
+        "en": {
+          "check": "Clap on the first beat. If your mouth glides from an open to a rounded vowel in the middle, relax your jaw and shorten that beat.",
+          "fix": "Stress /ɹɛs/. Touch the ridge behind your upper teeth for a light /tə/, then join /ɹɑnt/. Keep the tongue tip in place after /n/ to close for /t/.",
+          "meaning": "a place to eat out",
+          "note": "A shorter two-syllable form is also used. This model has three syllables with a light middle beat.",
+          "trap": "Spelling can suggest a full /aʊ/ in the middle and hide the final /nt/."
+        },
+        "evidence": {
+          "noteEn": "English4u discusses this pronunciation trap for Vietnamese learners.",
+          "noteVi": "English4u nêu trường hợp này trong bài hướng dẫn cho người Việt.",
+          "type": "observation",
+          "url": "https://english4u.com.vn/cach-hoc-phat-am-tieng-anh/12-tu-tieng-anh-quen-thuoc-nhung-thuong-phat-am-sai-n1131"
+        },
+        "group": "rhythm",
+        "ipa": "ˈɹɛs.tə.ɹɑnt",
+        "phrase": "a quiet restaurant",
+        "sentence": "We found a quiet restaurant.",
+        "source": "https://dictionary.cambridge.org/pronunciation/english/restaurant",
+        "stress": 0,
+        "syllables": [
+          "ɹɛs",
+          "tə",
+          "ɹɑnt"
+        ],
+        "vi": {
+          "check": "Vỗ tay ở nhịp đầu. Ở giữa, miệng có trượt từ “a” sang “u” không? Nếu có, hãy thả lỏng hàm và lướt thật nhẹ.",
+          "fix": "Nhấn /ɹɛs/. Chạm đầu lưỡi vào gờ lợi sau răng trên, thả nhẹ /tə/ rồi nối /ɹɑnt/. Từ /n/, giữ đầu lưỡi tại chỗ để khép âm /t/.",
+          "meaning": "nhà hàng",
+          "note": "Cũng có cách đọc gọn hai âm tiết. Mẫu này dùng ba âm tiết, không nhấn vào “tau”.",
+          "phrase": "một nhà hàng yên tĩnh",
+          "reading": {
+            "closer": "RES-tơ-ran(t)",
+            "wrong": "RES-tao-rơn"
+          },
+          "sentence": "Chúng tôi tìm được một nhà hàng yên tĩnh.",
+          "trap": "Đọc “res-tau-rừn” dễ biến phần giữa thành /aʊ/ và làm mờ /nt/ cuối."
+        },
+        "word": "restaurant"
+      },
+      "id": "word:restaurant"
+    },
+    {
+      "exercise": {
+        "en": {
+          "check": "Tap on /kʌm/. Are the following syllables lighter than this beat?",
+          "fix": "Close your lips for /m/ in /kʌm/, then touch your upper teeth with your lower lip for /f/. Glide through /ɚ/, touch lightly for /t/ and finish with a soft /bəl/.",
+          "meaning": "pleasant and easy to use or wear",
+          "note": "A three-syllable version is also common. This four-syllable model lets you practise each movement.",
+          "trap": "Giving the later syllables so much weight that the first beat loses prominence."
+        },
+        "evidence": {
+          "noteEn": "Emma at mmmEnglish covers this adjective in a lesson on recurring learner errors.",
+          "noteVi": "Emma của mmmEnglish nêu cách đọc tính từ này trong bài về các lỗi học viên hay gặp.",
+          "type": "observation",
+          "url": "https://mmmenglish.com/2018/08/09/10-most-difficult-english-adjectives-english-pronunciation/"
+        },
+        "group": "rhythm",
+        "ipa": "ˈkʌm.fɚ.tə.bəl",
+        "phrase": "a comfortable chair",
+        "sentence": "This is a comfortable chair.",
+        "source": "https://dictionary.cambridge.org/pronunciation/english/comfortable",
+        "stress": 0,
+        "syllables": [
+          "kʌm",
+          "fɚ",
+          "tə",
+          "bəl"
+        ],
+        "vi": {
+          "check": "Gõ tay ở /kʌm/. Những âm tiết tiếp theo có nhẹ hơn nhịp này không?",
+          "fix": "Khép môi ở /m/ trong /kʌm/, đưa môi dưới tới răng trên cho /f/. Lướt qua /ɚ/, chạm lưỡi thật nhanh ở /t/ rồi kết bằng /bəl/ nhẹ.",
+          "meaning": "thoải mái",
+          "note": "Cách đọc ba âm tiết cũng phổ biến. Mẫu bốn âm tiết giúp bạn tập từng động tác.",
+          "phrase": "một chiếc ghế ngồi êm",
+          "reading": {
+            "closer": "KÂM-fơr-tơ-bơl",
+            "wrong": "câm-PHƠR-tơ-bơl"
+          },
+          "sentence": "Chiếc ghế này ngồi rất êm.",
+          "trap": "Đọc các nhịp sau quá mạnh, làm chìm trọng âm đầu."
+        },
+        "word": "comfortable"
+      },
+      "id": "word:comfortable"
+    }
+  ]
+}

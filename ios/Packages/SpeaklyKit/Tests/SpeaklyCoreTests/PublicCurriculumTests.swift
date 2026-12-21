@@ -40,7 +40,7 @@ private func publicLesson(_ name: String) -> [String: Any] {
 @Test func publicWireEnvelopesAreTypedAndBoundedForAllKindNames() throws {
     #expect(CurriculumKind.allCases.count == 15)
     #expect(CurriculumKind.readable.count == 6)
-    #expect(CurriculumKind.loadable.count == 10)
+    #expect(CurriculumKind.loadable.count == 15)
     for kind in CurriculumKind.allCases {
         let id = kind.rawValue + ":abc-0_1"
         #expect(kind.validID(id))
@@ -80,10 +80,7 @@ private func publicLesson(_ name: String) -> [String: Any] {
     #expect(throws: PublicCurriculumError.cursor) {
         _ = try DevicePublicCurriculum.request(kind: .topic, after: "1:topic:x&token=secret")
     }
-    #expect(throws: PublicCurriculumError.unsupported) {
-        _ = try DevicePublicCurriculum.request(kind: .ipa, after: nil)
-    }
-    for kind in CurriculumKind.media {
+    for kind in CurriculumKind.media + CurriculumKind.pronunciation {
         let request = try DevicePublicCurriculum.request(kind: kind, after: nil)
         #expect(request.httpMethod == "GET" && request.url?.query == "kind=" + kind.rawValue)
         #expect(request.httpBody == nil && request.value(forHTTPHeaderField: "Authorization") == nil)
@@ -333,7 +330,8 @@ private func workerMediaFixture() throws -> [String: Any] {
     let selection = PublicSourceSelection(preferences: preferences)
     #expect(selection.preferred == .bundled)
     #expect(selection.snapshot(.lesson) == nil)
-    #expect(selection.beginFetch(.ipa) == nil)
+    let ipa = try #require(selection.beginFetch(.ipa))
+    selection.cancel(.ipa, ticket: ipa)
     let first = try #require(selection.beginFetch(.lesson))
     let next = try #require(selection.beginFetch(.lesson))
     let offline = try publicOffline()
@@ -375,4 +373,76 @@ private func workerMediaFixture() throws -> [String: Any] {
     #expect(merged.matching(.reading).first?.cards.map(\.id) == reading.cards.map(\.id))
     #expect(merged.matching(.topic).first?.cards.first?.webSentenceID == "0-0")
     #expect(merged.replyDeck(for: "topic:fixture-reply")?.cards.first?.answer == "May I help?")
+}
+
+private struct PronunciationPageFixture: PublicCurriculumTransport, PronunciationLibrary {
+    let bundled: PronunciationCatalog
+    let bytes: Data
+
+    func catalog() async throws -> PronunciationCatalog { bundled }
+    func page(kind: CurriculumKind, after: String?, timeout: TimeInterval) async throws -> Data { bytes }
+}
+
+@Test @MainActor func publicPronunciationPreservesNativeSlotsAndFallsBack() async throws {
+    let root = publicTestRoot.appendingPathComponent("Fixtures")
+    let bundled = try PronunciationCatalog.decode(Data(contentsOf: root.appendingPathComponent("pronunciation-v60.json")))
+    let raw = try Data(contentsOf: root.appendingPathComponent("public-pronunciation.json"))
+    let samples = try #require(JSONSerialization.jsonObject(with: raw) as? [String: [[String: Any]]])
+    let offline = try publicOffline()
+    for kind in CurriculumKind.pronunciation {
+        let rows = try #require(samples[kind.rawValue])
+        var valid = rows[0]
+        var item = try #require(valid["exercise"] as? [String: Any])
+        var en = try #require(item["en"] as? [String: Any])
+        let field = kind == .ipa ? "cue" : kind == .word ? "fix" : "explanation"
+        en[field] = "Updated coaching"
+        item["en"] = en
+        valid["exercise"] = item
+        var broken = rows[1]
+        var damaged = try #require(broken["exercise"] as? [String: Any])
+        switch kind {
+        case .ipa: damaged["sound"] = "ɪ"
+        case .word: damaged["stress"] = true
+        case .stress: damaged["answer"] = 99
+        case .endings: damaged["choices"] = []
+        case .linking: damaged["distractor"] = damaged["answer"]
+        default: throw PublicCurriculumError.unsupported
+        }
+        broken["exercise"] = damaged
+        let mismatched: [String: Any] = ["id": kind.rawValue + ":unknown", "exercise": item]
+        let bytes = try publicPage(kind, rows: [broken, mismatched, valid], skipped: 1)
+        let source = PronunciationPageFixture(bundled: bundled, bytes: bytes)
+        let snapshot = try await PublicCurriculum.read(kind, offline: offline, using: source)
+        let wire = try #require(valid["id"] as? String)
+        let native = item["id"] as? String ?? wire
+        #expect(snapshot.accepted == Set([wire]))
+        #expect(snapshot.skipped == 3)
+        let selection = PublicSourceSelection()
+        let ticket = try #require(selection.beginFetch(kind))
+        try selection.install(snapshot, ticket: ticket)
+        let result = bundled.preferringPublic(selection.downloads)
+        #expect(result.downloadedIDs == Set([native]))
+        func coaching(_ catalog: PronunciationCatalog, _ id: String) -> String? {
+            switch kind {
+            case .ipa: return catalog.guides.values.first { $0.id == id }?.en.cue
+            case .word: return catalog.words.first { $0.id == id }?.en.fix
+            default: return catalog.drills.first { $0.id == id }?.en.explanation
+            }
+        }
+        #expect(coaching(result, native) == "Updated coaching")
+        let second = try #require((damaged["id"] ?? broken["id"]) as? String)
+        #expect(coaching(result, second) != nil)
+        #expect(coaching(result, second) == coaching(bundled, second))
+        let refresh = try #require(selection.beginFetch(kind))
+        selection.cancel(kind, ticket: refresh)
+        #expect(selection.snapshot(kind) == nil)
+        let fallback = bundled.preferringPublic(selection.downloads)
+        #expect(fallback.downloadedIDs.isEmpty)
+        #expect(coaching(fallback, native) == coaching(bundled, native))
+        let retry = try #require(selection.beginFetch(kind))
+        try selection.install(snapshot, ticket: retry)
+        #expect(coaching(bundled.preferringPublic(selection.downloads), native) == "Updated coaching")
+        selection.select(.bundled)
+        #expect(bundled.preferringPublic(selection.downloads).downloadedIDs.isEmpty)
+    }
 }

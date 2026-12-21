@@ -9,8 +9,8 @@ public enum CurriculumKind: String, CaseIterable, Sendable {
 
     public static let readable: [Self] = [.topic, .passage, .lesson, .situation, .interview, .vocabulary]
     public static let media: [Self] = [.film, .dialogue, .song, .watch]
-    /// Audited native renderers only; the wire has additional pronunciation kinds.
-    public static let loadable = readable + media
+    public static let pronunciation: [Self] = [.ipa, .word, .stress, .endings, .linking]
+    public static let loadable = readable + media + pronunciation
     public func validID(_ id: String) -> Bool {
         id.hasPrefix(rawValue + ":") && InterviewTrack.validSlug(String(id.dropFirst(rawValue.count + 1)))
     }
@@ -80,6 +80,7 @@ public struct PublicCurriculum: Sendable {
     public private(set) var tracks: [InterviewTrack]
     public private(set) var publicTrackIDs = Set<String>()
     public private(set) var publicDeckIDs = Set<String>()
+    private(set) var pronunciationRows: [PublicPronunciation] = []
     public private(set) var films: [MediaLibrary.Film] = []
     public private(set) var dialogues: [PublicDialogue] = []
     public private(set) var songs: [MediaLibrary.Song] = []
@@ -132,6 +133,11 @@ public struct PublicCurriculum: Sendable {
             return duration
         }
         guard CurriculumKind.loadable.contains(kind) else { throw PublicCurriculumError.unsupported }
+        let catalog: PronunciationCatalog?
+        if CurriculumKind.pronunciation.contains(kind) {
+            guard let library = source as? any PronunciationLibrary else { throw PublicCurriculumError.unsupported }
+            catalog = try await library.catalog()
+        } else { catalog = nil }
         var next: String?
         var previous = Set<String>()
         var result = Self(offline: offline, kind: kind)
@@ -154,7 +160,7 @@ public struct PublicCurriculum: Sendable {
                 guard let row = item as? CurriculumPage.Record,
                       let id = row["id"] as? String, kind.validID(id), !result.accepted.contains(id),
                       let exercise = row["exercise"] as? CurriculumPage.Record,
-                      let projection = try? CurriculumAdapter.project(kind, id: id, item: exercise, offline: offline)
+                      let projection = try? CurriculumAdapter.project(kind, id: id, item: exercise, offline: offline, pronunciation: catalog)
                 else { result.skipped += 1; continue }
                 result.add(projection)
                 result.accepted.insert(id)
@@ -167,6 +173,7 @@ public struct PublicCurriculum: Sendable {
 
     private mutating func add(_ item: CurriculumAdapter.Projection) {
         switch item {
+        case let .pronunciation(row): pronunciationRows.append(row)
         case let .film(value): films.append(value)
         case let .dialogue(value): dialogues.append(value)
         case let .song(value): songs.append(value)

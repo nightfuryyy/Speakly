@@ -2,14 +2,38 @@ import Foundation
 
 /// Frozen v60 public teaching content. No profile, credentials or learner audio.
 public struct PronunciationCatalog: Decodable, Sendable {
+    private enum CodingKeys: String, CodingKey { case schema, source, notice, pairs, guides, words, reading, drills }
+    public private(set) var downloadedIDs = Set<String>()
+
+    public func preferringPublic(_ downloads: [PublicCurriculum]) -> Self {
+        var result = self
+        for row in downloads.flatMap(\.pronunciationRows) {
+            switch row {
+            case let .guide(sound, guide):
+                guard guides[sound]?.id == guide.id else { continue }
+                result.guides[sound] = guide
+                result.downloadedIDs.insert(guide.id)
+            case let .word(word):
+                guard let index = words.firstIndex(where: { $0.id == word.id }) else { continue }
+                result.words[index] = word
+                result.downloadedIDs.insert(word.id)
+            case let .drill(drill):
+                guard let index = drills.firstIndex(where: { $0.id == drill.id && $0.mode == drill.mode }) else { continue }
+                result.drills[index] = drill
+                result.downloadedIDs.insert(drill.id)
+            }
+        }
+        return result
+    }
+
     public let schema: Int
     public let source: String
     public let notice: String
     public let pairs: [Contrast]
-    public let guides: [String: Guide]
-    public let words: [Trap]
+    public private(set) var guides: [String: Guide]
+    public private(set) var words: [Trap]
     public let reading: ReadingGuide
-    public let drills: [Drill]
+    public private(set) var drills: [Drill]
 
     public struct Contrast: Decodable, Identifiable, Sendable {
         public let id, group: String

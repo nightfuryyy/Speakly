@@ -52,7 +52,11 @@ public struct PublicCurriculumScreen: View {
         case .dialogue: return t("Hội thoại nghe chép", "Dictation dialogues")
         case .song: return t("Bài hát", "Songs")
         case .watch: return t("Nguồn xem thêm", "Watch sources")
-        default: return type.rawValue
+        case .ipa: return t("Hướng dẫn IPA", "IPA guides")
+        case .word: return t("Từ dễ nhầm", "Tricky words")
+        case .stress: return DrillMode.stress.title(english)
+        case .endings: return DrillMode.endings.title(english)
+        case .linking: return DrillMode.linking.title(english)
         }
     }
 
@@ -63,6 +67,12 @@ public struct PublicCurriculumScreen: View {
                     sourcePicker
                     LearningStorageNotice(shelf: shelf, english: english)
                     if CurriculumKind.media.contains(kind) { mediaLessons }
+                    else if CurriculumKind.pronunciation.contains(kind) {
+                        Section(title(kind)) {
+                            Text(t("Mở Thư viện → Phát âm để luyện nhóm này.",
+                                   "Open Library → Pronunciation to practice this category."))
+                        }
+                    }
                     else { lessons(curriculum.snapshot(kind) ?? PublicCurriculum(offline: offline, kind: kind)) }
                 }
                 .scrollDismissesKeyboard(.interactively)
@@ -163,7 +173,7 @@ public struct PublicCurriculumScreen: View {
     private var sourcePicker: some View {
         Section {
             Picker(t("Dạng bài", "Category"), selection: $kind) {
-                ForEach(media == nil ? CurriculumKind.readable : CurriculumKind.loadable, id: \.self) { type in
+                ForEach(media == nil ? CurriculumKind.readable + CurriculumKind.pronunciation : CurriculumKind.loadable, id: \.self) { type in
                     Text(title(type)).tag(type)
                 }
             }
@@ -198,8 +208,13 @@ public struct PublicCurriculumScreen: View {
                     .accessibilityIdentifier("public.failed")
             }
         } footer: {
-            Text(t("Chỉ tải văn bản; bài nghe dùng giọng trên máy.",
-                   "Text only; listening uses the device voice."))
+            if CurriculumKind.pronunciation.contains(kind) {
+                Text(t("Chỉ tải hướng dẫn cho bài khớp với kho có sẵn. Mẫu nghe dùng âm thanh có sẵn hoặc giọng trên máy.",
+                       "Only matching lessons use downloaded guidance. Examples use bundled audio or the device voice."))
+            } else {
+                Text(t("Chỉ tải văn bản; bài nghe dùng giọng trên máy.",
+                       "Text only; listening uses the device voice."))
+            }
         }
     }
 

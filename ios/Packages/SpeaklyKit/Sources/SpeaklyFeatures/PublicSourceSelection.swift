@@ -9,6 +9,9 @@ import SpeaklyCore
 public final class PublicSourceSelection {
     public private(set) var preferred: PublicLessonSource
     private var cache = PublicCurriculumCache()
+    // Keep the previous snapshot for refresh integrity checks, but use the
+    // bundle after an interrupted pronunciation download until a new success.
+    private var bundledFallback = Set<CurriculumKind>()
     @ObservationIgnored private var pending: [CurriculumKind: UUID] = [:]
     @ObservationIgnored private let preferences: (any PublicSourcePreferenceStore)?
 
@@ -19,11 +22,11 @@ public final class PublicSourceSelection {
 
     public var downloads: [PublicCurriculum] {
         guard preferred == .online else { return [] }
-        return CurriculumKind.loadable.compactMap { cache[$0] }
+        return CurriculumKind.loadable.compactMap { snapshot($0) }
     }
 
     public func snapshot(_ kind: CurriculumKind) -> PublicCurriculum? {
-        preferred == .online ? cache[kind] : nil
+        preferred == .online && !bundledFallback.contains(kind) ? cache[kind] : nil
     }
 
     public func select(_ source: PublicLessonSource) {
@@ -31,6 +34,7 @@ public final class PublicSourceSelection {
         preferences?.write(source)
         if source == .bundled {
             pending.removeAll()
+            bundledFallback.removeAll()
             cache.clear()
         }
     }
@@ -46,12 +50,15 @@ public final class PublicSourceSelection {
     }
 
     func cancel(_ kind: CurriculumKind, ticket: UUID) {
-        if pending[kind] == ticket { pending.removeValue(forKey: kind) }
+        guard pending[kind] == ticket else { return }
+        pending.removeValue(forKey: kind)
+        if CurriculumKind.pronunciation.contains(kind) { bundledFallback.insert(kind) }
     }
 
     func install(_ snapshot: PublicCurriculum, ticket: UUID) throws {
         guard preferred == .online, pending[snapshot.kind] == ticket else { throw CancellationError() }
         try cache.install(snapshot)
+        bundledFallback.remove(snapshot.kind)
         pending.removeValue(forKey: snapshot.kind)
     }
 }

@@ -120,6 +120,7 @@ struct TrapPracticeView: View {
     @ViewBuilder
     private func sample(_ word: PronunciationCatalog.Trap, _ info: PronunciationCatalog.Explanation) -> some View {
         PronunciationCard {
+            PublicLessonSourceLabel(online: data.downloadedIDs.contains(word.id), english: english)
             PronunciationGuideHeading(title: english ? "Say the word" : "Tạo âm", icon: "waveform")
             VStack(alignment: .leading, spacing: 6) {
                 Text(word.word).font(.title.weight(.bold)).accessibilityIdentifier("words.word")

@@ -174,9 +174,13 @@ public struct PronunciationScreen: View {
     @Environment(\.scenePhase) private var phase
 
     private let initialSection: PronunciationEntry?
+    /// Server guidance the learner downloaded in Library; nil or bundled source keeps the bundle.
+    private let publicSource: PublicSourceSelection?
+
     public init(english: Bool, library: any PronunciationLibrary, audio: any PronunciationAudio,
-                initialSection: PronunciationEntry? = nil) {
+                initialSection: PronunciationEntry? = nil, publicSource: PublicSourceSelection? = nil) {
         self.initialSection = initialSection
+        self.publicSource = publicSource
         self.english = english
         self.library = library
         _player = State(initialValue: PronunciationPlayback(audio))
@@ -207,7 +211,10 @@ public struct PronunciationScreen: View {
         .speaklyPage()
         .task(id: attempt) {
             guard catalog == nil else { return }
-            do { catalog = try await library.catalog() }
+            do {
+                let bundled = try await library.catalog()
+                catalog = bundled.preferringPublic(publicSource?.downloads ?? [])
+            }
             catch { if !Task.isCancelled { failed = true } }
         }
         .onChange(of: phase) { _, next in if next == .background { player.interrupt() } }
