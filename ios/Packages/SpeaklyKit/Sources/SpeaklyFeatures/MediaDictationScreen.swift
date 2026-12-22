@@ -283,6 +283,7 @@ struct MediaDictationScreen: View {
                 filter = entry.id.hasPrefix("dictation:") ? "all" : "single"
                 show(entry.id)
                 reviewFocus = entry.wordIndexes
+                blanks = false  // Only a typed line can clear a mistake.
             } label: {
                 Label(retryLabel(entry.id), systemImage: "arrow.counterclockwise")
             }
@@ -422,6 +423,12 @@ struct MediaDictationScreen: View {
                     .accessibilityIdentifier("media.dictation.corrections")
                 }
             } else {
+                if solvedGaps {
+                    Text(english ? "You have just seen this line, so typing it now is not graded. Start over to be graded."
+                                 : "Bạn vừa xem cả câu khi điền từ, nên lần chép này không tính điểm. Bấm Làm lại để được chấm.")
+                        .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+                        .accessibilityIdentifier("media.dictation.ungraded")
+                }
                 TextField(english ? "Type what you hear" : "Nhập lời bạn nghe được", text: answerBinding, axis: .vertical)
                     .id(turn.entryID)
                     .focused($writing).lineLimit(3...8)

@@ -183,15 +183,18 @@ struct AdvancedRetellView: View {
 
     private func start(resuming: Bool = false) {
         guard !timing, !run.finished, player.state == .idle || player.state == .recording else { return }
+        if resuming { player.cancel() }  // Clears the old interruption notice, keeps the take.
         let baseElapsed = resuming ? elapsed : 0
         elapsed = baseElapsed
         paused = false
         timing = true
         let start = ContinuousClock.now
         clockTask = Task { @MainActor in
-            while !Task.isCancelled && timing {
+            while !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
-                guard timing, !Task.isCancelled else { return }
+                if Task.isCancelled { return }
+                // The exercise turned timing off: keep the time even if this row is not on screen.
+                guard timing else { return pauseClock() }
                 let now = ContinuousClock.now
                 elapsed = min(run.seconds, baseElapsed + Int((now - start).components.seconds))
                 if elapsed >= run.seconds {

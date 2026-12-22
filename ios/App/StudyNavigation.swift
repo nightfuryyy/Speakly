@@ -104,6 +104,7 @@ struct StudyNavigation: View {
     @Environment(\.timeZone) private var timeZone
     @Environment(\.scenePhase) private var shortcutPhase
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     private let shortcuts = StudyShortcutInbox.shared
 
     private func root(_ name: String) -> URL { Bundle.main.bundleURL.appendingPathComponent(name) }
@@ -473,9 +474,11 @@ struct StudyNavigation: View {
                 Spacer(minLength: 0)
                 if let page { resume(page) }
             }
-            VStack(alignment: .leading, spacing: 0) {
-                practiceChips
-                if let page { resume(page) }
+            if verticalSizeClass != .compact {
+                VStack(alignment: .leading, spacing: 0) {
+                    practiceChips
+                    if let page { resume(page) }
+                }
             }
             // Largest text sizes: one scrolling row, so the bar never covers a landscape screen.
             ScrollView(.horizontal) {

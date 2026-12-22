@@ -140,12 +140,7 @@ final class TodayTopicUITests: XCTestCase {
 
     func testSheetAsksBeforeDiscardingAnInterview() {
         let app = launch()
-        let direct = item("shell.interview", app)
-        if direct.exists && direct.isHittable { FixtureUI.tap(direct, in: app) }
-        else {
-            tap("shell.today.sections", app)
-            FixtureUI.tap(app.buttons["Interview"].firstMatch, in: app)
-        }
+        tap("shell.interview", app)
         let question = app.staticTexts["interview.question"].firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: 8))
         let first = question.label
@@ -164,14 +159,7 @@ final class TodayTopicUITests: XCTestCase {
 
     func testLearningRoutesKeepBothCursorsWhenReturningToAnotherTab() {
         let app = launch()
-        func conversation() {
-            let direct = item("shell.conversation", app)
-            if direct.exists && direct.isHittable { FixtureUI.tap(direct, in: app) }
-            else {
-                tap("shell.today.sections", app)
-                FixtureUI.tap(app.buttons["Conversation"].firstMatch, in: app)
-            }
-        }
+        func conversation() { tap("shell.conversation", app) }
         func counter(_ phrase: String, file: StaticString = #filePath, line: UInt = #line) {
             // Don't match an inactive tab's retained study view; verify the actual visible step.
             let marker = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label == %@", "library.counter", phrase)).firstMatch

@@ -150,7 +150,10 @@ public struct ReviewScreen: View {
             offset = 0
         }
         .onChange(of: model.page?.searchIdentity) { _, _ in offset = 0 }
-        .onChange(of: presented != nil, initial: true) { _, active in onEditing(active) }
+        .onChange(of: presented != nil, initial: true) { _, active in
+            if active { dictation?.stop() }  // Editing a card opens over a spoken answer.
+            onEditing(active)
+        }
         .task { if model.page == nil { model.refresh() } }
         // One app-owned presentation route. A destructive confirmation is
         // not anchored to a scrolling card or the retiring search keyboard.

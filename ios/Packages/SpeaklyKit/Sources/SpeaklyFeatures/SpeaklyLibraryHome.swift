@@ -486,7 +486,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                 .accessibilityIdentifier("library.home.searchResults")
                 .accessibilityValue(t("Từ khóa: ", "Search query: ") + query)
                 .privacySensitive()
-            practiceRows(kinds)
+            ForEach(kinds, id: \.id) { searchResult($0.route, $0.title, $0.detail, $0.icon, $0.id) }
             savedRows(hits)
             ForEach(matches.prefix(pageSize)) { match in matchLink(match) }
             if kinds.isEmpty && matches.isEmpty && hits.isEmpty {
