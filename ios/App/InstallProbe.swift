@@ -66,9 +66,6 @@ struct InstallProbe: View {
                 Text("PolyForm Noncommercial 1.0.0")
                 Text("https://polyformproject.org/licenses/noncommercial/1.0.0/")
                     .textSelection(.enabled)
-                Text("Speakly · Piper en_US-lessac-medium")
-                Text("https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/lessac/medium/MODEL_CARD")
-                    .textSelection(.enabled)
             }.font(.footnote)
         }
         #if !INSTALL_A

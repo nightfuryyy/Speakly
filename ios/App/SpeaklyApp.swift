@@ -387,7 +387,8 @@ struct SpeaklyApp: App {
                                          onSharedWrite: { reviewModel.refresh() })
         learningStore = learning
         let positions = LocalStore(content: root, directory: directory)
-        let audio = fixtureAudio ?? TodayPracticeAudio(device: DeviceAudio(content: root), library: learning)
+        let audio = fixtureAudio ?? TodayPracticeAudio(device: DeviceAudio(content: root), library: learning,
+                                                       online: client as? any SampleVoiceClient)
         _model = State(initialValue: PracticeModel(store: TodayTopicRepository(positions: positions, library: learning),
                                                   audio: audio, wordAudio: wordAudio, onCompletedTurn: { promptID in
             if let id = LearningCard.webSentenceID(for: promptID) {
@@ -410,7 +411,7 @@ struct SpeaklyApp: App {
                 return TestAudio()
             }
             #endif
-            return LearningAudio(card: card, device: DeviceAudio(content: root))
+            return LearningAudio(card: card, device: DeviceAudio(content: root), online: client as? any SampleVoiceClient)
         }))
     }
     #endif

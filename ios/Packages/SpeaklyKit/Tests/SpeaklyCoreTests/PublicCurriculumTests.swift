@@ -161,9 +161,9 @@ private func publicLesson(_ name: String) -> [String: Any] {
     let set = try await PublicCurriculum.read(.topic, offline: offline, using: PublicFixtures([data]))
     #expect(set.accepted == Set(["topic:a"]))
     #expect(set.skipped == 3)
-    #expect(set.decks.first?.cards.first?.bundledClip == "audio/cafe/0-0.mp3")
+    #expect(set.decks.first?.cards.first?.webSentenceID == "0-0")
     let addition = try #require(set.decks.first { $0.id == "topic:a" }).cards[0]
-    #expect(addition.webSentenceID == nil && addition.bundledClip == nil)
+    #expect(addition.webSentenceID == nil)
     #expect(set.decks.last?.cards.first?.answer == "Could you wait?")
 }
 

@@ -135,6 +135,15 @@ public struct AISettingsScreen: View {
                     : "Nhận xét bản thu và giọng AI chỉ dùng khóa riêng. Khóa chỉ giữ trong phiên, trừ khi bạn chọn lưu an toàn cho từng dịch vụ. Tắt AI sẽ dừng yêu cầu nhưng không xóa khóa. Khóa không bao giờ được xuất ra tệp hay bản sao lưu.")
             }
         }
+        if let voices = SampleVoiceNote.names(state.sampleVoices, english: english) {
+            Section(english ? "Lesson samples" : "Nghe mẫu trong bài") {
+                Text(english
+                     ? "The sample button in bundled lessons sends that sentence to \(voices) and uses quota. Turn AI off to use this iPhone's voice."
+                     : "Nút nghe mẫu ở bài có sẵn gửi câu đó tới \(voices) và dùng hạn mức. Tắt AI để dùng giọng của iPhone.")
+                    .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+                    .accessibilityIdentifier("ai.samples")
+            }
+        }
         provider
         if state.locked.contains(state.primary) { lockedStorage }
         else { credentials }

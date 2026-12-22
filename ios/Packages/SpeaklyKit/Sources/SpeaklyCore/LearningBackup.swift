@@ -34,9 +34,8 @@ public extension LearningCatalog {
         let category = lessons.contains { ($0.studyCategory ?? "Công việc") == filters.category } ? filters.category : nil
         let level = lessons.contains { $0.level == filters.level } ? filters.level : nil
         return matching(.speaking, level: level ?? "", query: filters.query ?? "").filter { deck in
-            let hasAudio = deck.cards.contains { $0.bundledClip != nil }
             return (category == nil || category == (deck.studyCategory ?? "Công việc"))
-                && (filters.type != "audio" || hasAudio) && (filters.type != "text" || !hasAudio)
+                && filters.type != "audio"  // No recorded clip is bundled with any lesson.
                 && (filters.unfinished != true || !completed.contains(deck.id))
         }
     }

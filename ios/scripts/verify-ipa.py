@@ -172,7 +172,7 @@ with ZipFile(file) as ipa:
     if encoded != (source / "content-manifest.json").read_bytes():
         raise ValueError("Packaged manifest differs from reviewed content")
     manifest = json.loads(encoded)
-    if manifest["scope"] != "subset" or manifest["counts"] != {"topics": 1, "lines": 8, "mp3": 8}:
+    if manifest["scope"] != "subset" or manifest["counts"] != {"topics": 1, "lines": 8, "mp3": 0}:
         raise ValueError("Unexpected lesson scope")
     expected_files = {lesson + entry["path"] for entry in manifest["files"]}
     expected_files.add(lesson + "content-manifest.json")

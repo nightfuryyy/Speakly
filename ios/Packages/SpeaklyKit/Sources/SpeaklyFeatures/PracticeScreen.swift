@@ -20,6 +20,8 @@ public struct PracticeScreen: View {
     @Environment(\.openURL) private var openURL
     /// Set after the first successful recording. Hides newcomer hints from then on.
     @AppStorage(PracticeOnboarding.key) private var practiced = false
+    @AppStorage("speakly.today.stepsCollapsed") private var stepsCollapsed = true
+    @State private var sampleVoices: [AIVoice] = []
     @State private var sampleHighlighted = false
     @State private var lessonViewport = CGSize(width: 375, height: 550)
     @AccessibilityFocusState(for: .voiceOver) private var sampleFocused: Bool
@@ -85,6 +87,7 @@ public struct PracticeScreen: View {
             if let reviewStore { ReviewEditor(model: reviewStore, card: card, english: english) }
         }
         .task { await model.load() }
+        .sampleVoices(from: session, into: $sampleVoices)
         .onChange(of: scenePhase) { _, state in
             // Control Center, Notification Center and permission prompts only make us inactive.
             if state == .background { model.suspend() }
@@ -147,12 +150,17 @@ public struct PracticeScreen: View {
                 PracticeLessonBanner(practice: session, english: english, compact: compact)
                 Rectangle().fill(SpeaklyWeb.line).frame(height: 1).accessibilityHidden(true)
                 VStack(spacing: 0) {
-                    PracticeStepStrip(step: session.step, english: english)
+                    PracticeStepStrip(step: session.step, english: english,
+                                      returning: PracticeOnboarding.done(practiced), stored: $stepsCollapsed)
+                        .id(session.current.id)
                         .padding(.bottom, compact ? 2 : 7)
                     prompt(session.current, compact: compact)
                     sampleControls(session.step)
                         .padding(.top, compact ? 9 : 13)
                         .id("today.sample-group")
+                    if !sampleVoices.isEmpty {
+                        SampleVoiceNote(voices: sampleVoices, english: english).padding(.top, 6)
+                    }
                     recorder(compact: compact)
                         .id("today.recorder")
                         .padding(.top, compact ? 9 : 22)

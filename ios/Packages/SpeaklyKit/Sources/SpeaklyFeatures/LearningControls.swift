@@ -12,6 +12,9 @@ struct LearningControls: View {
     var canReviewOnline = false
     var feedbackPrompt: LocalFeedbackPrompt? = nil
     var feedbackSession: (any AIClient)? = nil
+    /// Set when this text may be read by the learner's own AI key.
+    var voiceSession: (any AIClient)? = nil
+    @State private var voices: [AIVoice] = []
 
     private func text(_ vi: String, _ en: String) -> String { english ? en : vi }
 
@@ -22,11 +25,12 @@ struct LearningControls: View {
                     model.stopPlayback()
                 }
             } else {
-                control(deviceVoice ? text("Nghe giọng máy", "Listen to device voice")
+                control(deviceVoice && voices.isEmpty ? text("Nghe giọng máy", "Listen to device voice")
                                     : text("Nghe mẫu", "Listen to sample"),
                         "speaker.wave.2.fill", "play") { model.play(own: false, pace: reviewStore?.page?.pace ?? .normal) }
                     .disabled(model.mode != .idle)
             }
+            SampleVoiceNote(voices: voices, english: english)
             if canRecord {
                 recordingControls
                 if feedbackPrompt != nil && model.maxRecordingSeconds > 45 && !model.localFeedback.expanded {
@@ -52,6 +56,7 @@ struct LearningControls: View {
                 Text(text("Đã dừng ở \(model.maxRecordingSeconds) giây.", "Stopped at the \(model.maxRecordingSeconds)-second limit.")).font(.callout)
             }
         }
+        .sampleVoices(from: voiceSession, into: $voices)
     }
 
     @ViewBuilder private var recordingControls: some View {

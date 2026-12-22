@@ -12,9 +12,8 @@ assert.equal(manifest.id, 'topic:topic-0')
 assert.equal(manifest.github, fixture.github)
 assert.equal(manifest.siteReference, fixture.siteReference)
 assert.deepEqual(manifest.lineIDs, fixture.lines.map(x => x[0]))
-assert.deepEqual(manifest.counts, {topics: 1, lines: 8, mp3: 8})
-const sortedPaths = ['lesson.json', 'content-manifest.json', ...fixture.lines.map((_, i) =>
-  'audio/cafe/0-' + i + '.mp3')].sort()
+assert.deepEqual(manifest.counts, {topics: 1, lines: 8, mp3: 0})
+const sortedPaths = ['content-manifest.json', 'lesson.json']
 const actual = readdirSync(base, { recursive: true, withFileTypes: true })
   .filter(x => !x.isDirectory()).map(x => join(x.parentPath, x.name).slice(base.length)).sort()
 assert.deepEqual(actual, sortedPaths, 'Package contains missing or unapproved files')
@@ -28,8 +27,7 @@ assert.equal(lesson.id, fixture.id)
 assert.equal(lesson.lines.length, 8)
 for (const [i, line] of lesson.lines.entries()) {
   assert.equal(line.id, fixture.lines[i][0])
-  assert.equal(line.audio, 'audio/cafe/0-' + i + '.mp3')
-  assert.equal(createHash('sha256').update(readFileSync(join(base, line.audio))).digest('hex'), fixture.lines[i][2])
+  assert.equal(line.audio, line.id)
   const row = [line.english, line.ipa, line.vietnamese, line.tipVI]
   assert.equal(createHash('sha256').update(JSON.stringify(row)).digest('hex'), fixture.lines[i][1])
 }

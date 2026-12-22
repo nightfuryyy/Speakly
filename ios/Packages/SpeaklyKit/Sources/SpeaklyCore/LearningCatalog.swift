@@ -43,15 +43,6 @@ public struct LearningCard: Decodable, Identifiable, Sendable {
         return "\(slot)-\(line)"
     }
 
-    // No arbitrary filenames or URLs from the catalog. A reviewed café ID maps
-    // to the same eight clips that the P1 integrity checker already validates.
-    public var bundledClip: String? {
-        for slot in 0..<8 where id == "topic:topic-0:\(slot)" {
-            return "audio/cafe/0-\(slot).mp3"
-        }
-        return nil
-    }
-
     // Keep parity with workVocabulary.sameExpression, including curly apostrophes.
     public func accepts(_ input: String) -> Bool {
         func normalize(_ value: String) -> String {
@@ -86,7 +77,7 @@ public struct LearningDeck: Decodable, Identifiable, Sendable {
                   let ipa = card.ipa, !ipa.isEmpty, let tip = card.tip,
                   !tip.vi.isEmpty, !tip.en.isEmpty else { return nil }
             lines.append(Prompt(id: card.id, english: card.text, ipa: ipa, vietnamese: vi,
-                                tipVI: tip.vi, tipEN: tip.en, audio: card.bundledClip ?? card.id))
+                                tipVI: tip.vi, tipEN: tip.en, audio: card.id))
         }
         return Lesson(id: id, titleVI: title.vi, titleEN: title.en, level: level, lines: lines)
     }

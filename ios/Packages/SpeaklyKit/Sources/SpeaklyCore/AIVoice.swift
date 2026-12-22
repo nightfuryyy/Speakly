@@ -24,6 +24,19 @@ public enum AIVoice: String, CaseIterable, Sendable {
     }
 }
 
+/// Reads one bundled lesson sentence aloud. The caller keeps the device voice for when this fails.
+public protocol SampleVoiceClient: Sendable {
+    func sampleAudio(_ text: String) async throws -> Data
+}
+
+public extension AIState {
+    /// Groq first, then Gemini, using only the learner's own keys while AI is on.
+    var sampleVoices: [AIVoice] {
+        guard enabled else { return [] }
+        return [AIVoice.hannah, .kore].filter { (keyCounts[$0.vendor] ?? 0) > 0 }
+    }
+}
+
 public extension AIClient {
     // Offline-only clients are not required to make requests.
     func speak(text: String, revision: UInt64) async throws { throw AIFailure(.disabled) }

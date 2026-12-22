@@ -17,7 +17,7 @@ private func fixtureCatalog() throws -> LearningCatalog {
         for (index, prompt) in lesson.lines.enumerated() {
             #expect(prompt.webSentenceID == "\(slot)-\(index)")
             #expect(!prompt.ipa.isEmpty && !prompt.vietnamese.isEmpty && !prompt.tipEN.isEmpty)
-            #expect(prompt.audio == (slot == 0 ? "audio/cafe/0-\(index).mp3" : prompt.id))
+            #expect(prompt.audio == prompt.id)
         }
     }
     #expect(LearningCard.webSentenceID(for: "topic:topic-01:2") == nil)

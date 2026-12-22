@@ -11,15 +11,7 @@ public actor LocalStore: LessonRepository {
     }
 
     public func load() throws -> Lesson {
-        let bytes = try Data(contentsOf: content.appendingPathComponent("lesson.json"))
-        let lesson = try Lesson.decode(bytes)
-        for prompt in lesson.lines {
-            let url = content.appendingPathComponent(prompt.audio)
-            guard FileManager.default.isReadableFile(atPath: url.path) else {
-                throw PracticeError.content
-            }
-        }
-        return lesson
+        try Lesson.decode(Data(contentsOf: content.appendingPathComponent("lesson.json")))
     }
 
     public func restore() throws -> Position? {

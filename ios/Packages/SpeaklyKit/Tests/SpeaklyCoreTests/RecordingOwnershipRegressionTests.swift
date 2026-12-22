@@ -13,7 +13,7 @@ private actor RecordingRegressionStore: LessonRepository {
             [
                 "id": "topic:topic-0:\(index)", "english": "Fixture sentence \(index + 1).",
                 "ipa": "fɪkstʃər", "vietnamese": "Câu thử nghiệm \(index + 1).",
-                "tipVI": "Đọc rõ từng từ.", "tipEN": "Speak clearly.", "audio": "audio/cafe/0-\(index).mp3",
+                "tipVI": "Đọc rõ từng từ.", "tipEN": "Speak clearly.", "audio": "topic:topic-0:\(index)",
             ]
         }
         lesson = try Lesson.decode(JSONSerialization.data(withJSONObject: [

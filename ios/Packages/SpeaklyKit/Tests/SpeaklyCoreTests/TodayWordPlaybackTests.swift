@@ -51,7 +51,7 @@ private actor WordTestStore: LessonRepository {
         """ + (0..<8).map { index in
             """
             {"id":"topic:topic-0:\(index)","english":"Could I, please?","ipa":"kʊd","vietnamese":"Xin phép.",
-             "tipVI":"Nghe","tipEN":"Listen","audio":"audio/cafe/0-\(index).mp3"}
+             "tipVI":"Nghe","tipEN":"Listen","audio":"topic:topic-0:\(index)"}
             """
         }.joined(separator: ",") + "]}"
     let lesson = try Lesson.decode(Data(json.utf8))

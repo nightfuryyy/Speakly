@@ -48,7 +48,7 @@
 - PARTIAL: Kiểm nhãn Anh–Việt và sao lưu với chữ cỡ AX3; chưa chứng minh mọi bản dịch, chuyển ngôn ngữ giữa lượt hay cỡ chữ tối đa.
 - Mã: `SpeaklyApp`, `PracticeScreen`, `NativeAssistantScreen`, `ReviewTransferScreen`
 - U: `assistantSeparatesOfflineHelpAndDraftsFromLanguageRequests`, `assistantPreservesExplicitTopicQuantityAndCEFRWithoutChangingTheRequestedMode`
-- S: `testW02C18AssistantEnglishIPADoesNotInventPageContext`, `testG04W02LargeTextEnglishBackupPreviewRemainsReachable`, `testG04W02LargeTextVietnameseBackupSurvivesRotation`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testFiveVisibleTabTargetsAndWebSectionHeadings`, `testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable`
+- S: `testW02C18AssistantEnglishIPADoesNotInventPageContext`, `testG04W02LargeTextEnglishBackupPreviewRemainsReachable`, `testG04W02LargeTextVietnameseBackupSurvivesRotation`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testFiveVisibleTabTargetsAndWebSectionHeadings`, `testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable`, `testReturningLearnerStartsWithCompactStepsAndCanOpenThem`
 
 ### W03 · Đổi bài và phản hồi đến muộn
 
@@ -395,9 +395,9 @@
 
 ### C17 · Giọng đọc trực tuyến
 
-- PARTIAL: Kiểm cho phép từng lượt, WAV hữu hạn và không tự chuyển giọng khác. Cần thử dịch vụ và đường phát thật. Có ca quyền chữ, bản thu và đọc mẫu riêng, dừng giọng giả lập.
-- Mã: `AISpeechButton`, `AISpeechService`, `AIVoice`, `LabeledSwitchRow`
-- U: `onlineVoiceRequiresFreshExplicitPermissionAndUsesOnlyText`, `refusingOversizeTextAndAvoidingVoiceFallback`, `voiceModelsOnlyPlayCompleteBoundedWAV`
+- PARTIAL: Kiểm cho phép từng lượt, WAV hữu hạn và không tự chuyển giọng khác. Nghe mẫu ở bài có sẵn thử Groq rồi Gemini; chưa kiểm bước chuyển sang giọng máy và âm thanh thật. Cần thử dịch vụ và đường phát thật. Có ca quyền chữ, bản thu và đọc mẫu riêng, dừng giọng giả lập.
+- Mã: `AISpeechButton`, `AISpeechService`, `AIVoice`, `LabeledSwitchRow`, `SampleVoiceNote`
+- U: `onlineVoiceRequiresFreshExplicitPermissionAndUsesOnlyText`, `refusingOversizeTextAndAvoidingVoiceFallback`, `voiceModelsOnlyPlayCompleteBoundedWAV`, `lessonSamplesUseGroqThenGeminiAndNeverRepeatAPaidRequest`, `lessonSamplesStopWithAIAndDoNotPauseTextOnTheSameKey`
 - S: `testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop`
 
 ### W29 · Trợ lý hướng dẫn

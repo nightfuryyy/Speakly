@@ -107,12 +107,16 @@ public actor LearningFileStore: LearningStore {
 import AVFoundation
 
 // This adapter never accepts a URL or TTS text from a typed reply. The only
-// samples are local catalog or in-memory exercise text, or reviewed P1 clips.
+// samples are local catalog or in-memory exercise text.
 // Avoid third-party and personal/novelty voices for user-created drafts.
 @MainActor
 public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDelegate {
     private let card: LearningCard
     private let device: any PracticeAudio
+    private let online: (any SampleVoiceClient)?
+    private var clip: AVAudioPlayer?
+    private var clipEnd: DevicePlaybackEnd?
+    private var generation: UInt64 = 0
     private let synth = AVSpeechSynthesizer()
     private let session = AVAudioSession.sharedInstance()
     private var speaking: AVSpeechUtterance?
@@ -122,8 +126,10 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
     public var hasTake: Bool { device.hasTake }
     public var reachedLimit: Bool { device.reachedLimit }
 
-    public init(card: LearningCard, device: any PracticeAudio) {
+    /// `online` is tried first for bundled text. A learner's own text always stays on the device.
+    public init(card: LearningCard, device: any PracticeAudio, online: (any SampleVoiceClient)? = nil) {
         self.card = card
+        self.online = card.isDraft ? nil : online
         self.device = device
         super.init()
         synth.delegate = self
@@ -156,7 +162,7 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
     }
 
     private func interruptedSpeech() {
-        guard speaking != nil else { return }
+        guard speaking != nil || clip != nil else { return }
         cancel()
         onInterruption?()
     }
@@ -167,7 +173,16 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
 
     public func playSample(_ id: String, pace: SamplePace) async throws {
         guard id == card.id, waiting == nil else { throw PracticeError.content }
-        if let path = card.bundledClip { return try await device.playSample(path, pace: pace) }
+        generation &+= 1
+        let ticket = generation
+        // No key, no network, or a used-up quota: read with the installed voice instead.
+        if let online, let bytes = try? await online.sampleAudio(card.text) {
+            try Task.checkCancellation()
+            guard ticket == generation else { throw CancellationError() }
+            if let audio = try? AVAudioPlayer(data: bytes) { return try await play(audio, pace: pace, ticket: ticket) }
+        }
+        try Task.checkCancellation()
+        guard ticket == generation else { throw CancellationError() }
         let voices = AVSpeechSynthesisVoice.speechVoices().filter {
             $0.language == "en-US" && $0.identifier.hasPrefix("com.apple.")
                 && !$0.voiceTraits.contains(.isPersonalVoice) && !$0.voiceTraits.contains(.isNoveltyVoice)
@@ -199,6 +214,29 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
         }
     }
 
+    private func play(_ audio: AVAudioPlayer, pace: SamplePace, ticket: UInt64) async throws {
+        let end = DevicePlaybackEnd()
+        try session.setCategory(.playback, mode: .default)
+        try session.setActive(true)
+        audio.enableRate = true
+        audio.rate = Float(pace.rawValue)
+        clip = audio
+        clipEnd = end
+        defer { if ticket == generation { stopClip() } }
+        try await end.play(audio)
+        try Task.checkCancellation()
+        guard ticket == generation else { throw CancellationError() }
+    }
+
+    private func stopClip() {
+        clipEnd?.cancel()
+        clipEnd = nil
+        guard let clip else { return }
+        clip.stop()
+        self.clip = nil
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
     nonisolated public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
                                               didFinish utterance: AVSpeechUtterance) {
         let id = ObjectIdentifier(utterance)
@@ -223,6 +261,8 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
     }
 
     public func cancel() {
+        generation &+= 1
+        stopClip()
         if let current = speaking { finishSpeech(ObjectIdentifier(current), error: CancellationError()) }
         device.cancel()
     }

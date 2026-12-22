@@ -74,10 +74,13 @@ struct AITarget: Sendable {
     let origin: String
     let model: String
 
-    init(vendor: AIVendor, state: AIState, override model: String? = nil, speech: AIVoice? = nil) throws {
+    init(vendor: AIVendor, state: AIState, override model: String? = nil, speech: AIVoice? = nil,
+         sample: Bool = false) throws {
         self.vendor = vendor
         if let speech {
-            guard speech.vendor == vendor && state.voice == speech && state.primary == vendor && model == nil else {
+            // Lesson samples may use either key; reading other text needs its own permission.
+            let allowed = sample ? state.sampleVoices.contains(speech) : state.voice == speech && state.primary == vendor
+            guard speech.vendor == vendor && allowed && model == nil else {
                 throw AIFailure(.permission)
             }
         }

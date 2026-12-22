@@ -19,7 +19,6 @@ private func learningFixture() throws -> LearningCatalog {
     #expect(cards.count == 768)
     #expect(Set(cards.map(\.id)).count == cards.count)
     #expect(Set(cards.compactMap(\.webSentenceID)).count == 176)
-    #expect(cards.compactMap(\.bundledClip).count == 8)
     #expect(library.matching(.topic, goal: "work", level: "B2").map(\.id) == ["topic:topic-21"])
     #expect(library.matching(.topic, goal: "travel", level: "B2").map(\.id) == ["topic:topic-13"])
     #expect(library.matching(.topic, query: "COFFEE SHOP").count >= 1)
@@ -32,14 +31,13 @@ private func learningFixture() throws -> LearningCatalog {
     #expect(library.matching(.routine).count == 74)
     #expect(library.matching(.vocabulary).count == 7)
     let sample = try #require(library.matching(.topic).first).cards[2]
-    #expect(sample.bundledClip == "audio/cafe/0-2.mp3")
     #expect(sample.webSentenceID == "0-2")
     let prompt = LearningPromptStore(card: sample).load()
     #expect(prompt.lines[0].audio == sample.id)
     #expect(prompt.lines[0].english == sample.text)
     #expect(prompt.lines[0].vietnamese == sample.vi)
     let remote = try #require(library.matching(.reply).first).cards[0]
-    #expect(remote.webSentenceID == nil && remote.bundledClip == nil)
+    #expect(remote.webSentenceID == nil && !remote.isDraft)
 }
 
 @Test func librarySearchIntersectsGoalLevelAndVietnameseText() throws {

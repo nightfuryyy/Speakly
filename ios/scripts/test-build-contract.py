@@ -135,7 +135,8 @@ class BuildContract(unittest.TestCase):
         self.check_archive(extra={"../unexpected": b"mock"})
 
     def test_modified_content(self):
-        self.check_archive(extra={"Lesson/audio/cafe/0-2.mp3": b"changed"})
+        self.check_archive(extra={"Lesson/audio/cafe/0-2.mp3": b"retired sample"},
+                           reason="Unreviewed file outside the lesson")
         self.check_archive(extra={"Lesson/content-manifest.json": b"{}"})
         self.check_archive(extra={"Review/index.json": b"{}"})
         self.check_archive(extra={"Learning/library.json": b"{}"})

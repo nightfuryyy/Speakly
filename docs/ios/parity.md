@@ -11,7 +11,7 @@
 | [GitHub 7e14a48](https://github.com/nightfuryyy/Speakly/tree/7e14a487702e16faa30a490b0cdbb3ea3c8505f1) | Nền tạo `ios-main`. Dùng mã GitHub cùng bản chụp văn bản đã duyệt của v60; không chép cả kho Site. |
 | Site v60 `afe790a66aa61b02d1a8b12a451ece6d38711f66` | Mã nguồn đối chiếu riêng, **không** phải commit để checkout từ GitHub. 14 màn trong `src/main.jsx` và các tính năng liên quan bên dưới là từ bản này. |
 
-Đã so sánh tệp tại hai mốc: `src/lessons.js`, `src/lessons-en.json` và 8 MP3 của chủ đề đầu trùng từng byte. `src/builtinIds.js` ở v60 thêm quy tắc riêng cho IPA và từ, không thay đổi ID chủ đề. GitHub có **24** cặp IPA, v60 có **26**. Không dùng số liệu GitHub thay v60. Các con số là nội dung đóng gói ở mốc đó, **không** phải tổng nội dung cá nhân hoặc máy chủ.
+Đã so sánh tệp tại hai mốc: `src/lessons.js` và `src/lessons-en.json` trùng từng byte. `src/builtinIds.js` ở v60 thêm quy tắc riêng cho IPA và từ, không thay đổi ID chủ đề. GitHub có **24** cặp IPA, v60 có **26**. Không dùng số liệu GitHub thay v60. Các con số là nội dung đóng gói ở mốc đó, **không** phải tổng nội dung cá nhân hoặc máy chủ.
 
 
 ## Đọc trạng thái đúng cách
@@ -29,7 +29,7 @@
 
 | Web v60 | Đường vào trên iOS, phần đã có trong mã | Điểm cần kiểm hoặc chưa hỗ trợ |
 |---|---|---|
-| Luyện nói | Hôm nay: 8 câu mở đầu, MP3, IPA, bốn tốc độ giọng mẫu, ghi và tự nghe, giữ vị trí, gõ hoặc nhận dạng cục bộ để so chữ. Kho bài: 22 chủ đề, 176 câu và 104 câu hỏi. | Kiểm gián đoạn, từ chối mic, nhận dạng không hỗ trợ, bookmark và khả năng mở đúng câu sau cập nhật. Không phải điểm âm vị. |
+| Luyện nói | Hôm nay: 8 câu mở đầu, giọng mẫu AI hoặc giọng máy, IPA, bốn tốc độ giọng mẫu, ghi và tự nghe, giữ vị trí, gõ hoặc nhận dạng cục bộ để so chữ. Kho bài: 22 chủ đề, 176 câu và 104 câu hỏi. | Kiểm gián đoạn, từ chối mic, nhận dạng không hỗ trợ, bookmark và khả năng mở đúng câu sau cập nhật. Không phải điểm âm vị. |
 | Hội thoại | Kho bài → Luyện nói và nghe: 3 tình huống, đổi vai và tự đặt tình huống. | Hội thoại theo kịch bản không phải đối thoại AI thời gian thực. |
 | Phỏng vấn | Kho bài → Phỏng vấn: 4 bộ × 6 câu; chọn 3 hoặc 6, ghi âm, gợi ý STAR, nhận xét câu gõ và xuất ghi chú TXT. | Chỉ nhớ hồ sơ khi chọn. Có thể nhờ AI (khóa riêng hoặc mã mời) tạo 3 hoặc 6 câu từ thông tin bạn gõ cho lượt đó; không gửi hồ sơ đã lưu, ghi âm hay lịch sử. Chưa xác minh với dịch vụ thật. |
 | Buổi 5 phút | Kho bài → Luyện nói và nghe: 14 tình huống và 60 gợi ý. | Cần đối chiếu bước dở, qua ngày và đổi múi giờ. |
@@ -55,7 +55,7 @@
 
 ## Nguồn và quyền
 
-- Bài gốc từ `src/lessons.js`; mẹo tiếng Anh từ `src/lessons-en.json`; âm thanh chỉ lấy `public/audio/0-0.mp3` đến `0-7.mp3`. Các ID câu là ID chủ đề nối với chỉ số cố định. Không thêm nội dung cá nhân.
+- Bài gốc từ `src/lessons.js`; mẹo tiếng Anh từ `src/lessons-en.json`; không đóng gói MP3. Nghe mẫu dùng khóa Groq của người học, rồi Gemini, rồi giọng máy. Các ID câu là ID chủ đề nối với chỉ số cố định. Không thêm nội dung cá nhân.
 - Required Notice: Copyright (c) 2026 QuanNDbk98
-- [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/). Âm thanh có sẵn tạo bằng Piper en_US-lessac-medium theo [ghi chú nguồn](../../public/licenses.txt) và [model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/lessac/medium/MODEL_CARD). Chỉ dùng thử cá nhân; rà quyền bản ghi trước khi phân phối cho bên khác. Không gói mô hình giọng, phim hoặc tài nguyên cá nhân. Các mục ngoài chủ đề này dùng dữ liệu văn bản và siêu dữ liệu đã kiểm.
-- Fixture `ios/Fixtures/cafe-a1.json` chốt 8 ID, SHA-256 văn bản, bản dịch và âm thanh riêng. Chỉ thay bằng PR nêu rõ lý do, sau khi đối chiếu độc lập, không cập nhật tự động.
+- [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/). App iOS không còn kèm âm thanh Piper của web. Không gói mô hình giọng, phim hoặc tài nguyên cá nhân. Các mục ngoài chủ đề này dùng dữ liệu văn bản và siêu dữ liệu đã kiểm.
+- Fixture `ios/Fixtures/cafe-a1.json` chốt 8 ID, SHA-256 văn bản và bản dịch. Chỉ thay bằng PR nêu rõ lý do, sau khi đối chiếu độc lập, không cập nhật tự động.

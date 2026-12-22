@@ -122,3 +122,75 @@ private func configureVoice(_ transport: VoiceTransport, provider: AIVendor) asy
     }
     #expect(throws: AIFailure(.audio)) { try AISpeechService.validatedPCM(Data(count: AISpeechService.maxAudio + 1)) }
 }
+
+/// Answers per provider and records only which provider was asked.
+private actor SampleTransport: AIHTTPTransport {
+    private(set) var asked = [AIVendor]()
+    var groqStatus = 200
+    var googleStatus = 200
+    func set(groq: Int, google: Int) { groqStatus = groq; googleStatus = google }
+
+    func send(_ request: URLRequest) async throws -> AIHTTPReply {
+        switch request.url?.absoluteString {
+        case AISpeechService.groq:
+            asked.append(.groq)
+            return AIHTTPReply(status: groqStatus, data: groqStatus == 200 ? voiceFixture : Data(), retryAfter: "3600")
+        case AISpeechService.google:
+            asked.append(.gemini)
+            let body = try JSONSerialization.data(withJSONObject: ["output_audio": ["data": voiceFixture.base64EncodedString()]])
+            return AIHTTPReply(status: googleStatus, data: googleStatus == 200 ? body : Data())
+        default:
+            asked.append(.router)  // Stands for any text request.
+            let reply = ["choices": [["message": ["content": "Hello"]]]]
+            return AIHTTPReply(status: 200, data: try JSONSerialization.data(withJSONObject: reply))
+        }
+    }
+}
+
+private func sampleAI(_ transport: SampleTransport, vendors: [AIVendor]) async throws -> PersonalAI {
+    let ai = PersonalAI(transport: transport, clock: AIClockFixture(), player: VoicePlayer())
+    for vendor in vendors {
+        let key = AISecret((vendor == .groq ? "gsk_" : "AQ.") + "fakeOnly")
+        let now = await ai.snapshot().revision
+        _ = try await ai.apply(.add(vendor: vendor, secret: key, confirmed: true, base: "", model: ""), revision: now)
+    }
+    _ = try await ai.apply(.primary(vendors.first ?? .gemini), revision: await ai.snapshot().revision)
+    _ = try await ai.apply(.enabled(true), revision: await ai.snapshot().revision)
+    return ai
+}
+
+@Test func lessonSamplesUseGroqThenGeminiAndNeverRepeatAPaidRequest() async throws {
+    let transport = SampleTransport()
+    let ai = try await sampleAI(transport, vendors: [.gemini, .groq])
+    #expect(await ai.snapshot().sampleVoices == [.hannah, .kore])
+    #expect(try await ai.sampleAudio("Where can I check in?") == voiceFixture)
+    #expect(try await ai.sampleAudio("Where can I check in?") == voiceFixture)
+    #expect(await transport.asked == [.groq], "The second listen is served from memory")
+
+    await transport.set(groq: 503, google: 200)
+    #expect(try await ai.sampleAudio("Here is my passport.") == voiceFixture)
+    #expect(await transport.asked == [.groq, .groq, .gemini])
+
+    // Longer than Orpheus accepts: ask Gemini directly instead of failing first.
+    _ = try await ai.sampleAudio(String(repeating: "a", count: 201))
+    #expect(await transport.asked.last == .gemini)
+
+    let only = SampleTransport()
+    let gemini = try await sampleAI(only, vendors: [.gemini])
+    _ = try await gemini.sampleAudio("Hello")
+    #expect(await only.asked == [.gemini])
+}
+
+@Test func lessonSamplesStopWithAIAndDoNotPauseTextOnTheSameKey() async throws {
+    let transport = SampleTransport()
+    let ai = try await sampleAI(transport, vendors: [.groq])
+    await transport.set(groq: 429, google: 200)
+    await #expect(throws: AIFailure.self) { try await ai.sampleAudio("Hello") }
+    try await ai.probe(revision: await ai.snapshot().revision)
+    #expect(await transport.asked == [.groq, .router], "A used-up voice quota leaves text AI working")
+
+    let off = try await ai.apply(.enabled(false), revision: await ai.snapshot().revision)
+    #expect(off.sampleVoices.isEmpty)
+    await #expect(throws: AIFailure(.disabled)) { try await ai.sampleAudio("Hello") }
+    #expect(await transport.asked.count == 2, "Nothing is sent while AI is off")
+}

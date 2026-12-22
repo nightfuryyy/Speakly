@@ -26,7 +26,7 @@ public struct Lesson: Decodable, Identifiable, Sendable {
         }
         for (offset, line) in value.lines.enumerated() {
             guard line.id == "\(value.id):\(offset)",
-                  line.audio == "audio/cafe/0-\(offset).mp3",
+                  line.audio == line.id,
                   !line.english.isEmpty, !line.vietnamese.isEmpty, !line.ipa.isEmpty,
                   !line.tipEN.isEmpty, !line.tipVI.isEmpty else {
                 throw PracticeError.content

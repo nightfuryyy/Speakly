@@ -6,7 +6,7 @@ import SpeaklyCore
 
 /// A single actor shared by Settings and explicitly requested AI tasks.
 /// Credentials are never part of AIState, backups, log fields or model output.
-public actor PersonalAI: ManagedInviteClient {
+public actor PersonalAI: ManagedInviteClient, SampleVoiceClient {
     private let managed: ManagedTextChannel?
     private var managedGrant: ManagedGrant?
     private enum OperationMode { case personal, managedText, activate }
@@ -23,6 +23,9 @@ public actor PersonalAI: ManagedInviteClient {
     private var cooldowns = AICooldowns()
     // Only the run identified by activeID may acquire or use a recording pin.
     private var recordingPins = [AIVendor: Int]()
+    /// Samples heard in this run, oldest first. Replays cost no quota and nothing reaches the disk.
+    private var samples = [(key: String, clip: Data)]()
+    private static let sampleBytes = 12 * 1024 * 1024
     private var activeID: UUID?
     private var cancelWork: (@Sendable () -> Void)?
 
@@ -209,7 +212,7 @@ public actor PersonalAI: ManagedInviteClient {
         switch change {
         case .enabled(let on):
             next.enabled = on
-            if !on { next.textFallback = false; next.recordingFallback = false; next.voice = nil }
+            if !on { next.textFallback = false; next.recordingFallback = false; next.voice = nil; samples = [] }
         case .useManagedText(let on):
             guard !state.managedReadFailed else { throw AIFailure(.storage) }
             guard let managedGrant, managedGrant.canRenew(at: clock.now()) else {
@@ -332,6 +335,7 @@ public actor PersonalAI: ManagedInviteClient {
             }
             keys.removeAll()
             cursor.removeAll()
+            samples = []
             var managedDeleteFailed = false
             if let managed {
                 do { try managed.vault.replace(nil) }
@@ -460,6 +464,32 @@ public actor PersonalAI: ManagedInviteClient {
         }
     }
 
+    /// A sample is not an AI task: it neither cancels a running review nor waits for one.
+    public func sampleAudio(_ text: String) async throws -> Data {
+        loadOnce()
+        let voices = state.sampleVoices.filter { $0.accepts(text) }
+        guard !voices.isEmpty else { throw AIFailure(.disabled) }
+        guard !keys.values.joined().contains(where: { text.contains($0.secret.raw) }) else { throw AIFailure(.key) }
+        var failure = AIFailure(.unavailable)
+        for voice in voices {
+            let key = voice.rawValue + "\n" + text
+            if let heard = samples.first(where: { $0.key == key }) { return heard.clip }
+            do {
+                let output = try await send(nil, vendor: voice.vendor, action: .speech(voice, text),
+                                            deadline: clock.now().addingTimeInterval(10))
+                guard case .audio(let clip) = output else { throw AIFailure(.audio) }
+                samples.append((key, clip))
+                while samples.reduce(0, { $0 + $1.clip.count }) > Self.sampleBytes { samples.removeFirst() }
+                return clip
+            } catch let issue as AIFailure {
+                try check(nil)
+                SupportLog.shared.record(issue)
+                failure = issue
+            }
+        }
+        throw failure
+    }
+
     private func run<T: Sendable>(_ revision: UInt64, listing: Bool = false, mode: OperationMode = .personal,
                                    _ operation: @escaping @Sendable (UUID) async throws -> T) async throws -> T {
         try Task.checkCancellation()
@@ -501,7 +531,12 @@ public actor PersonalAI: ManagedInviteClient {
         }
     }
 
-    private func check(_ id: UUID) throws {
+    /// `nil` is a lesson sample, which only needs AI to still be on.
+    private func check(_ id: UUID?) throws {
+        guard let id else {
+            guard state.enabled, !Task.isCancelled else { throw AIFailure(.cancelled) }
+            return
+        }
         guard activeID == id, !Task.isCancelled else { throw AIFailure(.cancelled) }
         switch activeMode {
         case .personal: guard state.enabled else { throw AIFailure(.cancelled) }
@@ -592,11 +627,11 @@ public actor PersonalAI: ManagedInviteClient {
         throw AIFailure(.unavailable)
     }
 
-    private func send(_ id: UUID, vendor requested: AIVendor?, action: AIWireAction,
+    private func send(_ id: UUID?, vendor requested: AIVendor?, action: AIWireAction,
                       deadline: Date?, override model: String? = nil, pinned: Int? = nil) async throws -> AIWireOutput {
         try check(id)
         let vendor = requested ?? state.primary
-        let target = try AITarget(vendor: vendor, state: state, override: model, speech: action.voice)
+        let target = try AITarget(vendor: vendor, state: state, override: model, speech: action.voice, sample: id == nil)
         guard let pool = keys[vendor], !pool.isEmpty else { throw AIFailure(.key) }
         var pending: AIFailure?
         var chosen: Int?
@@ -630,7 +665,10 @@ public actor PersonalAI: ManagedInviteClient {
         if !(200..<300).contains(reply.status) {
             let error = reply.failure(model: target.model, now: clock.now())
             let bucket: AICooldowns.Bucket
-            if error.scope == .global {
+            if id == nil {
+                // Used-up voice quota must not pause text or recording review on the same key.
+                bucket = .model(target.origin, target.model)
+            } else if error.scope == .global {
                 bucket = .all(target.origin)
             } else if error.kind == .quota && state.independent.contains(vendor) && vendor != .compatible {
                 bucket = .slot(target.origin, error.scope == .model ? target.model : "", slot)

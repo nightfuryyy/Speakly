@@ -63,7 +63,7 @@ Trên repo công khai, CI chỉ tạo và kiểm chứng IPA tạm trên runner.
 
 Bản **A** (0.1.0) chỉ hiện số kiểm tra, thông tin bản cài và ngôn ngữ. Bản **B** (0.2.0) mở thẳng “Tại quán cà phê”; vào **Cài đặt → Chẩn đoán → Kiểm tra cập nhật** để xem lại số kiểm tra. Đóng gói A và B trong cùng lần chạy để so sánh cùng nguồn và cùng bundle ID. Bản A không sử dụng microphone.
 
-- [ ] Cài B rồi bật chế độ máy bay trước lần mở đầu. Có đủ 8 câu, nghĩa, IPA và lời nhắc. Kiểm từng MP3 khớp câu. Đổi ngôn ngữ, kiểm VoiceOver, Dark Mode và chữ lớn.
+- [ ] Cài B rồi bật chế độ máy bay trước lần mở đầu. Có đủ 8 câu, nghĩa, IPA và lời nhắc. Nghe mẫu bằng giọng máy khớp câu. Khi có mạng và khóa Groq hoặc Gemini, nghe mẫu đổi sang giọng AI. Đổi ngôn ngữ, kiểm VoiceOver, Dark Mode và chữ lớn.
 - [ ] Bấm **Nghe mẫu → Ghi âm → Dừng ghi → Nghe bản của tôi**. Không có yêu cầu cấp mic trước lúc bấm ghi. Thử từ chối, tiếp tục nghe và chuyển câu; sau đó cấp lại quyền trong Cài đặt iOS.
 - [ ] Thử ở chế độ im lặng, mic Bluetooth, rút tai nghe, cuộc gọi, màn hình khóa, 45 giây, khoảng im lặng và ghi lại nhiều lần. Không tự khởi động lại mic. Nếu lượt ghi mới bị ngắt hoặc không đủ tiếng nói, vẫn nghe được bản tốt trước đó trong câu này.
 - [ ] Đến câu 3, nghe mẫu, đóng rồi mở lại. Thử cài đè bản B cùng danh tính ký với build cao hơn, kiểm tra lại vị trí. Không lưu giọng nói dài hạn: nếu đang chờ nghe lại thì khi mở lạnh sẽ trở về bước ghi cùng câu.

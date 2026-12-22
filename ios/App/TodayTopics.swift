@@ -30,13 +30,15 @@ nonisolated struct TodayTopicRepository: LessonRepository {
 final class TodayPracticeAudio: ReviewTakeSource, LocalTakeFiles {
     private let device: DeviceAudio
     private let library: LearningFileStore
+    private let online: (any SampleVoiceClient)?
     private var speaker: LearningAudio?
     var onInterruption: (@MainActor () -> Void)?
     var hasTake: Bool { device.hasTake }
     var reachedLimit: Bool { device.reachedLimit }
 
-    init(device: DeviceAudio, library: LearningFileStore) {
+    init(device: DeviceAudio, library: LearningFileStore, online: (any SampleVoiceClient)?) {
         self.device = device
+        self.online = online
         self.library = library
         bindDevice()
     }
@@ -48,15 +50,12 @@ final class TodayPracticeAudio: ReviewTakeSource, LocalTakeFiles {
     func playSample(_ path: String) async throws { try await playSample(path, pace: .normal) }
 
     func playSample(_ path: String, pace: SamplePace) async throws {
-        if (0..<8).contains(where: { path == "audio/cafe/0-\($0).mp3" }) {
-            return try await device.playSample(path, pace: pace)
-        }
         let catalog = try await library.catalog()
         try Task.checkCancellation()
         guard speaker == nil, LearningCard.webSentenceID(for: path) != nil,
               let deck = catalog.decks.first(where: { path.hasPrefix($0.id + ":") && $0.kind == .topic }),
               let card = deck.cards.first(where: { $0.id == path }) else { throw PracticeError.content }
-        let voice = LearningAudio(card: card, device: device)
+        let voice = LearningAudio(card: card, device: device, online: online)
         voice.onInterruption = { [weak self] in self?.onInterruption?() }
         speaker = voice
         defer {

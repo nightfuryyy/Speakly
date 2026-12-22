@@ -20,7 +20,7 @@ import Testing
                 for expected in run.questions {
                     #expect(run.question == expected)
                     #expect(expected.tipEN?.isEmpty == false)
-                    #expect(expected.card(id: run.questionID).bundledClip == nil)
+                    #expect(expected.card(id: run.questionID).webSentenceID == nil)
                     try run.advance(answer: "", recorded: false)
                 }
                 #expect(run.question == nil)

@@ -262,10 +262,11 @@ private struct LearningExercise: View {
                 if let player {
                     LearningControls(model: player, english: english,
                                      canRecord: !(deck.kind == .routine && index == 0),
-                                     deviceVoice: card.bundledClip == nil,
+                                     deviceVoice: true,
                                      canReviewOnline: card.webSentenceID != nil && shelf.session != nil,
                                      feedbackPrompt: deck.feedbackPrompt(at: index),
-                                     feedbackSession: card.webSentenceID == nil ? nil : shelf.session)
+                                     feedbackSession: card.webSentenceID == nil ? nil : shelf.session,
+                                     voiceSession: card.isDraft ? nil : shelf.session)
                     if deck.kind == .reply || deck.kind == .roleplay {
                         studyTools?.live(player, card.text, english).disabled(!idle)
                     }

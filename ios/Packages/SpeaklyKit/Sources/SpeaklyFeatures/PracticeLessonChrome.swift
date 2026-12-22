@@ -15,7 +15,8 @@ public enum PracticeShortcut: String, CaseIterable, Hashable, Sendable {
 public enum PracticeOnboarding {
     public static let key = "speakly.today.practiced"
     public static func done(_ stored: Bool) -> Bool {
-        stored && !ProcessInfo.processInfo.arguments.contains("-uiTesting")
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.contains("-uiTesting") ? arguments.contains("-returningLearner") : stored
     }
 }
 
@@ -277,18 +278,53 @@ struct PracticeLessonBanner: View {
     }
 }
 
+/// Like the web: newcomers see the full strip. After a first recording, each new sentence
+/// starts compact, and "?" opens it again. The choice is remembered.
 struct PracticeStepStrip: View {
     let step: Step
     let english: Bool
+    let returning: Bool
+    @Binding var stored: Bool
+    @State private var collapsed: Bool
     @Environment(\.dynamicTypeSize) private var type
 
+    init(step: Step, english: Bool, returning: Bool, stored: Binding<Bool>) {
+        self.step = step
+        self.english = english
+        self.returning = returning
+        _stored = stored
+        _collapsed = State(initialValue: returning && stored.wrappedValue)
+    }
+
     var body: some View {
+        HStack(alignment: .center, spacing: 6) {
+            strip.frame(maxWidth: .infinity)
+            if returning {
+                Button {
+                    collapsed.toggle()
+                    stored = collapsed
+                } label: {
+                    Image(systemName: collapsed ? "questionmark.circle" : "chevron.up")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(SpeaklyWeb.accentDark)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(collapsed ? (english ? "Show practice steps" : "Mở hướng dẫn luyện nói")
+                                              : (english ? "Hide practice steps" : "Thu gọn hướng dẫn luyện nói"))
+                .accessibilityIdentifier("today.steps.toggle")
+            }
+        }
+    }
+
+    private var strip: some View {
         let labels = english ? ["Listen", "Speak", "Listen back"] : ["Nghe mẫu", "Nói theo", "Nghe lại"]
         let active = step == .listen ? 0 : (step == .speak ? 1 : 2)
-        let layout = type.isAccessibilitySize
+        let layout = type.isAccessibilitySize && !collapsed
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(spacing: 10))
-        layout {
+        return layout {
             ForEach(labels.indices, id: \.self) { i in
                 let current = active == i
                 HStack(spacing: 4) {
@@ -297,8 +333,10 @@ struct PracticeStepStrip: View {
                         .padding(.horizontal, 4).frame(minWidth: 20, minHeight: 20)
                         .background(current ? SpeaklyWeb.brandFill : SpeaklyWeb.surfaceMuted, in: Circle())
                         .foregroundStyle(current ? SpeaklyWeb.nightInk : SpeaklyWeb.muted)
-                    Text(labels[i]).font(.footnote.weight(current ? .semibold : .regular))
-                        .foregroundStyle(current ? SpeaklyWeb.accentDark : SpeaklyWeb.muted)
+                    if !collapsed {
+                        Text(labels[i]).font(.footnote.weight(current ? .semibold : .regular))
+                            .foregroundStyle(current ? SpeaklyWeb.accentDark : SpeaklyWeb.muted)
+                    }
                 }
             }
         }

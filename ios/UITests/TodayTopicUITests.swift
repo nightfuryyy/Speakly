@@ -79,6 +79,26 @@ final class TodayTopicUITests: XCTestCase {
         XCTAssertEqual(item("today.steps", app).label, "Step 1 of 3: Listen")
     }
 
+    func testReturningLearnerStartsWithCompactStepsAndCanOpenThem() {
+        let first = launch()
+        XCTAssertFalse(item("today.steps.toggle", first).exists, "Newcomers always see the steps")
+        first.terminate()
+
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-returningLearner", "-fixtureRun", UUID().uuidString, "-speakly.locale", "en"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["lesson.prompt"].waitForExistence(timeout: 12))
+        let toggle = app.buttons["today.steps.toggle"].firstMatch
+        FixtureUI.wait(toggle, until: NSPredicate(format: "exists == true AND label == %@", "Show practice steps"))
+        XCTAssertEqual(item("today.steps", app).label, "Step 1 of 3: Listen")
+        XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
+        FixtureUI.tap(toggle, in: app)
+        FixtureUI.wait(toggle, until: NSPredicate(format: "label == %@", "Hide practice steps"))
+        FixtureUI.tap(toggle, in: app)
+        FixtureUI.wait(toggle, until: NSPredicate(format: "label == %@", "Show practice steps"))
+    }
+
     func testTodayTopicCancelBusyGuardAndExactBookmarkAndProgress() {
         let app = launch()
         topics(app)

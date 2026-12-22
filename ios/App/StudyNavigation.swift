@@ -389,7 +389,8 @@ struct StudyNavigation: View {
         case .origin(let origin):
             ReviewOriginScreen(origin: origin, english: english, review: review,
                                store: learningStore, session: ai, makeAudio: { card in
-                                   LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")))
+                                   LearningAudio(card: card, device: DeviceAudio(content: root("Lesson")),
+                                                 online: ai as? any SampleVoiceClient)
                                })
         }
     }
