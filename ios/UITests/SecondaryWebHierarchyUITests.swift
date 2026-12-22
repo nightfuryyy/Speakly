@@ -93,7 +93,7 @@ final class SecondaryWebHierarchyUITests: XCTestCase {
         tab(3, in: app)
         let metrics = [
             ("streak", "Ngày liên tiếp", "0"),
-            ("recordings", "Lượt ghi âm", "0"),
+            ("recordings", "Lượt luyện nói", "0"),
             ("sentences", "Câu đã luyện", "0/176"),
         ]
         for (id, label, value) in metrics {

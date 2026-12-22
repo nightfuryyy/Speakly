@@ -13,7 +13,7 @@ public actor LocalStudioShelf: StudioShelf {
     }
 
     private let path: URL
-    private static let capacity = 30
+    private static let capacity = StudioShelfLimit.exercises
     private static let maximumFileBytes = 7_000_000
 
     public init(directory: URL) {

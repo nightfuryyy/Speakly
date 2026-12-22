@@ -21,9 +21,9 @@ final class AssistantContextUITests: XCTestCase {
              "library.contents", "Kho bài có gì?", "phim, bài hát và nghe chép"),
             (2, "Ôn tập", "review.start", "Ôn câu đã lưu", "thử nhớ câu tiếng Anh",
              "review.schedule", "Khi nào cần ôn lại?", "câu và thẻ đã đến hạn"),
-            (3, "Tiến độ", "progress.stats", "Thống kê", "Lượt ghi âm",
+            (3, "Tiến độ", "progress.stats", "Thống kê", "Lượt luyện nói",
              "progress.streak", "Chuỗi ngày tính thế nào?", "theo giờ địa phương"),
-            (4, "Nâng cao", "advanced.start", "Bài luyện nâng cao", "Nghe chép chỗ dễ sót",
+            (1, "Kho bài", "advanced.start", "Bài luyện nâng cao", "Nghe chép chỗ dễ sót",
              "advanced.contents", "Bài luyện nâng cao có gì?", "kể lại 4–3–2"),
         ]
         for (index, tabName, firstID, firstLabel, firstReply, secondID, secondLabel, secondReply) in contexts {
@@ -31,6 +31,10 @@ final class AssistantContextUITests: XCTestCase {
             FixtureUI.tap(tab, in: app)
             XCTAssertEqual(tab.label, tabName)
             FixtureUI.wait(tab, until: NSPredicate(format: "selected == true"))
+            if firstID == "advanced.start" {
+                FixtureUI.tap(app.buttons["library.advanced"].firstMatch, in: app)
+                XCTAssertTrue(app.staticTexts["advanced.home.title"].firstMatch.waitForExistence(timeout: 8))
+            }
 
             openGuide(app)
             XCTAssertFalse(tip("locate", app).exists)

@@ -123,7 +123,10 @@ struct OfflineFeedback: View {
                     OpenAppSettingsButton(english: english, identifier: "compare.notice.settings")
                 }
             }
-            if let result = state.comparison { summary(result) }
+            if let result = state.comparison {
+                summary(result)
+                marked(result)
+            }
             TextField(t("Lời bạn vừa nói", "What you said"), text: Binding(get: { state.draft }, set: { state.edit($0) }),
                       axis: .vertical)
                 .speaklyInput().lineLimit(1...6)
@@ -181,6 +184,25 @@ struct OfflineFeedback: View {
         .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 12))
     }
 
+    /// The sentence with the words to fix underlined where they stand. Listening stays on the
+    /// full-size buttons below.
+    @ViewBuilder private func marked(_ result: MediaDictation) -> some View {
+        let words = result.edits.filter { $0.referenceIndex != nil }
+        let missed = words.filter { $0.kind != .correct }.compactMap(\.expected)
+        if !missed.isEmpty {
+            words.reduce(Text(verbatim: "")) { line, edit in
+                let word = Text(verbatim: edit.expected ?? "")
+                let styled = edit.kind == .correct ? word.foregroundStyle(SpeaklyWeb.ink)
+                    : word.foregroundStyle(SpeaklyWeb.danger).fontWeight(.semibold).underline()
+                return line + styled + Text(verbatim: " ")
+            }
+            .font(SpeaklyWeb.readingFont)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(t("Từ cần luyện: ", "Words to practise: ") + missed.joined(separator: ", "))
+            .accessibilityIdentifier("compare.marked")
+        }
+    }
+
     @ViewBuilder private func differences(_ result: MediaDictation) -> some View {
         let edits = result.corrections
         if edits.isEmpty {
@@ -211,17 +233,26 @@ struct OfflineFeedback: View {
         }
     }
 
+    /// A missed word is worth hearing slowly, unless the learner already picked something slower.
+    private var slowPace: SamplePace { review?.page?.pace == .half ? .half : .relaxed }
+
     // Only play a word from the lesson. Never persist a learner's transcription in a card.
-    @ViewBuilder private func correctionActions(_ edits: [MediaDictation.Edit], line: Prompt) -> some View {
+    private func correctionActions(_ edits: [MediaDictation.Edit], line: Prompt) -> some View {
         let tokens = PracticeWordToken.inSentence(line.english)
-        let targets = Set(edits.compactMap { $0.expected?.lowercased() })
-        let positions = tokens.indices.filter { targets.contains(tokens[$0].spoken?.lowercased() ?? "") }
-        ForEach(Array(positions.prefix(5)), id: \.self) { i in
+        // Scoring splits "T-shirt" and counts numbers, so map its words back to whole tokens.
+        let owners = tokens.indices.flatMap { i in
+            Array(repeating: i, count: MediaDictation.wordCount(tokens[i].display))
+        }
+        var seen = Set<Int>()
+        let positions = edits.compactMap(\.referenceIndex)
+            .filter(owners.indices.contains).map { owners[$0] }
+            .filter { tokens[$0].spoken != nil && seen.insert($0).inserted }
+        return ForEach(Array(positions.prefix(5)), id: \.self) { i in
             let word = tokens[i].spoken ?? ""
             HStack {
                 Button {
                     if model.playingWordIndex == i { model.stopPlayback() }
-                    else { model.playWord(at: i, pace: review?.page?.pace ?? .normal) }
+                    else { model.playWord(at: i, pace: slowPace) }
                 } label: {
                     Label(word, systemImage: model.playingWordIndex == i ? "stop.fill" : "speaker.wave.2")
                         .frame(minHeight: 44)

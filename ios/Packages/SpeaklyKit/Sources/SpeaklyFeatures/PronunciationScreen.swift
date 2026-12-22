@@ -302,7 +302,7 @@ public struct PronunciationScreen: View {
             Image(systemName: icon)
                 .foregroundStyle(SpeaklyWeb.accentDark)
                 .frame(width: 38, height: 38)
-                .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
+                .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
                 Text(verbatim: title).font(.headline).foregroundStyle(SpeaklyWeb.ink)

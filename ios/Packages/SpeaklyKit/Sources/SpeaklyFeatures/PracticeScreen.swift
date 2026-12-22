@@ -15,6 +15,7 @@ public struct PracticeScreen: View {
     private let onToggleBookmark: (@MainActor () -> Void)?
     private let onShortcut: (@MainActor (PracticeShortcut) -> Void)?
     private let sampleGuideToken: Int
+    private let onlyCompactVoice: (@Sendable () async -> Bool)?
     @State private var newCard: ReviewCard?
     @State private var pickingTake = false
     @Environment(\.openURL) private var openURL
@@ -35,7 +36,8 @@ public struct PracticeScreen: View {
                 isBookmarked: Bool = false, canBookmark: Bool = false,
                 onToggleBookmark: (@MainActor () -> Void)? = nil,
                 onShortcut: (@MainActor (PracticeShortcut) -> Void)? = nil,
-                sampleGuideToken: Int = 0) {
+                sampleGuideToken: Int = 0,
+                onlyCompactVoice: (@Sendable () async -> Bool)? = nil) {
         self.session = session
         self.model = model
         self.english = english
@@ -44,12 +46,14 @@ public struct PracticeScreen: View {
         self.onToggleBookmark = onToggleBookmark
         self.onShortcut = onShortcut
         self.sampleGuideToken = sampleGuideToken
+        self.onlyCompactVoice = onlyCompactVoice
     }
 
     private func text(_ vi: String, _ en: String) -> String { english ? en : vi }
 
     public var body: some View {
         page
+            .keepScreenAwake(model.mode == .recording)
             .sensoryFeedback(trigger: model.mode) { (old: PracticeModel.Mode, new: PracticeModel.Mode) -> SensoryFeedback? in
                 Self.recordingFeedback(old, new)
             }
@@ -160,6 +164,8 @@ public struct PracticeScreen: View {
                         .id("today.sample-group")
                     if !sampleVoices.isEmpty {
                         SampleVoiceNote(voices: sampleVoices, english: english).padding(.top, 6)
+                    } else if let onlyCompactVoice, PracticeOnboarding.done(practiced) {
+                        BetterVoiceTip(english: english, onlyCompactVoice: onlyCompactVoice)
                     }
                     recorder(compact: compact)
                         .id("today.recorder")
@@ -325,7 +331,7 @@ public struct PracticeScreen: View {
                     .frame(minWidth: 128, minHeight: 44)
                     .foregroundStyle(primary ? SpeaklyWeb.nightInk : SpeaklyWeb.accentDark)
                     .background(primary ? SpeaklyWeb.brandFill : SpeaklyWeb.accentSoft,
-                                in: RoundedRectangle(cornerRadius: 4))
+                                in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
             }
             .buttonStyle(.plain)
             .disabled(!playing && model.mode != .idle)
@@ -333,7 +339,7 @@ public struct PracticeScreen: View {
             .accessibilityIdentifier(playing ? "audio.cancel" : "audio.sample")
             .overlay {
                 if sampleHighlighted {
-                    RoundedRectangle(cornerRadius: 4).strokeBorder(SpeaklyWeb.accentDark, lineWidth: 2)
+                    RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous).strokeBorder(SpeaklyWeb.accentDark, lineWidth: 2)
                         .padding(-3).allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
@@ -355,7 +361,7 @@ public struct PracticeScreen: View {
                 let foreground = live && scheme == .dark ? SpeaklyWeb.night
                     : useAccent ? SpeaklyWeb.nightInk : SpeaklyWeb.accentDark
                 HStack(spacing: compact ? 15 : 24) {
-                    if !type.isAccessibilitySize { PracticeWave(recording: live, reversed: false, compact: compact) }
+                    if !type.isAccessibilitySize { PracticeWave(model: model, reversed: false, compact: compact) }
                     Button {
                         if live { model.stop() } else { model.record() }
                     } label: {
@@ -376,7 +382,7 @@ public struct PracticeScreen: View {
                     .accessibilityLabel(recordLabel)
                     .accessibilityValue(live ? text("\(model.seconds) giây", "\(model.seconds) seconds") : "")
                     .accessibilityIdentifier(live ? "audio.finish" : "audio.record")
-                    if !type.isAccessibilitySize { PracticeWave(recording: live, reversed: true, compact: compact) }
+                    if !type.isAccessibilitySize { PracticeWave(model: model, reversed: true, compact: compact) }
                 }
                 HStack(spacing: 2) {
                     Text(live ? recordLabel + " · \(model.seconds)/45 s"

@@ -12,7 +12,8 @@ public final class DeviceSpeechDictation: SpeechDictation {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var running: SFSpeechRecognitionTask?
     private var limit: Task<Void, Never>?
-    private var ended: (@MainActor () -> Void)?
+    private var eventHandler: (@MainActor (DictationEvent) -> Void)?
+    private var latestText = ""
     private var ticket = UUID()
     private var observers: [NSObjectProtocol] = []
 
@@ -29,11 +30,11 @@ public final class DeviceSpeechDictation: SpeechDictation {
         { buffer, _ in feed.request.append(buffer) }
     }
 
-    public func start(onText: @escaping @MainActor (String) -> Void,
-                      onEnd: @escaping @MainActor () -> Void) async throws {
+    public func start(onEvent: @escaping @MainActor (DictationEvent) -> Void) async throws {
         stop()
         let id = UUID()
         ticket = id
+        latestText = ""
         if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
             let _: Bool = await withCheckedContinuation { reply in
                 SFSpeechRecognizer.requestAuthorization { @Sendable status in
@@ -71,21 +72,30 @@ public final class DeviceSpeechDictation: SpeechDictation {
         }
         self.engine = engine
         self.request = request
-        ended = onEnd
+        eventHandler = onEvent
         observe(id)
         running = recognizer.recognitionTask(with: request) { @Sendable [weak self] result, error in
             let text = result?.bestTranscription.formattedString
-            let done = error != nil || result?.isFinal == true
+            let isFinal = result?.isFinal == true
+            let failed = error != nil
             Task { @MainActor [weak self] in
                 guard let self, self.ticket == id else { return }
-                if let text, !text.isEmpty { onText(String(text.prefix(600))) }
-                if done { self.stop() }
+                if let text, !text.isEmpty {
+                    let bounded = String(text.prefix(600))
+                    self.latestText = bounded
+                    if !isFinal { self.eventHandler?(.partial(bounded)) }
+                }
+                if isFinal {
+                    self.terminate(with: .final(self.latestText))
+                } else if failed {
+                    self.terminate(with: self.latestText.isEmpty ? .unavailable : .final(self.latestText))
+                }
             }
         }
         limit = Task { @MainActor [weak self] in
             do { try await Task.sleep(for: .seconds(60)) } catch { return }
             guard let self, self.ticket == id else { return }
-            self.stop()
+            self.terminate(with: self.latestText.isEmpty ? .cancelled : .final(self.latestText))
         }
     }
 
@@ -104,7 +114,7 @@ public final class DeviceSpeechDictation: SpeechDictation {
             }
             Task { @MainActor [weak self] in
                 guard let self, self.ticket == id else { return }
-                self.stop()
+                self.terminate(with: .interrupted)
             }
         }
         observers = [AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification,
@@ -135,20 +145,25 @@ public final class DeviceSpeechDictation: SpeechDictation {
         limit = Task { @MainActor [weak self] in
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
             guard let self, self.ticket == id else { return }
-            self.stop()
+            self.terminate(with: self.latestText.isEmpty ? .cancelled : .final(self.latestText))
         }
     }
 
     public func stop() {
+        terminate(with: .cancelled)
+    }
+
+    private func terminate(with event: DictationEvent) {
         ticket = UUID()
         limit?.cancel()
         limit = nil
         closeMic()
         running?.cancel()
         running = nil
-        let done = ended
-        ended = nil
-        done?()
+        latestText = ""
+        let handler = eventHandler
+        eventHandler = nil
+        handler?(event)
     }
 }
 #endif

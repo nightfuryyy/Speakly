@@ -44,7 +44,7 @@ func assertStudyPalette(file: StaticString = #filePath, line: UInt = #line) {
 /// Only fresh, local fixture data. Screenshot observations are not a pixel-match or device gate.
 @MainActor
 final class VisualParityUITests: XCTestCase {
-    private let labels = ["Hôm nay", "Kho bài", "Ôn tập", "Tiến độ", "Nâng cao"]
+    private let labels = ["Hôm nay", "Kho bài", "Ôn tập", "Tiến độ"]
 
     private func launch(english: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
@@ -117,7 +117,7 @@ final class VisualParityUITests: XCTestCase {
         let closePanel = app.buttons["assistant.close"].firstMatch
         let close = closePanel.exists ? closePanel : app.buttons["Xong"].firstMatch
         FixtureUI.tap(close, in: app)
-        for (index, name) in ["library", "review", "progress", "advanced"].enumerated() {
+        for (index, name) in ["library", "review", "progress"].enumerated() {
             select(index + 1, app)
             // Verify an actual destination, not just highlighted bottom chrome.
             switch name {
@@ -135,13 +135,17 @@ final class VisualParityUITests: XCTestCase {
                 } else {
                     XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 8))
                 }
-            case "progress":
+            default:
                 let label = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Câu đã luyện")).firstMatch
                 XCTAssertTrue(label.waitForExistence(timeout: 8))
-            default: XCTAssertTrue(element("advanced.micro-dictation", app).waitForExistence(timeout: 8))
             }
             capture(name, app)
         }
+        select(1, app)
+        FixtureUI.tap(app.buttons["library.advanced"].firstMatch, in: app)
+        XCTAssertTrue(element("advanced.micro-dictation", app).waitForExistence(timeout: 8))
+        capture("advanced", app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         select(0, app)
         XCTAssertEqual(app.staticTexts["lesson.prompt"].label, sentence)
     }
@@ -157,11 +161,11 @@ final class VisualParityUITests: XCTestCase {
         return studio
     }
 
-    func testFiveVisibleTabTargetsAndWebSectionHeadings() {
+    func testFourTabsShareOneNavigationBarAndKeepTheirHeadings() {
         let app = launch()
         let tabs = app.tabBars.firstMatch
         XCTAssertEqual(tabs.buttons.count, labels.count)
-        for (index, id) in ["today.heading", "library.home.title", "review.home.title", "progress.home.title", "advanced.home.title"].enumerated() {
+        for (index, id) in ["today.heading", "library.home.title", "review.home.title", "progress.home.title"].enumerated() {
             select(index, app, atCenter: true)
             // UIKit can expose padding around its selected capsule as part of
             // an accessibility rectangle. Verify distinct 44-point target
@@ -183,20 +187,18 @@ final class VisualParityUITests: XCTestCase {
             onScreen(heading, app)
             XCTAssertFalse(heading.label.isEmpty)
             XCTAssertLessThanOrEqual(heading.frame.maxY, tabs.frame.minY + 1)
-            let helper = app.buttons["assistant.open"]
+            let helper = app.buttons["assistant.open"].firstMatch
             onScreen(helper, app)
             XCTAssertTrue(helper.isHittable)
             XCTAssertEqual(helper.label, "Trợ lý ảo")
-            XCTAssertGreaterThanOrEqual(helper.frame.height, 43.5)
             let settings = app.buttons["settings.open"].firstMatch
             onScreen(settings, app)
-            let guideInRail = index == 0 || index == 2 || (index == 1 && app.frame.width > 400)
-            if guideInRail {
-                XCTAssertGreaterThan(helper.frame.minY, settings.frame.maxY,
-                                     "The guide belongs next to this screen's secondary navigation.")
-            } else {
-                XCTAssertEqual(helper.frame.midY, settings.frame.midY, accuracy: 2,
-                               "The guide belongs in this screen's masthead.")
+            XCTAssertEqual(helper.frame.midY, settings.frame.midY, accuracy: 4, "Both live in the navigation bar.")
+            XCTAssertLessThan(helper.frame.maxX, settings.frame.midX)
+            XCTAssertLessThan(settings.frame.midY, heading.frame.minY)
+            if index == 0 {
+                // One tap to each speaking mode, before any scrolling.
+                for id in ["shell.conversation", "shell.interview"] { onScreen(app.buttons[id].firstMatch, app) }
             }
         }
         select(0, app, atCenter: true)

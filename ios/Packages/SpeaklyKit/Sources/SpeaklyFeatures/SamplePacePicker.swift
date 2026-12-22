@@ -46,8 +46,8 @@ struct SamplePacePicker: View {
                         .frame(width: compactWidth)
                         .frame(minHeight: 44)
                         .foregroundStyle(SpeaklyWeb.ink)
-                        .background(SpeaklyWeb.surface, in: RoundedRectangle(cornerRadius: 4))
-                        .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(SpeaklyWeb.muted)
+                        .background(SpeaklyWeb.surface, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
+                        .overlay { RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous).strokeBorder(SpeaklyWeb.muted)
                                 .allowsHitTesting(false) }
                     } else {
                         Label(page.pace.label, systemImage: "speedometer")

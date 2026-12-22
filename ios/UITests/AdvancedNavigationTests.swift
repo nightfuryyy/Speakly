@@ -11,10 +11,11 @@ final class AdvancedNavigationTests: XCTestCase {
         if denyMic { app.launchArguments.append("-denyMic") }
         if retellFixture { app.launchArguments += ["-exerciseSpeech", "-exerciseRoutineAudio"] }
         app.launch()
-        let tab = app.tabBars.buttons.element(boundBy: 4)
+        let tab = app.tabBars.buttons.element(boundBy: 1)
         XCTAssertTrue(tab.waitForExistence(timeout: 10))
-        XCTAssertTrue(["Nâng cao", "Advanced"].contains(tab.label))
         tab.tap()
+        show("library.advanced", in: app).tap()
+        XCTAssertTrue(app.staticTexts["advanced.home.title"].firstMatch.waitForExistence(timeout: 8))
         return app
     }
 
@@ -48,6 +49,9 @@ final class AdvancedNavigationTests: XCTestCase {
             if mode == "sound-transfer" { XCTAssertFalse(app.buttons["advanced.contrast.pick.0"].exists) }
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
+        // Advanced lives inside the Library, so it must always offer the way back.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["library.home.title"].firstMatch.waitForExistence(timeout: 8))
     }
 
     func testRetellOffersFullFourMinuteRecordingButTimerNeverRequestsMicrophone() {

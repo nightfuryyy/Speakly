@@ -16,12 +16,15 @@ public final class DeviceAudio: PracticeAudio {
     public var onInterruption: (@MainActor () -> Void)?
     public var hasTake: Bool { completedTake != nil }
     public var reachedLimit: Bool { capture?.full == true }
+    public var inputLevel: Float { capture?.level ?? 0 }
+    public var takeDurationSeconds: Double? { completedDuration }
 
     private let root: URL
     private let session = AVAudioSession.sharedInstance()
     private let observers = Observers()
     private var engine: AVAudioEngine?
     private var capture: Take?
+    private var completedDuration: Double?
     private var player: AVAudioPlayer?
     private var playbackEnd: DevicePlaybackEnd?
     // Only normal completed takes may enter existing ASR / approved-review routes.
@@ -111,6 +114,7 @@ public final class DeviceAudio: PracticeAudio {
     public func clear() {
         cancel()
         completedTake = nil
+        completedDuration = nil
         freshRecordingForReview = false
     }
 
@@ -204,6 +208,7 @@ public final class DeviceAudio: PracticeAudio {
     public func finish() async throws {
         guard let take = capture else { throw PracticeError.interrupted }
         let ticket = generation
+        let seconds = take.capturedSeconds
         stopInput()
         capture = nil
         deactivate()
@@ -212,7 +217,17 @@ public final class DeviceAudio: PracticeAudio {
         guard ticket == generation else { throw CancellationError() }
         // A denied/silent/cancelled replacement never discards the prior take.
         completedTake = CompletedPracticeTake(bytes, replayOnly: take.replayOnly)
+        completedDuration = Self.waveDuration(bytes) ?? seconds
         freshRecordingForReview = !take.replayOnly
+    }
+
+    private static func waveDuration(_ wav: Data) -> Double? {
+        guard wav.count > 44 else { return nil }
+        let header = [UInt8](wav.prefix(44))
+        let rate = (0..<4).reduce(0) { $0 | (Int(header[24 + $1]) << (8 * $1)) }
+        let dataBytes = (0..<4).reduce(0) { $0 | (Int(header[40 + $1]) << (8 * $1)) }
+        guard rate > 0, dataBytes > 0 else { return nil }
+        return Double(dataBytes / 2) / Double(rate)
     }
 }
 
@@ -225,6 +240,7 @@ extension DeviceAudio: LocalTakeFiles {
         try Task.checkCancellation()
         guard ticket == generation else { throw CancellationError() }
         completedTake = .imported(validated)
+        completedDuration = Self.waveDuration(validated)
     }
     public func exportLocalTake() throws -> Data {
         guard let bytes = completedTake?.localSpeechBytes else { throw PracticeError.unavailable }

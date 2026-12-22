@@ -25,7 +25,7 @@ Khi được gửi **hai tệp cài qua kênh riêng**, dùng [hướng dẫn Si
 | **Kho bài** | Tạo bài với AI, luyện nói và nghe theo chủ đề, phỏng vấn, IPA và 130 từ dễ nhầm, phim, nhạc, nghe chép, Tài liệu của tôi (`speakly-study-1`), tệp và phụ đề của bạn. |
 | **Ôn tập** | Mở câu đã lưu hoặc thẻ mẫu, chọn **Luyện trong bài gốc** để về đúng câu mà không mất vị trí trong Kho bài; lật thẻ, đổi chiều Anh ↔ Việt, nghe và gõ đáp án rồi tự chấm để xếp lịch ôn; [nhập và xuất dữ liệu](../docs/ios/review-transfer-qa.md) qua ứng dụng Tệp. |
 | **Tiến độ** | Xem số liệu trên máy. [Đăng nhập và đồng bộ tài khoản chưa bật](../docs/ios/native-account-gates.md). |
-| **Nâng cao** | Nghe chỗ dễ sót, nghe hai lượt, phân biệt âm, shadowing, kể 4–3–2 và hội thoại tìm thông tin. |
+| **Kho bài → Nâng cao** | Nghe chỗ dễ sót, nghe hai lượt, phân biệt âm, shadowing, kể 4–3–2 và hội thoại tìm thông tin. |
 | **Cài đặt** | Tiếng Việt hoặc Anh, [nhắc hằng ngày hoặc chỉ khi đến hạn](../docs/ios/review-reminders.md), Chẩn đoán và Cài đặt AI. |
 
 **Muốn nhận lời nhắc?** Vào **Cài đặt → Ôn tập**, chọn giờ. Chọn **Chỉ khi có bài đến hạn** trước khi bật **Nhắc ôn** nếu bạn chỉ muốn được nhắc sau khi hẹn ôn câu, thẻ hoặc Buổi 5 phút. Mặc định không xin quyền. Lịch nằm trên máy; mở app để cập nhật lịch tiếp theo.

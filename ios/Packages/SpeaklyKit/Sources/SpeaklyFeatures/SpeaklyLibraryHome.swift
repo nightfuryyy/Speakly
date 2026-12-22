@@ -117,7 +117,7 @@ private nonisolated struct HomeMatch: Identifiable {
 public struct SpeaklyLibraryHome<Route: Hashable>: View {
     private let english: Bool
     private let curriculum: PublicSourceSelection?
-    private let studio, lessons, reading, interview, sounds, media, documents, track, online, youtube: Route
+    private let studio, lessons, reading, interview, sounds, media, documents, track, online, youtube, advanced: Route
     private let searchCards: [ReviewCard]
     private let sentenceRoute: ((String) -> Route)?
     private let vocabularyRoute: ((String) -> Route)?
@@ -127,7 +127,6 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
     @Binding private var navigationPath: NavigationPath
     @State private var showVocabulary = false
     private let makeMedia: @MainActor () -> any MediaPracticeService
-    private let railAccessory: (@MainActor () -> AnyView)?
     private let review: ReviewModel?
     @State private var session: MediaSession?
     @State private var query = ""
@@ -138,21 +137,20 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(english: Bool, studio: Route, lessons: Route, reading: Route, interview: Route,
-                sounds: Route, media: Route, documents: Route, track: Route, online: Route, youtube: Route,
+                sounds: Route, media: Route, documents: Route, track: Route, online: Route, youtube: Route, advanced: Route,
                 searchCards: [ReviewCard] = [], sentenceRoute: ((String) -> Route)? = nil,
                 vocabularyRoute: ((String) -> Route)? = nil,
                 savedMediaRoute: ((MediaShelfPosition) -> Route)? = nil,
                 navigationPath: Binding<NavigationPath>,
                 makeMedia: @escaping @MainActor () -> any MediaPracticeService,
-                railAccessory: (@MainActor () -> AnyView)? = nil, review: ReviewModel? = nil,
+                review: ReviewModel? = nil,
                 curriculum: PublicSourceSelection? = nil) {
         self.english = english; self.studio = studio; self.lessons = lessons; self.reading = reading
         self.interview = interview; self.sounds = sounds; self.media = media; self.documents = documents
-        self.track = track; self.online = online; self.youtube = youtube; self.makeMedia = makeMedia
+        self.track = track; self.online = online; self.youtube = youtube; self.advanced = advanced; self.makeMedia = makeMedia
         self.searchCards = searchCards; self.sentenceRoute = sentenceRoute; self.vocabularyRoute = vocabularyRoute
         self.savedMediaRoute = savedMediaRoute
         self._navigationPath = navigationPath
-        self.railAccessory = railAccessory
         self.review = review
         self.curriculum = curriculum
     }
@@ -230,7 +228,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .speaklyPage()
-            .navigationDestination(for: HomeMediaRoute.self) { route in mediaDestination(route).toolbar(.visible, for: .navigationBar) }
+            .navigationDestination(for: HomeMediaRoute.self) { route in mediaDestination(route) }
         }
     }
 
@@ -240,12 +238,8 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                 ScrollView(.horizontal) { categoryLinks(scrollable: true) }
                     .scrollIndicators(.visible)
                     .accessibilityIdentifier("library.nav.scroll")
-                if let railAccessory { railAccessory().frame(maxWidth: .infinity, alignment: .trailing) }
             } else {
-                HStack(spacing: 4) {
-                    categoryLinks(scrollable: false)
-                    if let railAccessory { railAccessory().fixedSize(horizontal: true, vertical: false) }
-                }
+                categoryLinks(scrollable: false)
             }
         }
         .padding(.horizontal, 5).buttonStyle(.plain).background(SpeaklyWeb.canvas)
@@ -319,7 +313,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                     sourceLabel(t("Nội dung có sẵn", "Built-in content"), "book")
                         .foregroundStyle(curriculum?.preferred == .online ? SpeaklyWeb.ink : SpeaklyWeb.canvas)
                         .background(curriculum?.preferred == .online ? Color.clear : SpeaklyWeb.accentDark,
-                                    in: RoundedRectangle(cornerRadius: 5))
+                                    in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius - 3, style: .continuous))
                 }
                 .accessibilityAddTraits(curriculum?.preferred == .online ? [] : .isSelected)
                 .accessibilityIdentifier("library.home.bundled")
@@ -327,12 +321,12 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                     sourceLabel(t("Duyệt kho trực tuyến…", "Browse online lessons…"), "network")
                         .foregroundStyle(curriculum?.preferred == .online ? SpeaklyWeb.canvas : SpeaklyWeb.ink)
                         .background(curriculum?.preferred == .online ? SpeaklyWeb.accentDark : Color.clear,
-                                    in: RoundedRectangle(cornerRadius: 5))
+                                    in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius - 3, style: .continuous))
                 }
                 .accessibilityAddTraits(curriculum?.preferred == .online ? .isSelected : [])
                 .accessibilityIdentifier("library.public")
             }
-            .padding(4).background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: 9))
+            .padding(4).background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
             Text(curriculumStatus)
                 .font(.subheadline).foregroundStyle(SpeaklyWeb.muted).lineSpacing(3)
                 .accessibilityIdentifier("library.home.sourceStatus")
@@ -400,8 +394,8 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         }
         .buttonStyle(.plain).multilineTextAlignment(.leading).foregroundStyle(SpeaklyWeb.ink)
         .padding(17).frame(maxWidth: .infinity, alignment: .leading)
-        .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: 6))
-        .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(SpeaklyWeb.line).allowsHitTesting(false) }
+        .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous).strokeBorder(SpeaklyWeb.line).allowsHitTesting(false) }
     }
 
     private func searchPanel(wide: Bool, showResults: @escaping () -> Void) -> some View {
@@ -464,7 +458,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         }
         .font(.subheadline).foregroundStyle(SpeaklyWeb.ink).buttonStyle(.plain)
         .padding(12).speaklyPanel()
-        .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(editing ? SpeaklyWeb.accent : SpeaklyWeb.muted).allowsHitTesting(false) }
+        .overlay { RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous).strokeBorder(editing ? SpeaklyWeb.accent : SpeaklyWeb.muted).allowsHitTesting(false) }
     }
 
     private var sourceName: String {
@@ -600,7 +594,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                 }
             }
             .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: 6))
+            .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
         }
     }
 
@@ -623,6 +617,10 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
             routeRow(sounds, t("Phát âm", "Pronunciation"),
                      t("IPA, từ dễ nhầm, nhịp câu, trọng âm và nối âm.", "IPA, tricky words, rhythm, stress and linking."),
                      "waveform", "library.pronunciation")
+            routeRow(advanced, t("Nâng cao", "Advanced"),
+                     t("Nhại giọng, kể lại 4–3–2, nghe chi tiết và hỏi thông tin.",
+                       "Shadowing, 4–3–2 retelling, listening for detail and finding information."),
+                     "trophy", "library.advanced")
             routeRow(media, t("Nghe chép, phim và bài hát", "Dictation, films and songs"),
                      t("Bài nghe và các nguồn xem thêm.", "Listening practice and more places to watch."),
                      "headphones", "library.media")

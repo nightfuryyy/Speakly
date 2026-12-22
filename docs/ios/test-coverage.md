@@ -41,14 +41,14 @@
 - PARTIAL: Các lối vào đang có; còn phải đối chiếu toàn bộ 14 đường dẫn, trạng thái quay lại và ID cũ.
 - Mã: `StudyNavigation`, `LearningLibrary`, `PhoneScore`, `LearningSession`, `SavedConversationShelf`, `MediaPracticeScreen`, `SpeaklyWeb`, `SpeaklyLibraryHome`, `PracticeLessonChrome`, `TodayTopics`
 - U: `nativeLearningProjectionAndWebBookmarkIDs`, `learningCursorBookmarksAndTurnBounds`, `directEntryKeepsContextAndResumesTheActualRoutine`
-- S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testReadingAllowsFullPassageAndReturnsToSentence`, `testScriptedRoleplayAndEmptyDraftGuard`, `testRoutineRequiresListeningBeforeAdvancing`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testQuickInterviewBackReturnsToLibraryWithoutOpeningSetup`, `testBookmarkReviewAndTransferEntry`, `testPronunciationAndMediaOpenInTheLibrary`, `testAllAdvancedModesOpenWithoutPermission`, `testCaptureBundledRootsAndAssistant`, `testFiveVisibleTabTargetsAndWebSectionHeadings`, `testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine`
+- S: `testTopicMovesBetweenCardsAndBackWithoutAudio`, `testReadingAllowsFullPassageAndReturnsToSentence`, `testScriptedRoleplayAndEmptyDraftGuard`, `testRoutineRequiresListeningBeforeAdvancing`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testQuickInterviewBackReturnsToLibraryWithoutOpeningSetup`, `testBookmarkReviewAndTransferEntry`, `testPronunciationAndMediaOpenInTheLibrary`, `testAllAdvancedModesOpenWithoutPermission`, `testCaptureBundledRootsAndAssistant`, `testFourTabsShareOneNavigationBarAndKeepTheirHeadings`, `testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine`
 
 ### W02 · Tiếng Việt, tiếng Anh và trợ năng
 
 - PARTIAL: Kiểm nhãn Anh–Việt và sao lưu với chữ cỡ AX3; chưa chứng minh mọi bản dịch, chuyển ngôn ngữ giữa lượt hay cỡ chữ tối đa.
 - Mã: `SpeaklyApp`, `PracticeScreen`, `NativeAssistantScreen`, `ReviewTransferScreen`
 - U: `assistantSeparatesOfflineHelpAndDraftsFromLanguageRequests`, `assistantPreservesExplicitTopicQuantityAndCEFRWithoutChangingTheRequestedMode`
-- S: `testW02C18AssistantEnglishIPADoesNotInventPageContext`, `testG04W02LargeTextEnglishBackupPreviewRemainsReachable`, `testG04W02LargeTextVietnameseBackupSurvivesRotation`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testFiveVisibleTabTargetsAndWebSectionHeadings`, `testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable`, `testReturningLearnerStartsWithCompactStepsAndCanOpenThem`
+- S: `testW02C18AssistantEnglishIPADoesNotInventPageContext`, `testG04W02LargeTextEnglishBackupPreviewRemainsReachable`, `testG04W02LargeTextVietnameseBackupSurvivesRotation`, `testBankOpensBilinguallyWithoutSendingAnAnswer`, `testFourTabsShareOneNavigationBarAndKeepTheirHeadings`, `testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable`, `testReturningLearnerStartsWithCompactStepsAndCanOpenThem`
 
 ### W03 · Đổi bài và phản hồi đến muộn
 
@@ -144,7 +144,7 @@
 ### W10 · Mẫu nghe và kiểm soát phát
 
 - PARTIAL: Kết thúc thành công, lỗi, hủy, timeout và phát lại trên mô hình giả. Cần nghe bản thu, TTS và gián đoạn thật.
-- Mã: `AudioPlaybackEnd`, `DeviceAudio`, `LearningServices`, `DevicePronunciationAudio`
+- Mã: `AudioPlaybackEnd`, `DeviceAudio`, `LearningServices`, `DevicePronunciationAudio`, `DeviceVoices`, `BetterVoiceTip`
 - U: `playbackRequiresPositiveCompletionAndTerminalEventsAreOneShot`, `playbackStartFailureAndMissingCallbacksNeverComplete`, `playbackCancellationBeforeOrDuringPlaybackCannotBecomeSuccess`, `playbackWatchdogUsesEffectiveRateAndRejectsInvalidDuration`, `paceChangesOnlyTheReferenceNotTheTake`
 - S: `testOfflineLoopAndResume`, `testDeniedMicLeavesStudyAvailable`
 
@@ -207,8 +207,8 @@
 ### W18 · Thẻ ghi nhớ
 
 - PARTIAL: Đảo chiều, gõ lại, chấm có chủ đích, tìm và nhập trùng. Có ca tự tạo, hủy sửa, lưu sửa rồi mở lại, xóa và mở lại lần nữa. Ca chấm thẻ kiểm lịch mới và dữ liệu thẻ sau khi mở lại. Chưa đo thời gian lưu bộ thẻ lớn trên iPhone.
-- Mã: `RecallCardView`, `ReviewScreen`, `ReviewSearch`, `ReviewWorkspace`, `WebStudyBackup`, `ReviewSnapshotStore`
-- U: `recallMatchesWebInBothDirectionsWithoutAssumingTranslationEquivalence`, `editsDoNotOrphanOrClobberSchedules`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `realOverdueCardsPrecedeNewStartersAndNeverCountAsNew`, `deckScopeAndSessionSkipNeverWriteGradesOrDueDates`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `largeBackupSearchUsesOneOffUIIndexAndReturnsAPageOfStableHits`, `bookmarksAndGradesSurviveReopeningAcrossTabs`
+- Mã: `RecallCardView`, `ReviewScreen`, `ReviewSearch`, `ReviewSession`, `ReviewWorkspace`, `WebStudyBackup`, `ReviewSnapshotStore`
+- U: `recallMatchesWebInBothDirectionsWithoutAssumingTranslationEquivalence`, `editsDoNotOrphanOrClobberSchedules`, `filesFlashcardImportShowsCountsAndMergesWithoutOverwriting`, `realOverdueCardsPrecedeNewStartersAndNeverCountAsNew`, `deckScopeAndSessionSkipNeverWriteGradesOrDueDates`, `reviewSearchIsPagedAccentFriendlyAndNeverReusesStaleHits`, `largeBackupSearchUsesOneOffUIIndexAndReturnsAPageOfStableHits`, `bookmarksAndGradesSurviveReopeningAcrossTabs`, `reviewSessionKeepsTheCardBeingAnsweredWhenAnotherFallsDue`, `reviewSessionDropsADeletedCardAndCountsRecall`
 - S: `testW06FlashcardsMergeNotReplaceAndReimportIsNoOp`, `testReverseRecallRequiresExplicitGradeAndClearsTypedAnswer`, `testManualFlashcardEditsCommitOnlyOnSaveAcrossRelaunch`, `testManualFlashcardDeletionRequiresConfirmationAndSurvivesRelaunch`
 
 ### W19 · Tiến độ và lịch sử
@@ -298,7 +298,7 @@
 ### W27 · Kể lại và tìm thông tin
 
 - PARTIAL: Giữ bấm giờ không cần mic. Có thể ghi đủ 240/180/120 giây và lượt chuyển, hoặc 30 giây ở nhịp ngắn; bản ghi gần nhất chỉ ở RAM để nghe lại, không đưa vào chép lời/AI. Đã có ca PCM đa tốc độ và kiểm thử giao diện; cần đo mic, Bluetooth, nghe lại, khóa máy và áp lực bộ nhớ trên iPhone.
-- Mã: `AdvancedSpeaking`, `AdvancedPractice`, `RetellBuffer`, `RetellTake`
+- Mã: `AdvancedSpeaking`, `AdvancedPractice`, `IdleTimerScope`, `RetellBuffer`, `RetellTake`
 - U: `allGapBranchesRequireAValidAgreementInBothRoles`, `retellBothPacesAndOptionalNotes`, `retellEveryRoundProducesExactlyItsDurationAndBoundsReplayMemory`, `retellEarlyStopRetainsFractionTimingAndRejectsEmptyOrSilentCapture`
 - S: `testAllAdvancedModesOpenWithoutPermission`, `testInformationGapRetriesThenReversesRoles`, `testRetellOffersFullFourMinuteRecordingButTimerNeverRequestsMicrophone`, `retellRecorderStartsOnlyAfterPermissionAndStopsBeforeReplay`
 
@@ -319,8 +319,8 @@
 ### N06 · Quyền mic và các lượt thu
 
 - PARTIAL: Bộ đệm và PCM tổng hợp, từ chối mic, thu lại hỏng giữ bản tốt. Cần đo mic, tệp và quyền hệ thống thật.
-- Mã: `CaptureBuffer`, `DeviceAudio`, `TestAudio`, `Take`, `ReviewWaveConversion`, `RecordingRequestState`
-- U: `fullLengthSyntheticTakeUsesLeftChannelAndStopsAtNinetySeconds`, `nonFiniteInputAndShortCapturesAreNotSuccessfulTakes`, `boundedMonoInputHonorsStrideAndCapacity`, `previousTakeSurvivesInterruptionAndQuietRetry`, `fullBufferEndsTheAttemptAndDoesNotRestart`, `windowsBoundEverySupportedHardwareRate`, `selectedWindowReachesRecorderAndStopsAtCapacity`, `acceptOnlyBoundedAudibleMonoPCMBeforeNetwork`, `deviceRatesConvertBeforeSubmission`
+- Mã: `CaptureBuffer`, `DeviceAudio`, `TestAudio`, `Take`, `MicLevel`, `ReviewWaveConversion`, `RecordingRequestState`
+- U: `microphoneMeterSeparatesSilenceFromSpeech`, `microphoneLevelFollowsTheLatestBlockAndRestsAtZero`, `fullLengthSyntheticTakeUsesLeftChannelAndStopsAtNinetySeconds`, `nonFiniteInputAndShortCapturesAreNotSuccessfulTakes`, `boundedMonoInputHonorsStrideAndCapacity`, `previousTakeSurvivesInterruptionAndQuietRetry`, `fullBufferEndsTheAttemptAndDoesNotRestart`, `windowsBoundEverySupportedHardwareRate`, `selectedWindowReachesRecorderAndStopsAtCapacity`, `acceptOnlyBoundedAudibleMonoPCMBeforeNetwork`, `deviceRatesConvertBeforeSubmission`
 - S: `testOfflineLoopAndResume`, `testDeniedMicLeavesStudyAvailable`, `testC13C15FailedRetryKeepsOldTakeLocalAndFreshTakeNeedsConsent`
 
 ### N07 · Gián đoạn âm thanh
@@ -402,7 +402,7 @@
 
 ### W29 · Trợ lý hướng dẫn
 
-- PARTIAL: Hướng dẫn có sẵn, IPA và chỉ dùng ngữ cảnh khi cần. Kiểm gợi ý trên máy đổi theo năm tab, không gửi câu hỏi khi chạm. Chưa đánh giá độ đúng của câu trả lời thật.
+- PARTIAL: Hướng dẫn có sẵn, IPA và chỉ dùng ngữ cảnh khi cần. Kiểm gợi ý trên máy đổi theo bốn tab và màn Nâng cao, không gửi câu hỏi khi chạm. Chưa đánh giá độ đúng của câu trả lời thật.
 - Mã: `NativeAssistantScreen`, `StudioGuide`, `SpeechDictation`, `DeviceSpeechDictation`
 - U: `assistantSeparatesOfflineHelpAndDraftsFromLanguageRequests`, `assistantDoesNotInventScreenStateOrIPA`, `assistantUsesObservedStepsAndDoesNotGuessWhenContextIsMissing`
 - S: `testW29C19NoKeyKeepsOfflineHelpAndDraftWithoutSending`, `testW02C18AssistantEnglishIPADoesNotInventPageContext`, `testCaptureBundledRootsAndAssistant`, `testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable`, `testOfflineGuideQuickTipsMatchActiveTab`
@@ -473,9 +473,9 @@
 ### W32 · Nghe chép và ôn lỗi
 
 - PARTIAL: Giữ điểm và vị trí sai. Có thể tạo thẻ từ từ trong bài nghe và tự nhập nghĩa. Cần đối chiếu thêm nguồn có quyền và ghép nhiều câu.
-- Mã: `MediaDictationScreen`, `MediaDictation`, `DictationCorrections`, `MediaDictationHistory`, `LocalMediaDictationHistory`
-- U: `dictationUsesReferenceIndicesAndExtraOnlyMistakesStayQueued`, `dictationReviewUsesEditKindsNotRoundedScore`, `dictationStoreKeepsLatestCountsTracksAttemptKindAndNeverPersistsLearnerText`, `dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups`, `dictationOnlyUnsupportedMistakesCannotClearQueueAndAllPublicExercisesMatch`, `mediaWordComparisonUsesWebNormalization`, `mediaWordComparisonPreservesExactWords`, `mediaOversizedInputFailsBeforeAlignment`, `bundledDictationTurnSealsGradedAnswerAgainstDuplicateAndLateKeyboardWrites`
-- S: `testBundledDictationRestoresScoreButNeverRestoresDraft`, `testMissedWordCardStartsFromReferenceAndRequiresMeaning`
+- Mã: `MediaDictationScreen`, `MediaDictation`, `DictationCorrections`, `DictationBlanks`, `DictationBlanksView`, `MediaDictationHistory`, `LocalMediaDictationHistory`
+- U: `dictationUsesReferenceIndicesAndExtraOnlyMistakesStayQueued`, `dictationReviewUsesEditKindsNotRoundedScore`, `dictationStoreKeepsLatestCountsTracksAttemptKindAndNeverPersistsLearnerText`, `dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups`, `dictationOnlyUnsupportedMistakesCannotClearQueueAndAllPublicExercisesMatch`, `mediaWordComparisonUsesWebNormalization`, `mediaWordComparisonPreservesExactWords`, `mediaOversizedInputFailsBeforeAlignment`, `bundledDictationTurnSealsGradedAnswerAgainstDuplicateAndLateKeyboardWrites`, `dictationBlanksOfferEveryAnswerOnceAndGradeEqualWordsAlike`, `dictationBlanksStayShortAndIgnorePositionsOutsideTheLine`, `dictationMarksOnlyTheMissedCopyOfARepeatedWord`
+- S: `testBundledDictationRestoresScoreButNeverRestoresDraft`, `testMissedWordCardStartsFromReferenceAndRequiresMeaning`, `testFilmDictationCanBeFilledByTappingWordsWithoutAKeyboard`
 
 ### W33 · Bài hát
 
@@ -517,7 +517,7 @@
 - PARTIAL: AX3 Việt và Anh, xoay màn hình với thay đổi chưa lưu. Bộ so giao diện kiểm khung tab và tiêu đề, thao tác khi mở bàn phím và xoay màn hình. Ảnh web và Simulator phải được đọc riêng; xanh không có nghĩa là giống. Không bao phủ toàn bộ cỡ chữ, sáng/tối hoặc iPhone iOS 17 nhỏ thật. Kiểm nhãn, thay câu và thao tác thông thường; không chứng minh phát thật hoặc VoiceOver. Kiểm đáp án và làm lại đúng bài hát. Tách việc mở phụ đề khỏi khởi chạy trình phát.
 - Mã: `ReviewTransferScreen`, `StudyNavigation`, `SpeaklyWeb`, `SpeaklyLibraryHome`, `PracticeLessonChrome`
 - U: —
-- S: `testG04W02LargeTextEnglishBackupPreviewRemainsReachable`, `testG04W02LargeTextVietnameseBackupSurvivesRotation`, `testFilmChangesCueWithoutMixingItsTranscriptOrTranslation`, `testSongClozeExplainsMistakesAndResetKeepsTheSameSong`, `testCaptionsEntryIsSeparateFromStartingTheYouTubePlayer`, `testFiveVisibleTabTargetsAndWebSectionHeadings`, `testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable`
+- S: `testG04W02LargeTextEnglishBackupPreviewRemainsReachable`, `testG04W02LargeTextVietnameseBackupSurvivesRotation`, `testFilmChangesCueWithoutMixingItsTranscriptOrTranslation`, `testSongClozeExplainsMistakesAndResetKeepsTheSameSong`, `testCaptionsEntryIsSeparateFromStartingTheYouTubePlayer`, `testFourTabsShareOneNavigationBarAndKeepTheirHeadings`, `testAssistantKeyboardAndRotationKeepActionsAndSentenceReachable`
 
 ### G05 · VoiceOver và trợ năng
 

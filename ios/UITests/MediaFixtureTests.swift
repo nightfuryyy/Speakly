@@ -303,11 +303,11 @@ final class MediaFixtureTests: XCTestCase {
         FixtureUI.wait(due, until: NSPredicate(format: "exists == true AND label == %@", "Review dictation mistakes · 1"))
         tapReady(todayTab)
         let today = cold.buttons["today.resumeDue"].firstMatch
-        FixtureUI.wait(today, until: NSPredicate(format: "exists == true AND label == %@", "Continue and review · 1"))
+        FixtureUI.wait(today, until: NSPredicate(format: "exists == true AND label == %@", "Review dictation mistakes · 1"))
         print("SPEAKLY_PARITY:media-due-counted")
 
+        // A single waiting item opens directly, without a menu.
         tapReady(today)
-        tapReady(cold.buttons["Review dictation mistakes · 1"].firstMatch)
         let heading = cold.staticTexts["media.dictation.retry"].firstMatch
         FixtureUI.wait(heading, until: NSPredicate(format: "exists == true AND label == %@", "Review mistakes: 1"))
         let retry = cold.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",

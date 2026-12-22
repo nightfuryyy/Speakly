@@ -41,7 +41,7 @@ public struct ReviewProgressScreen: View {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: columns), spacing: 8) {
                             metric("\(streak(stats.days, now: context.date))", t("Ngày liên tiếp", "Day streak"),
                                    "flame", SpeaklyWeb.gold, SpeaklyWeb.goldSoft, columns, "streak")
-                            metric(total.formatted(), t("Lượt ghi âm", "Recordings"),
+                            metric(total.formatted(), t("Lượt luyện nói", "Speaking turns"),
                                    "mic", SpeaklyWeb.accentDark, SpeaklyWeb.accentSoft, columns, "recordings")
                             metric("\(known.count)/\(page.catalog.rows.count)", t("Câu đã luyện", "Sentences practised"),
                                    "checkmark.circle", SpeaklyWeb.emerald, SpeaklyWeb.emeraldSoft, columns, "sentences")
@@ -79,7 +79,7 @@ public struct ReviewProgressScreen: View {
             .frame(maxWidth: 960).frame(maxWidth: .infinity)
         }
         .speaklyPage()
-        .navigationTitle(t("Tiến độ", "Progress")).toolbar(.hidden, for: .navigationBar)
+        .navigationTitle(t("Tiến độ", "Progress"))
         .task { if model.page == nil, !model.saving { model.refresh() } }
     }
 
@@ -109,7 +109,7 @@ public struct ReviewProgressScreen: View {
                          : AnyLayout(VStackLayout(alignment: .center, spacing: 7))
         return layout {
             Image(systemName: icon).font(.title3).foregroundStyle(tint)
-                .frame(width: 38, height: 38).background(fill, in: RoundedRectangle(cornerRadius: 4))
+                .frame(width: 38, height: 38).background(fill, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: row ? .leading : .center, spacing: 3) {
                 Text(value).font(.system(size: kpiSize, design: .serif)).monospacedDigit()

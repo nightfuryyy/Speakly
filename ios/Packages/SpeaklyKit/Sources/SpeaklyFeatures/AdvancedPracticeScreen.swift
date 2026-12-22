@@ -103,7 +103,7 @@ public struct AdvancedPracticeScreen: View {
         }
         .speaklyPage()
         .navigationTitle(english ? "Advanced" : "Nâng cao")
-        .toolbar(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func group(_ title: String, _ modes: [AdvancedMode], _ pack: AdvancedPack, _ count: Int,
@@ -122,13 +122,12 @@ public struct AdvancedPracticeScreen: View {
     private func destination(_ mode: AdvancedMode, _ pack: AdvancedPack, grid: Bool) -> some View {
         NavigationLink {
             AdvancedExercise(mode: mode, pack: pack, english: english, player: player, shadow: shadow, onBusy: onBusy)
-                .toolbar(.visible, for: .navigationBar)
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: mode.symbol).font(.title3)
                     .foregroundStyle(SpeaklyWeb.accentDark).accessibilityHidden(true)
                     .frame(width: 40, height: 40)
-                    .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
+                    .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: 5) {
                     Text(mode.label(english)).font(.system(size: cardTitle, weight: .bold))
                         .foregroundStyle(SpeaklyWeb.ink)

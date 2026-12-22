@@ -48,6 +48,12 @@ final class Take: @unchecked Sendable {
     }
 
     var full: Bool { if let retell { return retell.full }; return memory.map { sp_is_full($0) != 0 } ?? false }
+    var level: Float { memory.map { sp_level($0) } ?? 0 }
+    var capturedSeconds: Double {
+        guard rate > 0 else { return 0 }
+        if let memory { return Double(sp_count(memory)) / Double(rate) }
+        return 0
+    }
 
     // Run outside UI and realtime audio callbacks. WAV stays in memory.
     @concurrent func wav() async throws -> Data {

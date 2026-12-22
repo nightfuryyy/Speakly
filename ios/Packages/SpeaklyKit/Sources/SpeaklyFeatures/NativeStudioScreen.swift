@@ -180,6 +180,13 @@ public struct NativeStudioScreen: View {
                               "The same text may also go to Groq if needed, as allowed in your settings."))
                         .foregroundStyle(SpeaklyWeb.muted)
                 }
+                if entries.count >= StudioShelfLimit.exercises {
+                    // Say it before a request is spent on an exercise that cannot be saved.
+                    Text(copy("Kho bài của tôi đã đầy (\(entries.count)/\(StudioShelfLimit.exercises)). Xóa một bài cũ trước khi lưu bài mới.",
+                              "My exercises is full (\(entries.count)/\(StudioShelfLimit.exercises)). Delete an older one before saving a new one."))
+                        .foregroundStyle(SpeaklyWeb.accentDark)
+                        .accessibilityIdentifier("studio.shelfFull")
+                }
                 Button(copy("Tạo bài", "Generate")) { generate() }
                     .disabled(working != nil || draft.topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                               || draft.topic.utf16.count > 500

@@ -35,6 +35,8 @@ final class TodayPracticeAudio: ReviewTakeSource, LocalTakeFiles {
     var onInterruption: (@MainActor () -> Void)?
     var hasTake: Bool { device.hasTake }
     var reachedLimit: Bool { device.reachedLimit }
+    var inputLevel: Float { device.inputLevel }
+    var takeDurationSeconds: Double? { device.takeDurationSeconds }
 
     init(device: DeviceAudio, library: LearningFileStore, online: (any SampleVoiceClient)?) {
         self.device = device

@@ -12,10 +12,11 @@ struct AdvancedRetellView: View {
     @State private var run = AdvancedRetell()
     @State private var notes = ["", "", ""]
     @State private var elapsed = 0
+    @State private var paused = false
     @State private var clockTask: Task<Void, Never>?
 
     private var story: AdvancedPack.Story { stories[run.transfer ? 1 : 0] }
-    private var editable: Bool { !timing && run.index == 0 && !run.finished && player.state == .idle }
+    private var editable: Bool { !timing && !paused && run.index == 0 && !run.finished && player.state == .idle }
 
     var body: some View {
         Section {
@@ -88,8 +89,22 @@ struct AdvancedRetellView: View {
                             .accessibilityIdentifier("advanced.retell.stop")
                     }
                     Button(english ? "Cancel this round" : "Hủy lượt này") {
-                        stopClock()
+                        stopClock(resetElapsed: true)
                         player.cancel()
+                    }
+                } else if paused && elapsed > 0 {
+                    Text(english ? "Paused during an interruption. Your outline notes are still here."
+                                 : "Đã tạm dừng khi bị gián đoạn. Ghi chú dàn ý của bạn vẫn được giữ.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Button(english ? "Resume timer" : "Tiếp tục bấm giờ", systemImage: "play.fill") { start(resuming: true) }
+                        .disabled(player.state != .idle)
+                        .accessibilityIdentifier("advanced.retell.resume")
+                    Button(english ? "Finish this round" : "Kết thúc lượt này") { finish(allowPaused: true) }
+                        .disabled(player.state == .requesting || player.state == .saving)
+                        .accessibilityIdentifier("advanced.retell.finish")
+                    Button(english ? "Start over" : "Bắt đầu lại") {
+                        stopClock(resetElapsed: true)
+                        player.cancel(clear: true)
                     }
                 } else if player.state == .requesting {
                     ProgressView(english ? "Waiting for microphone…" : "Đang chờ micrô…")
@@ -123,10 +138,11 @@ struct AdvancedRetellView: View {
             Text(english ? "For replay only; nothing is sent." : "Chỉ để nghe lại, không gửi đi.")
                 .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
         }
+        .keepScreenAwake(timing || player.state == .recording)
         .onChange(of: timing) { _, active in
-            if !active && !run.finished { stopClock() }
+            if !active && !run.finished && clockTask != nil { pauseClock() }
         }
-        .onDisappear { stopClock() }
+        .onDisappear { stopClock(resetElapsed: true) }
         if !run.results.isEmpty {
             Section(english ? "Compare rounds" : "So sánh các lượt") {
                 ForEach(run.results.indices, id: \.self) { i in
@@ -156,9 +172,11 @@ struct AdvancedRetellView: View {
         String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
-    private func start() {
+    private func start(resuming: Bool = false) {
         guard !timing, !run.finished, player.state == .idle || player.state == .recording else { return }
-        elapsed = 0
+        let baseElapsed = resuming ? elapsed : 0
+        elapsed = baseElapsed
+        paused = false
         timing = true
         let start = ContinuousClock.now
         clockTask = Task { @MainActor in
@@ -166,7 +184,7 @@ struct AdvancedRetellView: View {
                 do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
                 guard timing, !Task.isCancelled else { return }
                 let now = ContinuousClock.now
-                elapsed = min(run.seconds, Int((now - start).components.seconds))
+                elapsed = min(run.seconds, baseElapsed + Int((now - start).components.seconds))
                 if elapsed >= run.seconds {
                     finish()
                     return
@@ -175,19 +193,27 @@ struct AdvancedRetellView: View {
         }
     }
 
-    private func finish() {
-        guard timing, elapsed > 0 else { return }
+    private func finish(allowPaused: Bool = false) {
+        guard (timing || (allowPaused && paused)), elapsed > 0 else { return }
         if player.state == .recording { player.finish() }
         if player.state == .requesting || player.state == .playback { player.cancel() }
         run.finish(elapsed: elapsed)
-        stopClock()
+        stopClock(resetElapsed: false)
     }
 
-    private func stopClock() {
+    private func pauseClock() {
         clockTask?.cancel()
         clockTask = nil
         timing = false
-        if !run.finished { elapsed = 0 }
+        paused = elapsed > 0 && !run.finished
+    }
+
+    private func stopClock(resetElapsed: Bool = true) {
+        clockTask?.cancel()
+        clockTask = nil
+        timing = false
+        paused = false
+        if resetElapsed && !run.finished { elapsed = 0 }
     }
 }
 

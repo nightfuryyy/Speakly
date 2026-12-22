@@ -10,15 +10,27 @@ struct PhoneScoreLauncher: View {
     let english: Bool
     @State private var open = false
     var body: some View {
-        Button {
-            open = true
-        } label: {
-            Label(english ? "Check each sound on device" : "Chấm từng âm trên máy", systemImage: "waveform.badge.magnifyingglass")
-                .frame(minHeight: 44)
-        }
-        .accessibilityIdentifier("reading.score")
-        .sheet(isPresented: $open) {
-            PhoneScoreView(player: player, text: text, english: english)
+        VStack(alignment: .leading, spacing: 6) {
+            if player.canScoreLocally {
+                Button {
+                    open = true
+                } label: {
+                    Label(english ? "Check each sound on device" : "Chấm từng âm trên máy",
+                          systemImage: "waveform.badge.magnifyingglass")
+                        .frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("reading.score")
+                .sheet(isPresented: $open) {
+                    PhoneScoreView(player: player, text: text, english: english)
+                }
+            } else {
+                let seconds = Int((player.takeDurationSeconds ?? 31).rounded())
+                Text(english
+                     ? "This recording is \(seconds) s. On-device sound scoring supports up to 30 seconds — replay this take or record one shorter sentence."
+                     : "Bản thu dài \(seconds) giây. Chấm từng âm trên máy hỗ trợ tối đa 30 giây — hãy nghe lại hoặc thu ngắn hơn cho từng câu.")
+                    .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+                    .accessibilityIdentifier("reading.score.tooLong")
+            }
         }
     }
 }

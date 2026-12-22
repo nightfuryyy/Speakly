@@ -23,12 +23,12 @@ public struct ReviewScreen: View {
     private let routineDue: Bool
     private let dictationRetryCount: Int
     private let onOpenDictation: (@MainActor () -> Void)?
-    let railAccessory: (@MainActor () -> AnyView)?
+    private let dictation: (any SpeechDictation)?
     @State private var reverse = false
     @State private var recall = false
     @State var sentences: Bool
     @State private var scope: ReviewDeckScope = .all
-    @State private var skipped = Set<String>()
+    @State private var session = ReviewSession()
     @State private var revealedID: String?
     private nonisolated enum Sheet: Identifiable {
         case edit(ReviewCard), delete(ReviewCard)
@@ -58,7 +58,8 @@ public struct ReviewScreen: View {
                 onEditing: @escaping @MainActor (Bool) -> Void = { _ in }, showSavedSentences: Bool = true,
                 onOpenPractice: (@MainActor () -> Void)? = nil, onOpenRoutine: (@MainActor () -> Void)? = nil,
                 routineDue: Bool = false, dictationRetryCount: Int = 0,
-                onOpenDictation: (@MainActor () -> Void)? = nil, railAccessory: (@MainActor () -> AnyView)? = nil) {
+                onOpenDictation: (@MainActor () -> Void)? = nil,
+                dictation: (any SpeechDictation)? = nil) {
         _sentences = State(initialValue: showSavedSentences)
         self.openOrigin = openOrigin
         self.openMediaOrigin = openMediaOrigin
@@ -71,7 +72,7 @@ public struct ReviewScreen: View {
         self.routineDue = routineDue
         self.dictationRetryCount = dictationRetryCount
         self.onOpenDictation = onOpenDictation
-        self.railAccessory = railAccessory
+        self.dictation = dictation
     }
 
     private var kind: ReviewKind { sentences ? .sentence : .flashcard }
@@ -112,20 +113,20 @@ public struct ReviewScreen: View {
                             ProgressView()
                         }
                     }
-                    .padding(.horizontal, 14).padding(.top, 16)
+                    .padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 24)
                     .frame(maxWidth: 760)
                     .id("review.top")
-                    if let page = model.page { footer(backupInFooter: sentences && page.stars.isEmpty) }
                 }
                 .frame(maxWidth: .infinity)
             }
             .safeAreaInset(edge: .top, spacing: 0) { modeRail }
             .scrollDismissesKeyboard(.interactively)
+            .sensoryFeedback(.impact(weight: .medium), trigger: session.gradedCount) { old, new in new > old }
             .onChange(of: model.requestedSentenceList, initial: true) { _, request in
                 guard let request else { return }
                 sentences = request
                 scope = .all
-                skipped.removeAll()
+                session.reset()
                 revealedID = nil
                 editingSearch = false
                 query = ""
@@ -134,7 +135,7 @@ public struct ReviewScreen: View {
                 proxy.scrollTo("review.top", anchor: .top)
             }
             .onChange(of: sentences) {
-                skipped.removeAll()
+                session.reset()
                 revealedID = nil
                 editingSearch = false
                 query = ""
@@ -179,7 +180,7 @@ public struct ReviewScreen: View {
                         HStack(spacing: 10) {
                             Image(systemName: "play.fill").foregroundStyle(SpeaklyWeb.nightInk)
                                 .frame(width: 32, height: 32)
-                                .background(SpeaklyWeb.brandFill, in: RoundedRectangle(cornerRadius: 4))
+                                .background(SpeaklyWeb.brandFill, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
                                 .accessibilityHidden(true)
                             Text(t("Luyện 5 phút", "Practise for 5 minutes"))
                                 .fixedSize(horizontal: false, vertical: true)
@@ -242,25 +243,33 @@ public struct ReviewScreen: View {
             Image(systemName: "bookmark").font(.title2)
                 .foregroundStyle(SpeaklyWeb.accentDark)
                 .frame(width: 48, height: 48)
-                .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
-                .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(SpeaklyWeb.accentLine) }
+                .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous).strokeBorder(SpeaklyWeb.accentLine) }
                 .accessibilityHidden(true)
             SpeaklyDisplay(t("Chưa có câu nào được lưu", "No saved sentences yet"), style: .title2)
                 .accessibilityIdentifier("review.empty")
             Text(t("Nhấn “Lưu câu” trong bài luyện nói để thêm câu vào danh sách ôn tập.",
                    "Save a sentence in Speaking to add it to your review list."))
                 .font(.subheadline).foregroundStyle(SpeaklyWeb.muted).lineSpacing(3)
+            backupLink.padding(.top, 6)
         }
         .padding(.horizontal, 20).padding(.vertical, 24)
         .frame(maxWidth: .infinity, minHeight: 230)
         .multilineTextAlignment(.center)
-        .background(SpeaklyWeb.surface, in: RoundedRectangle(cornerRadius: 10))
-        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(SpeaklyWeb.line).allowsHitTesting(false) }
+        .background(SpeaklyWeb.surface, in: RoundedRectangle(cornerRadius: SpeaklyWeb.cardRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: SpeaklyWeb.cardRadius, style: .continuous)
+                .strokeBorder(SpeaklyWeb.line).allowsHitTesting(false)
+        }
     }
 
     private func reviewQueue(_ page: ReviewPage) -> some View {
         TimelineView(.periodic(from: Date(), by: 60)) { context in
-            let due = page.queue(kind, deck: scope).summary(now: context.date, skipping: sentences ? [] : skipped)
+            let queue = page.queue(kind, deck: scope)
+            let available = sentences ? page.sentences : page.flashcards
+            let resolved = session.currentCard(in: queue, available: available, now: context.date)
+            let due = resolved.summary
+            let activeCard = resolved.card
             VStack(alignment: .leading, spacing: 14) {
                 SpeaklyDisplay(sentences ? t("Ôn câu đã lưu", "Review saved sentences")
                                         : t("Ôn flashcard", "Flashcard review"), style: .title3)
@@ -271,36 +280,37 @@ public struct ReviewScreen: View {
                         Text(t("Thẻ của tôi", "My cards")).tag(ReviewDeckScope.personal)
                     }
                     .accessibilityIdentifier("review.deck")
-                    .onChange(of: scope) { _, _ in skipped.removeAll(); revealedID = nil }
+                    .onChange(of: scope) { _, _ in session.reset(); revealedID = nil }
                 }
                 Label(t("\(due.total) mục cần ôn", "\(due.total) to review"), systemImage: "clock")
                     .font(.system(.caption, design: .monospaced, weight: .medium))
                     .foregroundStyle(SpeaklyWeb.accentDark)
                     .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
-                if let card = due.first {
+                    .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 6))
+                if let card = activeCard {
                     if sentences {
-                        study(card)
+                        study(card, page: page)
                     } else {
                         let newCount = due.newCount
                         Text(t("\(newCount) thẻ mới · \(due.total - newCount) thẻ đến hạn",
                                "\(newCount) new · \(due.total - newCount) due"))
                             .font(.caption)
                         RecallCardView(card: card, english: english, reverse: $reverse, recall: $recall,
-                                       makeAudio: makeAudio) {
+                                       makeAudio: makeAudio, dictation: dictation) {
                             ViewThatFits(in: .horizontal) {
-                                HStack { grades(card.id) }
-                                VStack(alignment: .leading) { grades(card.id) }
+                                HStack { grades(card.id, page: page) }
+                                VStack(alignment: .leading) { grades(card.id, page: page) }
                             }
                             .buttonStyle(SpeaklySecondaryButtonStyle())
                             .controlSize(.large)
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: 6))
+                        .background(SpeaklyWeb.surfaceMuted,
+                                    in: RoundedRectangle(cornerRadius: SpeaklyWeb.cardRadius, style: .continuous))
                         .disabled(model.saving)
                         .id(card.id)
                         Button(t("Bỏ qua lượt này", "Skip for this session")) {
-                            skipped.insert(card.id)
+                            session.skip(card.id)
                             revealedID = nil
                         }
                         .disabled(model.saving)
@@ -308,40 +318,42 @@ public struct ReviewScreen: View {
                     }
                     original(card, page: page)
                 } else {
+                    if session.gradedCount > 0 {
+                        sessionRecap
+                    }
                     Text(t("Bạn đã ôn hết lượt này.", "You’re all caught up."))
                         .accessibilityIdentifier("review.caughtUp")
-                    if !sentences && !skipped.isEmpty {
-                        Button(t("Ôn lại thẻ đã bỏ qua", "Show skipped cards again")) { skipped.removeAll() }
+                    if !sentences && !session.skipped.isEmpty {
+                        Button(t("Ôn lại thẻ đã bỏ qua", "Show skipped cards again")) { session.clearSkipped() }
                             .accessibilityIdentifier("review.clearSkipped")
                     }
                 }
             }
             .padding(14).frame(maxWidth: .infinity, alignment: .leading).speaklyPanel()
+            .task(id: activeCard?.id) {
+                session.pin(activeCard?.id)
+            }
         }
     }
 
-    private func footer(backupInFooter: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                SpeaklyBrandMark().frame(width: 28, height: 28)
-                Text("Speakly").font(.headline)
+    private var sessionRecap: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(t("Tổng kết phiên ôn", "Session recap"), systemImage: "checkmark.seal.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(SpeaklyWeb.emerald)
+            Text(t("Đã ôn \(session.gradedCount) lượt · nhớ được \(session.recalledCount)",
+                   "\(session.gradedCount) reviewed · \(session.recalledCount) recalled"))
+                .font(.callout)
+            if let onOpenPractice {
+                Button(t("Tiếp tục luyện nói", "Continue speaking"), action: onOpenPractice)
+                    .buttonStyle(SpeaklySecondaryButtonStyle())
             }
-            SpeaklyDisplay(t("Mỗi ngày một câu, nói rõ hơn một chút.",
-                             "A sentence a day. Speak a little more clearly."), style: .title)
-            Text(t("Luyện phát âm, hội thoại, nghe chép và phỏng vấn tiếng Anh.",
-                   "Practise English pronunciation, conversation, dictation and interviews."))
-                .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
-            SpeaklyEyebrow(t("Quyền riêng tư & dữ liệu", "Privacy & data"))
-            Text(t("Tiến độ được lưu trên thiết bị theo mặc định.",
-                   "Progress is saved on this device by default."))
-                .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
-            if backupInFooter { backupLink }
         }
-        .padding(.horizontal, 14).padding(.vertical, 28)
-        .frame(maxWidth: 760, alignment: .leading)
-        .frame(maxWidth: .infinity)
-        .background(SpeaklyWeb.surfaceMuted)
-        .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(SpeaklyWeb.emeraldSoft, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("review.sessionRecap")
     }
 
     private var backupLink: some View {
@@ -367,8 +379,8 @@ public struct ReviewScreen: View {
             }
         }
         .padding(.horizontal, 10).frame(minHeight: 44)
-        .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: 4))
-        .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(SpeaklyWeb.lineStrong).allowsHitTesting(false) }
+        .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous).strokeBorder(SpeaklyWeb.lineStrong).allowsHitTesting(false) }
     }
 
     @ViewBuilder
@@ -456,7 +468,7 @@ public struct ReviewScreen: View {
         }
     }
 
-    private func study(_ card: ReviewCard) -> some View {
+    private func study(_ card: ReviewCard, page: ReviewPage) -> some View {
         let translation = sentenceTranslation(card)
         return VStack(alignment: .leading, spacing: 12) {
             Text(translation ?? missingSentenceTranslation).font(.system(.title2, design: .serif))
@@ -471,8 +483,8 @@ public struct ReviewScreen: View {
                 Text(t("Bạn nhớ câu này đến đâu?", "How well did you remember it?"))
                     .font(.callout)
                 ViewThatFits(in: .horizontal) {
-                    HStack { grades(card.id) }
-                    VStack(alignment: .leading) { grades(card.id) }
+                    HStack { grades(card.id, page: page) }
+                    VStack(alignment: .leading) { grades(card.id, page: page) }
                 }
                 .buttonStyle(SpeaklySecondaryButtonStyle())
                 .controlSize(.large)
@@ -501,18 +513,39 @@ public struct ReviewScreen: View {
         t("Chưa có bản dịch tiếng Việt.", "No Vietnamese translation is available.")
     }
 
-    @ViewBuilder private func grades(_ id: String) -> some View {
-        grade(id, .again, t("Khó", "Again"), "again")
-        grade(id, .good, t("Vừa", "Good"), "good")
-        grade(id, .easy, t("Dễ", "Easy"), "easy")
+    @ViewBuilder private func grades(_ id: String, page: ReviewPage) -> some View {
+        let previous = page.intervals(kind)[id]
+        grade(id, .again, t("Khó", "Again"), "again", previous: previous)
+        grade(id, .good, t("Vừa", "Good"), "good", previous: previous)
+        grade(id, .easy, t("Dễ", "Easy"), "easy", previous: previous)
     }
 
-    private func grade(_ id: String, _ value: ReviewGrade, _ title: String, _ label: String) -> some View {
-        Button(title) {
-            model.change(.grade(kind, id, value, Date().timeIntervalSince1970 * 1_000)) { revealedID = nil }
+    private func grade(_ id: String, _ value: ReviewGrade, _ title: String, _ label: String,
+                       previous: ReviewInterval?) -> some View {
+        // Built from the same rule that schedules the card, so the promise and the result agree.
+        let wait = waiting(try? ReviewInterval.next(kind, grade: value, previous: previous, nowMS: 0))
+        return Button {
+            model.change(.grade(kind, id, value, Date().timeIntervalSince1970 * 1_000)) {
+                revealedID = nil
+                session.recordGrade(value)
+            }
+        } label: {
+            VStack(spacing: 1) {
+                Text(title)
+                Text(wait).font(.caption).foregroundStyle(SpeaklyWeb.muted)
+            }
+            .frame(maxWidth: .infinity)
         }
+        .accessibilityLabel(title)
+        .accessibilityHint(t("Ôn lại sau \(wait)", "Comes back in \(wait)"))
         .accessibilityIdentifier("review.grade." + label)
         .disabled(!model.canEdit)
+    }
+
+    private func waiting(_ next: ReviewInterval?) -> String {
+        guard let days = next?.days else { return "" }
+        if days == 0 { return t("10 phút", "10 min") }
+        return t("\(days) ngày", days == 1 ? "1 day" : "\(days) days")
     }
 
     private func row(_ card: ReviewCard, due: ReviewInterval?) -> some View {

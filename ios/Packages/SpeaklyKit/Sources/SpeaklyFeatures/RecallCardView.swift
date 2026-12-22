@@ -10,11 +10,14 @@ struct RecallCardView<Grades: View>: View {
     @Binding var reverse: Bool
     @Binding var recall: Bool
     let makeAudio: @MainActor () -> any PronunciationAudio
+    var dictation: (any SpeechDictation)? = nil
     @ViewBuilder let grades: () -> Grades
 
     @State private var answer = ""
     @State private var checked = false
     @State private var revealed = false
+    @State private var listening = false
+    @State private var dictationHint: String?
     @State private var player: PronunciationPlayback?
     @FocusState private var focused: Bool
     @Environment(\.scenePhase) private var phase
@@ -50,21 +53,22 @@ struct RecallCardView<Grades: View>: View {
                 grades()
             } else {
                 if recall { entry }
-                Button(t("Xem đáp án", "Reveal answer")) { focused = false; revealed = true }
+                Button(t("Xem đáp án", "Reveal answer")) { stopListening(); focused = false; revealed = true }
                     .buttonStyle(SpeaklySecondaryButtonStyle())
                     .accessibilityIdentifier("review.reveal")
             }
         }
         .buttonStyle(.borderless)
+        .keepScreenAwake(listening)
         .onChange(of: reverse) { reset() }
         .onChange(of: recall) { reset() }
         .onChange(of: card) { reset() }
         // Hide a revealed answer after leaving the app, but never an answer still being typed.
         .onChange(of: phase) { _, new in
             guard new == .background else { return }
-            if revealed { reset() } else { player?.cancel() }
+            if revealed { reset() } else { player?.cancel(); stopListening() }
         }
-        .onDisappear { player?.cancel() }
+        .onDisappear { player?.cancel(); stopListening() }
     }
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -75,28 +79,54 @@ struct RecallCardView<Grades: View>: View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
-        return layout {
-            TextField(reverse ? t("Gõ tiếng Anh", "Enter English") : t("Gõ tiếng Việt", "Enter Vietnamese"),
-                      text: $answer, axis: .vertical)
-                .lineLimit(1...6)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .speaklyInput()
-                .focused($focused)
-                .accessibilityIdentifier("review.typed")
-                .onChange(of: answer) { _, new in
-                    if new.count > 800 { answer = String(new.prefix(800)) }
+        return VStack(alignment: .leading, spacing: 8) {
+            layout {
+                TextField(reverse ? t("Gõ tiếng Anh", "Enter English") : t("Gõ tiếng Việt", "Enter Vietnamese"),
+                          text: $answer, axis: .vertical)
+                    .lineLimit(1...6)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .speaklyInput()
+                    .focused($focused)
+                    .accessibilityIdentifier("review.typed")
+                    .onChange(of: answer) { _, new in
+                        if new.count > 800 { answer = String(new.prefix(800)) }
+                    }
+                if reverse, let dictation {
+                    Button { toggleVoiceRecall(dictation) } label: {
+                        Image(systemName: listening ? "stop.circle.fill" : "mic")
+                            .font(.headline)
+                            .foregroundStyle(listening ? SpeaklyWeb.danger : SpeaklyWeb.accentDark)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .background(SpeaklyWeb.accentSoft,
+                                        in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(listening ? t("Dừng nói đáp án", "Stop voice recall")
+                                                  : t("Nói đáp án", "Speak answer"))
+                    .accessibilityIdentifier("review.voiceRecall")
                 }
-            Button(t("Kiểm tra", "Check")) {
-                focused = false
-                checked = true
-                revealed = true
+                Button(t("Kiểm tra", "Check")) {
+                    stopListening()
+                    focused = false
+                    checked = true
+                    revealed = true
+                }
+                .buttonStyle(SpeaklyPrimaryButtonStyle())
+                .controlSize(.large)
+                .fixedSize()
+                .disabled(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityIdentifier("review.check")
             }
-            .buttonStyle(SpeaklyPrimaryButtonStyle())
-            .controlSize(.large)
-            .fixedSize()
-            .disabled(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .accessibilityIdentifier("review.check")
+            if listening {
+                Label(t("Đang nghe đáp án tiếng Anh… chạm lại để dừng.",
+                        "Listening for your English answer… tap again to stop."), systemImage: "waveform")
+                    .font(.footnote).foregroundStyle(SpeaklyWeb.accentDark)
+                    .accessibilityIdentifier("review.voiceRecall.listening")
+            } else if let dictationHint {
+                Text(dictationHint).font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+                    .accessibilityIdentifier("review.voiceRecall.hint")
+            }
         }
         .toolbar {
             if focused {
@@ -143,8 +173,59 @@ struct RecallCardView<Grades: View>: View {
         }
     }
 
+    private func toggleVoiceRecall(_ dictation: any SpeechDictation) {
+        if listening {
+            dictation.finish()
+            return
+        }
+        player?.cancel()
+        dictationHint = nil
+        focused = false
+        listening = true
+        Task { @MainActor in
+            do {
+                try await dictation.start(onEvent: { event in
+                    switch event {
+                    case .partial(let text):
+                        answer = String(text.prefix(800))
+                    case .final(let text):
+                        if !text.isEmpty { answer = String(text.prefix(800)) }
+                        listening = false
+                    case .interrupted:
+                        listening = false
+                        dictationHint = t("Đã tạm dừng do âm thanh bị gián đoạn. Bạn có thể sửa hoặc nói lại.",
+                                          "Stopped by an audio interruption. You can edit or speak again.")
+                    case .cancelled:
+                        listening = false
+                    case .unavailable:
+                        listening = false
+                        dictationHint = t("Chưa nhận dạng được tiếng Anh trên máy. Bạn có thể gõ đáp án.",
+                                          "On-device English speech isn’t available right now. You can type instead.")
+                    }
+                })
+            } catch is CancellationError {
+                listening = false
+            } catch {
+                listening = false
+                dictationHint = (error as? SpeechDictationError) == .permission
+                    ? t("Hãy bật Micrô và Nhận dạng giọng nói trong Cài đặt iOS.",
+                        "Allow Microphone and Speech Recognition in iOS Settings.")
+                    : t("Chưa nhận dạng được tiếng Anh trên máy. Bạn có thể gõ đáp án.",
+                        "On-device English speech isn’t available right now. You can type instead.")
+            }
+        }
+    }
+
+    private func stopListening() {
+        guard listening else { return }
+        listening = false
+        dictation?.stop()
+    }
+
     private func reset() {
         player?.cancel()
+        stopListening()
+        dictationHint = nil
         focused = false
         checked = false
         revealed = false

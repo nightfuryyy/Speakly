@@ -165,6 +165,33 @@ final class LearningCoverageUITests: XCTestCase {
         FixtureUI.read(second, in: app)
     }
 
+    func testFilmDictationCanBeFilledByTappingWordsWithoutAKeyboard() {
+        let app = launch()
+        tab(1, in: app)
+        tap("library.nav.films", in: app)
+        tap("media.film.choose", in: app)
+        FixtureUI.tap(app.buttons["His Girl Friday"].firstMatch, in: app)
+        tap("media.film.next", in: app)
+        tap("media.film.dictate", in: app)
+        // "I heard you the first time": the longer words become gaps 1 and 2.
+        let mode = app.segmentedControls["media.dictation.mode"].firstMatch
+        FixtureUI.reach(mode, in: app)
+        mode.buttons["Fill the gaps"].tap()
+        let check = app.buttons["dictation.blanks.check"].firstMatch
+        FixtureUI.reach(check, in: app)
+        XCTAssertFalse(check.isEnabled)
+        for word in ["heard", "first"] { FixtureUI.tap(app.buttons[word].firstMatch, in: app) }
+        FixtureUI.tap(check, in: app)
+        let result = app.staticTexts["dictation.blanks.result"].firstMatch
+        FixtureUI.wait(result, until: NSPredicate(format: "exists == true AND label == %@", "All 2 words right."))
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        // Tapping words is practice only: it adds no score to the history.
+        XCTAssertFalse(app.staticTexts["media.dictation.history"].firstMatch.exists)
+        FixtureUI.reach(mode, in: app, towardEnd: false)
+        mode.buttons["Type it all"].tap()
+        FixtureUI.reach(element("media.dictation.answer", in: app), in: app)
+    }
+
     func testContextualFilmErrorClearsTheReviewDueCountWhenRetriedExactly() {
         // Two graded dictation rounds across two tabs; use the 4-minute cap like other multi-step cases.
         executionTimeAllowance = 240

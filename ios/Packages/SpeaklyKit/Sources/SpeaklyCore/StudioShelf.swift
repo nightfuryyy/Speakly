@@ -10,6 +10,10 @@ public struct StudioSavedExercise: Identifiable, Equatable, Sendable {
     }
 }
 
+public enum StudioShelfLimit {
+    public static let exercises = 30
+}
+
 public protocol StudioShelf: Sendable {
     func saved() async throws -> [StudioSavedExercise]
     func save(_ exercise: StudioExercise) async throws -> StudioSavedExercise

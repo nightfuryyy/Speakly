@@ -28,10 +28,10 @@ struct StudyNavigation: View {
         return PublicSourceSelection(preferences: DevicePublicSourcePreference())
     }()
 
-    private enum Tab: Int, CaseIterable { case today, library, review, progress, advanced }
+    private enum Tab: Int, CaseIterable { case today, library, review, progress }
     private nonisolated enum LibraryRoute: Hashable {
         case lessons, reading, conversation, routine, sounds, media, track, youtube, studio, interview, documents, online
-        case ipa, words, rhythm, dictationDue, routineDue
+        case advanced, ipa, words, rhythm, dictationDue, routineDue
         case sentence(String), vocabulary(String), savedMedia(MediaShelfPosition)
 
         var sentenceID: String? {
@@ -75,29 +75,24 @@ struct StudyNavigation: View {
     @State private var lessonFixtures = SimulatorLessonFixtures.make()
     #endif
     @State private var assistant = false
-    @State private var assistantHasContent = false
+    @State private var locateAfterAssistant = false
     @State private var assistantHandoff: AssistantHandoff?
     @State private var sampleGuideToken = 0
     private struct DictationRevision: Equatable { let bundled: UUID?; let saved: UInt64 }
     @State private var savedMediaRevision: UInt64 = 0
     @State private var dictationRetryCount: Int?
     @State private var mediaCatalogForDue: MediaLibrary?
-    @State private var keyboardVisible = false
-    @State private var shellWidth: CGFloat = 375
-    @AccessibilityFocusState private var focusedGuide: Tab?
     @State private var selected: Tab = .today
     @State private var settings = false
     @State private var practiceSheet: PracticeSheet?
     @State private var sheetExit = StudyExitGuard()
     @State private var confirmSheetExit = false
-    @AppStorage("speakly.locale") private var language = "vi"
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var libraryPath = NavigationPath()
     @State private var bundledSearchRows: [ReviewCard] = []
     @State private var advancedBusy = false
+    @State private var viewingAdvanced = false
     @State private var diagnostics = SessionDiagnostics()
-    /// One dictation owner for the assistant overlay, kept across re-renders.
+    /// One dictation owner for the assistant and spoken flashcard answers, kept across re-renders.
     @State private var dictation = DeviceSpeechDictation()
     @State private var aiEpoch: UInt64 = 0
     @State private var reviewPath: [ReviewRoute] = []
@@ -117,57 +112,51 @@ struct StudyNavigation: View {
 
     // Keep each root at an opaque type boundary. This preserves the native tab bar
     // and keeps Xcode from having to infer every callback and modifier in one builder.
-    private func tabs(width: CGFloat) -> some View {
+    private var tabs: some View {
         TabView(selection: $selected) {
-            todayTab(width: width)
-            libraryTab(width: width)
-            reviewTab(width: width)
-            progressTab(width: width)
-            advancedTab(width: width)
+            todayTab
+            libraryTab
+            reviewTab
+            progressTab
         }
         .tint(SpeaklyWeb.accent)
     }
 
-    private func todayTab(width: CGFloat) -> some View {
-        NavigationStack {
-            today
-                .toolbar(.hidden, for: .navigationBar)
-                .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .today, width: width) }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.today, width: width) }
-        .studyTab(t("Hôm nay", "Today"), icon: "mic", tag: Tab.today)
+    private var todayTab: some View {
+        NavigationStack { today.studyRoot { brandItem; utilityItems } }
+            .studyTab(t("Hôm nay", "Today"), icon: "mic", tag: Tab.today)
     }
 
-    private func libraryTab(width: CGFloat) -> some View {
+    private var libraryTab: some View {
         NavigationStack(path: $libraryPath) {
-            library(width: width)
-                .toolbar(.hidden, for: .navigationBar)
-                .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .library, width: width) }
-                .navigationDestination(for: LibraryRoute.self) { (route: LibraryRoute) in
-                    destination(route).toolbar(.visible, for: .navigationBar)
-                }
+            library
+                .studyRoot { brandItem; utilityItems }
+                .navigationDestination(for: LibraryRoute.self) { (route: LibraryRoute) in destination(route) }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.library, width: width) }
         .studyTab(t("Kho bài", "Library"), icon: "books.vertical", tag: Tab.library)
     }
 
-    private func reviewTab(width: CGFloat) -> some View {
+    private var reviewTab: some View {
         NavigationStack(path: $reviewPath) {
-            reviewHome(width: width)
-                .toolbar(.hidden, for: .navigationBar)
-                .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .review, width: width) }
-                .navigationDestination(for: ReviewRoute.self) { (route: ReviewRoute) in
-                    reviewDestination(route).toolbar(.visible, for: .navigationBar)
-                }
+            reviewHome
+                .studyRoot { brandItem; utilityItems }
+                .navigationDestination(for: ReviewRoute.self) { (route: ReviewRoute) in reviewDestination(route) }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.review, width: width) }
         .onChange(of: reviewPath) { _, route in
             if route.last != .transfer { transferActive = false }
         }
-        .studyTab(t("Ôn tập", "Review"), icon: "square.3.layers.3d", tag: Tab.review)
+        .studyTab(t("Ôn tập", "Review"), icon: "square.stack.3d.up", tag: Tab.review)
     }
 
-    private func reviewHome(width: CGFloat) -> ReviewScreen {
+    private var progressTab: some View {
+        NavigationStack {
+            ReviewProgressScreen(model: review, english: english, openTopic: progressTopicAction)
+                .studyRoot { brandItem; utilityItems }
+        }
+        .studyTab(t("Tiến độ", "Progress"), icon: "chart.bar.xaxis", tag: Tab.progress)
+    }
+
+    private var reviewHome: ReviewScreen {
         ReviewScreen(model: review, english: english, makeAudio: {
             DevicePronunciationAudio(root: root("Pronunciation"))
         }, openOrigin: { reviewPath.append(.origin($0)) }, openMediaOrigin: { reviewPath.append(.mediaOrigin($0)) },
@@ -176,7 +165,7 @@ struct StudyNavigation: View {
            onOpenRoutine: { openRoutineFromReview() },
            routineDue: routineDue.map { $0 <= Date() } ?? false,
            dictationRetryCount: dictationRetryCount ?? 0, onOpenDictation: { openDictationDue() },
-           railAccessory: { AnyView(assistantButton(for: .review, width: width)) })
+           dictation: dictation)
     }
 
     private var progressTopicAction: ((String) -> Void)? {
@@ -184,63 +173,87 @@ struct StudyNavigation: View {
         return { id in openProgressTopic(id) }
     }
 
-    private func progressTab(width: CGFloat) -> some View {
-        let screen = ReviewProgressScreen(model: review, english: english, openTopic: progressTopicAction)
-        return NavigationStack {
-            screen
-                .toolbar(.hidden, for: .navigationBar)
-                .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .progress, width: width) }
+    // MARK: Navigation bar
+
+    /// Identity, not a control: the tab bar already leads to Today.
+    @ToolbarContentBuilder private var brandItem: some ToolbarContent {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            // Without this the wordmark sits in a glass capsule and looks tappable.
+            ToolbarItem(placement: .topBarLeading) { brand }.sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .topBarLeading) { brand }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.progress, width: width) }
-        .studyTab(t("Tiến độ", "Progress"), icon: "chart.bar.xaxis", tag: Tab.progress)
+        #else
+        ToolbarItem(placement: .topBarLeading) { brand }
+        #endif
     }
 
-    private func advancedTab(width: CGFloat) -> some View {
-        NavigationStack {
-            AdvancedPracticeScreen(english: english, audio: advancedPracticeAudio(),
-                                   shadow: DeviceAdvancedShadow(), onBusy: { advancedBusy = $0 })
-                .toolbar(.hidden, for: .navigationBar)
-                .safeAreaInset(edge: .top, spacing: 0) { masthead(for: .advanced, width: width) }
+    private var brand: some View {
+        HStack(spacing: 8) {
+            SpeaklyBrandMark().frame(width: 28, height: 28)
+            Text(verbatim: "Speakly")
+                .font(SpeaklyWeb.wordmarkFont).tracking(-0.65)
+                .foregroundStyle(SpeaklyWeb.ink)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { dockStripe(.advanced, width: width) }
-        .studyTab(t("Nâng cao", "Advanced"), icon: "trophy", tag: Tab.advanced)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "Speakly"))
     }
 
-    private var viewport: some View {
-        // The native tab host is the root of every navigation stack. Observe
-        // only its settled, independent width, never an inset it lays out.
-        tabs(width: shellWidth)
-            .background {
-                SpeaklyViewportSensor { size in
-                    if shellWidth != size.width { shellWidth = size.width }
+    @ToolbarContentBuilder private var utilityItems: some ToolbarContent {
+        assistantItem
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { settings = true } label: {
+                Image(systemName: "gearshape").foregroundStyle(SpeaklyWeb.ink)
+                    .frame(minWidth: 32, minHeight: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel(t("Cài đặt", "Settings"))
+            .accessibilityIdentifier("settings.open")
+            .disabled(!controlsAvailable)
+        }
+    }
+
+    /// Same place on every tab, always with its name.
+    private var assistantItem: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button(action: openAssistant) {
+                HStack(spacing: 4) {
+                    SpeaklyGuideMark().frame(width: 16, height: 16).accessibilityHidden(true)
+                    Text(t("Trợ lý ảo", "Assistant")).font(SpeaklyWeb.guideLabel)
                 }
+                .foregroundStyle(SpeaklyWeb.accentDark)
+                .padding(.horizontal, 4).frame(minHeight: 44).contentShape(Rectangle())
             }
-            .accessibilityHidden(assistant)
-            .allowsHitTesting(!assistant)
-            .overlay {
-                if assistant {
-                    // Only the opened modal needs a rectangle to fit into.
-                    // It never contributes to the size of the native tab host.
-                    GeometryReader { geometry in
-                        assistantOverlay(size: geometry.size)
-                    }
-                }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-                keyboardVisible = true
-            }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
-                keyboardVisible = false
-            }
+            .accessibilityLabel(t("Trợ lý ảo", "Assistant"))
+            .accessibilityIdentifier("assistant.open")
+            .disabled(!controlsAvailable)
+        }
     }
 
     private var presentedViewport: some View {
-        viewport
+        tabs
+            .sheet(isPresented: $assistant, onDismiss: assistantDismissed) { assistantSheet }
             .sheet(isPresented: $settings) { settingsSheet }
-            .sheet(item: $assistantHandoff, onDismiss: { aiEpoch &+= 1; resetSheetExit() }) { (handoff: AssistantHandoff) in
-                assistantHandoffSheet(handoff)
-            }
             .sheet(item: $practiceSheet, onDismiss: resetSheetExit) { (sheet: PracticeSheet) in shortcutSheet(sheet) }
+    }
+
+    private var assistantSheet: some View {
+        NativeAssistantScreen(english: english, client: ai, context: assistantContext, openDraft: { draft in
+            assistantHandoff = .draft(draft)
+        }, openSettings: { assistantHandoff = .settings },
+           onClose: { assistant = false }, onLocateSample: assistantSampleAction, dictation: dictation)
+        // Presented from the assistant, so closing a draft returns to the same conversation.
+        .sheet(item: $assistantHandoff, onDismiss: { aiEpoch &+= 1; resetSheetExit() }) { (handoff: AssistantHandoff) in
+            assistantHandoffSheet(handoff)
+        }
+    }
+
+    private func assistantDismissed() {
+        guard locateAfterAssistant else { return }
+        // Scroll and move VoiceOver only once the sheet is out of the way.
+        locateAfterAssistant = false
+        sampleGuideToken &+= 1
     }
 
     /// The closed sheet's screens can outlive it briefly; the next sheet starts with a clean guard.
@@ -436,178 +449,35 @@ struct StudyNavigation: View {
             case .complete, nil: step = .ready
             }
             return StudioGuide.Context(page: .today, step: step)
-        case .library: return StudioGuide.Context(page: .library)
+        case .library: return StudioGuide.Context(page: viewingAdvanced ? .advanced : .library)
         case .review: return StudioGuide.Context(page: .review)
         case .progress: return StudioGuide.Context(page: .progress)
-        case .advanced: return StudioGuide.Context(page: .advanced)
         }
     }
 
-    // Web visible layout at 375/402/440 points. Only the Library guide moves from
-    // the masthead to the contextual rail at 401. No device-name or size-class proxy.
-    private func mastheadHasGuide(_ tab: Tab, width: CGFloat) -> Bool {
-        switch tab {
-        case .today: shortLandscape
-        case .library: width <= SpeaklyWeb.compactGuideLimit
-        case .review: false
-        case .progress, .advanced: true
-        }
-    }
+    // MARK: Today's bar
 
-    private func railGuide(width: CGFloat) -> (@MainActor () -> AnyView)? {
-        guard !mastheadHasGuide(.library, width: width) else { return nil }
-        return { AnyView(assistantButton(for: .library, width: width)) }
-    }
-
-    private func masthead(for tab: Tab, width: CGFloat) -> some View {
-        let guideInTop = mastheadHasGuide(tab, width: width)
-        let wordmark = !guideInTop || width > SpeaklyWeb.compactGuideLimit
-        let inset = max(8, width * SpeaklyWeb.webPageMargin)
-        return VStack(spacing: 0) {
-            ViewThatFits(in: .horizontal) {
-                brandRow(tab: tab, width: width, wordmark: wordmark, settingsText: true, guide: guideInTop)
-                brandRow(tab: tab, width: width, wordmark: false, settingsText: true, guide: guideInTop)
-                brandRow(tab: tab, width: width, wordmark: false, settingsText: false, guide: guideInTop)
-                // Don't shrink type or clip the labeled guide at accessibility widths.
-                if shortLandscape && guideInTop {
-                    HStack(spacing: 6) {
-                        horizontalUtilities(tab: tab, width: width)
-                        assistantButton(for: tab, width: width).layoutPriority(1)
-                    }
-                } else {
-                    VStack(alignment: .trailing, spacing: 3) {
-                        horizontalUtilities(tab: tab, width: width)
-                        if guideInTop { assistantButton(for: tab, width: width) }
-                    }
-                }
-            }
-            .padding(.horizontal, inset)
-            .padding(.vertical, verticalSizeClass == .compact ? 1 : 4)
-            divider
-            if tab == .today && !shortLandscape {
-                todayContext(width: width)
-                divider
-            }
-        }
-        .background { SpeaklyWeb.canvas.ignoresSafeArea(.container, edges: .top) }
-        .accessibilityElement(children: .contain)
-    }
-
-    private var shortLandscape: Bool {
-        verticalSizeClass == .compact && dynamicTypeSize.isAccessibilitySize
-    }
-
-    private var divider: some View {
-        Rectangle().fill(SpeaklyWeb.line).frame(height: 1).accessibilityHidden(true)
-    }
-
-    private func horizontalUtilities(tab: Tab, width: CGFloat) -> some View {
-        ScrollView(.horizontal) {
-            brandRow(tab: tab, width: width, wordmark: false, settingsText: false, guide: false)
-        }
-        .scrollIndicators(.visible)
-    }
-
-    private func brandRow(tab: Tab, width: CGFloat, wordmark: Bool, settingsText: Bool, guide: Bool) -> some View {
-        HStack(spacing: guide && width <= SpeaklyWeb.compactGuideLimit ? 4 : 6) {
-            if tab == .today {
-                brand(wordmark)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(verbatim: "Speakly"))
-            } else {
-                Button { selected = .today } label: { brand(wordmark) }
-                    .accessibilityLabel(t("Speakly, về Hôm nay", "Speakly, go to Today"))
-                    .disabled(!controlsAvailable)
-            }
-            Spacer(minLength: 0)
-            Menu {
-                Picker(t("Ngôn ngữ", "Language"), selection: $language) {
-                    Text("Tiếng Việt").tag("vi")
-                    Text("English").tag("en")
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Text(verbatim: english ? "EN" : "VI")
-                    Image(systemName: "chevron.down").imageScale(.small)
-                }
-                .studyChip(font: SpeaklyWeb.headerLabel)
-            }
-            .menuIndicator(.hidden)
-            .accessibilityLabel(t("Ngôn ngữ", "Language"))
-            .accessibilityValue(english ? "English" : "Tiếng Việt")
-            .accessibilityIdentifier("shell.locale")
-            .disabled(!controlsAvailable)
-            Button { settings = true } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "gearshape").imageScale(.large)
-                    if settingsText { Text(t("Cài đặt", "Settings")) }
-                }
-                .studyChip(font: SpeaklyWeb.headerLabel)
-            }
-            .accessibilityLabel(t("Cài đặt", "Settings"))
-            .accessibilityIdentifier("settings.open")
-            .disabled(!controlsAvailable)
-            if tab == .today && shortLandscape { contextMenu }
-            if guide { assistantButton(for: tab, width: width) }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func brand(_ wordmark: Bool) -> some View {
-        HStack(spacing: 10) {
-            SpeaklyBrandMark().frame(width: 30, height: 30)
-            if wordmark {
-                Text(verbatim: "Speakly")
-                    .font(SpeaklyWeb.wordmarkFont)
-                    .tracking(-0.65)
-                    .foregroundStyle(SpeaklyWeb.ink)
-            }
-        }
-        .fixedSize()
-        .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-        .contentShape(Rectangle())
-    }
-
-    private func assistantButton(for tab: Tab, width: CGFloat) -> some View {
-        Button(action: openAssistant) {
-            HStack(spacing: 4) {
-                SpeaklyGuideMark().frame(width: 15, height: 15).accessibilityHidden(true)
-                Text(t("Trợ lý ảo", "Assistant"))
-            }
-            .studyChip(font: SpeaklyWeb.guideLabel,
-                       soft: true, width: !english && !dynamicTypeSize.isAccessibilitySize
-                           && dynamicTypeSize <= .large ? SpeaklyWeb.guideWidth(for: width) : nil)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(t("Trợ lý ảo", "Assistant"))
-        .accessibilityIdentifier("assistant.open")
-        // The website reserves the trigger's footprint while the panel is open.
-        .opacity(assistant ? 0 : 1)
-        .accessibilityFocused($focusedGuide, equals: tab)
-        .disabled(!controlsAvailable)
-    }
-
-    private func todayContext(width: CGFloat) -> some View {
-        let guide = assistantButton(for: .today, width: width)
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 4) {
-                contextRow.padding(.leading, 9).frame(maxWidth: .infinity, alignment: .leading)
-                guide
-            }
-            HStack(spacing: 4) {
-                contextMenu
+    /// Conversation and Interview stay one tap away. What is waiting for review shares their row.
+    private func todayBar(_ page: ReviewPage?) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                practiceChips
                 Spacer(minLength: 0)
-                guide
+                if let page { resume(page) }
             }
-            HStack(spacing: 4) {
-                ScrollView(.horizontal) { contextMenu }.scrollIndicators(.visible)
-                guide.layoutPriority(1)
+            VStack(alignment: .leading, spacing: 0) {
+                practiceChips
+                if let page { resume(page) }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                practiceMenu
+                if let page { resume(page) }
             }
         }
-        .padding(.horizontal, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var contextMenu: some View {
+    private var practiceMenu: some View {
         Menu {
             Button(t("Hội thoại", "Conversation")) { openPractice(.lesson(.conversation)) }
             Button(t("Phỏng vấn", "Interview")) { openPractice(.lesson(.interview)) }
@@ -616,7 +486,7 @@ struct StudyNavigation: View {
                 Text(t("Luyện thêm", "More practice"))
                 Image(systemName: "chevron.down").imageScale(.small)
             }
-            .studyChip(font: SpeaklyWeb.headerLabel)
+            .studyChip()
         }
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
@@ -624,46 +494,19 @@ struct StudyNavigation: View {
         .disabled(!controlsAvailable)
     }
 
-    private var contextRow: some View {
+    private var practiceChips: some View {
         // These open their own lesson. They are buttons, not tabs of this page.
         HStack(spacing: 6) {
-            contextLink(t("Hội thoại", "Conversation"), route: .conversation, id: "shell.conversation")
-            contextLink(t("Phỏng vấn", "Interview"), route: .interview, id: "shell.interview")
+            practiceChip(t("Hội thoại", "Conversation"), route: .conversation, id: "shell.conversation")
+            practiceChip(t("Phỏng vấn", "Interview"), route: .interview, id: "shell.interview")
         }
     }
 
-    private func contextLink(_ name: String, route: LibraryRoute, id: String) -> some View {
-        Button { openPractice(.lesson(route)) } label: {
-            Text(name).studyChip(font: SpeaklyWeb.headerLabel)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(id)
-        .disabled(!controlsAvailable)
-    }
-
-    @ViewBuilder private func dockStripe(_ tab: Tab, width: CGFloat) -> some View {
-        // iOS 26 floats the tab bar and marks the selection itself; five equal slots no longer
-        // line up with its icons.
-        if #available(iOS 26, *) {
-            EmptyView()
-        } else if !keyboardVisible {
-            let slot = width / CGFloat(Tab.allCases.count)
-            Rectangle()
-                .fill(SpeaklyWeb.surface)
-                .frame(height: 3)
-                .overlay(alignment: .top) { Rectangle().fill(SpeaklyWeb.lineStrong).frame(height: 1) }
-                .overlay(alignment: .topLeading) {
-                    if tab == selected {
-                        let mark = min(slot * 0.64, 54)
-                        UnevenRoundedRectangle(bottomLeadingRadius: 3, bottomTrailingRadius: 3)
-                            .fill(SpeaklyWeb.accent)
-                            .frame(width: mark, height: 3)
-                            .offset(x: slot * CGFloat(tab.rawValue) + (slot - mark) / 2)
-                    }
-                }
-                .accessibilityHidden(true)
-                .allowsHitTesting(false)
-        }
+    private func practiceChip(_ name: String, route: LibraryRoute, id: String) -> some View {
+        Button { openPractice(.lesson(route)) } label: { Text(name).studyChip() }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(id)
+            .disabled(!controlsAvailable)
     }
 
     private func dismissKeyboard() {
@@ -673,53 +516,13 @@ struct StudyNavigation: View {
     private func openAssistant() {
         guard controlsAvailable, !settings, practiceSheet == nil, assistantHandoff == nil else { return }
         dismissKeyboard()
-        focusedGuide = nil
+        locateAfterAssistant = false
         assistant = true
-    }
-
-    private func closeAssistant() {
-        dismissKeyboard()
-        assistant = false
-        focusedGuide = selected
-    }
-
-    private func locateSample() {
-        closeAssistant()
-        sampleGuideToken &+= 1
     }
 
     private var assistantSampleAction: (@MainActor () -> Void)? {
         guard selected == .today, let practice = model.practice, practice.step != .complete else { return nil }
-        return { locateSample() }
-    }
-
-    private func assistantOverlay(size: CGSize) -> some View {
-        let dock = keyboardVisible ? 0 : SpeaklyWeb.webDockHeight
-        let available = max(0, size.height - dock)
-        let margin: CGFloat = available < 170 ? 4 : 8
-        return ZStack(alignment: .bottomTrailing) {
-            Rectangle()
-                .fill(.black.opacity(0.001))
-                .contentShape(Rectangle())
-                // A stray tap beside the panel must not throw away a question or a reply.
-                .onTapGesture { if assistantHasContent { dismissKeyboard() } else { closeAssistant() } }
-                .accessibilityHidden(true)
-            NativeAssistantScreen(english: english, client: ai, context: assistantContext, openDraft: { draft in
-                dismissKeyboard()
-                assistantHandoff = .draft(draft)
-            }, openSettings: {
-                dismissKeyboard()
-                assistantHandoff = .settings
-            }, onClose: closeAssistant,
-               onLocateSample: assistantSampleAction, dictation: dictation,
-               onContent: { assistantHasContent = $0 })
-            .frame(width: max(0, min(376, size.width - 2 * margin)),
-                   height: max(0, min(550, available - 2 * margin)))
-            .padding(.trailing, margin)
-            .padding(.bottom, dock + margin)
-            .accessibilityAddTraits(.isModal)
-            .accessibilityAction(.escape) { closeAssistant() }
-        }
+        return { locateAfterAssistant = true; assistant = false }
     }
 
     @ViewBuilder private func assistantDestination(_ handoff: AssistantHandoff) -> some View {
@@ -904,76 +707,111 @@ struct StudyNavigation: View {
                            if let id = currentSentence, review.canEdit, model.mode == .idle {
                                review.change(.toggle(id))
                            }
-                       }, onShortcut: openShortcut, sampleGuideToken: sampleGuideToken)
+                       }, onShortcut: openShortcut, sampleGuideToken: sampleGuideToken,
+                       onlyCompactVoice: { await DeviceVoices.onlyCompact() })
             .navigationTitle("Speakly")
             #if DEBUG && targetEnvironment(simulator)
             .onChange(of: model.practice?.index, initial: true) { _, index in
                 if index != nil { SimulatorSmoke.ready() }
             }
             #endif
-            .safeAreaInset(edge: .top) {
-                if let page = review.page, !page.recovered { todayReturnActions(page) }
-                if review.page?.recovered == true {
-                    Button(t("Bản lưu trước chỉ đọc · Xem câu đã lưu", "Earlier backup is read-only · See saved sentences")) {
-                        openPractice(.saved)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    todayBar(review.page.flatMap { $0.recovered ? nil : $0 })
+                    if review.page?.recovered == true {
+                        Button(t("Bản lưu trước chỉ đọc · Xem câu đã lưu", "Earlier backup is read-only · See saved sentences")) {
+                            openPractice(.saved)
+                        }
+                        .buttonStyle(SpeaklyLinkButtonStyle()).font(.footnote)
+                        .accessibilityIdentifier("today.review.recovery")
+                        .disabled(!controlsAvailable)
+                    } else if review.issue != nil {
+                        Button(t("Chưa lưu được tiến độ. Tải lại", "Progress unavailable. Reload")) {
+                            review.refresh()
+                        }
+                        .buttonStyle(SpeaklyLinkButtonStyle()).font(.footnote)
                     }
-                    .font(.footnote)
-                    .accessibilityIdentifier("today.review.recovery")
-                    .disabled(!controlsAvailable)
-                } else if review.issue != nil {
-                    Button(t("Chưa lưu được tiến độ. Tải lại", "Progress unavailable. Reload")) {
-                        review.refresh()
-                    }
-                    .font(.footnote)
                 }
+                .padding(.horizontal, 14)
+                .background(SpeaklyWeb.canvas)
+                .overlay(alignment: .bottom) { Rectangle().fill(SpeaklyWeb.line).frame(height: 1).accessibilityHidden(true) }
             }
     }
 
-    @ViewBuilder private func todayReturnActions(_ page: ReviewPage) -> some View {
+    private struct Waiting: Identifiable {
+        let id: String
+        let title: String
+        let count: Int
+        let open: @MainActor () -> Void
+    }
+
+    private func waiting(_ page: ReviewPage, now: Date) -> [Waiting] {
+        var items: [Waiting] = []
+        if learningShelf.hasRoutineInProgress {
+            items.append(Waiting(id: "routine", title: t("Tiếp tục buổi 5 phút", "Continue 5-minute practice"), count: 1) { openRoutine() })
+        }
+        if routineDue.map({ $0 <= now }) ?? false {
+            items.append(Waiting(id: "routineDue", title: t("Ôn buổi 5 phút", "Review 5-minute practice"), count: 1) {
+                openRoutine(preferDue: true)
+            })
+        }
+        if let retry = dictationRetryCount, retry > 0 {
+            items.append(Waiting(id: "dictation", title: t("Ôn lỗi nghe chép", "Review dictation mistakes") + " · \(retry)", count: retry) {
+                openDictationDue()
+            })
+        }
+        // A sentence saved a moment ago counts too: it has no date yet but is waiting to be learned.
+        let (words, sentences) = page.reviewCounts(now: now)
+        if words + sentences > 0 {
+            items.append(Waiting(id: "review", title: t("Ôn tập", "Review") + " · \(words + sentences)", count: words + sentences) {
+                reviewPath = []
+                review.openScheduled(sentences: sentences > 0)
+                selected = .review
+            })
+        }
+        return items
+    }
+
+    /// One thing waiting opens directly; several open a menu.
+    private func resume(_ page: ReviewPage) -> some View {
         TimelineView(.periodic(from: Date(), by: 60)) { context in
-            let (words, sentences) = page.reviewCounts(now: context.date)
-            let retry = dictationRetryCount ?? 0
-            let scheduled = routineDue.map { $0 <= context.date } ?? false
-            let ongoing = learningShelf.hasRoutineInProgress
-            let routineReady = scheduled || ongoing
-            if retry + words + sentences > 0 || routineReady {
-                Menu {
-                    if ongoing {
-                        Button(t("Tiếp tục buổi 5 phút", "Continue five-minute practice")) { openRoutine() }
+            let items = waiting(page, now: context.date)
+            Group {
+                if items.count == 1, let only = items.first {
+                    Button(action: only.open) { resumeLabel(only.title) }
+                } else if !items.isEmpty {
+                    Menu {
+                        ForEach(items) { item in Button(item.title, action: item.open) }
+                    } label: {
+                        resumeLabel(t("Cần ôn", "To review") + " · \(items.reduce(0) { $0 + $1.count })")
                     }
-                    if scheduled {
-                        Button(t("Ôn buổi 5 phút đến hạn", "Review the due five-minute lesson")) { openRoutine(preferDue: true) }
-                    }
-                    if retry > 0 { Button(t("Ôn lỗi nghe chép", "Review dictation mistakes") + " · " + String(retry)) { openDictationDue() } }
-                    if words > 0 || sentences > 0 {
-                        Button(t("Ôn tập", "Review") + " · " + String(words + sentences)) {
-                            reviewPath = []
-                            review.openScheduled(sentences: sentences > 0)
-                            selected = .review
-                        }
-                    }
-                } label: {
-                    Label(t("Tiếp tục và ôn tập", "Continue and review") + " · " +
-                          String(words + sentences + retry + (routineReady ? 1 : 0)), systemImage: "arrow.clockwise")
-                        .font(.subheadline).frame(minHeight: 44)
                 }
-                .disabled(!controlsAvailable)
-                .accessibilityIdentifier("today.resumeDue")
             }
+            .buttonStyle(.plain)
+            .disabled(!controlsAvailable)
+            .accessibilityIdentifier("today.resumeDue")
         }
     }
 
-    private func library(width: CGFloat) -> some View {
+    private func resumeLabel(_ title: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: "arrow.clockwise").imageScale(.small).accessibilityHidden(true)
+            Text(title)
+        }
+        .studyChip(soft: true)
+    }
+
+    private var library: some View {
         SpeaklyLibraryHome(english: english, studio: LibraryRoute.studio, lessons: .lessons, reading: .reading,
                            interview: .interview, sounds: .sounds, media: .media, documents: .documents,
-                           track: .track, online: .online, youtube: .youtube,
+                           track: .track, online: .online, youtube: .youtube, advanced: .advanced,
                            searchCards: bundledSearchRows, sentenceRoute: { .sentence($0) },
                            vocabularyRoute: { .vocabulary($0) },
                            savedMediaRoute: { .savedMedia($0) }, navigationPath: $libraryPath,
                            makeMedia: {
                                DeviceMediaService(content: root("Media"), history: store,
                                                   onHistoryChange: { review.refresh() })
-                           }, railAccessory: railGuide(width: width), review: review, curriculum: publicCurriculum)
+                           }, review: review, curriculum: publicCurriculum)
             .navigationTitle(t("Kho bài", "Library"))
     }
 
@@ -1047,6 +885,12 @@ struct StudyNavigation: View {
                 makeAudio: { card in LearningAudio(card: card, device: DeviceAudio(content: root("Lesson"))) }
             )
         case .youtube: YouTubeScreen(english: english, captionAI: captionAI)
+        case .advanced:
+            AdvancedPracticeScreen(english: english, audio: advancedPracticeAudio(),
+                                   shadow: DeviceAdvancedShadow(), onBusy: { advancedBusy = $0 })
+                .toolbar { assistantItem }
+                .onAppear { viewingAdvanced = true }
+                .onDisappear { viewingAdvanced = false }
         case .studio:
             StudioRoute(english: english, client: ai, shelf: studio, context: nil,
                         mediaRoot: root("Media"))
@@ -1107,20 +951,31 @@ private extension View {
             .tag(tag)
     }
 
-    func studyChip(font labelFont: Font, soft: Bool = false, width: CGFloat? = nil) -> some View {
-        let shape = RoundedRectangle(cornerRadius: soft ? 6 : 4, style: .continuous)
-        return font(labelFont)
+    /// A tab's first screen: brand and tools in the navigation bar, the title in the page itself.
+    func studyRoot<Items: ToolbarContent>(@ToolbarContentBuilder _ items: () -> Items) -> some View {
+        navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(SpeaklyWeb.canvas, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar {
+                items()
+                // The system title still names the back button; the page shows its own heading.
+                ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+            }
+    }
+
+    func studyChip(soft: Bool = false) -> some View {
+        let shape = RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous)
+        return font(SpeaklyWeb.headerLabel)
             .foregroundStyle(soft ? SpeaklyWeb.accentDark : SpeaklyWeb.ink)
             .fixedSize(horizontal: true, vertical: true)
-            .padding(.horizontal, soft ? 4 : 8)
-            .padding(.vertical, 3)
-            .frame(minWidth: 44, minHeight: 44)
-            .frame(width: width)
+            .padding(.horizontal, 10).frame(minWidth: 44, minHeight: 34)
             .background(soft ? SpeaklyWeb.accentSoft : SpeaklyWeb.surface, in: shape)
             .overlay {
                 shape.strokeBorder(soft ? SpeaklyWeb.accentLine : SpeaklyWeb.lineStrong)
                     .allowsHitTesting(false)
             }
+            // The chip looks compact; the target stays 44 points.
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
     }
 }

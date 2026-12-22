@@ -19,7 +19,7 @@ python3 ios/scripts/compose-visual-parity.py --viewport large \
 
 ## Tiêu chí ký duyệt bằng mắt
 
-1. Nhìn ở kích thước thật: logo và cài đặt ở đâu? “Trợ lý ảo” còn chữ dễ nhận ra không? So thứ tự, tên, biểu tượng, trạng thái chọn của năm tab và chỉ dấu ngữ cảnh. Nhãn Việt dài không bị cắt và điều khiển không che nhau.
+1. Nhìn ở kích thước thật: logo và cài đặt ở đâu? “Trợ lý ảo” còn chữ dễ nhận ra không? So thứ tự, tên, biểu tượng, trạng thái chọn của bốn tab. iOS dùng thanh điều hướng, thanh tab và sheet của hệ thống; Nâng cao nằm trong Kho bài. Nhãn Việt dài không bị cắt và điều khiển không che nhau.
 2. So theo từng **hàng**, không chỉ so mã màu: nền giấy ấm, bề mặt thẻ, nét viền, chữ serif ở tiêu đề/câu học, nhấn đất nung, khoảng cách. Màn Hôm nay phải nhận ra các lối tắt, thứ tự nghe → nói → nghe lại, câu mẫu và hành động chính. Kho bài: nguồn bài, tìm/lọc, lối sang tài liệu; Ôn tập: lựa chọn ôn và trạng thái rỗng; Tiến độ: thống kê có nghĩa (không bịa chỉ số); Nâng cao: thẻ phương pháp; Trợ lý: giải thích, soạn, gửi và thoát.
 3. Đối chiếu vùng thấy ngay **và sau khi cuộn**: nút cuối có thao tác được không, thanh tab/home indicator có che nội dung không? Đánh giá riêng máy nhỏ, máy có Dynamic Island, nền tối/chữ lớn, xoay ngang, bàn phím đang mở, các sheet. Cho phép chrome hệ thống, font và cách mở sheet của iOS khác trình duyệt khi vẫn nhận diện và thao tác được.
 4. Mỗi trang ghi `web build · native SHA · thiết bị/runtime/theme/cỡ chữ · khác biệt cụ thể · chấp nhận/sửa/chưa có bằng chứng`. **Không** dùng một ngưỡng “% pixel giống” trên hai nền tảng có máy dựng chữ/chrome/dữ liệu khác nhau. Không đánh dấu đạt chỉ vì tìm được accessibility ID.

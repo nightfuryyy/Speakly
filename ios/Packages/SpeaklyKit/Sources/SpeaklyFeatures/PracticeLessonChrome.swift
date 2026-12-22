@@ -106,9 +106,9 @@ struct PracticePageHeader: View {
                     .padding(.horizontal, 3).padding(.vertical, 4)
                     .frame(maxWidth: .infinity, minHeight: skills ? 36 : (widePhone ? 48 : 44))
                     .background(item == .studio ? SpeaklyWeb.accentSoft : SpeaklyWeb.surface,
-                                in: RoundedRectangle(cornerRadius: 4))
+                                in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 4)
+                        RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous)
                             .strokeBorder(skills ? SpeaklyWeb.accentLine : SpeaklyWeb.lineStrong)
                             .allowsHitTesting(false)
                     }
@@ -274,7 +274,7 @@ struct PracticeLessonBanner: View {
         .tracking(0.5)
         .foregroundStyle(SpeaklyWeb.nightInk)
         .padding(.horizontal, 7).padding(.vertical, 5)
-        .background(SpeaklyWeb.night, in: RoundedRectangle(cornerRadius: 3))
+        .background(SpeaklyWeb.night, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }
 
@@ -346,21 +346,28 @@ struct PracticeStepStrip: View {
     }
 }
 
-/// Decorative wave from the web recorder. It is not a measured live input level.
+/// The web recorder's wave, driven by the microphone while recording. It reads the level itself
+/// so that only these bars redraw, not the whole page.
 struct PracticeWave: View {
-    let recording: Bool
+    let model: PracticeModel
     let reversed: Bool
     let compact: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let heights: [CGFloat] = [3, 6, 10, 15, 21, 30, 23, 41, 31, 22, 29, 16, 20, 11, 6, 4]
 
     var body: some View {
+        let recording = model.mode == .recording
+        // At rest the bars are low and still. Speech raises them; silence visibly flattens them.
+        let scale = !recording ? 0.45 : reduceMotion ? 0.8 : 0.12 + 0.88 * MicLevel.display(model.inputLevel)
         HStack(spacing: compact ? 1.5 : 2.3) {
             ForEach(heights.indices, id: \.self) { i in
                 Capsule().fill(recording ? SpeaklyWeb.accent : SpeaklyWeb.muted)
-                    .opacity(0.15 + Double(i) * 0.024)
-                    .frame(width: compact ? 2 : 3, height: heights[i] * (compact ? 0.68 : 1))
+                    .opacity(recording ? 0.35 + Double(i) * 0.035 : 0.15 + Double(i) * 0.024)
+                    .frame(width: compact ? 2 : 3, height: max(3, heights[i] * scale * (compact ? 0.68 : 1)))
             }
         }
+        .frame(height: compact ? 28 : 41)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: scale)
         .scaleEffect(x: reversed ? -1 : 1, y: 1)
         .accessibilityHidden(true)
         .allowsHitTesting(false)

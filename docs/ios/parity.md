@@ -41,7 +41,7 @@
 | Ôn tập | Câu lưu, lịch ôn, nhắc hằng ngày hoặc hẹn một lần theo hạn sớm nhất của câu, thẻ và Buổi 5 phút. | Kiểm thông báo khi mở lạnh, đang ghi âm, đổi múi giờ và tắt quyền. |
 | Flashcard | Ôn tập: 28 thẻ mẫu, thêm/sửa/xóa thẻ, đổi chiều, nghe giọng máy, gõ và tự chấm; thẻ đến hạn trước thẻ mới. Tìm từng trang 40 thẻ, mở lại ngữ cảnh gốc với thẻ mẫu và câu đã lưu có ID khớp. Xuất/nhập riêng và chuyển từ web. | Kiểm trùng, sai tệp và xung đột khi đang sửa. |
 | Tiến độ | Thống kê cục bộ. | Chưa đồng bộ tài khoản. [Điều kiện P8](native-account-gates.md). |
-| Nâng cao | 6 bài, từ nghe chỗ dễ sót đến hội thoại tìm thông tin. | Đồng hồ 4–3–2 không kéo dài bản ghi tạm 45 giây thành bản thu trọn 4 phút. |
+| Nâng cao | Kho bài → Nâng cao: 6 bài, từ nghe chỗ dễ sót đến hội thoại tìm thông tin. | Kể lại 4–3–2 thu trọn lượt tới 240 giây, chỉ để nghe lại; màn hình giữ sáng và đồng hồ tạm dừng khi bị ngắt. Cần thử trên iPhone. |
 | Tiếng Anh công việc | 7 nhóm từ vựng, 42 mục. | Không phải kho MP3 riêng. Không đóng gói dữ liệu tài khoản. |
 
 ## Tính năng dùng chung

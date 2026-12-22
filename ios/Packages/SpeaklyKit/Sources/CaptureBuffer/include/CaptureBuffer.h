@@ -9,6 +9,7 @@ void sp_push(SpeaklyBuffer *buffer, const float *channel, uint32_t frames, uint3
 uint32_t sp_count(const SpeaklyBuffer *buffer);
 const float *sp_samples(const SpeaklyBuffer *buffer);
 int sp_is_full(const SpeaklyBuffer *buffer);
+float sp_level(const SpeaklyBuffer *buffer);
 
 // Replay-only mono PCM16, at min(inputRate, 16 kHz). The single producer
 // publishes complete little-endian frames; consumers never modify them.

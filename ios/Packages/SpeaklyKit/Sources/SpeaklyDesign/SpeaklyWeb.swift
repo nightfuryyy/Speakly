@@ -44,14 +44,8 @@ public enum SpeaklyWeb {
     public static let nightInk = paint(0xFFF8EE, 0xFFF8EE)
     public static let nightMuted = paint(0xDED9CE, 0xDED9CE)
     public static let brandFill = paint(0xAB432D, 0xAB432D, highLight: 0x893423, highDark: 0x893423)
-    public static let cardRadius: CGFloat = 6
-    public static let controlRadius: CGFloat = 4
-
-    /// From the deployed mobile web CSS, expressed in iOS layout points.
-    public static let webPageMargin: CGFloat = 0.035
-    public static let compactGuideLimit: CGFloat = 400
-    public static let webDockHeight: CGFloat = 61
-    public static func guideWidth(for viewport: CGFloat) -> CGFloat { viewport <= 420 ? 80 : 96 }
+    public static let cardRadius: CGFloat = 14
+    public static let controlRadius: CGFloat = 10
 
     @MainActor public static let readingFont = WebTypeface.font(.newsreader, size: 23, relativeTo: .title2)
     @MainActor public static let lessonFont = WebTypeface.font(.geist, size: 16, relativeTo: .body)
@@ -171,9 +165,9 @@ public extension View {
             .font(SpeaklyWeb.lessonFont)
             .padding(.horizontal, 12).padding(.vertical, 9)
             .frame(minHeight: 46, alignment: .leading)
-            .background(SpeaklyWeb.surface)
+            .background(SpeaklyWeb.surface, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius)
+                RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous)
                     .strokeBorder(SpeaklyWeb.lineStrong).allowsHitTesting(false)
             }
     }

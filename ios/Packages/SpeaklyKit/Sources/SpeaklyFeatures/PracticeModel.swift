@@ -57,6 +57,11 @@ public final class PracticeModel {
     public private(set) var problem: PracticeError?
     public private(set) var storageWarning = false
     public private(set) var seconds = 0
+    /// Live microphone level, 0...1. Read it only in the small view that draws it.
+    public private(set) var inputLevel: Float = 0
+    public private(set) var takeDurationSeconds: Double?
+    /// The on-device sound scorer accepts at most 30 seconds.
+    public var canScoreLocally: Bool { takeDurationSeconds.map { $0 <= 30 } ?? true }
     public private(set) var stoppedAtLimit = false
     public private(set) var loaded = false
     public private(set) var recordedCount = 0
@@ -165,6 +170,7 @@ public final class PracticeModel {
         action = nil
         if playingWordIndex != nil { wordAudio?.stop() }
         playingWordIndex = nil
+        inputLevel = 0
         audio.cancel()
         mode = .idle
         return wasActive
@@ -200,6 +206,8 @@ public final class PracticeModel {
         importFailed = false
         audio.clear()
         hasTake = false
+        takeDurationSeconds = nil
+        inputLevel = 0
         shareableTakeID = nil
         stoppedAtLimit = false
         problem = nil
@@ -259,14 +267,19 @@ public final class PracticeModel {
             try await model.audio.begin(window: model.window)
             try Task.checkCancellation()
             model.seconds = 0
+            model.inputLevel = 0
             model.stoppedAtLimit = false
             model.mode = .recording
             let clock = ContinuousClock()
             let start = clock.now
             while model.seconds < model.maxRecordingSeconds && !model.audio.reachedLimit {
-                try await Task.sleep(for: .milliseconds(200))
-                model.seconds = min(model.maxRecordingSeconds, Int((clock.now - start).components.seconds))
+                try await Task.sleep(for: .milliseconds(80))
+                model.inputLevel = model.audio.inputLevel
+                // Assign only real changes: the page reads seconds, and must not redraw with the meter.
+                let elapsed = min(model.maxRecordingSeconds, Int((clock.now - start).components.seconds))
+                if elapsed != model.seconds { model.seconds = elapsed }
             }
+            model.inputLevel = 0
             model.stoppedAtLimit = true
             try await model.completeTake()
         }
@@ -287,6 +300,7 @@ public final class PracticeModel {
 
     private func completeTake() async throws {
         mode = .processing
+        inputLevel = 0
         try await audio.finish()
         try Task.checkCancellation()
         acceptValidTake(imported: false)
@@ -295,6 +309,7 @@ public final class PracticeModel {
     private func acceptValidTake(imported: Bool) {
         hasTake = audio.hasTake
         guard hasTake else { return }
+        takeDurationSeconds = audio.takeDurationSeconds
         importedTake = imported
         onlineReviewEligible = !imported && !window.isRetell
         importFailed = false
@@ -336,6 +351,7 @@ public final class PracticeModel {
             }
             guard token == ticket else { return }
             playingWordIndex = nil
+            inputLevel = 0
             mode = .idle
             action = nil
         }

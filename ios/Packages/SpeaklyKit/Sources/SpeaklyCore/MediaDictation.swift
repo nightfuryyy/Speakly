@@ -8,6 +8,8 @@ public struct MediaDictation: Equatable, Sendable {
     public struct Edit: Equatable, Sendable {
         public let kind: Kind
         public let expected, actual: String?
+        /// Position in the reference, so a repeated word marks only the one that was missed.
+        public var referenceIndex: Int?
     }
     public let score: Int
     public let edits: [Edit]
@@ -32,6 +34,8 @@ public struct MediaDictation: Equatable, Sendable {
         }
     }
 
+    public static func wordCount(_ text: String) -> Int { words(text).count }
+
     /// Content only, never a copy of anything the learner typed.
     public static func hint(_ reference: [String], focusing positions: [Int]) -> [String] {
         let focused = Set(positions)
@@ -47,7 +51,7 @@ public struct MediaDictation: Equatable, Sendable {
         }
     }
 
-    private static func normalized(_ text: String) -> String {
+    static func normalized(_ text: String) -> String {
         let lower = text.lowercased().filter { !"'’‘ʼ".contains($0) }
         return lower == "travelling" ? "traveling" : lower
     }
@@ -101,7 +105,8 @@ public struct MediaDictation: Equatable, Sendable {
             if kind != .extra { i -= 1 }
             if kind != .missing { j -= 1 }
             reversed.append(Edit(kind: kind, expected: kind == .extra ? nil : expected[i],
-                                 actual: kind == .missing ? nil : actual[j]))
+                                 actual: kind == .missing ? nil : actual[j],
+                                 referenceIndex: kind == .extra ? nil : i))
         }
         let fraction = Double(errors) / Double(max(1, x.count, y.count))
         return Self(score: Int((100 * (1 - fraction)).rounded()), edits: reversed.reversed())

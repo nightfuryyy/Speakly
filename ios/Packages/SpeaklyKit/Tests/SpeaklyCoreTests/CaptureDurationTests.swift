@@ -46,3 +46,14 @@ import Testing
         await #expect(throws: PracticeError.silent) { _ = try await take.wav() }
     }
 }
+
+@Test func microphoneLevelFollowsTheLatestBlockAndRestsAtZero() throws {
+    let take = try Take(sampleRate: 48_000, window: .sentence)
+    #expect(take.level == 0)
+    let loud = [Float](repeating: 0.5, count: 480)
+    let silence = [Float](repeating: 0, count: 480)
+    loud.withUnsafeBufferPointer { take.append($0.baseAddress, frames: 480, stride: 1) }
+    #expect(abs(take.level - 0.5) < 0.001)
+    silence.withUnsafeBufferPointer { take.append($0.baseAddress, frames: 480, stride: 1) }
+    #expect(take.level == 0)
+}

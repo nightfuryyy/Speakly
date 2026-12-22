@@ -155,6 +155,8 @@ public protocol PracticeAudio: AnyObject {
     var onInterruption: (@MainActor () -> Void)? { get set }
     var hasTake: Bool { get }
     var reachedLimit: Bool { get }
+    var inputLevel: Float { get }
+    var takeDurationSeconds: Double? { get }
     func localTranscript() async throws -> String
     /// Automatic retries must never open the operating system permission sheet.
     func localTranscript(requestPermission: Bool) async throws -> String
@@ -169,6 +171,8 @@ public protocol PracticeAudio: AnyObject {
 }
 public extension PracticeAudio {
     var reachedLimit: Bool { false }
+    var inputLevel: Float { 0 }
+    var takeDurationSeconds: Double? { nil }
     func playSample(_ path: String, pace: SamplePace) async throws { try await playSample(path) }
     func begin(window: RecordingWindow) async throws { try await begin() }
     func localTranscript() async throws -> String { throw LocalTranscriptError.unavailable }

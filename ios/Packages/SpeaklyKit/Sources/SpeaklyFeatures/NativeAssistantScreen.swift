@@ -15,8 +15,6 @@ public struct NativeAssistantScreen: View {
     private let onClose: (@MainActor () -> Void)?
     private let onLocateSample: (@MainActor () -> Void)?
     private let dictation: (any SpeechDictation)?
-    /// True while closing would lose a typed question, a reply or a request in progress.
-    private let onContent: (@MainActor (Bool) -> Void)?
     @State private var listening = false
     @State private var dictationIssue: String?
     @State private var dictationDenied = false
@@ -38,6 +36,10 @@ public struct NativeAssistantScreen: View {
     @State private var replyEvent = 0
     @State private var exampleEvent = 0
     @State private var showExamples = false
+    private static let partial = PresentationDetent.fraction(0.64)
+    @State private var detent = NativeAssistantScreen.partial
+    /// Large text and landscape cannot fit the lesson and the assistant together.
+    private var needsRoom: Bool { type.isAccessibilitySize || verticalSizeClass == .compact }
     @AccessibilityFocusState(for: .voiceOver) private var headerFocused: Bool
 
     private enum Anchor: Hashable { case composer, reply, examples }
@@ -52,10 +54,8 @@ public struct NativeAssistantScreen: View {
                 openSettings: @escaping @MainActor () -> Void,
                 onClose: (@MainActor () -> Void)? = nil,
                 onLocateSample: (@MainActor () -> Void)? = nil,
-                dictation: (any SpeechDictation)? = nil,
-                onContent: (@MainActor (Bool) -> Void)? = nil) {
+                dictation: (any SpeechDictation)? = nil) {
         self.dictation = dictation
-        self.onContent = onContent
         self.english = english
         self.client = client
         self.context = context
@@ -66,6 +66,7 @@ public struct NativeAssistantScreen: View {
     }
 
     private func copy(_ vi: String, _ en: String) -> String { english ? en : vi }
+    /// Closing would lose a typed question, a reply or a request in progress.
     private var hasContent: Bool {
         pending != nil || listening || lastReply != nil
             || !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -74,15 +75,18 @@ public struct NativeAssistantScreen: View {
     public var body: some View {
         Group {
             if let onClose {
-                let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
                 panel
-                    .background(SpeaklyWeb.canvas, in: shape)
-                    .clipShape(shape)
-                    .overlay { shape.strokeBorder(SpeaklyWeb.lineStrong).allowsHitTesting(false) }
-                    .shadow(color: SpeaklyWeb.night.opacity(0.16), radius: 13, y: 7)
+                    .background(SpeaklyWeb.canvas)
                     .accessibilityElement(children: .contain)
                     .accessibilityAction(.escape) { close(onClose) }
                     .task { headerFocused = true }
+                    .presentationDetents([Self.partial, .large], selection: $detent)
+                    .presentationDragIndicator(.hidden)
+                    .presentationBackground(SpeaklyWeb.canvas)
+                    // A stray swipe must not throw away a question or a reply; the close button still works.
+                    .interactiveDismissDisabled(hasContent)
+                    .onChange(of: editing) { _, typing in if typing { detent = .large } }
+                    .onChange(of: needsRoom, initial: true) { _, needed in if needed { detent = .large } }
             } else {
                 panel
                     .speaklyPage()
@@ -99,7 +103,6 @@ public struct NativeAssistantScreen: View {
         .onChange(of: question) { _, _ in
             if lastReply != nil { previousReply = true }
         }
-        .onChange(of: hasContent, initial: true) { _, value in onContent?(value) }
         .onDisappear {
             if pending != nil { cancel(announce: false) }
             if listening { dictation?.stop() }
@@ -315,8 +318,8 @@ public struct NativeAssistantScreen: View {
         case .progress:
             return (
                 QuickTip(key: "progress.stats", title: copy("Thống kê", "Statistics"), icon: "chart.bar",
-                         reply: copy("Tiến độ cho thấy Ngày liên tiếp, Lượt ghi âm và Câu đã luyện. Chạm một chủ đề để tiếp tục bài.",
-                                     "Progress shows your day streak, recordings and sentences practised. Tap a topic to resume practising.")),
+                         reply: copy("Tiến độ cho thấy Ngày liên tiếp, Lượt luyện nói và Câu đã luyện. Chạm một chủ đề để tiếp tục bài.",
+                                     "Progress shows your day streak, speaking turns and sentences practised. Tap a topic to resume practising.")),
                 QuickTip(key: "progress.streak", title: copy("Chuỗi ngày tính thế nào?", "How is my streak counted?"), icon: "questionmark.circle",
                          reply: copy("Chuỗi dựa trên số ngày luyện nói liên tiếp theo giờ địa phương. Nếu hôm nay chưa luyện, chuỗi đến hôm qua vẫn hiện.",
                                      "A streak counts consecutive local days of speaking practice. If you haven’t practised today, the streak through yesterday still appears."))
@@ -419,8 +422,8 @@ public struct NativeAssistantScreen: View {
                 .padding(.horizontal, 7)
                 .frame(minWidth: 44, minHeight: 30)
                 .foregroundStyle(SpeaklyWeb.accentDark)
-                .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 3))
-                .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(SpeaklyWeb.accentLine).allowsHitTesting(false) }
+                .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(SpeaklyWeb.accentLine).allowsHitTesting(false) }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
@@ -479,9 +482,9 @@ public struct NativeAssistantScreen: View {
                     .disabled(pending != nil)
                     .padding(.horizontal, 9).padding(.vertical, 5)
                     .frame(minHeight: 44)
-                    .background(SpeaklyWeb.surface, in: RoundedRectangle(cornerRadius: 4))
+                    .background(SpeaklyWeb.surface, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 4)
+                        RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous)
                             .strokeBorder(editing ? SpeaklyWeb.accent : SpeaklyWeb.muted, lineWidth: editing ? 2 : 1)
                             .allowsHitTesting(false)
                     }
@@ -496,7 +499,7 @@ public struct NativeAssistantScreen: View {
                         }
                             .frame(minWidth: 44, minHeight: 44)
                             .foregroundStyle(listening ? SpeaklyWeb.danger : SpeaklyWeb.accentDark)
-                            .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
+                            .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(listening ? copy("Dừng nói", "Stop dictation") : copy("Nói câu hỏi bằng tiếng Anh", "Speak your question in English"))
@@ -505,7 +508,7 @@ public struct NativeAssistantScreen: View {
                 if pending != nil {
                     Button(role: .cancel) { cancel() } label: {
                         Image(systemName: "stop.fill").frame(minWidth: 44, minHeight: 44)
-                            .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
+                            .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
                     }
                     .buttonStyle(.plain).foregroundStyle(SpeaklyWeb.accentDark)
                     .accessibilityLabel(copy("Dừng", "Stop"))
@@ -519,7 +522,7 @@ public struct NativeAssistantScreen: View {
                         Image(systemName: "paperplane.fill")
                             .font(.headline).frame(minWidth: 44, minHeight: 44)
                             .foregroundStyle(SpeaklyWeb.nightInk)
-                            .background(SpeaklyWeb.brandFill, in: RoundedRectangle(cornerRadius: 4))
+                            .background(SpeaklyWeb.brandFill, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .opacity(canAsk ? 1 : 0.52)
@@ -669,7 +672,7 @@ public struct NativeAssistantScreen: View {
         Text(verbatim: value)
             .foregroundStyle(SpeaklyWeb.nightInk)
             .padding(.horizontal, 12).padding(.vertical, 9)
-            .background(SpeaklyWeb.brandFill, in: RoundedRectangle(cornerRadius: 6))
+            .background(SpeaklyWeb.brandFill, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
             .padding(.leading, 12)
             .frame(maxWidth: .infinity, alignment: .trailing)
     }
@@ -686,8 +689,8 @@ public struct NativeAssistantScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 9).padding(.vertical, 6)
                 .foregroundStyle(SpeaklyWeb.accentDark)
-                .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
-                .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(SpeaklyWeb.accent.opacity(0.22)) }
+                .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous).strokeBorder(SpeaklyWeb.accent.opacity(0.22)) }
                 .frame(minHeight: 44, alignment: .center)
                 .contentShape(Rectangle())
         }

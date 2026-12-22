@@ -5,16 +5,11 @@ import SwiftUI
 
 extension ReviewScreen {
     var modeRail: some View {
-        let layout = typeSize.isAccessibilitySize && railAccessory != nil
-            ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
-        return layout {
-            HStack(spacing: 8) {
-                modeButton(t("Ôn câu đã lưu", "Saved sentences"), sentences, "review.sentences") { sentences = true }
-                modeButton(t("Flashcard", "Flashcards"), !sentences, "review.flashcards") { sentences = false }
-            }
-            .frame(maxWidth: .infinity)
-            if let railAccessory { railAccessory() }
+        HStack(spacing: 8) {
+            modeButton(t("Ôn câu đã lưu", "Saved sentences"), sentences, "review.sentences") { sentences = true }
+            modeButton(t("Flashcard", "Flashcards"), !sentences, "review.flashcards") { sentences = false }
         }
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, 5).background(SpeaklyWeb.canvas)
         .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
     }

@@ -4,7 +4,7 @@ Nhánh tính năng bắt đầu ở `ios/0.3.0-tester` tại `d3f3b00fb37b870acf
 
 | # | Người học làm được gì trên iOS | Cách kiểm lại / điều chưa được thay mặt iPhone xác nhận |
 |---|---|---|
-| 1 | Năm tab; chọn chủ đề riêng, công cụ phụ có thể mở/đóng. Đổi tab không thay vị trí học. | Bộ UI Today/điều hướng: hai ngôn ngữ, AX, xoay; xem mic và nút quay lại trên 3 cỡ màn. |
+| 1 | Bốn tab (Nâng cao nằm trong Kho bài); Hội thoại và Phỏng vấn mở bằng một chạm ở Hôm nay; Trợ lý ở cùng một chỗ trên thanh điều hướng. Chọn chủ đề riêng, công cụ phụ có thể mở/đóng. Đổi tab không thay vị trí học. | Bộ UI Today/điều hướng: hai ngôn ngữ, AX, xoay; xem mic và nút quay lại trên 3 cỡ màn. |
 | 2 | Nghe mẫu, thu, phát lại hoặc chọn bản thu từ Files. Tệp được đọc theo khối, giới hạn 45s/32MB ở Today. Xuất WAV chỉ sau khi chọn. Tệp nhập không đi vào luồng đánh giá trực tuyến. | Kiểm bằng bộ WAV tổng hợp: hợp lệ, hỏng, dài, im lặng và hủy. Thử Files/loa/mic thật và khi từ chối mic. |
 | 3 | Hội thoại đi thẳng vào bộ hỏi đáp của chủ đề hiện tại; 104 câu, 22 bộ. Xem lại câu trước và lời tự gõ trong phiên. Nhập vai và tình huống Studio là lựa chọn riêng. | Từ quán cà phê mở đúng câu; chuyển sang du lịch không lẫn lịch sử. Không lưu lời trả lời riêng tư hoặc bản thu vào tiến độ. |
 | 4 | Buổi 5 phút về đúng bước đang dở. Nhắc đến hạn ưu tiên bài đến hạn, không bị bài khác đang dở lấn. | Tạo A đến hạn và B đang ở bước 2; mở nhắc thấy A, mở tiếp tục thấy B. Thử đổi ngày/múi giờ và nhắc lúc khóa máy. |

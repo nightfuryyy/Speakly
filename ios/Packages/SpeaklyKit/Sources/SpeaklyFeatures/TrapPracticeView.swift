@@ -31,7 +31,7 @@ struct TrapPracticeView: View {
                 .onSubmit { searching = false }
                 .padding(.horizontal, 10)
                 .frame(minHeight: 44)
-                .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: 4))
+                .background(SpeaklyWeb.surfaceMuted, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
                 .accessibilityIdentifier("words.search")
 
                 let categories: [PronunciationOption<String>] = [

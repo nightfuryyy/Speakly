@@ -100,10 +100,7 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
             timeout = .seconds(max(20, duration + 5))
             guard next.prepareToPlay(), next.play() else { throw PracticeError.unavailable }
         } else {
-            guard let selected = AVSpeechSynthesisVoice.speechVoices()
-                .filter({ $0.language.lowercased() == "en-us" && !$0.voiceTraits.contains(.isPersonalVoice)
-                    && !$0.voiceTraits.contains(.isNoveltyVoice) })
-                .max(by: { $0.quality.rawValue < $1.quality.rawValue }) else {
+            guard let selected = DeviceVoices.sample() else {
                 throw PracticeError.unavailable
             }
             let next = AVSpeechUtterance(string: sample.text)

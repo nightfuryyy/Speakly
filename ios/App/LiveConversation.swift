@@ -65,6 +65,16 @@ private final class LiveTurn {
         job = Task { [self] in
             do {
                 let config = await client.snapshot()
+                guard config.ready, config.primary == .gemini,
+                      !config.useManagedText, !config.textFallback else {
+                    if version == id {
+                        error = english
+                            ? "Select personal Gemini and turn off text fallback before starting Live."
+                            : "Chọn Gemini cá nhân và tắt dự phòng văn bản trước khi bật Live."
+                        cancel()
+                    }
+                    return
+                }
                 guard let service = client as? any LiveTranscriptionClient,
                       let stream = LiveInput(state: config, confirmedLiveSending: true, exercise: .sentence)
                 else { throw AIFailure(.settings) }

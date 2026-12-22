@@ -76,6 +76,8 @@ struct MediaDictationScreen: View {
     @State private var cardDraft: ReviewCard?
     @State private var showingMissedWords = false
     @State private var hintOpen = false
+    /// Remembered: a learner who prefers tapping should not switch on every line.
+    @AppStorage("speakly.dictation.blanks") private var blanks = false
     @FocusState private var writing: Bool
     @Environment(\.scenePhase) private var phase
 
@@ -347,13 +349,26 @@ struct MediaDictationScreen: View {
             if reviewFocus != nil {
                 Text(english ? "Reviewing a previous mistake" : "Đang ôn lại lỗi").font(.callout)
             }
-            DisclosureGroup(english ? "Fill-in hint" : "Gợi ý điền từ", isExpanded: $hintOpen) {
-                let hints = MediaDictation.hint(item.lines, focusing: reviewFocus ?? [])
-                ForEach(hints.indices, id: \.self) { index in
-                    Text(verbatim: hints[index])
+            let gaps = DictationBlanks(item.lines, focusing: reviewFocus ?? [])
+            if gaps != nil && turn.result == nil {
+                Picker(english ? "How to practise" : "Cách luyện", selection: $blanks) {
+                    Text(english ? "Type it all" : "Chép cả câu").tag(false)
+                    Text(english ? "Fill the gaps" : "Điền từ").tag(true)
                 }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("media.dictation.mode")
+                .onChange(of: blanks) { _, _ in writing = false }
             }
-            .accessibilityIdentifier("media.dictation.hint")
+            let tapping = blanks && turn.result == nil
+            if !tapping {
+                DisclosureGroup(english ? "Fill-in hint" : "Gợi ý điền từ", isExpanded: $hintOpen) {
+                    let hints = MediaDictation.hint(item.lines, focusing: reviewFocus ?? [])
+                    ForEach(hints.indices, id: \.self) { index in
+                        Text(verbatim: hints[index])
+                    }
+                }
+                .accessibilityIdentifier("media.dictation.hint")
+            }
             MediaControls(session: session, english: english)
             MediaPlay(session: session, id: item.id, source: .speak(item.lines.joined(separator: "\n")),
                       label: english ? "Listen with device voice" : "Nghe bằng giọng máy", english: english)
@@ -362,7 +377,11 @@ struct MediaDictationScreen: View {
                 set: { value in session.stop(); session.repeatSample = value }
             ))
             .accessibilityIdentifier("media.dictation.repeat")
-            if let result = turn.result {
+            if tapping, let gaps {
+                DictationBlanksView(exercise: gaps, english: english)
+                    .id(item.id)
+                    .padding(.vertical, 4)
+            } else if let result = turn.result {
                 Text(verbatim: turn.answer).lineLimit(3)
                     .foregroundStyle(SpeaklyWeb.muted).privacySensitive()
                 Text((english ? "Text match: " : "Độ khớp văn bản: ") + "\(result.score)%")

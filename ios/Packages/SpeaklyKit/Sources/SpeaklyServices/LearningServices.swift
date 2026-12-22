@@ -125,6 +125,8 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
     public var onInterruption: (@MainActor () -> Void)?
     public var hasTake: Bool { device.hasTake }
     public var reachedLimit: Bool { device.reachedLimit }
+    public var inputLevel: Float { device.inputLevel }
+    public var takeDurationSeconds: Double? { device.takeDurationSeconds }
 
     /// `online` is tried first for bundled text. A learner's own text always stays on the device.
     public init(card: LearningCard, device: any PracticeAudio, online: (any SampleVoiceClient)? = nil) {
@@ -183,11 +185,7 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
         }
         try Task.checkCancellation()
         guard ticket == generation else { throw CancellationError() }
-        let voices = AVSpeechSynthesisVoice.speechVoices().filter {
-            $0.language == "en-US" && $0.identifier.hasPrefix("com.apple.")
-                && !$0.voiceTraits.contains(.isPersonalVoice) && !$0.voiceTraits.contains(.isNoveltyVoice)
-        }
-        guard let voice = voices.max(by: { $0.quality.rawValue < $1.quality.rawValue }) else {
+        guard let voice = DeviceVoices.sample() else {
             throw PracticeError.unavailable
         }
         try Task.checkCancellation()
