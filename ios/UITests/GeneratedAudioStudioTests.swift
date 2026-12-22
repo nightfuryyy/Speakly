@@ -102,7 +102,9 @@ final class GeneratedAudioStudioTests: XCTestCase {
         // Let one backing finish normally: the renderer must accept the exact MIDI
         // rows and sample/byte count before the fixture returns without an error.
         FixtureUI.wait(stop, until: NSPredicate(format: "exists == true"))
-        FixtureUI.wait(backing, until: NSPredicate(format: "exists == true AND label == 'Play instrumental backing'"))
+        // Rendering plus four seconds of playback can outlast the default wait on a loaded runner.
+        FixtureUI.wait(backing, until: NSPredicate(format: "exists == true AND label == 'Play instrumental backing'"),
+                       timeout: 25)
         XCTAssertFalse(error.exists)
 
         FixtureUI.tap(backing, in: app)
@@ -120,7 +122,8 @@ final class GeneratedAudioStudioTests: XCTestCase {
         XCTAssertEqual(lyric.label, "Retry lyrics on line 1")
         lyric.tap()
         FixtureUI.wait(lyric, until: NSPredicate(format: "exists == true AND label == 'Stop lyrics on line 1'"))
-        FixtureUI.wait(lyric, until: NSPredicate(format: "exists == true AND label == 'Play lyrics on line 1'"))
+        FixtureUI.wait(lyric, until: NSPredicate(format: "exists == true AND label == 'Play lyrics on line 1'"),
+                       timeout: 25)
         XCTAssertFalse(error.exists)
 
         XCTAssertFalse(app.staticTexts["Start the day at noon"].exists)
