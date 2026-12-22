@@ -296,6 +296,9 @@ struct PronunciationStatus: View {
                     }
                     .font(.callout)
                     .foregroundStyle(SpeaklyWeb.danger)
+                    if error == .microphoneDenied {
+                        OpenAppSettingsButton(english: english, identifier: "pronunciation.error.settings")
+                    }
                 }
                 if player.state == .playback {
                     Button(english ? "Stop playback" : "Dừng phát", systemImage: "stop.fill") { player.cancel() }

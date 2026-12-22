@@ -13,6 +13,8 @@ struct LearningDraftSheet: View {
     @State private var role = ""
     @State private var goal = ""
     @State private var opening = ""
+    @State private var exit = StudyExitGuard()
+    @State private var confirmExit = false
     @Environment(\.dismiss) private var dismiss
 
     init(kind: LearningKind, english: Bool, deck: LearningDeck? = nil,
@@ -32,6 +34,11 @@ struct LearningDraftSheet: View {
         return fields.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
+    /// Close is explicit and the footer says what it discards; a stray swipe is neither.
+    private var hasInput: Bool {
+        [passage, goal, role, opening].contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -44,11 +51,14 @@ struct LearningDraftSheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(text("Đóng", "Close")) { dismiss() }
+                    Button(text("Đóng", "Close")) {
+                        if exit.hasUnsavedWork { confirmExit = true } else { dismiss() }
+                    }
                         .accessibilityIdentifier("library.draft.close")
                 }
             }
         }
+        .modifier(SheetExitPrompt(exit: exit, english: english, blocked: hasInput, asking: $confirmExit) { dismiss() })
     }
 
     private var editor: some View {
@@ -96,7 +106,7 @@ struct LearningDraftSheet: View {
                 .onChange(of: value.wrappedValue) { _, new in
                     if new.utf16.count > limit { value.wrappedValue = LearningDraft.limit(new, to: limit) }
                 }
-            Text("\(value.wrappedValue.utf16.count)/\(limit)").font(.caption).foregroundStyle(.secondary)
+            Text("\(value.wrappedValue.utf16.count)/\(limit)").font(.caption).foregroundStyle(SpeaklyWeb.muted)
         }
     }
 }

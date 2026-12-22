@@ -75,6 +75,7 @@ struct StudyNavigation: View {
     @State private var lessonFixtures = SimulatorLessonFixtures.make()
     #endif
     @State private var assistant = false
+    @State private var assistantHasContent = false
     @State private var assistantHandoff: AssistantHandoff?
     @State private var sampleGuideToken = 0
     private struct DictationRevision: Equatable { let bundled: UUID?; let saved: UInt64 }
@@ -87,6 +88,8 @@ struct StudyNavigation: View {
     @State private var selected: Tab = .today
     @State private var settings = false
     @State private var practiceSheet: PracticeSheet?
+    @State private var sheetExit = StudyExitGuard()
+    @State private var confirmSheetExit = false
     @AppStorage("speakly.locale") private var language = "vi"
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -234,10 +237,16 @@ struct StudyNavigation: View {
     private var presentedViewport: some View {
         viewport
             .sheet(isPresented: $settings) { settingsSheet }
-            .sheet(item: $assistantHandoff, onDismiss: { aiEpoch &+= 1 }) { (handoff: AssistantHandoff) in
+            .sheet(item: $assistantHandoff, onDismiss: { aiEpoch &+= 1; resetSheetExit() }) { (handoff: AssistantHandoff) in
                 assistantHandoffSheet(handoff)
             }
-            .sheet(item: $practiceSheet) { (sheet: PracticeSheet) in shortcutSheet(sheet) }
+            .sheet(item: $practiceSheet, onDismiss: resetSheetExit) { (sheet: PracticeSheet) in shortcutSheet(sheet) }
+    }
+
+    /// The closed sheet's screens can outlive it briefly; the next sheet starts with a clean guard.
+    private func resetSheetExit() {
+        sheetExit = StudyExitGuard()
+        confirmSheetExit = false
     }
 
     private var settingsSheet: some View {
@@ -256,13 +265,16 @@ struct StudyNavigation: View {
             assistantDestination(handoff)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { assistantHandoff = nil } label: {
+                        Button {
+                            if sheetExit.hasUnsavedWork { confirmSheetExit = true } else { assistantHandoff = nil }
+                        } label: {
                             Label(t("Về Trợ lý ảo", "Back to Assistant"), systemImage: "chevron.backward")
                         }
                         .accessibilityIdentifier("assistant.return")
                     }
                 }
         }
+        .modifier(SheetExitPrompt(exit: sheetExit, english: english, asking: $confirmSheetExit) { assistantHandoff = nil })
     }
 
     var body: some View {
@@ -270,7 +282,7 @@ struct StudyNavigation: View {
         .modifier(ManagedInviteFlow(ai: ai, english: english) { aiEpoch &+= 1 })
         .environment(review)
         .environment(\.studyTools, StudyTools(live: { player, prompt, english in
-            AnyView(ConversationLauncher(prompt: prompt, english: english, ai: ai, player: player))
+            AnyView(ConversationLauncher(prompt: prompt, english: english, ai: ai, player: player) { aiEpoch &+= 1 })
         }, score: { player, text, english in
             AnyView(PhoneScoreLauncher(player: player, text: text, english: english))
         }))
@@ -578,7 +590,7 @@ struct StudyNavigation: View {
         let guide = assistantButton(for: .today, width: width)
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 4) {
-                contextRow.frame(maxWidth: .infinity)
+                contextRow.padding(.leading, 9).frame(maxWidth: .infinity, alignment: .leading)
                 guide
             }
             HStack(spacing: 4) {
@@ -600,7 +612,7 @@ struct StudyNavigation: View {
             Button(t("Phỏng vấn", "Interview")) { openPractice(.lesson(.interview)) }
         } label: {
             HStack(spacing: 4) {
-                Text(t("Luyện nói", "Speaking"))
+                Text(t("Luyện thêm", "More practice"))
                 Image(systemName: "chevron.down").imageScale(.small)
             }
             .studyChip(font: SpeaklyWeb.headerLabel)
@@ -612,16 +624,8 @@ struct StudyNavigation: View {
     }
 
     private var contextRow: some View {
-        HStack(spacing: 10) {
-            Text(t("Luyện nói", "Speaking"))
-                .font(SpeaklyWeb.contextLabel(selected: true))
-                .foregroundStyle(SpeaklyWeb.accent)
-                .frame(minWidth: 44, minHeight: 44)
-                .fixedSize()
-                .overlay(alignment: .bottom) {
-                    Rectangle().fill(SpeaklyWeb.accent).frame(height: 2).accessibilityHidden(true)
-                }
-                .accessibilityAddTraits(.isSelected)
+        // These open their own lesson. They are buttons, not tabs of this page.
+        HStack(spacing: 6) {
             contextLink(t("Hội thoại", "Conversation"), route: .conversation, id: "shell.conversation")
             contextLink(t("Phỏng vấn", "Interview"), route: .interview, id: "shell.interview")
         }
@@ -629,12 +633,7 @@ struct StudyNavigation: View {
 
     private func contextLink(_ name: String, route: LibraryRoute, id: String) -> some View {
         Button { openPractice(.lesson(route)) } label: {
-            Text(name)
-                .font(SpeaklyWeb.contextLabel())
-                .foregroundStyle(SpeaklyWeb.bodyText)
-                .fixedSize()
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+            Text(name).studyChip(font: SpeaklyWeb.headerLabel)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
@@ -642,7 +641,11 @@ struct StudyNavigation: View {
     }
 
     @ViewBuilder private func dockStripe(_ tab: Tab, width: CGFloat) -> some View {
-        if !keyboardVisible {
+        // iOS 26 floats the tab bar and marks the selection itself; five equal slots no longer
+        // line up with its icons.
+        if #available(iOS 26, *) {
+            EmptyView()
+        } else if !keyboardVisible {
             let slot = width / CGFloat(Tab.allCases.count)
             Rectangle()
                 .fill(SpeaklyWeb.surface)
@@ -697,7 +700,8 @@ struct StudyNavigation: View {
             Rectangle()
                 .fill(.black.opacity(0.001))
                 .contentShape(Rectangle())
-                .onTapGesture(perform: closeAssistant)
+                // A stray tap beside the panel must not throw away a question or a reply.
+                .onTapGesture { if assistantHasContent { dismissKeyboard() } else { closeAssistant() } }
                 .accessibilityHidden(true)
             NativeAssistantScreen(english: english, client: ai, context: assistantContext, openDraft: { draft in
                 dismissKeyboard()
@@ -706,7 +710,8 @@ struct StudyNavigation: View {
                 dismissKeyboard()
                 assistantHandoff = .settings
             }, onClose: closeAssistant,
-               onLocateSample: assistantSampleAction, dictation: dictation)
+               onLocateSample: assistantSampleAction, dictation: dictation,
+               onContent: { assistantHasContent = $0 })
             .frame(width: max(0, min(376, size.width - 2 * margin)),
                    height: max(0, min(550, available - 2 * margin)))
             .padding(.trailing, margin)
@@ -835,12 +840,14 @@ struct StudyNavigation: View {
                 destination(route)
                     .toolbar { shortcutDone }
             }
+            .modifier(SheetExitPrompt(exit: sheetExit, english: english, asking: $confirmSheetExit) { practiceSheet = nil })
         case .topics:
             NavigationStack {
                 TodayTopicPicker(shelf: learningShelf, current: model.practice?.lesson.id, english: english,
                                  onSelect: chooseTodayTopic)
                     .toolbar { shortcutDone }
             }
+            .modifier(SheetExitPrompt(exit: sheetExit, english: english, asking: $confirmSheetExit) { practiceSheet = nil })
         case .saved:
             NavigationStack(path: $savedRecoveryPath) {
                 SavedBookmarksScreen(model: review, english: english, openSentence: openSavedSentence)
@@ -856,7 +863,8 @@ struct StudyNavigation: View {
                         }
                     }
             }
-            .interactiveDismissDisabled(transferActive)
+            .modifier(SheetExitPrompt(exit: sheetExit, english: english, blocked: transferActive,
+                                      asking: $confirmSheetExit) { practiceSheet = nil })
             .onChange(of: savedRecoveryPath) { _, route in
                 if route.last != .transfer { transferActive = false }
             }
@@ -865,7 +873,9 @@ struct StudyNavigation: View {
 
     @ToolbarContentBuilder private var shortcutDone: some ToolbarContent {
         ToolbarItem(placement: .confirmationAction) {
-            Button(t("Xong", "Done")) { practiceSheet = nil }
+            Button(t("Xong", "Done")) {
+                if sheetExit.hasUnsavedWork { confirmSheetExit = true } else { practiceSheet = nil }
+            }
                 .accessibilityIdentifier("practice.shortcut.close")
                 .disabled(transferActive || reviewEditing)
         }

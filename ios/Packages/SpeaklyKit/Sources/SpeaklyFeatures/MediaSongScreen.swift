@@ -101,7 +101,7 @@ struct MediaSongScreen: View {
                         let phrase = song.phrases[index]
                         VStack(alignment: .leading, spacing: 4) {
                             Text(phrase.en).font(.headline)
-                            Text(phrase.vi).foregroundStyle(.secondary)
+                            Text(phrase.vi).foregroundStyle(SpeaklyWeb.muted)
                         }
                         .textSelection(.enabled)
                         if review != nil {
@@ -147,7 +147,7 @@ struct MediaSongScreen: View {
                     Text(line.en).font(.headline)
                 }
             }
-            if translated { Text(line.vi).foregroundStyle(.secondary) }
+            if translated { Text(line.vi).foregroundStyle(SpeaklyWeb.muted) }
             if mode == 1 {
                 Button(revealed.contains(index) ? (english ? "Hide line " : "Ẩn lời dòng ") + number
                                                : (english ? "Reveal line " : "Hiện lời dòng ") + number) {
@@ -165,6 +165,8 @@ struct MediaSongScreen: View {
                 ForEach(question.choices, id: \.self) { choice in
                     Button {
                         answers[index] = choice
+                        announceResult(choice == question.answer ? (english ? "Correct." : "Đúng rồi!")
+                                                                 : (english ? "Not quite. Try again." : "Chưa đúng. Thử lại nhé."))
                     } label: {
                         Label(choice, systemImage: answers[index] == choice ? "largecircle.fill.circle" : "circle")
                             .frame(minHeight: 44)

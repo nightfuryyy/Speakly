@@ -64,6 +64,7 @@ public final class PublicSourceSelection {
 }
 
 #if os(iOS)
+import SpeaklyDesign
 import SwiftUI
 
 struct PublicLessonSourceLabel: View {
@@ -74,7 +75,7 @@ struct PublicLessonSourceLabel: View {
         Label(online ? (english ? "Downloaded public lesson" : "Bài công khai đã tải")
                      : (english ? "Bundled lesson · works offline" : "Bài có sẵn · dùng ngoại tuyến"),
               systemImage: online ? "network" : "book")
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.caption).foregroundStyle(SpeaklyWeb.muted)
             .accessibilityIdentifier("curriculum.actualSource")
     }
 }

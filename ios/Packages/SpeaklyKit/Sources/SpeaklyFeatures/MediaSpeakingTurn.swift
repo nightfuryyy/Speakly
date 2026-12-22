@@ -63,33 +63,19 @@ struct MediaSpeakingTurn: View {
             SpeaklyForm {
                 Text(verbatim: text).font(SpeaklyWeb.readingFont).privacySensitive()
                 Section {
-                    Button(english ? "Hear the device voice" : "Nghe giọng máy") {
-                        player.play(PronunciationSample(text: text))
-                    }.disabled(player.busy)
-                    if player.state == .recording {
-                        Button(english ? "Stop recording" : "Dừng ghi") { player.finish() }
-                    } else {
-                        Button(english ? "Record" : "Ghi âm") { player.record(seconds: 45) }
-                            .disabled(player.busy)
-                    }
-                    if player.state == .requesting || player.state == .saving { ProgressView() }
-                    if player.hasTake {
-                        Button(english ? "Listen to my recording" : "Nghe lại bản thu") { player.replay() }
-                            .disabled(player.busy)
-                    }
-                    if player.error != nil {
-                        Text(english ? "Recording or playback is unavailable. You can still listen and practice."
-                                     : "Chưa ghi hoặc phát được. Bạn vẫn có thể nghe mẫu và tự luyện.")
-                    }
+                    // Same recorder as the sound drills: Stop, slow sample and a reason for every failure.
+                    SelfComparison(english: english, player: player, sample: PronunciationSample(text: text), seconds: 45)
                 } footer: {
-                    Text(english ? "Only this device, up to 45 seconds. Closing discards the recording."
-                                 : "Chỉ trên máy, tối đa 45 giây. Đóng để bỏ bản thu.")
+                    Text(english ? "Only this device. Closing discards the recording."
+                                 : "Chỉ trên máy. Đóng để bỏ bản thu.")
                 }
             }
             .navigationTitle(english ? "Speak this line" : "Nói theo câu")
             .toolbar { Button(english ? "Done" : "Xong") { dismiss() } }
         }
-        .onChange(of: phase) { _, state in if state != .active { player.cancel() } }
+        // The first microphone prompt makes the app inactive; only leaving it ends the take, and keeps it.
+        .onChange(of: phase) { _, state in if state == .background { player.suspend() } }
+        .interactiveDismissDisabled(player.busy)
         .onDisappear { player.cancel(clear: true) }
     }
 }

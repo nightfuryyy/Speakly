@@ -49,11 +49,11 @@ struct AIRecordingReviewView: View {
                     .font(.headline)
                 Text(takeLabel).font(.subheadline)
                     .accessibilityIdentifier("recording.take")
-                Text(disclosure(config)).font(.footnote).foregroundStyle(.secondary)
+                Text(disclosure(config)).font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                     .accessibilityIdentifier("recording.disclosure")
                 Text(label("Tối đa 120 giây cho cả lượt, gồm chép lời, chờ và thử lại.",
                            "One 120-second limit for transcription, feedback, waits and retries."))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                 if state.busy {
                     ProgressView(status(state.stage))
                     Button(label("Dừng gửi và thử lại", "Stop request and retries"), role: .cancel) { state.stop() }
@@ -94,7 +94,7 @@ struct AIRecordingReviewView: View {
             state.refresh(snapshot)
         }
         .onChange(of: phase) { _, next in
-            if next != .active { confirming = false; state.stop() }
+            if next == .background { confirming = false; state.stop() }
         }
         .onChange(of: target) { _, _ in confirming = false; state.stop(clearResult: true) }
         .onDisappear { confirming = false; state.stop() }

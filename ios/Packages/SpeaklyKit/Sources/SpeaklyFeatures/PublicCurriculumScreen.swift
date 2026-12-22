@@ -69,7 +69,7 @@ public struct PublicCurriculumScreen: View {
                     if CurriculumKind.media.contains(kind) { mediaLessons }
                     else if CurriculumKind.pronunciation.contains(kind) {
                         Section(title(kind)) {
-                            Text(t("Mở Thư viện → Phát âm để luyện nhóm này.",
+                            Text(t("Mở Kho bài → Phát âm để luyện nhóm này.",
                                    "Open Library → Pronunciation to practice this category."))
                         }
                     }
@@ -123,7 +123,8 @@ public struct PublicCurriculumScreen: View {
         }
         .onDisappear { searching = false; cancel(kind); media?.stop() }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { cancel(kind); media?.stop() }
+            if phase != .active { media?.stop() }
+            if phase == .background { cancel(kind) }
         }
         .onChange(of: curriculum.preferred) { _, choice in
             if choice == .bundled { cancel(kind); failed = false }
@@ -183,7 +184,7 @@ public struct PublicCurriculumScreen: View {
             }
             Text(t("Tải từ \(ServiceHosts.site). Máy chủ chỉ thấy địa chỉ IP và nhóm bài.",
                    "Downloads from \(ServiceHosts.site). The site sees only your IP and category."))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(SpeaklyWeb.muted)
             if request != nil {
                 ProgressView(t("Đang tải (tối đa 30 giây). Bạn vẫn có thể mở bài bên dưới.",
                                "Updating (up to 30 seconds). You can still start a lesson below."))

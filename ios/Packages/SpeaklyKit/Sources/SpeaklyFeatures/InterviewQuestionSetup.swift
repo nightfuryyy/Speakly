@@ -14,7 +14,7 @@ struct InterviewQuestionSetup<SetupRows: View>: View {
     @ViewBuilder let setupRows: () -> SetupRows
 
     private struct Revision: Equatable {
-        let scene: ScenePhase
+        let background: Bool
         let epoch: UInt64
         let english: Bool
     }
@@ -57,12 +57,12 @@ struct InterviewQuestionSetup<SetupRows: View>: View {
         .onChange(of: showingEditor) { _, open in
             if !open { cancel() }
         }
-        .task(id: Revision(scene: phase, epoch: epoch, english: english)) {
+        .task(id: Revision(background: phase == .background, epoch: epoch, english: english)) {
             cancel()
             generator = nil
-            guard phase == .active, let client else { return }
+            guard phase != .background, let client else { return }
             let settings = await client.snapshot()
-            guard !Task.isCancelled, phase == .active else { return }
+            guard !Task.isCancelled else { return }
             generator = InterviewQuestionGenerator(client: client, settings: settings, english: english)
         }
         .onChange(of: request) { _, current in
@@ -71,7 +71,7 @@ struct InterviewQuestionSetup<SetupRows: View>: View {
             if let preview, preview.request == current { return }
             cancel()
         }
-        .onChange(of: phase) { _, next in if next != .active { cancel() } }
+        .onChange(of: phase) { _, next in if next == .background { cancel() } }
         .onDisappear { cancel() }
     }
 
@@ -183,14 +183,14 @@ struct InterviewQuestionSetup<SetupRows: View>: View {
                     .buttonStyle(SpeaklyPrimaryButtonStyle()).controlSize(.large)
                     .accessibilityIdentifier("interview.generate.send")
                 Button(t("Quay lại sửa", "Go back and edit")) { self.preview = nil }
-                    .frame(minHeight: 44)
+                    .buttonStyle(SpeaklyLinkButtonStyle())
                     .accessibilityIdentifier("interview.generate.edit")
             }
         } else if work != nil {
             VStack(spacing: 4) {
                 ProgressView(t("Đang tạo bộ câu hỏi…", "Creating questions…"))
                 Button(t("Hủy yêu cầu", "Cancel request")) { cancel() }
-                    .frame(minHeight: 44)
+                    .buttonStyle(SpeaklyLinkButtonStyle())
                     .accessibilityIdentifier("interview.generate.cancel")
             }
         } else {
@@ -245,7 +245,7 @@ struct InterviewQuestionSetup<SetupRows: View>: View {
                 try Task.checkCancellation()
                 let data = try await generator.generate(item.request)
                 guard !Task.isCancelled, showingEditor, ticket == key,
-                      phase == .active, item.request == request else { return }
+                      phase != .background, item.request == request else { return }
                 try start(item.request.count, data)
                 showingEditor = false
             } catch {

@@ -236,7 +236,9 @@ private struct ManagedCodeEntry: View {
                 }
             }
         }
-        .onChange(of: phase) { _, value in if value == .background { close() } }
+        // Testers switch to a chat app to copy the code. Clear the secret and stop any request,
+        // but keep this sheet so they can paste when they return.
+        .onChange(of: phase) { _, value in if value == .background { task?.cancel(); draft = "" } }
         .onDisappear { draft = ""; task?.cancel() }
     }
 
@@ -256,7 +258,7 @@ private struct ManagedCodeEntry: View {
             .accessibilityIdentifier("ai.managedPaste")
         }
         if let failure {
-            Text(failure).font(.callout).foregroundStyle(.red)
+            Text(failure).font(.callout).foregroundStyle(SpeaklyWeb.danger)
                 .accessibilityIdentifier("ai.managedCodeError")
         } else {
             Text(formatHint).font(.callout)

@@ -86,12 +86,10 @@ public struct PracticeScreen: View {
         }
         .task { await model.load() }
         .onChange(of: scenePhase) { _, state in
-            // Permission UI can briefly make us inactive. Backgrounding always cancels it.
-            if state == .background || (state == .inactive && model.mode != .requesting && model.mode != .idle) {
-                model.interrupt()
-            }
+            // Control Center, Notification Center and permission prompts only make us inactive.
+            if state == .background { model.suspend() }
         }
-        .onDisappear { model.interrupt() }
+        .onDisappear { model.suspend() }
     }
 
     private func lesson(_ session: Practice) -> some View {
@@ -238,7 +236,7 @@ public struct PracticeScreen: View {
                         if let spoken = token.spoken {
                             Button {
                                 if model.playingWordIndex == index {
-                                    model.interrupt()
+                                    model.stopPlayback()
                                 } else {
                                     model.playWord(at: index, pace: reviewStore?.page?.pace ?? .normal)
                                 }
@@ -308,7 +306,7 @@ public struct PracticeScreen: View {
         return layout {
             Button {
                 sampleHighlighted = false
-                if playing { model.interrupt() }
+                if playing { model.stopPlayback() }
                 else { model.play(own: false, pace: reviewStore?.page?.pace ?? .normal) }
             } label: {
                 Label(playing ? text("Dừng phát", "Stop playback") : text("Nghe mẫu", "Listen to example"),

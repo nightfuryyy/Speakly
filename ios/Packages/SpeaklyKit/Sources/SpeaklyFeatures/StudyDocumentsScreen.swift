@@ -321,7 +321,7 @@ public struct StudyDocumentsScreen: View {
                             Text(row.title).font(.headline)
                             Text([row.level, row.category, row.mp3 == nil ? nil : "MP3"]
                                 .compactMap { $0 }.joined(separator: " · "))
-                                .font(.subheadline).foregroundStyle(.secondary)
+                                .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
                             if done.contains(row.id) {
                                 Label(t("Đã hoàn thành", "Completed"), systemImage: "checkmark.circle")
                             }

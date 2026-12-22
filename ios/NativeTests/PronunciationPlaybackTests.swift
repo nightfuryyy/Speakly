@@ -148,6 +148,38 @@ private func awaitPronunciation(_ player: PronunciationPlayback, _ target: Pronu
     try await checkShadowingFollowsTheRecordingLifecycle()
 }
 
+@MainActor @Test func leavingAPronunciationScreenKeepsTheTake() async throws {
+    let fake = PronunciationFakeAudio()
+    let player = PronunciationPlayback(fake)
+    player.suspend()
+    #expect(player.state == .idle && player.error == nil)
+
+    player.record(seconds: 6)
+    try await awaitPronunciation(player, .recording)
+    player.suspend()
+    #expect(player.state == .saving)
+    player.suspend() // The tab and the app can both go away; the second call must not drop the take.
+    #expect(player.state == .saving)
+    try await awaitPronunciation(player, .idle)
+    #expect(player.hasTake)
+    #expect(player.error == nil)
+
+    player.replay()
+    #expect(player.state == .playback)
+    player.suspend()
+    #expect(player.state == .idle)
+    #expect(player.hasTake && player.error == nil)
+
+    let closing = PronunciationFakeAudio()
+    var sheet: PronunciationPlayback? = PronunciationPlayback(closing)
+    sheet?.record(seconds: 6)
+    try await awaitPronunciation(try #require(sheet), .recording)
+    sheet?.suspend()
+    sheet = nil
+    for _ in 0..<200 where !closing.hasTake { try await Task.sleep(for: .milliseconds(5)) }
+    #expect(closing.hasTake, "A closed screen still finishes the take and releases the microphone")
+}
+
 @MainActor @Test func retellRecorderStartsOnlyAfterPermissionAndStopsBeforeReplay() async throws {
     let fake = PronunciationFakeAudio()
     let player = PronunciationPlayback(fake)

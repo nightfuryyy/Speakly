@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 struct AdvancedRetellView: View {
@@ -65,7 +66,7 @@ struct AdvancedRetellView: View {
                         ))
                         .accessibilityLabel(english ? "Note \(i + 1)" : "Ghi chú ý \(i + 1)")
                     } else if !notes[i].isEmpty {
-                        Text(notes[i]).foregroundStyle(.secondary)
+                        Text(notes[i]).foregroundStyle(SpeaklyWeb.muted)
                     }
                 }
             }
@@ -120,7 +121,7 @@ struct AdvancedRetellView: View {
             }
             VoiceNotice(english: english, player: player)
             Text(english ? "For replay only; nothing is sent." : "Chỉ để nghe lại, không gửi đi.")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
         }
         .onChange(of: timing) { _, active in
             if !active && !run.finished { stopClock() }
@@ -222,7 +223,7 @@ struct AdvancedGapView: View {
             ForEach(dialogue.path.indices, id: \.self) { index in
                 Text(dialogue.path[index].line)
                 if dialogue.path[index].reply != dialogue.partner {
-                    Text(dialogue.path[index].reply).foregroundStyle(.secondary)
+                    Text(dialogue.path[index].reply).foregroundStyle(SpeaklyWeb.muted)
                 }
             }
             Text(dialogue.partner).font(.headline)

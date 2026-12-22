@@ -17,6 +17,8 @@ struct StudyDocumentPractice: View {
     @State private var busy = false
     @State private var failed = false
     @State private var playing = false
+    @State private var exit = StudyExitGuard()
+    @State private var confirmExit = false
 
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
 
@@ -37,12 +39,15 @@ struct StudyDocumentPractice: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(t("Đóng", "Close")) { dismiss() }.disabled(busy)
+                    Button(t("Đóng", "Close")) {
+                        if exit.hasUnsavedWork { confirmExit = true } else { dismiss() }
+                    }
+                        .disabled(busy)
                         .accessibilityIdentifier("documents.practice.close")
                 }
             }
         }
-        .interactiveDismissDisabled(busy)
+        .modifier(SheetExitPrompt(exit: exit, english: english, blocked: busy, asking: $confirmExit) { dismiss() })
     }
 
     private var completion: some View {
@@ -64,7 +69,7 @@ struct StudyDocumentPractice: View {
             VStack(alignment: .leading, spacing: 16) {
                 SpeaklyDisplay(item.title, style: .title2)
                 Text("\((position ?? initial) + 1)/\(items.count) · \(item.level) · \(item.category)")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
                     .accessibilityIdentifier("documents.practice.position")
                 Picker(t("Cách luyện", "Mode"), selection: $mode) {
                     Text("Shadowing").tag(StudyMode.shadow)
@@ -83,7 +88,7 @@ struct StudyDocumentPractice: View {
                 }
                 if busy { ProgressView() }
                 if items.count > 1 {
-                    Button(t("Bỏ qua", "Skip")) { move() }.frame(minHeight: 44).disabled(playing)
+                    Button(t("Bỏ qua", "Skip")) { move() }.buttonStyle(SpeaklyLinkButtonStyle()).disabled(playing)
                 }
             }
             .padding(18)
@@ -142,6 +147,13 @@ private struct StudyDocumentTurn: View {
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
     private var idle: Bool { player?.mode == .idle }
     private var supplied: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// Shadowing a line is throwaway practice. An answer, or a transcript not checked yet, is not.
+    private var unsaved: Bool {
+        if supplied && result == nil { return true }
+        guard let player else { return false }
+        return player.mode == .recording || player.mode == .processing || player.localFeedback.edited
+            || (mode == .answer && player.hasTake)
+    }
     private var sample: Data? { mode == .answer ? nil : item.mp3 }
 
     var body: some View {
@@ -193,7 +205,7 @@ private struct StudyDocumentTurn: View {
             }
             Text(t("Bản ghi và câu đã gõ sẽ mất khi bạn chuyển bài hoặc đổi cách luyện.",
                    "Changing lessons or modes discards this recording and typed reply."))
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
         }
         .task {
             guard player == nil else { return }
@@ -206,9 +218,10 @@ private struct StudyDocumentTurn: View {
         }
         .onChange(of: player?.mode) { _, next in playing = next != nil && next != .idle }
         .onChange(of: scenePhase) { _, state in
-            if state == .background || (state == .inactive && player?.mode != .requesting && player?.mode != .idle) { player?.interrupt() }
+            if state == .background { player?.suspend() }
         }
         .onDisappear { player?.interrupt(); player = nil; playing = false; draft = "" }
+        .guardsExit(when: unsaved, blockingSwipe: supplied || playing || player?.hasTake == true)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -221,7 +234,11 @@ private struct StudyDocumentTurn: View {
     @ViewBuilder private var dictation: some View {
         Button(t("Kiểm tra bản chép", "Check dictation")) {
             focused = false
-            do { result = try MediaDictation.check([item.text], answer: draft) }
+            do {
+                let graded = try MediaDictation.check([item.text], answer: draft)
+                result = graded
+                announceResult(t("Bản chép khớp ", "Dictation match ") + "\(graded.score)%")
+            }
             catch { oversized = true }
         }
         .buttonStyle(SpeaklyPrimaryButtonStyle()).controlSize(.large).disabled(!idle || !supplied)

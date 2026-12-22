@@ -188,6 +188,8 @@ struct ContrastPracticeView: View {
                         if let match = session.choose(i) {
                             attempts += 1
                             if match { correct += 1 }
+                            announceResult((match ? (english ? "Correct: " : "Đúng: ") : (english ? "You heard: " : "Từ mẫu: "))
+                                           + round.words[session.target])
                             selectQuizWord()
                         }
                     }

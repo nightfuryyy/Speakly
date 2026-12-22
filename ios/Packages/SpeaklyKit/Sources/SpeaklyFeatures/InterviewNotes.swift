@@ -40,7 +40,8 @@ struct InterviewNotes: View {
             .accessibilityIdentifier("interview.export")
             ShareLink(item: notes) {
                 Label(t("Chia sẻ ghi chú", "Share notes"), systemImage: "square.and.arrow.up")
-            }.frame(minHeight: 44)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
             if failed {
                 Text(t("Chưa thể lưu. Ghi chú vẫn ở đây để bạn thử lại.",
                        "Could not save. Your notes are still here to try again."))

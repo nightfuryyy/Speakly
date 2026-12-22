@@ -137,7 +137,7 @@ struct ReviewTransferScreen: View {
             Section(copy("Chuyển dữ liệu giữa web và iPhone", "Move study data between web and iPhone")) {
                 HStack {
                     Text(copy("Dùng tệp JSON do Speakly xuất.", "Use JSON files exported by Speakly."))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SpeaklyWeb.muted)
                     Spacer(minLength: 0)
                     SpeaklyInfoButton(copy("Tệp sao lưu chứa gì", "What a backup contains"), message: copy(
                         "Speakly không đưa khóa API, bản ghi âm, bản chép lời từ mic hay cài đặt AI vào tệp. Thẻ tự tạo và hồ sơ có thể chứa thông tin bạn đã nhập.",
@@ -198,20 +198,20 @@ struct ReviewTransferScreen: View {
                           "Only selected groups on this iPhone will be replaced. Nothing changes on the web."))
                 if value.skippedInterviewProfile {
                     Text(copy("Hồ sơ phỏng vấn không được nhập.", "The interview profile will not be imported."))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SpeaklyWeb.muted)
                 }
                 let unsupported = value.skippedGroupCount - (value.skippedInterviewProfile ? 1 : 0)
                 if unsupported > 0 {
                     Text(copy("Đã bỏ qua nhóm không hỗ trợ: \(unsupported).",
                               "Unsupported groups skipped: \(unsupported)."))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SpeaklyWeb.muted)
                 }
             } else {
                 Text(copy("Thẻ mới: \(value.addedCards) · Lịch ôn được khôi phục: \(value.restoredSchedules)",
                           "New cards: \(value.addedCards) · Review dates restored: \(value.restoredSchedules)"))
                 Text(copy("Thẻ trùng và lịch ôn đang có không bị thay thế.",
                           "Existing cards and review dates stay as they are."))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SpeaklyWeb.muted)
                 if value.addedCards == 0 && value.restoredSchedules == 0 {
                     Text(copy("Không có thẻ hoặc lịch ôn mới trong tệp này.",
                               "There are no new cards or review dates in this file."))
@@ -263,7 +263,7 @@ struct ReviewTransferScreen: View {
         if recovered {
             Text(copy("Đang dùng bản dữ liệu cũ hơn trên máy vì bản mới nhất không đọc được.",
                       "Using an earlier local snapshot because the latest one could not be read."))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SpeaklyWeb.muted)
         }
     }
 

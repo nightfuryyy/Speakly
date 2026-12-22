@@ -10,15 +10,21 @@ struct ConversationLauncher: View {
     let english: Bool
     let ai: any AIClient
     let player: PracticeModel
+    /// Other screens cache which AI service is ready; tell them once this sheet has closed.
+    let settingsChanged: () -> Void
     @State private var open = false
+    @State private var visitedSettings = false
     var body: some View {
         Button { open = true } label: {
             Label(english ? "Live conversation" : "Hội thoại Live", systemImage: "waveform.circle")
                 .frame(minHeight: 44)
         }
         .accessibilityIdentifier("conversation.live")
-        .sheet(isPresented: $open) {
-            LiveConversation(prompt: prompt, english: english, ai: ai, player: player)
+        .sheet(isPresented: $open, onDismiss: {
+            if visitedSettings { visitedSettings = false; settingsChanged() }
+        }) {
+            LiveConversation(prompt: prompt, english: english, ai: ai, player: player,
+                             visitedSettings: $visitedSettings)
         }
     }
 }
@@ -31,6 +37,9 @@ private final class LiveTurn {
     var interim = ""
     var reply = ""
     var error = ""
+    var microphoneDenied = false
+    /// The turn lasts at most 45 seconds; nil before the microphone is open.
+    var listeningSince: Date?
     var question = ""
     private var version = UUID()
     private var input: LiveInput?
@@ -52,6 +61,7 @@ private final class LiveTurn {
         mic = capture
         phase = .permission
         error = ""
+        microphoneDenied = false
         job = Task { [self] in
             do {
                 let config = await client.snapshot()
@@ -83,7 +93,12 @@ private final class LiveTurn {
             } catch {
                 guard version == id else { return }
                 SupportLog.shared.record(.live)
-                self.error = (error as? AIFailure)?.message(english: english) ??
+                microphoneDenied = (error as? AIFailure)?.kind == .permission
+                    && AVAudioApplication.shared.recordPermission == .denied
+                self.error = microphoneDenied
+                    ? (english ? "Microphone is off. Turn it on for Speakly in Settings to use Live."
+                               : "Micrô đang tắt. Bật micrô cho Speakly trong Cài đặt để dùng Live.")
+                    : (error as? AIFailure)?.message(english: english) ??
                     (english ? "Live stopped. Check the microphone and connection." : "Live đã dừng. Kiểm tra mic và mạng.")
             }
             if version == id { cancel() }
@@ -101,6 +116,7 @@ private final class LiveTurn {
             }
             transcript = ""; interim = ""; reply = ""
             phase = .listening
+            listeningSince = Date()
             producer = Task { [weak self, mic] in
                 do { try await mic.stream(to: stream) }
                 catch {
@@ -120,8 +136,27 @@ private final class LiveTurn {
         phase = .finishing
         mic.finish()
     }
+    /// A call, headphones or leaving the app ended the turn. The words are gone, so say why.
+    func interrupt(english: Bool) {
+        // A reply is read aloud after the turn itself is over.
+        speech.stopSpeaking(at: .immediate)
+        guard phase != .idle else { return }
+        microphoneDenied = false
+        // While Gemini is answering, the transcript is still on screen and can be sent again.
+        let answering = phase == .responding
+        cancel()
+        if answering {
+            error = english ? "Stopped waiting for the reply. You can send it again."
+                            : "Đã dừng chờ trả lời. Bạn có thể gửi lại."
+            return
+        }
+        error = english ? "Live was interrupted and the turn wasn’t kept. Start again when you’re ready."
+                        : "Live bị gián đoạn nên lượt nói chưa được giữ lại. Bấm bật Live để nói lại."
+    }
+
     func cancel() {
         version = UUID()
+        listeningSince = nil
         if phase == .listening || phase == .finishing { transcript = "" }
         mic.close()
         job?.cancel(); producer?.cancel()
@@ -149,6 +184,7 @@ private final class LiveTurn {
         let id = UUID()
         version = id
         error = ""
+        microphoneDenied = false
         phase = .responding
         job = Task {
             defer { if id == version { phase = .idle; job = nil } }
@@ -185,7 +221,11 @@ private struct LiveConversation: View {
     let english: Bool
     let ai: any AIClient
     let player: PracticeModel
+    @Binding var visitedSettings: Bool
     @State private var turn = LiveTurn()
+    /// nil until the first snapshot; Live needs the learner's own Gemini key.
+    @State private var available: Bool?
+    @Environment(\.speaklyAISettingsEpoch) private var aiEpoch
     @Environment(\.scenePhase) private var phase
     @Environment(\.dismiss) private var dismiss
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
@@ -196,12 +236,30 @@ private struct LiveConversation: View {
                 Section {
                     Text(t("Live gửi giọng nói tới Google Gemini (tối đa 45 giây) bằng khóa của bạn. Không lưu bản thu.",
                            "Live streams your voice to Google Gemini (up to 45 s) with your key. Audio is not saved."))
-                    if turn.phase == .idle {
+                    if available == false && turn.phase == .idle {
+                        Text(t("Live cần khóa Gemini của bạn và AI đang bật.", "Live needs your own Gemini key, with AI turned on."))
+                            .accessibilityIdentifier("live.unavailable")
+                        NavigationLink(t("Mở Cài đặt AI", "Open AI settings")) {
+                            ManagedAISettingsScreen(english: english, ai: ai)
+                                .onAppear { visitedSettings = true }
+                                .onDisappear { Task { await refreshAvailability() } }
+                        }
+                        .accessibilityIdentifier("live.settings")
+                    } else if turn.phase == .idle {
                         Button(t("Đồng ý gửi giọng nói và bật Live", "Allow audio streaming and start Live")) {
                             turn.begin(ai, english: english, player: player)
-                        }.accessibilityIdentifier("live.start")
+                        }
+                        .disabled(available != true)
+                        .accessibilityIdentifier("live.start")
                     } else {
                         if turn.phase == .listening {
+                            TimelineView(.periodic(from: turn.listeningSince ?? Date(), by: 1)) { context in
+                                let spoken = Int(context.date.timeIntervalSince(turn.listeningSince ?? context.date))
+                                Label(t("Đang nghe, bạn nói đi · ", "Listening, go ahead · ") + "\(min(45, max(0, spoken)))/45 s",
+                                      systemImage: "waveform")
+                                    .foregroundStyle(SpeaklyWeb.accentDark).monospacedDigit()
+                            }
+                            .accessibilityIdentifier("live.listening")
                             Button(t("Kết thúc lượt nói", "Finish speaking")) { turn.finish() }
                         } else {
                             ProgressView(turn.phase == .finishing ? t("Đang chốt lời…", "Finishing…") :
@@ -209,10 +267,15 @@ private struct LiveConversation: View {
                         }
                         Button(t("Hủy", "Cancel"), role: .cancel) { turn.cancel() }
                     }
-                    if !turn.error.isEmpty { Text(turn.error).foregroundStyle(.secondary) }
+                    if !turn.error.isEmpty {
+                        Text(turn.error).foregroundStyle(SpeaklyWeb.danger).accessibilityIdentifier("live.error")
+                        if turn.microphoneDenied {
+                            OpenAppSettingsButton(english: english, identifier: "live.error.settings")
+                        }
+                    }
                 }
                 if !turn.interim.isEmpty {
-                    Section(t("Tạm thời", "Draft")) { Text(verbatim: turn.interim).foregroundStyle(.secondary) }
+                    Section(t("Tạm thời", "Draft")) { Text(verbatim: turn.interim).foregroundStyle(SpeaklyWeb.muted) }
                 }
                 if !turn.transcript.isEmpty {
                     Section(t("Bạn đã nói", "You said")) {
@@ -241,23 +304,36 @@ private struct LiveConversation: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button(t("Đóng", "Close")) { turn.cancel(); dismiss() } }
         }
-        .onAppear { turn.question = prompt }
+        .onAppear { if turn.question.isEmpty { turn.question = prompt } }
+        .task(id: aiEpoch) { await refreshAvailability() }
+        .interactiveDismissDisabled(turn.phase != .idle)
         .onDisappear { turn.cancel() }
         .onChange(of: phase) { _, state in
-            if state == .background || (state == .inactive && turn.phase != .permission) { turn.cancel() }
+            if state == .background || (state == .inactive && turn.phase != .permission) { turn.interrupt(english: english) }
         }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: RunLoop.main)) { _ in turn.cancel() }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: RunLoop.main)) { event in
+            // The end of an interruption is not another one.
+            if event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue {
+                turn.interrupt(english: english)
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: RunLoop.main)) { event in
             // Only a device actually connected or removed ends the turn. Category and
             // configuration changes also follow Live's own switch to recording.
             let ended: Set<AVAudioSession.RouteChangeReason> = [.newDeviceAvailable, .oldDeviceUnavailable,
                                                                 .noSuitableRouteForCategory]
             if let raw = event.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-               let reason = AVAudioSession.RouteChangeReason(rawValue: raw), ended.contains(reason) { turn.cancel() }
+               let reason = AVAudioSession.RouteChangeReason(rawValue: raw), ended.contains(reason) { turn.interrupt(english: english) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .AVAudioEngineConfigurationChange).receive(on: RunLoop.main)) { _ in
             // The microphone engine stopped itself (for example a sample-rate change).
-            if turn.phase == .listening || turn.phase == .finishing { turn.cancel() }
+            if turn.phase == .listening || turn.phase == .finishing { turn.interrupt(english: english) }
         }
+    }
+
+    private func refreshAvailability() async {
+        let state = await ai.snapshot()
+        guard !Task.isCancelled else { return }
+        available = LiveInput(state: state, confirmedLiveSending: true, exercise: .sentence) != nil
     }
 }

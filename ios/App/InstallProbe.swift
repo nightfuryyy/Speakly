@@ -146,7 +146,7 @@ private struct PronunciationPreferences: View {
                         }
                         Text(t("Dùng chung cho Hôm nay và luyện âm. Bản ghi của bạn luôn phát ở tốc độ gốc.",
                                "Shared by Today and sound practice. Your own recording plays at its original speed."))
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                     }
                     Section(t("Đọc theo câu mẫu", "Read along")) {
                         Toggle(t("Tự chép sau khi dừng ghi", "Transcribe after recording"), isOn: $auto)
@@ -154,7 +154,7 @@ private struct PronunciationPreferences: View {
                         LabeledContent(t("Nhận dạng tiếng Anh Mỹ", "US English speech"), value: status)
                         Text(t("Chép trên máy, so từ với câu mẫu, không chấm phát âm.",
                                "On device; compares words, not pronunciation."))
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                         if permission == .denied, let url = URL(string: UIApplication.openSettingsURLString) {
                             Button(t("Mở Cài đặt iOS", "Open iOS Settings")) { openURL(url) }
                         }

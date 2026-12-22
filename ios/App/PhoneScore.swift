@@ -97,7 +97,8 @@ private struct PhoneScoreView: View {
                 if words == nil { failed = true; pcm = nil }
             } catch is CancellationError {} catch { failed = true }
         }
-        .onChange(of: phase) { _, state in if state != .active { dismiss() } }
+        // Leaving the app ends the analysis; finished results stay.
+        .onChange(of: phase) { _, state in if state == .background && words == nil && !failed { dismiss() } }
     }
 }
 

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 /// Optional, explicit cloud speech. Keep the normal offline play action.
@@ -39,7 +40,7 @@ public struct AISpeechButton: View {
                     Text(english ? "Tap to send this text to \(state.destination). Uses quota."
                                  : "Bấm để gửi đoạn chữ này đến \(state.destination). Có dùng hạn mức.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SpeaklyWeb.muted)
                 } else {
                     Text(english ? "Enter 1–\(voice.limit) characters for this voice."
                                  : "Chọn đoạn dài 1–\(voice.limit) ký tự cho giọng này.")
@@ -55,7 +56,7 @@ public struct AISpeechButton: View {
             if !Task.isCancelled { state = latest }
         }
         .onDisappear { cancel() }
-        .onChange(of: phase) { _, new in if new != .active { cancel() } }
+        .onChange(of: phase) { _, new in if new == .background { cancel() } }
     }
 
     private func play() {

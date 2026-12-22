@@ -407,6 +407,29 @@ public struct SpeaklyStepButtonStyle: ButtonStyle {
     }
 }
 
+/// Secondary actions that read as text. The whole 44-point row is the target; a frame placed
+/// outside a Button only adds space around the words.
+public struct SpeaklyLinkButtonStyle: ButtonStyle {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View { LinkLabel(configuration: configuration) }
+
+    private struct LinkLabel: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isEnabled) private var enabled
+
+        var body: some View {
+            configuration.label
+                .multilineTextAlignment(.leading)
+                .foregroundStyle(!enabled ? SpeaklyWeb.muted
+                                 : configuration.role == .destructive ? SpeaklyWeb.danger : SpeaklyWeb.accentDark)
+                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+                .opacity(configuration.isPressed || !enabled ? 0.6 : 1)
+        }
+    }
+}
+
 /// A small ⓘ that shows the details a screen used to print inline. Keep the visible
 /// copy to one short line and move privacy or technical notes here.
 public struct SpeaklyInfoButton: View {

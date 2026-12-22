@@ -50,7 +50,7 @@ extension ReviewScreen {
             reviewTitle.frame(maxWidth: .infinity, alignment: .leading)
             if let onOpenPractice {
                 Button(action: onOpenPractice) {
-                    Label(t("Về Luyện nói", "Back to Speaking"), systemImage: "arrow.left")
+                    Label(t("Về Hôm nay", "Back to Today"), systemImage: "arrow.left")
                 }
                 .buttonStyle(SpeaklySecondaryButtonStyle())
                 .accessibilityIdentifier("review.openPractice")

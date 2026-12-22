@@ -41,7 +41,7 @@ public struct YouTubeAICaptionsPanel: View {
                            identifier: "youtube.captions.ai") {
             HStack(alignment: .firstTextBaseline) {
                 Text(t("Mỗi lần 2 phút, video phải công khai.", "Two minutes at a time; the video must be public."))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                 SpeaklyInfoButton(t("Gửi gì đi?", "What is sent?"),
                                   message: t("Chỉ gửi đường link video và mốc thời gian tới Gemini bằng khóa của bạn. Không gửi phụ đề, bài làm hay âm thanh. Gói Gemini miễn phí có thể dùng nội dung gửi đi để cải tiến dịch vụ.",
                                              "Only the video link and the time range go to Gemini with your key. No captions, answers or audio. Gemini's free tier may use what you send to improve its service."),
@@ -65,7 +65,7 @@ public struct YouTubeAICaptionsPanel: View {
                     Text(t("Gemini đang xem video…", "Gemini is watching the video…")).font(.callout)
                     Spacer()
                     Button(t("Hủy", "Cancel"), role: .cancel) { request = nil }
-                        .frame(minHeight: 44)
+                        .buttonStyle(SpeaklyLinkButtonStyle())
                         .accessibilityIdentifier("youtube.captions.ai.cancel")
                 }
             }
@@ -89,6 +89,8 @@ public struct YouTubeAICaptionsPanel: View {
             }
             if request == id { request = nil }
         }
+        // The task above restarts when the tab returns; never send again without a new tap.
+        .onDisappear { request = nil }
     }
 
     private func message(_ error: any Error) -> String {

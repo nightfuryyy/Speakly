@@ -50,6 +50,7 @@ private final class LocalMediaSession {
     var opening = false
     var playing = false
     var answer = ""
+    var answerRejected = false
     var score: MediaDictation?
     var marks: [Int] = []
     var marking = false
@@ -94,6 +95,7 @@ private final class LocalMediaSession {
     }
 
     var restoring: Bool { savedTarget != nil }
+    var restoringSource: UUID? { savedTarget?.0.id }
     func cancelRestore() {
         savedTarget = nil; shelfNotice = nil; media = nil; captions = nil
         stop()
@@ -206,6 +208,7 @@ private final class LocalMediaSession {
         track = nil
         shelfNotice = nil; savedTarget = nil; pickedPair = nil; savedDocument = nil
         answer = ""
+        answerRejected = false
         score = nil
         show = false
         index = 0
@@ -216,6 +219,7 @@ private final class LocalMediaSession {
         stop()
         index = line
         answer = ""
+        answerRejected = false
         score = nil
         show = false
     }
@@ -247,6 +251,7 @@ private final class LocalMediaSession {
                 self.savedTarget = nil
                 self.refreshMarks()
                 self.answer = ""
+                self.answerRejected = false
                 self.score = nil
                 self.show = false
                 self.media = nil
@@ -310,6 +315,8 @@ public struct LocalMediaScreen: View {
     @State private var speaking = false
     @State private var repeatCue = false
     @State private var wordRange: ClosedRange<Int>?
+    @State private var openedInitial: MediaShelfPosition?
+    @State private var openingInitial = false
     @FocusState private var writing: Bool
 
     public init(english: Bool, service: any LocalMediaService, initialPosition: MediaShelfPosition? = nil,
@@ -415,6 +422,12 @@ public struct LocalMediaScreen: View {
         .navigationTitle(t("Tệp của tôi", "My media"))
         .task(id: initialPosition) {
             guard let position = initialPosition, !position.youtube else { return }
+            // Coming back to this tab restarts the task. Do not reload over an open lesson,
+            // or bring back one the learner closed.
+            guard openedInitial != position else { return }
+            openedInitial = position
+            openingInitial = true
+            defer { openingInitial = false }
             do {
                 let source = try await MediaShelf.shared.resolve(position)
                 try Task.checkCancellation()
@@ -455,7 +468,7 @@ public struct LocalMediaScreen: View {
         }
         #endif
         .onChange(of: phase) { _, newValue in
-            if newValue != .active { session.stop() }
+            if newValue == .background { session.stop() }
         }
         .onDisappear {
             #if DEBUG && targetEnvironment(simulator)
@@ -466,8 +479,16 @@ public struct LocalMediaScreen: View {
             picks.discardAll()
             systemPick = nil
             showingPicker = false
-            session.clear()
+            // Also runs on a tab switch: stop the audio, keep the lesson and the typed answer.
+            // Leaving the screen releases the service, which deletes its temporary copy.
+            // A saved lesson interrupted before it opened is tried again on return.
+            if openingInitial || (session.opening && session.track == nil
+                                   && session.restoringSource == initialPosition?.sourceID) {
+                openedInitial = nil
+            }
+            session.stop()
         }
+        .guardsExit(when: session.track != nil && session.score == nil && !session.answer.isEmpty)
     }
 
     private var importer: some View {
@@ -526,7 +547,7 @@ public struct LocalMediaScreen: View {
                         ProgressView(t("Đang kiểm tra tệp…", "Checking files…"))
                         Spacer(minLength: 0)
                         Button(t("Hủy nhập", "Cancel import"), role: .cancel) { session.stop() }
-                            .frame(minHeight: 44)
+                            .buttonStyle(SpeaklyLinkButtonStyle())
                     }
                 } else {
                     Button(session.track == nil ? t("Mở bài", "Open lesson") : t("Thay bài đang mở", "Replace current lesson")) {
@@ -547,7 +568,7 @@ public struct LocalMediaScreen: View {
 
     private func stagedName(_ file: URL, prefix: String, id: String) -> some View {
         Text(verbatim: prefix + file.lastPathComponent)
-            .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            .font(.caption).foregroundStyle(SpeaklyWeb.muted).lineLimit(1).truncationMode(.middle)
             .privacySensitive().accessibilityIdentifier(id)
     }
 
@@ -710,7 +731,7 @@ public struct LocalMediaScreen: View {
                     MediaPhrasePicker(phrase: phrase, english: english, selection: $wordRange)
                     Text(t("Âm thanh gốc phát cả câu. Khi luyện từ hoặc cụm từ, mẫu đọc là giọng máy.",
                            "The original audio uses the whole timed line. Word and phrase samples use the device voice."))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(SpeaklyWeb.muted)
                 }
                 Button(t("Nói theo và nghe lại", "Speak and listen back")) { session.stop(); speaking = true }
                     .sheet(isPresented: $speaking) { MediaSpeakingTurn(text: unit.isEmpty ? cue.text : unit, english: english, source: speakingSource, progress: review) }
@@ -725,24 +746,32 @@ public struct LocalMediaScreen: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .privacySensitive()
-                .onChange(of: session.answer) { _, _ in session.score = nil }
+                .onChange(of: session.answer) { _, _ in session.score = nil; session.answerRejected = false }
             Button(t("Kiểm tra", "Check")) {
                 writing = false
                 do {
                     let checked = try MediaDictation.check([cue.text], answer: session.answer)
                     session.score = checked; session.show = true
                     session.record(checked, english: english)
-                } catch { session.problem = .size }
+                    announceResult(t("Độ khớp văn bản: ", "Text match: ") + "\(checked.score)%")
+                } catch { session.answerRejected = true }
             }
             .disabled(!MediaDictation.containsWords(session.answer))
             .accessibilityIdentifier("media.local.dictation.check")
+            if session.answerRejected || session.answer.utf8.count > MediaDictation.maximumAnswerBytes {
+                Text(t("Câu trả lời quá dài để so từng từ. Hãy rút ngắn rồi kiểm tra lại.",
+                       "This answer is too long to compare word by word. Shorten it and check again."))
+                    .font(.callout).foregroundStyle(SpeaklyWeb.danger)
+                    .accessibilityIdentifier("media.local.dictation.tooLong")
+            }
             if !session.canTrackMistakes {
                 Text(t("Chỉ nguồn đã bấm lưu mới thêm lỗi vào Ôn tập trên máy.",
                        "Only explicitly saved sources add mistakes to Review on this device."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(SpeaklyWeb.muted)
             }
             if let score = session.score {
                 Text(t("Độ khớp văn bản: ", "Text match: ") + "\(score.score)%").font(.headline)
+                DictationCorrections(score, english: english, identifier: "media.local.dictation.corrections")
             }
             if session.score != nil || session.show {
                 Text(verbatim: cue.text).textSelection(.enabled).privacySensitive()
@@ -777,7 +806,7 @@ public struct LocalMediaScreen: View {
             }.accessibilityIdentifier("media.local.saveSource")
             Text(t("Khi bấm lưu, Speakly giữ phụ đề, mốc và quyền mở tệp trên máy để tìm lại. Không sao lưu lên mạng.",
                    "Saving keeps captions, timing and file access on this device for search; nothing is uploaded."))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(SpeaklyWeb.muted)
             if review != nil {
                 Button(t("Lưu nguồn và tạo thẻ từ câu", "Save source and create flashcard")) {
                     session.stop()

@@ -19,7 +19,7 @@ struct LearningControls: View {
         VStack(alignment: .leading, spacing: 10) {
             if model.mode == .sample || model.mode == .replay {
                 control(text("Dừng phát", "Stop playback"), "stop.fill", "cancel") {
-                    model.interrupt()
+                    model.stopPlayback()
                 }
             } else {
                 control(deviceVoice ? text("Nghe giọng máy", "Listen to device voice")
@@ -32,19 +32,22 @@ struct LearningControls: View {
                 if feedbackPrompt != nil && model.maxRecordingSeconds > 45 && !model.localFeedback.expanded {
                     Text(text("Bản thu trên 45 giây được chép thành hai đoạn trên máy. Nếu không chép được, bạn vẫn có thể nghe lại.",
                               "Takes longer than 45 seconds are transcribed in two parts on device. You can still replay if transcription fails."))
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                 }
                 Text(canReviewOnline
                      ? text("Tối đa \(model.maxRecordingSeconds) giây. Chỉ gửi khi bạn xác nhận. Bản thu trên máy mất khi rời câu.",
                             "Up to \(model.maxRecordingSeconds) seconds. Send only after confirming. Leaving this sentence clears the local take.")
                      : text("Tối đa \(model.maxRecordingSeconds) giây. Bản thu chỉ ở trên thiết bị và được bỏ khi rời câu này.",
                             "Up to \(model.maxRecordingSeconds) seconds. Your recording stays on this device until you leave this step."))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
             }
             SamplePacePicker(model: model, english: english)
             if let issue = model.problem {
                 Label(message(issue), systemImage: "info.circle").font(.callout)
                     .accessibilityIdentifier("library.audio.error")
+                if issue == .microphoneDenied {
+                    OpenAppSettingsButton(english: english, identifier: "library.audio.error.settings")
+                }
             } else if model.hasTake && model.stoppedAtLimit {
                 Text(text("Đã dừng ở \(model.maxRecordingSeconds) giây.", "Stopped at the \(model.maxRecordingSeconds)-second limit.")).font(.callout)
             }
@@ -87,8 +90,8 @@ struct LearningControls: View {
     private func message(_ issue: PracticeError) -> String {
         switch issue {
         case .microphoneDenied:
-            return text("Để ghi âm, bật micrô trong Cài đặt → Speakly.",
-                        "Enable Microphone in Settings → Speakly to record.")
+            return text("Micrô đang tắt. Bật micrô cho Speakly trong Cài đặt để ghi âm.",
+                        "Microphone is off. Turn it on for Speakly in Settings to record.")
         case .interrupted:
             return text("Âm thanh đã dừng. Bạn có thể thử lại.", "Audio stopped. You can try again.")
         case .silent:

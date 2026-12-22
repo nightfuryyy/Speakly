@@ -33,7 +33,7 @@
 
 - PARTIAL: Mở mới và mở lại vào bài cài sẵn không dùng fixture; ca riêng kiểm nghe mẫu, thu giả, nghe lại, sang câu mới và phục hồi. Không đại diện cho chế độ máy bay hoặc âm thanh thật.
 - Mã: `SpeaklyApp`, `StudyNavigation`, `PracticeModel`, `PracticeScreen`, `LocalStore`, `TestAudio`, `LocalTakeFilesControls`, `LocalTakeImport`
-- U: `movesByIDAndRecoversWithoutMigratingUnknownIDs`, `savedCursorSurvivesNewRepository`, `previousTakeSurvivesInterruptionAndQuietRetry`, `fileTakeUsesLocalPathKeepsLastGoodOnFailureAndCountsOnlyOnce`, `exportedPCMFilesKeepExactSamplesAndRejectPartialQuietOrOverlongInput`
+- U: `movesByIDAndRecoversWithoutMigratingUnknownIDs`, `savedCursorSurvivesNewRepository`, `previousTakeSurvivesInterruptionAndQuietRetry`, `leavingTheScreenKeepsTheTakeAndPressingStopIsNotAnError`, `fileTakeUsesLocalPathKeepsLastGoodOnFailureAndCountsOnlyOnce`, `exportedPCMFilesKeepExactSamplesAndRejectPartialQuietOrOverlongInput`
 - S: `pickerAudioValidatesBeforeReplacingAndNeverEntersApprovedReview`, `pickerDecodesStereoTailWithoutReadingBeyondEnd`, `testOfflineLoopAndResume`, `testCaptureBundledRootsAndAssistant`, `testProductionAppColdLaunchAndRelaunchShowBundledToday`
 
 ### W01 · Điều hướng giữa các nhóm
@@ -74,9 +74,9 @@
 ### W05 · Giữ ID và vị trí
 
 - PARTIAL: Mở lại đúng câu, không đổi ID từ xa thành vị trí cục bộ. Cần quá trình nâng cấp trên thiết bị. Có ca đóng nháp đọc và quay về đúng câu có sẵn trong cùng tiến trình.
-- Mã: `LocalStore`, `Lesson`, `PracticeModel`, `LearningServices`
+- Mã: `LocalStore`, `Lesson`, `PracticeModel`, `UnsavedWork`, `LearningServices`
 - U: `movesByIDAndRecoversWithoutMigratingUnknownIDs`, `savedCursorSurvivesNewRepository`, `corruptAndUnrelatedPositionNeverChangeTheLesson`, `missingRemoteRowsAreKeptButNeverMatchedToLocalSlots`, `publicTopicsCannotShiftBundledBookmarksOrClipPositions`, `todayBundledTopicsKeepExactPublicIDsAndSafeAudio`
-- S: `testOfflineLoopAndResume`, `testBookmarkOpensExactLineWithoutMovingLibrary`, `testReadingDraftCannotReplaceTheBundledLineOrPersistAfterClosing`, `testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine`, `testLearningRoutesKeepBothCursorsWhenReturningToAnotherTab`
+- S: `testOfflineLoopAndResume`, `testBookmarkOpensExactLineWithoutMovingLibrary`, `testReadingDraftCannotReplaceTheBundledLineOrPersistAfterClosing`, `testTodayChoosesBundledTopicAndRestoresSelectedLessonAndLine`, `testLearningRoutesKeepBothCursorsWhenReturningToAnotherTab`, `testTypedReplySurvivesATabSwitch`, `testSheetAsksBeforeDiscardingAnInterview`
 
 ### W06 · Sao lưu hai chiều
 
@@ -293,7 +293,7 @@
 - PARTIAL: Kiểm cấu trúc bài và nút bắt đầu, không tự xin mic. Ca thu giả kiểm giọng mẫu chỉ bắt đầu sau khi mic được cấp quyền và dừng khi kết thúc hoặc bị gián đoạn. Ca này cũng kiểm khi máy thiếu giọng mẫu. Chưa đo độ trễ hoặc chất lượng shadowing.
 - Mã: `AdvancedSounds`, `DeviceAdvancedShadow`, `AdvancedPractice`, `PronunciationScreen`
 - U: `v60PackAndShapeGuard`, `alignmentAndChunkBoundaries`
-- S: `testAllAdvancedModesOpenWithoutPermission`, `pronunciationRecordingIsOptInBoundedAndClearedOnChange`
+- S: `testAllAdvancedModesOpenWithoutPermission`, `pronunciationRecordingIsOptInBoundedAndClearedOnChange`, `leavingAPronunciationScreenKeepsTheTake`
 
 ### W27 · Kể lại và tìm thông tin
 
@@ -473,7 +473,7 @@
 ### W32 · Nghe chép và ôn lỗi
 
 - PARTIAL: Giữ điểm và vị trí sai. Có thể tạo thẻ từ từ trong bài nghe và tự nhập nghĩa. Cần đối chiếu thêm nguồn có quyền và ghép nhiều câu.
-- Mã: `MediaDictationScreen`, `MediaDictation`, `MediaDictationHistory`, `LocalMediaDictationHistory`
+- Mã: `MediaDictationScreen`, `MediaDictation`, `DictationCorrections`, `MediaDictationHistory`, `LocalMediaDictationHistory`
 - U: `dictationUsesReferenceIndicesAndExtraOnlyMistakesStayQueued`, `dictationReviewUsesEditKindsNotRoundedScore`, `dictationStoreKeepsLatestCountsTracksAttemptKindAndNeverPersistsLearnerText`, `dictationTransfersSanitizeUnsafeIDsAndPreserveUnrelatedGroups`, `dictationOnlyUnsupportedMistakesCannotClearQueueAndAllPublicExercisesMatch`, `mediaWordComparisonUsesWebNormalization`, `mediaWordComparisonPreservesExactWords`, `mediaOversizedInputFailsBeforeAlignment`, `bundledDictationTurnSealsGradedAnswerAgainstDuplicateAndLateKeyboardWrites`
 - S: `testBundledDictationRestoresScoreButNeverRestoresDraft`, `testMissedWordCardStartsFromReferenceAndRequiresMeaning`
 

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SpeaklyCore
+import SpeaklyDesign
 import SwiftUI
 
 public struct MediaShelfBrowser: View {
@@ -39,7 +40,7 @@ public struct MediaShelfBrowser: View {
 
     @ViewBuilder private var entries: some View {
         TextField(english ? "Find a title or line" : "Tìm tên hoặc lời thoại", text: $query)
-            .privacySensitive().accessibilityIdentifier("media.shelf.query")
+            .speaklyInput().privacySensitive().accessibilityIdentifier("media.shelf.query")
         ForEach(rows) { source in
             let hits = source.positions(query)
             if !hits.isEmpty {
@@ -48,20 +49,22 @@ public struct MediaShelfBrowser: View {
                     ForEach(hits, id: \.self) { position in
                         let index = position.line
                         Button { open(source, position) } label: {
-                            Text("\(index + 1) · \(source.lines[index].text)")
-                                .lineLimit(2).privacySensitive()
-                            if position.resumeSelection, let end = source.sceneEnd {
-                                Text((english ? "Resume scene · Lines " : "Mở lại cảnh · Câu ") + String(index + 1) + "–" + String(end))
-                                    .font(.caption)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(index + 1) · \(source.lines[index].text)")
+                                    .lineLimit(2).privacySensitive()
+                                if position.resumeSelection, let end = source.sceneEnd {
+                                    Text((english ? "Resume scene · Lines " : "Mở lại cảnh · Câu ") + String(index + 1) + "–" + String(end))
+                                        .font(.caption)
+                                }
                             }
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(SpeaklyLinkButtonStyle())
                         .accessibilityIdentifier("media.shelf.line." + position.sourceID.uuidString
                             + (position.resumeSelection ? ".scene." : ".") + String(index))
                     }
                     Button(english ? "Remove saved source" : "Xóa nguồn đã lưu", role: .destructive) {
                         pendingDelete = source.id; confirmDelete = true
-                    }.buttonStyle(.borderless)
+                    }.buttonStyle(SpeaklyLinkButtonStyle())
                 }
             }
         }

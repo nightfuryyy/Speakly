@@ -23,9 +23,15 @@ public struct AISettingsScreen: View {
     @State private var endpoint = ""
     private struct Removal {
         let title: String
+        let message: String
         let action: AIChange
         let revision: UInt64
     }
+    /// Show a failed change next to the control that caused it, not at the end of the form.
+    private enum Place { case managed, session, provider, credentials, fallback, voice, all }
+    private struct Failure { let place: Place, message: String }
+    @State private var failure: Failure?
+    @State private var draftVersion = 0
     @State private var removal: Removal?
     @State private var model = ""
     @State private var example = "Could you repeat that, please?"
@@ -98,19 +104,22 @@ public struct AISettingsScreen: View {
             }
             .accessibilityIdentifier("ai.confirmDelete")
             Button(english ? "Cancel" : "Hủy", role: .cancel) {}
-        } message: { _ in
-            Text(english
-                 ? "Removes the selected keys from this session and the saved copies on this device. To use them again, enter them again. This will not revoke them at the provider."
-                 : "Khóa đã chọn sẽ bị xóa khỏi phiên và khỏi bản lưu trên máy. Để dùng lại, bạn cần nhập lại khóa. Thao tác này không thu hồi khóa tại nhà cung cấp.")
+        } message: { request in
+            Text(request.message)
         }
         .onDisappear { stopChecking(); resetDraft(); removal = nil }
         .onChange(of: scene) { _, phase in
-            if phase == .background { stopChecking(); resetDraft(); removal = nil }
+            // Learners leave to copy a key. Clear the secret, not the service and model they chose.
+            if phase == .background { stopChecking(); clearSecret(); removal = nil }
         }
     }
 
     @ViewBuilder private var personalControls: some View {
         Section {
+            failureNote(.session)
+            // These sections can disappear with the very change that failed.
+            if !showsFallback { failureNote(.fallback) }
+            if !showsVoice { failureNote(.voice) }
             Toggle(state.managedBuild
                    ? (english ? "Enable personal-key AI for this session" : "Bật AI dùng khóa riêng trong phiên này")
                    : (english ? "Enable AI for this session" : "Bật AI trong phiên này"),
@@ -129,8 +138,8 @@ public struct AISettingsScreen: View {
         provider
         if state.locked.contains(state.primary) { lockedStorage }
         else { credentials }
-        if state.enabled && state.canOfferBackup { fallback }
-        if state.ready && (state.primary == .gemini || state.primary == .groq) { onlineVoice }
+        if showsFallback { fallback }
+        if showsVoice { onlineVoice }
         diagnostics
         if !state.locked.isEmpty || state.keyCounts.values.contains(where: { $0 > 0 }) {
             Button(english ? "Forget all keys and turn AI off" : "Xóa tất cả khóa và tắt AI", role: .destructive) {
@@ -138,10 +147,15 @@ public struct AISettingsScreen: View {
             }
             .accessibilityIdentifier("ai.clear")
         }
+        failureNote(.all)
     }
+
+    private var showsFallback: Bool { state.enabled && state.canOfferBackup }
+    private var showsVoice: Bool { state.ready && (state.primary == .gemini || state.primary == .groq) }
 
     private var managed: some View {
         Section(english ? "I have an invitation code · text AI" : "Tôi có mã mời · AI văn bản") {
+            failureNote(.managed)
             if state.managedReadFailed {
                 Text(english ? "Unlock this iPhone and retry reading beta access."
                              : "Mở khóa iPhone rồi thử đọc lại quyền thử nghiệm.")
@@ -187,10 +201,21 @@ public struct AISettingsScreen: View {
             if !state.managedReadFailed && (state.managedSessionAvailable || state.useManagedText) {
                 Button(english ? "Forget beta access on this iPhone" : "Xóa quyền thử nghiệm trên iPhone này",
                        role: .destructive) {
-                    apply(.forgetManaged)
+                    stopChecking()  // A finishing check changes the revision this removal is tied to.
+                    let next = state.ready
+                        ? (english ? "Text AI will use your personal key instead."
+                                   : "AI văn bản sẽ chuyển sang dùng khóa riêng của bạn.")
+                        : (english ? "Text AI stops working on this iPhone."
+                                   : "AI văn bản sẽ ngừng hoạt động trên iPhone này.")
+                    removal = Removal(
+                        title: english ? "Forget beta access?" : "Xóa quyền thử nghiệm?",
+                        message: next + " " + inviteWarning,
+                        action: .forgetManaged, revision: state.revision)
                 }
                 .accessibilityIdentifier("ai.managedForget")
             }
+            // Without personal keys their section, and its own copy of this message, is hidden.
+            if !personalVisible { failureNote(.all) }
             if !state.managedReadFailed, let openManagedInvite {
                 Button(english ? "Choose invitation file" : "Chọn tệp mời", action: openManagedInvite)
                     .accessibilityIdentifier("ai.managedImport")
@@ -207,6 +232,7 @@ public struct AISettingsScreen: View {
 
     private var provider: some View {
         Section(english ? "Provider and model" : "Nhà cung cấp và model") {
+            failureNote(.provider)
             Picker(english ? "Provider" : "Dịch vụ", selection: Binding(
                 get: { state.primary }, set: { resetDraft(); apply(.primary($0)) }
             )) {
@@ -269,6 +295,7 @@ public struct AISettingsScreen: View {
 
     private var lockedStorage: some View {
         Section(state.primary.title) {
+            failureNote(.credentials)  // A failed save locks the provider and replaces its key list.
             Text(english ? "Cannot verify these saved keys or their removal. Unlock this device and retry. No requests to this provider."
                          : "Chưa xác nhận được việc đọc hoặc xóa khóa. Mở khóa thiết bị và thử lại. Không gửi yêu cầu đến dịch vụ này.")
             Button(english ? "Retry loading saved keys" : "Thử đọc lại khóa") { apply(.reloadLocked(state.primary)) }
@@ -281,6 +308,7 @@ public struct AISettingsScreen: View {
 
     private var credentials: some View {
         Section(state.primary.title + " · \(count) " + (english ? "personal keys" : "khóa riêng")) {
+            failureNote(.credentials)
             ForEach(0..<count, id: \.self) { index in
                 Button((english ? "Remove key #" : "Xóa khóa số ") + String(index + 1), role: .destructive) {
                     let title = english ? "Remove key #" : "Xóa khóa số "
@@ -303,11 +331,14 @@ public struct AISettingsScreen: View {
                        isOn: $confirmed)
                 .accessibilityIdentifier("ai.consent")
                 Button(english ? "Use this key" : "Dùng khóa này") {
-                    let change = AIChange.add(vendor: state.primary, secret: AISecret(draft), confirmed: confirmed,
+                    let typed = draft
+                    let change = AIChange.add(vendor: state.primary, secret: AISecret(typed), confirmed: confirmed,
                                               base: endpoint, model: model)
-                    draft = ""
-                    confirmed = false
-                    apply(change)
+                    clearSecret()
+                    let version = draftVersion
+                    // A rejected key goes back into the field to be corrected, unless the learner
+                    // left the screen or the app meanwhile.
+                    apply(change) { if draftVersion == version { draft = typed } }
                 }
                 .accessibilityIdentifier("ai.add")
                 .disabled(!confirmed || !valid)
@@ -336,6 +367,7 @@ public struct AISettingsScreen: View {
 
     private var fallback: some View {
         Section(english ? "Gemini → Groq" : "Dự phòng Gemini → Groq") {
+            failureNote(.fallback)
             LabeledSwitchRow(
                 title: english ? "If Gemini is unavailable, allow Groq to receive the text and context of this task."
                                : "Khi Gemini không xử lý được, cho phép Groq nhận văn bản và ngữ cảnh của tác vụ này.",
@@ -364,6 +396,7 @@ public struct AISettingsScreen: View {
 
     private var onlineVoice: some View {
         Section(english ? "Optional AI voice" : "Giọng AI tùy chọn") {
+            failureNote(.voice)
             let target = state.primary
             let first: AIVoice = target == .gemini ? .kore : .hannah
             Text(english ? "Sends the visible text to \(state.destination) only when you tap Read."
@@ -418,16 +451,57 @@ public struct AISettingsScreen: View {
         }
     }
 
+    private var inviteWarning: String {
+        english ? "The invitation code may not work again, so you could need a new one."
+                : "Mã mời cũ có thể không dùng lại được, khi đó bạn cần xin mã mới."
+    }
+
     private func askToRemove(_ title: String, _ action: AIChange) {
         stopChecking()
-        removal = Removal(title: title, action: action, revision: state.revision)
+        // Forgetting everything also deletes the beta invitation, which cannot simply be typed again.
+        var invite = ""
+        if case .clearAll = action, state.managedSessionAvailable || state.managedReadFailed {
+            invite = (english ? " This also removes beta access from this iPhone. "
+                              : " Quyền thử nghiệm trên iPhone này cũng bị xóa. ") + inviteWarning
+        }
+        removal = Removal(
+            title: title,
+            message: (english
+                ? "Removes the selected keys from this session and the saved copies on this device. To use them again, enter them again. This will not revoke them at the provider."
+                : "Khóa đã chọn sẽ bị xóa khỏi phiên và khỏi bản lưu trên máy. Để dùng lại, bạn cần nhập lại khóa. Thao tác này không thu hồi khóa tại nhà cung cấp.") + invite,
+            action: action, revision: state.revision)
+    }
+
+    @ViewBuilder private func failureNote(_ place: Place) -> some View {
+        if let failure, failure.place == place {
+            Label(failure.message, systemImage: "exclamationmark.triangle")
+                .font(.callout).foregroundStyle(SpeaklyWeb.danger)
+                .accessibilityIdentifier("ai.failure")
+        }
+    }
+
+    private func place(of action: AIChange) -> Place {
+        switch action {
+        case .useManagedText, .managedGroq, .forgetManaged: .managed
+        case .add, .remove, .remember, .independent, .reloadLocked, .discardLocked: .credentials
+        case .primary, .geminiModel: .provider
+        case .textFallback, .recordingFallback: .fallback
+        case .voice: .voice
+        case .clearAll: .all
+        case .enabled: .session
+        }
+    }
+
+    private func clearSecret() {
+        draftVersion &+= 1
+        draft = ""
+        confirmed = false
     }
 
     private func resetDraft() {
         endpoint = ""
         model = ""
-        draft = ""
-        confirmed = false
+        clearSecret()
     }
 
     private func stopChecking() {
@@ -436,9 +510,10 @@ public struct AISettingsScreen: View {
         check = nil
     }
 
-    private func apply(_ action: AIChange) {
+    private func apply(_ action: AIChange, onFailure: (@MainActor () -> Void)? = nil) {
         stopChecking()
         saving = true
+        failure = nil
         notice = ""
         let revision = state.revision
         Task { @MainActor in
@@ -446,7 +521,10 @@ public struct AISettingsScreen: View {
             do { state = try await session.apply(action, revision: revision) }
             catch {
                 state = await session.snapshot()
-                notice = ((error as? AIFailure) ?? AIFailure(.settings)).message(english: english)
+                let message = ((error as? AIFailure) ?? AIFailure(.settings)).message(english: english)
+                failure = Failure(place: place(of: action), message: message)
+                onFailure?()
+                announceResult(message)
             }
         }
     }

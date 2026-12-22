@@ -159,6 +159,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
 
     private func t(_ vi: String, _ en: String) -> String { english ? en : vi }
     private var library: MediaLibrary? { session?.library }
+    private var browsing: Bool { source == .all && HomeMatch.fold(query).isEmpty }
 
     public var body: some View {
         GeometryReader { bounds in
@@ -199,17 +200,9 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
             ScrollView {
                 VStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 14) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            SpeaklyEyebrow(t("Kho bài", "Library"))
-                            SpeaklyDisplay(t("Thư viện", "Library"), style: .title)
-                                .accessibilityAddTraits(.isHeader)
-                                .accessibilityIdentifier("library.home.title")
-                        }
-                        importActions
-                            .padding(.top, 1)
-                        Divider().padding(.top, -4).padding(.bottom, -2)
-                        sourcePicker(wide: wide)
-                        if let vocabularyRoute { vocabulary(vocabularyRoute) }
+                        SpeaklyDisplay(t("Kho bài", "Library"), style: .title)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("library.home.title")
                         searchPanel(wide: wide) {
                             let submitted = query
                             Task { @MainActor in
@@ -219,16 +212,21 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                                 proxy.scrollTo("library.search.results", anchor: .top)
                             }
                         }
+                        // While searching or filtering, results follow the field directly.
+                        if browsing {
+                            importActions
+                            sourcePicker(wide: wide)
+                            if let vocabularyRoute { vocabulary(vocabularyRoute) }
+                        }
                         results
                     }
                     .padding(.horizontal, 14).padding(.top, 18).padding(.bottom, 24)
                     .frame(maxWidth: 760)
-                    .id("library.top")
                 }
                 .frame(maxWidth: .infinity)
             }
             .safeAreaInset(edge: .top, spacing: 0) {
-                categories { proxy.scrollTo("library.top", anchor: .top) }
+                categories
             }
             .scrollDismissesKeyboard(.interactively)
             .speaklyPage()
@@ -236,16 +234,16 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         }
     }
 
-    private func categories(top: @escaping () -> Void) -> some View {
+    private var categories: some View {
         VStack(spacing: 0) {
             if typeSize.isAccessibilitySize {
-                ScrollView(.horizontal) { categoryLinks(top, scrollable: true) }
+                ScrollView(.horizontal) { categoryLinks(scrollable: true) }
                     .scrollIndicators(.visible)
                     .accessibilityIdentifier("library.nav.scroll")
                 if let railAccessory { railAccessory().frame(maxWidth: .infinity, alignment: .trailing) }
             } else {
                 HStack(spacing: 4) {
-                    categoryLinks(top, scrollable: false)
+                    categoryLinks(scrollable: false)
                     if let railAccessory { railAccessory().fixedSize(horizontal: true, vertical: false) }
                 }
             }
@@ -254,11 +252,9 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
     }
 
-    private func categoryLinks(_ top: @escaping () -> Void, scrollable: Bool) -> some View {
-        HStack(spacing: scrollable ? 10 : 2) {
-            Button(action: top) { tabText(t("Thư viện", "Library"), selected: true, scrollable: scrollable) }
-                .accessibilityAddTraits(.isSelected)
-                .accessibilityIdentifier("library.nav.library")
+    private func categoryLinks(scrollable: Bool) -> some View {
+        // Shortcuts to separate screens, so none is drawn as the selected tab.
+        HStack(spacing: scrollable ? 10 : 4) {
             NavigationLink(value: reading) { tabText(t("Luyện đọc", "Reading"), scrollable: scrollable) }
                 .accessibilityIdentifier("library.nav.reading")
             mediaTab(.films, t("Theo phim", "Films"), "films", scrollable)
@@ -267,14 +263,17 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         }
     }
 
-    private func tabText(_ title: String, selected: Bool = false, scrollable: Bool) -> some View {
-        Text(title).font(.subheadline.weight(selected ? .semibold : .regular))
-            .foregroundStyle(selected ? SpeaklyWeb.accentDark : SpeaklyWeb.muted)
+    private func tabText(_ title: String, scrollable: Bool) -> some View {
+        Text(title).font(.footnote.weight(.medium))
+            .foregroundStyle(SpeaklyWeb.ink)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: scrollable, vertical: true)
+            .padding(.horizontal, scrollable ? 8 : 2)
             .frame(minWidth: 44, maxWidth: scrollable ? nil : .infinity, minHeight: 44)
-            .overlay(alignment: .bottom) {
-                if selected { Rectangle().fill(SpeaklyWeb.accent).frame(height: 2) }
+            .background(SpeaklyWeb.surface, in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius))
+            .overlay {
+                RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius).strokeBorder(SpeaklyWeb.lineStrong)
+                    .allowsHitTesting(false)
             }
             .contentShape(Rectangle())
     }
@@ -291,7 +290,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         return layout {
             NavigationLink(value: youtube) {
                 HStack {
-                    Image(systemName: "play.rectangle.fill").foregroundStyle(.red).accessibilityHidden(true)
+                    Image(systemName: "play.rectangle.fill").foregroundStyle(SpeaklyWeb.brandFill).accessibilityHidden(true)
                     Text("YouTube")
                 }.frame(maxWidth: .infinity)
             }
@@ -309,7 +308,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         let layout = wide ? AnyLayout(HStackLayout(spacing: 4))
                           : AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
         return VStack(alignment: .leading, spacing: 10) {
-            Text(t("Kho bài học", "Lesson libraries"))
+            Text(t("Nguồn bài học", "Lesson source"))
                 .font(.headline).accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("library.home.catalog")
             layout {
@@ -420,7 +419,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
                         showResults()
                     }
                     .frame(minHeight: 44)
-                    .accessibilityLabel(t("Tìm trong thư viện", "Search the library"))
+                    .accessibilityLabel(t("Tìm trong Kho bài", "Search the library"))
                     .accessibilityIdentifier("library.home.search")
                 if !query.isEmpty {
                     Button { query = "" } label: {
@@ -613,7 +612,7 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
 
     private var quickRoutes: some View {
         VStack(alignment: .leading, spacing: 7) {
-            heading(t("Kho bài luyện", "Practice library"))
+            heading(t("Chọn cách luyện", "Choose a practice"))
             routeRow(studio, t("Tạo bài luyện với AI", "Create an AI exercise"),
                      t("Chọn dạng bài, chủ đề và số lượng.", "Choose a format, topic and size."), "sparkles", "library.studio")
             routeRow(lessons, t("Luyện nói và nghe", "Speaking and listening"),

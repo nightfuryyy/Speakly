@@ -84,7 +84,7 @@ struct OfflineFeedback: View {
             HStack {
                 ProgressView()
                 Button(t("Hủy chép lời", "Cancel transcription")) { state.cancel() }
-                    .frame(minHeight: 44).accessibilityIdentifier("compare.cancel")
+                    .buttonStyle(SpeaklyLinkButtonStyle()).accessibilityIdentifier("compare.cancel")
             }
         } else if state.draft.isEmpty {
             Button {
@@ -100,7 +100,7 @@ struct OfflineFeedback: View {
             .accessibilityIdentifier("compare.transcribe")
         } else if !state.expanded {
             Button(t("Xem lại bản chép", "View transcript")) { state.expanded = true }
-                .frame(minHeight: 44).accessibilityIdentifier("compare.reopen")
+                .buttonStyle(SpeaklyLinkButtonStyle()).accessibilityIdentifier("compare.reopen")
         }
     }
 
@@ -111,7 +111,7 @@ struct OfflineFeedback: View {
                      "Your own answer, no percentage. You can edit the transcript.")
                  : t("Máy có thể nghe nhầm, không phải điểm phát âm.",
                      "Recognition can mishear; this is not a pronunciation score."))
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
             if model.maxRecordingSeconds > 45 {
                 Text(t("Bản dài hơn 45 giây được chép thành hai đoạn.",
                        "Takes over 45 seconds are transcribed in two parts."))
@@ -119,6 +119,9 @@ struct OfflineFeedback: View {
             }
             if let notice = state.notice {
                 Text(message(notice)).accessibilityIdentifier("compare.notice")
+                if notice == .permission {
+                    OpenAppSettingsButton(english: english, identifier: "compare.notice.settings")
+                }
             }
             if let result = state.comparison { summary(result) }
             TextField(t("Lời bạn vừa nói", "What you said"), text: Binding(get: { state.draft }, set: { state.edit($0) }),
@@ -203,7 +206,7 @@ struct OfflineFeedback: View {
             if edits.count > 24 {
                 Button(allEdits ? t("Thu gọn", "Show fewer") : t("Xem tất cả \(edits.count) chỗ cần sửa", "Show all \(edits.count) corrections")) {
                     allEdits.toggle()
-                }.frame(minHeight: 44)
+                }.buttonStyle(SpeaklyLinkButtonStyle())
             }
         }
     }
@@ -217,7 +220,7 @@ struct OfflineFeedback: View {
             let word = tokens[i].spoken ?? ""
             HStack {
                 Button {
-                    if model.playingWordIndex == i { model.interrupt() }
+                    if model.playingWordIndex == i { model.stopPlayback() }
                     else { model.playWord(at: i, pace: review?.page?.pace ?? .normal) }
                 } label: {
                     Label(word, systemImage: model.playingWordIndex == i ? "stop.fill" : "speaker.wave.2")
@@ -244,7 +247,8 @@ struct OfflineFeedback: View {
 
     private func message(_ notice: LocalTakeFeedback.Notice) -> String {
         switch notice {
-        case .permission: t("Chưa có quyền nhận dạng. Nhấn Chép để cấp quyền hoặc mở Cài đặt iOS. Bạn vẫn có thể gõ.", "Speech permission is off. Play back and type instead.")
+        case .permission: t("Chưa có quyền nhận dạng giọng nói. Bấm nút chép để cấp quyền hoặc bật trong Cài đặt. Bạn vẫn có thể tự gõ.",
+                             "No speech recognition permission yet. Tap Transcribe to allow it, or turn it on in Settings. You can still type.")
         case .noWords: t("Chưa nhận được từ nào. Hãy ghi lại hoặc tự gõ.", "No words detected. Record again or type what you said.")
         case .timeout: t("Chép lời quá lâu. Hãy thử lại hoặc tự gõ.", "Transcription timed out. Try again or type.")
         case .tooLong: t("Bản thu vượt thời lượng hỗ trợ. Hãy nghe và gõ, hoặc ghi lại đoạn ngắn hơn.", "This take exceeds the supported duration. Listen and type, or record a shorter take.")

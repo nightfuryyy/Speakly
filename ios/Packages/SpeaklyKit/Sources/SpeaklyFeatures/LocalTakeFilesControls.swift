@@ -1,6 +1,7 @@
 #if os(iOS)
 import CoreTransferable
 import Foundation
+import SpeaklyDesign
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -26,13 +27,15 @@ struct LocalTakeFilesControls: View {
                 Button(t("Dùng bản thu có sẵn (tối đa 45 giây)", "Use an existing recording (up to 45 s)")) {
                     pickerFailed = false; picking = true
                 }
-                    .frame(minHeight: 44)
+                    .buttonStyle(SpeaklyLinkButtonStyle())
                     .accessibilityIdentifier("today.take.import")
                 if model.hasTake {
                     Button(t("Lưu bản WAV vào Tệp", "Save WAV to Files")) {
                         do { document = try LocalWAVExport(bytes: model.exportLocalTake()); exporting = true; pickerFailed = false }
                         catch { pickerFailed = true }
-                    }.accessibilityIdentifier("today.take.export")
+                    }
+                    .buttonStyle(SpeaklyLinkButtonStyle())
+                    .accessibilityIdentifier("today.take.export")
                 }
                 if model.importFailed || pickerFailed {
                     Text(t("Chưa mở hoặc lưu được bản thu. Hãy chọn tệp âm thanh ngắn, rõ tiếng. Bản trước vẫn còn.",

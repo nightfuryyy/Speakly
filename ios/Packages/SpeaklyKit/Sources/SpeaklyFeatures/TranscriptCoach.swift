@@ -37,9 +37,8 @@ struct TranscriptCoach: View {
     }
 
     private nonisolated struct Context: Equatable {
-        let phase: ScenePhase
+        let background: Bool
         let epoch: UInt64
-        let english: Bool
     }
 
     @Environment(\.scenePhase) private var phase
@@ -142,23 +141,27 @@ struct TranscriptCoach: View {
                 .navigationBarTitleDisplayMode(.inline)
             }
         }
-        .task(id: Context(phase: phase, epoch: epoch, english: english)) {
+        .task(id: Context(background: phase == .background, epoch: epoch)) {
+            // Leaving ends the request, not the coaching already received.
+            guard phase != .background else { stopRequest(); return }
+            let next = Route(await session.snapshot())
+            guard !Task.isCancelled, next != route else { return }
             clear()
-            route = nil
-            guard phase == .active else { return }
-            let settings = await session.snapshot()
-            guard !Task.isCancelled else { return }
-            route = Route(settings)
+            route = next
         }
         .onChange(of: message) { _, _ in clear() }
         .onDisappear { clear() }
     }
 
-    private func clear() {
+    private func stopRequest() {
         ticket = UUID()
         request?.cancel()
         request = nil
         approval = nil
+    }
+
+    private func clear() {
+        stopRequest()
         result = nil
         failed = false
     }

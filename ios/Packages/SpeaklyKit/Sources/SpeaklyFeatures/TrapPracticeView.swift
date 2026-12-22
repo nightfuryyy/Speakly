@@ -151,7 +151,7 @@ struct TrapPracticeView: View {
                 }
                 Text(word.sample(part).text).font(.headline)
                 if let meaning = part == .sentence ? info.sentence : info.phrase {
-                    Text(meaning).foregroundStyle(.secondary)
+                    Text(meaning).foregroundStyle(SpeaklyWeb.muted)
                 }
             }
             SelfComparison(english: english, player: player, sample: word.sample(part), seconds: part.limit)
@@ -169,7 +169,7 @@ struct TrapPracticeView: View {
                     CoachingStep(title: english ? "Closer Vietnamese cue" : "Gợi âm sát hơn", text: cue.closer)
                     Text(english ? "Vietnamese approximations, not an assessment of your voice."
                                  : "Chữ Việt chỉ gợi âm, không phải nhận xét bản thu của bạn.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(english
@@ -182,7 +182,7 @@ struct TrapPracticeView: View {
             }
             CoachingStep(title: english ? "Try this" : "Cách luyện", text: info.fix)
             CoachingStep(title: english ? "Self-check" : "Tự kiểm tra", text: info.check)
-            if let note = info.note, !note.isEmpty { Text(note).foregroundStyle(.secondary) }
+            if let note = info.note, !note.isEmpty { Text(note).foregroundStyle(SpeaklyWeb.muted) }
             references(word)
         }
     }

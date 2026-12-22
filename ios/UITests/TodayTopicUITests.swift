@@ -118,6 +118,30 @@ final class TodayTopicUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons.element(boundBy: 0).isSelected)
     }
 
+    func testSheetAsksBeforeDiscardingAnInterview() {
+        let app = launch()
+        let direct = item("shell.interview", app)
+        if direct.exists && direct.isHittable { FixtureUI.tap(direct, in: app) }
+        else {
+            tap("shell.today.sections", app)
+            FixtureUI.tap(app.buttons["Interview"].firstMatch, in: app)
+        }
+        let question = app.staticTexts["interview.question"].firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 8))
+        let first = question.label
+        let alert = app.alerts.firstMatch
+        tap("practice.shortcut.close", app)
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Done must not silently drop the interview")
+        alert.buttons["Stay"].firstMatch.tap()
+        FixtureUI.wait(alert, until: NSPredicate(format: "exists == false"))
+        XCTAssertEqual(question.label, first)
+        tap("practice.shortcut.close", app)
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Close and discard"].firstMatch.tap()
+        FixtureUI.wait(question, until: NSPredicate(format: "exists == false"))
+        expect("Could I get an iced latte, please?", in: app)
+    }
+
     func testLearningRoutesKeepBothCursorsWhenReturningToAnotherTab() {
         let app = launch()
         func conversation() {

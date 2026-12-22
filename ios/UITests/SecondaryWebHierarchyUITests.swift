@@ -66,7 +66,7 @@ final class SecondaryWebHierarchyUITests: XCTestCase {
     func testLibraryRailAndProgressUseWebOrderingAndRealLocalMetrics() {
         let app = launch()
         tab(1, in: app)
-        let nav = ["library", "reading", "films", "songs", "dictation"].map { item("library.nav." + $0, in: app) }
+        let nav = ["reading", "films", "songs", "dictation"].map { item("library.nav." + $0, in: app) }
         XCTAssertTrue(nav[0].waitForExistence(timeout: 8))
         let rail = item("library.nav.scroll", in: app)
         let scrolls = rail.exists

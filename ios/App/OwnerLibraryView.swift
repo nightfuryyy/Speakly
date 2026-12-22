@@ -58,7 +58,7 @@ struct OwnerLibraryView: View {
                     Button(t("Tải lại", "Reload")) { load(refresh: true) }.disabled(task != nil)
                 }
                 if task != nil { ProgressView() }
-                if !issue.isEmpty { Text(issue).foregroundStyle(.secondary) }
+                if !issue.isEmpty { Text(issue).foregroundStyle(SpeaklyWeb.muted) }
                 if expiry != nil {
                     if audio { recordings } else { lessons }
                 }
@@ -248,13 +248,15 @@ private struct OwnerExercise: View {
                         choice = choices[i]; revealed = false
                     } label: {
                         Label(choices[i], systemImage: choice == choices[i] ? "checkmark.circle.fill" : "circle")
-                    }.buttonStyle(.borderless)
+                    }.buttonStyle(SpeaklyLinkButtonStyle())
+                    .accessibilityAddTraits(choice == choices[i] ? .isSelected : [])
                 }
             }
-            Button(english ? "Show / hide answer" : "Xem / ẩn đáp án") { revealed.toggle() }.buttonStyle(.borderless)
+            Button(english ? "Show / hide answer" : "Xem / ẩn đáp án") { revealed.toggle() }.buttonStyle(SpeaklyLinkButtonStyle())
             if revealed {
                 if !choice.isEmpty {
-                    Image(systemName: choice == row.answerEn ? "checkmark.circle.fill" : "xmark.circle")
+                    Label(choice == row.answerEn ? (english ? "Correct" : "Đúng") : (english ? "Not quite" : "Chưa đúng"),
+                          systemImage: choice == row.answerEn ? "checkmark.circle.fill" : "xmark.circle")
                 }
                 Text(verbatim: row.answerEn).bold()
                 Text(verbatim: row.answerVi)

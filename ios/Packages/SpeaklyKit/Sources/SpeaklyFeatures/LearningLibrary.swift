@@ -238,7 +238,7 @@ public struct LearningLibraryScreen: View {
                 ProgressView(text("Đang mở kho bài…", "Opening your library…")).speaklyStatePage()
             }
         }
-        .navigationTitle(text("Kho bài học", "Lesson library"))
+        .navigationTitle(text("Luyện nói và nghe", "Speaking and listening"))
         .navigationDestination(item: $selected) { id in
             if let deck = sharedCatalog?.decks.first(where: { $0.id == id }) {
                 practice(deck)

@@ -279,6 +279,11 @@ public final class DeviceLocalMediaService: NSObject, LocalMediaService, LocalCu
         try await LocalCopies.shared.clearMarks()
     }
 
+    // The screen keeps its lesson across tab switches, so the copy goes when the service does.
+    deinit {
+        if let old = current?.lesson.id { Task { await LocalCopies.shared.remove(old) } }
+    }
+
     public func stop() {
         playback &+= 1
         player?.pause()

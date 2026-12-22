@@ -139,7 +139,25 @@ public final class PracticeModel {
         }
     }
 
+    /// Something outside the learner's control ended the audio: say so.
     public func interrupt() {
+        if halt() { problem = .interrupted }
+    }
+
+    /// The learner pressed Stop. That is not an error.
+    public func stopPlayback() {
+        guard mode == .sample || mode == .replay else { return }
+        _ = halt()
+    }
+
+    /// Leaving the screen or the app. Keep what was already said instead of dropping the take.
+    public func suspend() {
+        if mode == .recording { stop() }
+        // A take that is being finished is about to be kept; let it complete.
+        else if mode != .processing { _ = halt() }
+    }
+
+    private func halt() -> Bool {
         localFeedback.cancel()
         let wasActive = mode != .idle
         token &+= 1
@@ -149,7 +167,7 @@ public final class PracticeModel {
         playingWordIndex = nil
         audio.cancel()
         mode = .idle
-        if wasActive { problem = .interrupted }
+        return wasActive
     }
 
     /// One serial writer owns the version-1 position even when the topic changes.
@@ -259,6 +277,12 @@ public final class PracticeModel {
         // Replace the clock task without stopping the device input twice.
         action?.cancel()
         perform(.processing) { model in try await model.completeTake() }
+        // The screen may already be going away. Stay alive until the microphone is released.
+        let finishing = action
+        Task {
+            await finishing?.value
+            withExtendedLifetime(self) {}
+        }
     }
 
     private func completeTake() async throws {

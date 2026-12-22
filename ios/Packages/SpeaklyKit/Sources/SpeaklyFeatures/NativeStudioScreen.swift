@@ -18,6 +18,8 @@ public struct NativeStudioScreen: View {
     @Environment(\.speaklyAISettingsEpoch) private var aiEpoch
     @State private var draft: StudioDraft
     @State private var countText: String
+    /// The topic that is not the learner's unsent typing: prefilled, or already turned into an exercise.
+    @State private var settledTopic: String
     @State private var ai = AIState()
     @State private var preview: StudioExercise?
     @State private var previous = false
@@ -43,9 +45,14 @@ public struct NativeStudioScreen: View {
         let initialDraft = draft ?? StudioDraft()
         self._draft = State(initialValue: initialDraft)
         self._countText = State(initialValue: String(initialDraft.count))
+        self._settledTopic = State(initialValue: initialDraft.topic)
     }
 
     private var topicCount: Int? { StudioDraft.topicCount(from: countText) }
+
+    private var topicTyped: Bool {
+        draft.topic != settledTopic && !draft.topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     private func copy(_ vi: String, _ en: String) -> String { english ? en : vi }
 
@@ -62,10 +69,10 @@ public struct NativeStudioScreen: View {
                             Text(verbatim: english ? preview.title.english : preview.title.vietnamese)
                                 .font(.headline)
                             Text("\(preview.level.rawValue) · \(preview.mode.title(english: english))")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(SpeaklyWeb.muted)
                         }
                     }.accessibilityIdentifier("studio.preview")
-                    if !belongsToShelf && !previous {
+                    if !belongsToShelf {
                         Button(copy("Lưu bài trên iPhone", "Save on this iPhone")) { save(preview) }
                             .disabled(working != nil)
                             .accessibilityIdentifier("studio.save")
@@ -76,8 +83,8 @@ public struct NativeStudioScreen: View {
                         .accessibilityIdentifier(previous ? "studio.previous" : "studio.ready")
                 } footer: {
                     if previous {
-                        Text(copy("Đây không phải kết quả của yêu cầu mới. Bạn vẫn có thể mở lại bài cũ.",
-                                  "This is not the result of your latest request. You can still open the earlier one."))
+                        Text(copy("Đây không phải kết quả của yêu cầu mới. Bạn vẫn có thể mở hoặc lưu bài cũ.",
+                                  "This is not the result of your latest request. You can still open or save the earlier one."))
                     } else {
                         Text(copy("Kiểm tra nội dung do AI tạo trước khi luyện. Chỉ lưu khi bạn bấm nút lưu.",
                                   "Check AI-generated content before practice. It is saved only when you choose Save."))
@@ -87,6 +94,8 @@ public struct NativeStudioScreen: View {
             savedSection
         }
         .navigationTitle(copy("Tạo bài luyện với AI", "Create an AI exercise"))
+        // An unsaved exercise or typed topic survives opening a preview, but not closing the sheet.
+        .guardsExit(when: (preview != nil && !belongsToShelf) || topicTyped, whileCovered: true)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: aiEpoch) {
             if let client { ai = await client.snapshot() }
@@ -145,18 +154,18 @@ public struct NativeStudioScreen: View {
                         .accessibilityIdentifier("studio.count")
                     if topicCount == nil {
                         Text(StudioIssue.badCount.message(english: english))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(SpeaklyWeb.muted)
                             .accessibilityIdentifier("studio.count.invalid")
                     }
                     Text(copy("Mỗi mục có một câu ví dụ. Danh sách dài được tạo theo nhóm tối đa 10 mục.",
                               "Each item gets one example sentence; longer lists are generated in groups of up to 10."))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SpeaklyWeb.muted)
                 }
                 TextField(copy("Chủ đề bạn muốn luyện", "Topic to practise"), text: $draft.topic, axis: .vertical)
                     .lineLimit(2...5)
                     .accessibilityIdentifier("studio.topic")
                 if draft.topic.utf16.count > 500 {
-                    Text(StudioIssue.badTopic.message(english: english)).foregroundStyle(.secondary)
+                    Text(StudioIssue.badTopic.message(english: english)).foregroundStyle(SpeaklyWeb.muted)
                 }
             }.disabled(working != nil)
 
@@ -164,12 +173,12 @@ public struct NativeStudioScreen: View {
                 Text(copy(
                     "Khi bấm Tạo bài, chỉ yêu cầu văn bản được gửi đến \(ai.textDestination). Hãy bỏ thông tin riêng tư.",
                     "Generate sends only the text request to \(ai.textDestination). Leave out private details."
-                )).foregroundStyle(.secondary)
+                )).foregroundStyle(SpeaklyWeb.muted)
                 if !ai.useManagedText, ai.destination == "openrouter.ai" { OpenRouterDisclosure(english: english) }
                 if !ai.useManagedText, ai.textFallback {
                     Text(copy("Nếu cần, cùng yêu cầu văn bản có thể được gửi tới Groq theo cài đặt của bạn.",
                               "The same text may also go to Groq if needed, as allowed in your settings."))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SpeaklyWeb.muted)
                 }
                 Button(copy("Tạo bài", "Generate")) { generate() }
                     .disabled(working != nil || draft.topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -179,7 +188,7 @@ public struct NativeStudioScreen: View {
             } else {
                 Text(copy("Chưa cấu hình AI để tạo bài mới. Bạn vẫn có thể mở bài đã lưu và tệp hợp lệ.",
                           "An AI provider is not ready. You can still open saved exercises and valid files."))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SpeaklyWeb.muted)
                 if client != nil {
                     Button(copy("Mở Cài đặt AI", "Open AI settings"), action: openSettings)
                 }
@@ -215,7 +224,7 @@ public struct NativeStudioScreen: View {
                 } label: {
                     VStack(alignment: .leading) {
                         Text(verbatim: english ? entry.exercise.title.english : entry.exercise.title.vietnamese)
-                        Text(entry.exercise.level.rawValue).foregroundStyle(.secondary)
+                        Text(entry.exercise.level.rawValue).foregroundStyle(SpeaklyWeb.muted)
                     }
                 }
                 .accessibilityIdentifier("studio.savedEntry")
@@ -246,6 +255,7 @@ public struct NativeStudioScreen: View {
         do { request = try edited.validated() }
         catch { showError(error); return }
         let revision = ai.revision
+        let sentTopic = draft.topic
         working = .generating
         status = nil
         progress = 0
@@ -263,6 +273,7 @@ public struct NativeStudioScreen: View {
                 preview = next
                 previous = false
                 belongsToShelf = false
+                settledTopic = sentTopic
                 notice(copy("Bài đã sẵn sàng để xem.", "Exercise is ready to preview."))
             } catch {
                 if !Task.isCancelled { showError(error) }
@@ -296,7 +307,7 @@ public struct NativeStudioScreen: View {
     }
 
     private func save(_ exercise: StudioExercise) {
-        guard working == nil, !previous, exercise == preview else { return }
+        guard working == nil, exercise == preview else { return }
         working = .saving
         status = nil
         operation = Task { @MainActor in

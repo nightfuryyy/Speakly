@@ -17,7 +17,7 @@ final class AssistantContextUITests: XCTestCase {
         checkToday(app)
 
         let contexts = [
-            (1, "Kho bài", "library.find", "Tìm và lọc bài", "ô Tìm trong thư viện",
+            (1, "Kho bài", "library.find", "Tìm và lọc bài", "ô Tìm trong Kho bài",
              "library.contents", "Kho bài có gì?", "phim, bài hát và nghe chép"),
             (2, "Ôn tập", "review.start", "Ôn câu đã lưu", "thử nhớ câu tiếng Anh",
              "review.schedule", "Khi nào cần ôn lại?", "câu và thẻ đã đến hạn"),

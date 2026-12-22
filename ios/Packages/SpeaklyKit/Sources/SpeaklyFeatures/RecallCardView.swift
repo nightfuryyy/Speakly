@@ -41,7 +41,7 @@ struct RecallCardView<Grades: View>: View {
                 Text(reverse ? card.front : card.back)
                     .font(.title3)
                     .accessibilityIdentifier("review.solution")
-                if let example = card.example, !example.isEmpty { Text(example).foregroundStyle(.secondary) }
+                if let example = card.example, !example.isEmpty { Text(example).foregroundStyle(SpeaklyWeb.muted) }
             }
             if !reverse || revealed { listen }
             if revealed {
@@ -59,7 +59,11 @@ struct RecallCardView<Grades: View>: View {
         .onChange(of: reverse) { reset() }
         .onChange(of: recall) { reset() }
         .onChange(of: card) { reset() }
-        .onChange(of: phase) { _, new in if new != .active { reset() } }
+        // Hide a revealed answer after leaving the app, but never an answer still being typed.
+        .onChange(of: phase) { _, new in
+            guard new == .background else { return }
+            if revealed { reset() } else { player?.cancel() }
+        }
         .onDisappear { player?.cancel() }
     }
 

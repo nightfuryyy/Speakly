@@ -233,7 +233,7 @@ public struct MediaPracticeScreen: View {
                                          savedRetryDestination: savedRetryDestination)
                 } label: {
                     Label(english ? "Dictation" : "Nghe chép", systemImage: "text.cursor")
-                    Text("\(library.dialogues.count)").foregroundStyle(.secondary)
+                    Text("\(library.dialogues.count)").foregroundStyle(SpeaklyWeb.muted)
                 }
                 .accessibilityIdentifier("media.dictation")
                 NavigationLink {
@@ -424,10 +424,10 @@ struct MediaWatchScreen: View {
                     Text(label(item)).font(.headline)
                     PublicLessonSourceLabel(online: MediaLibrary.isPublic(item.id), english: english)
                     Text(item.level + " · " + (english ? (item.url.host ?? "") : item.source))
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
                     if !english { Text(item.situation) }
                     Text(item.task).font(.body.weight(.medium))
-                    if !english { Text(item.access).font(.callout).foregroundStyle(.secondary) }
+                    if !english { Text(item.access).font(.callout).foregroundStyle(SpeaklyWeb.muted) }
                     Button {
                         destination.action(item.url) { accepted in
                             if !accepted { openFailed = true }

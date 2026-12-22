@@ -4,6 +4,9 @@ import SpeaklyCore
 import SpeaklyDesign
 import SwiftUI
 
+/// A reference, so a turn that is disappearing reads the choice just made, not an older copy.
+final class InterviewLeave { var discarding = false }
+
 struct InterviewTurn: View {
     @Environment(ReviewModel.self) private var reviewStore: ReviewModel?
     let run: InterviewRun
@@ -13,6 +16,7 @@ struct InterviewTurn: View {
     let reviewer: (any InterviewReviewer)?
     let makeAudio: @MainActor (LearningCard) -> any PracticeAudio
     let advance: (String, Bool, InterviewReview?, Bool) -> Void
+    let leave: InterviewLeave
 
     @State private var model: PracticeModel?
     @State private var draft = ""
@@ -36,6 +40,7 @@ struct InterviewTurn: View {
     @State private var request: Task<Void, Never>?
     @State private var token = UUID()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(StudyExitGuard.self) private var leaving: StudyExitGuard?
     @Environment(\.speaklyAISettingsEpoch) private var settingsEpoch
     @FocusState private var editing: Bool
 
@@ -125,7 +130,7 @@ struct InterviewTurn: View {
                 if reviewer == nil {
                     Text(t("Luyện ngoại tuyến. So sánh với gợi ý; chưa có dịch vụ AI nhận xét.",
                            "Offline practice. Compare with the example; AI review is not connected."))
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                 }
                 navigation
             }
@@ -143,10 +148,9 @@ struct InterviewTurn: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { cancel() }
-            if phase == .background || (phase == .inactive && model?.mode != .requesting && model?.mode != .idle) {
-                model?.interrupt()
-            }
+            guard phase == .background else { return }
+            cancel()
+            model?.suspend()
         }
         .onChange(of: destination) { _, _ in
             cancel()
@@ -155,7 +159,11 @@ struct InterviewTurn: View {
         // A tab switch pauses tools and clears any sending permission but
         // does not discard text or a completed take. Changing questionID or
         // confirming Leave destroys this view's private, session-only state.
-        .onDisappear { cancel(); model?.interrupt(); editing = false }
+        .onDisappear {
+            cancel()
+            if leave.discarding || leaving?.discarding == true { model?.interrupt() } else { model?.suspend() }
+            editing = false
+        }
     }
 
     private var navigation: some View {
@@ -183,7 +191,7 @@ struct InterviewTurn: View {
                     .buttonStyle(SpeaklySecondaryButtonStyle()).controlSize(.large)
             } else {
                 ProgressView(t("Đang nhận xét…", "Reviewing…"))
-                Button(t("Hủy yêu cầu", "Cancel request")) { cancel() }.frame(minHeight: 44)
+                Button(t("Hủy yêu cầu", "Cancel request")) { cancel() }.buttonStyle(SpeaklyLinkButtonStyle())
             }
             if let review {
                 if !review.content.isEmpty { Text(review.content) }
@@ -286,13 +294,15 @@ struct InterviewTurn: View {
             do {
                 try Task.checkCancellation()
                 let output = try await reviewer.assess(item.payload)
-                guard !Task.isCancelled, token == ticket, scenePhase == .active,
+                guard !Task.isCancelled, token == ticket, scenePhase != .background,
                       matchesCurrentAnswer(item) else { return }
                 review = try InterviewReview.decode(output)
+                announceResult(t("Đã có góp ý cho câu trả lời.", "Feedback on your answer is ready."))
             } catch {
-                guard !Task.isCancelled, token == ticket, scenePhase == .active,
+                guard !Task.isCancelled, token == ticket, scenePhase != .background,
                       matchesCurrentAnswer(item) else { return }
                 failed = true
+                announceResult(t("Chưa nhận được góp ý hợp lệ.", "No valid review received."))
             }
         }
     }

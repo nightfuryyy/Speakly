@@ -12,13 +12,15 @@ struct LearningSession: View {
     var online: Bool? = nil
     let bookmark: (LearningCard) -> Void
     @State private var finished = false
-    @State private var opened = false
+    /// This session's own step. Another sheet or tab may move the same deck's saved progress.
+    @State private var cursor: Int?
+    @State private var turnCount: Int?
     // Session-only: never write personal replies, audio or transcripts to progress/backup.
     @State private var answers: [String: String] = [:]
     @State private var spoken = Set<String>()
 
-    private var current: Int { shelf.progress.index(deck) }
-    private var total: Int { shelf.progress.count(deck) }
+    private var current: Int { min(cursor ?? shelf.progress.index(deck), total - 1) }
+    private var total: Int { turnCount ?? shelf.progress.count(deck) }
     private func text(_ vi: String, _ en: String) -> String { english ? en : vi }
 
     var body: some View {
@@ -34,9 +36,9 @@ struct LearningSession: View {
                         schedule.speaklyStudyCard()
                     } else {
                         let card = deck.cards[current]
-                        LearningExercise(shelf: shelf, deck: deck, index: current, english: english,
+                        LearningExercise(shelf: shelf, deck: deck, index: current, total: total, english: english,
                                          saved: isSaved(card), bookmark: { bookmark(card) },
-                                         previous: { move(-1) }, advance: { move(1) },
+                                         previous: { move(-1) }, advance: { move(1) }, setTurns: setTurns,
                                          priorDraft: answers[card.id] ?? "", onReply: { draft, recorded in
                                              guard deck.kind == .reply || deck.kind == .roleplay else { return }
                                              answers[card.id] = draft
@@ -71,9 +73,10 @@ struct LearningSession: View {
         .navigationTitle(deck.title.title(english: english))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            guard !opened else { return }
-            opened = true
+            guard cursor == nil else { return }
             let position = current
+            cursor = position
+            turnCount = total
             shelf.change { $0.select(position, in: deck) }
         }
     }
@@ -98,7 +101,7 @@ struct LearningSession: View {
         VStack(alignment: .leading, spacing: 8) {
             if let online { PublicLessonSourceLabel(online: online, english: english) }
             if let label = deck.levelLabel {
-                Text(label).font(.subheadline).foregroundStyle(.secondary)
+                Text(label).font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
             }
             if deck.isDraft && deck.kind == .reading && current == 0 {
                 Text(text("Đọc cả đoạn", "Read the full passage")).font(.callout)
@@ -117,12 +120,25 @@ struct LearningSession: View {
             shelf.change { $0.finish(deck) }
             finished = true
         } else if (0..<total).contains(next) {
+            cursor = next
             shelf.change { $0.select(next, in: deck) }
         }
     }
 
+    private func setTurns(_ count: Int) {
+        shelf.change { $0.setTurns(count, in: deck) }
+        turnCount = shelf.progress.count(deck)
+        cursor = 0
+    }
+
     private func review(tomorrow: Bool) {
-        shelf.change { $0.schedule(deck, tomorrow: tomorrow) }
+        // Opening this session cleared the completion, so another one has scheduled the deck since.
+        guard !shelf.progress.completed.contains(deck.id) else { finished = true; return }
+        let step = current
+        shelf.change {
+            $0.select(step, in: deck)  // Scheduling only applies to the step saved in progress.
+            $0.schedule(deck, tomorrow: tomorrow)
+        }
         finished = shelf.progress.completed.contains(deck.id)
     }
 
@@ -144,7 +160,7 @@ struct LearningSession: View {
                 Button(text("Tôi muốn ôn ngày mai", "I'd prefer tomorrow")) { review(tomorrow: true) }
                     .buttonStyle(SpeaklySecondaryButtonStyle()).controlSize(.large)
             }
-            Button(text("Quay lại", "Back")) { move(-1) }.frame(minHeight: 44)
+            Button(text("Quay lại", "Back")) { move(-1) }.buttonStyle(SpeaklyLinkButtonStyle())
         }
     }
 
@@ -158,6 +174,7 @@ struct LearningSession: View {
                 Text(text("Lần ôn tiếp theo: ", "Next review: ") + date)
             }
             Button(text("Luyện lại", "Practice again")) {
+                cursor = 0
                 shelf.change { $0.select(0, in: deck) }
                 finished = false
             }
@@ -170,11 +187,13 @@ private struct LearningExercise: View {
     let shelf: LearningShelf
     let deck: LearningDeck
     let index: Int
+    let total: Int
     let english: Bool
     let saved: Bool
     let bookmark: () -> Void
     let previous: () -> Void
     let advance: () -> Void
+    let setTurns: (Int) -> Void
     let priorDraft: String
     let onReply: (String, Bool) -> Void
     @State private var player: PracticeModel?
@@ -185,6 +204,7 @@ private struct LearningExercise: View {
     @State private var wrong = false
     @State private var draft = ""
     @Environment(\.studyTools) private var studyTools
+    @Environment(StudyExitGuard.self) private var exit: StudyExitGuard?
     @State private var hintsSeen = 0
     @FocusState private var editing: Bool
     @Environment(\.scenePhase) private var scenePhase
@@ -193,6 +213,16 @@ private struct LearningExercise: View {
     private var idle: Bool { player?.mode == .idle }
     private var isDue: Bool {
         deck.kind == .routine && index == 0 && shelf.progress.due(deck, today: LearningProgress.day(Date()))
+    }
+    private var hasReply: Bool {
+        !matched && draft != priorDraft && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    /// A repeated line is throwaway practice; a spoken answer or a corrected transcript is not.
+    private var unsaved: Bool {
+        if hasReply { return true }
+        guard let player else { return false }
+        if player.mode == .recording || player.mode == .processing || player.localFeedback.edited { return true }
+        return deck.feedbackPrompt(at: index) == .freeResponse && player.hasTake
     }
     private var masked: Bool { (card.gap != nil || isDue) && !revealed && !matched }
     private var responded: Bool {
@@ -257,15 +287,12 @@ private struct LearningExercise: View {
             }
         }
         .onChange(of: scenePhase) { _, state in
-            if state == .background || (state == .inactive && player?.mode != .requesting && player?.mode != .idle) {
-                player?.interrupt()
-            }
+            if state == .background { player?.suspend() }
         }
-        .onDisappear {
-            player?.interrupt()
-            player = nil
-            draft = ""
-        }
+        // A tab switch also lands here. Pause, but keep the reply and the take: moving to
+        // another card or leaving the lesson already destroys this view's private state.
+        .onDisappear { if exit?.discarding == true { player?.interrupt() } else { player?.suspend() } }
+        .guardsExit(when: unsaved)
         .sheet(item: $wholePassage) { draft in
             LearningDraftSheet(kind: .reading, english: english, deck: draft, onPractice: shelf.onPractice, makeAudio: shelf.makeAudio)
         }
@@ -280,8 +307,7 @@ private struct LearningExercise: View {
 
     private var turns: some View {
         Picker(text("Số lượt", "Turns"), selection: Binding(
-            get: { shelf.progress.count(deck) },
-            set: { count in shelf.change { $0.setTurns(count, in: deck) } }
+            get: { total }, set: { setTurns($0) }
         )) {
             ForEach(3...5, id: \.self) { n in Text(text("\(n) lượt", "\(n) turns")).tag(n) }
         }
@@ -323,7 +349,7 @@ private struct LearningExercise: View {
                 .font(SpeaklyWeb.readingFont).foregroundStyle(SpeaklyWeb.ink).lineSpacing(3)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("library.prompt")
-            if let ipa = card.ipa { Text("/\(ipa)/").foregroundStyle(.secondary) }
+            if let ipa = card.ipa { Text("/\(ipa)/").foregroundStyle(SpeaklyWeb.muted) }
             if let vi = card.vi { Text(vi).foregroundStyle(SpeaklyWeb.bodyText) }
             if let tip = card.tip {
                 Label(tip.title(english: english), systemImage: "lightbulb").font(.callout)
@@ -335,7 +361,7 @@ private struct LearningExercise: View {
                     revealed = false
                     wrong = false
                 }
-                .frame(minHeight: 44).disabled(!idle)
+                .buttonStyle(SpeaklyLinkButtonStyle()).disabled(!idle)
             }
             if deck.kind == .reading && !deck.isDraft, let words = card.targetSounds, !words.isEmpty {
                 DisclosureGroup(text("Âm mẫu của từng từ", "Reference sounds by word")) {
@@ -348,7 +374,9 @@ private struct LearningExercise: View {
                             Text(word.sounds.map { "/" + $0 + "/" }.joined(separator: "  "))
                             Button(text("Luyện từ này", "Practise this word")) {
                                 wholePassage = LearningDraft.reading(word.word, wholeOnly: true)
-                            }.disabled(!idle)
+                            }
+                            .buttonStyle(SpeaklyLinkButtonStyle())
+                            .disabled(!idle)
                         }
                         Text(text("Đây là âm mẫu trong từ điển Mỹ, không phải kết quả đo giọng bạn. Hãy nghe mẫu và bản thu để tự so sánh.",
                                   "These are US dictionary targets, not a measurement of your voice. Compare the example and your recording by ear."))
@@ -362,7 +390,7 @@ private struct LearningExercise: View {
                     Label(saved ? text("Bỏ lưu câu", "Remove bookmark") : text("Lưu câu", "Bookmark"),
                           systemImage: saved ? "bookmark.fill" : "bookmark")
                 }
-                .frame(minHeight: 44).accessibilityIdentifier("library.bookmark")
+                .buttonStyle(SpeaklyLinkButtonStyle()).accessibilityIdentifier("library.bookmark")
             }
         }
         .speaklyStudyCard()
@@ -392,11 +420,13 @@ private struct LearningExercise: View {
                 editing = false
                 matched = card.accepts(draft)
                 wrong = !matched
+                announceResult(matched ? text("Điền đúng!", "Correct!")
+                                       : text("Chưa khớp. Thử lại hoặc xem đáp án.", "Not a match. Try again or reveal the answer."))
             }
             .buttonStyle(SpeaklyPrimaryButtonStyle()).controlSize(.large)
             .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Button(text("Xem đáp án", "Reveal answer")) { editing = false; revealed = true }
-                .frame(minHeight: 44)
+                .buttonStyle(SpeaklyLinkButtonStyle())
         }
     }
 
@@ -422,12 +452,12 @@ private struct LearningExercise: View {
                     revealed = hintsSeen == hints.count
                     if deck.kind == .routine { shelf.change { $0.usedHint(deck) } }
                 }
-                .frame(minHeight: 44).accessibilityIdentifier("library.hint")
+                .buttonStyle(SpeaklyLinkButtonStyle()).accessibilityIdentifier("library.hint")
             }
             if !deck.isDraft {
                 Text(text("Tự đối chiếu với gợi ý. Câu bạn viết không được lưu.",
                           "Compare your reply yourself. Your draft is not saved."))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
             }
         }
     }
@@ -438,7 +468,7 @@ private struct LearningExercise: View {
                 onReply(draft, (player?.completedTurnCount ?? 0) > 0)
                 advance()
             } label: {
-                let last = index + 1 == shelf.progress.count(deck)
+                let last = index + 1 == total
                 Text(last ? text("Hoàn thành", "Finish") : text("Tiếp theo", "Next"))
                     .font(.headline).frame(maxWidth: .infinity, minHeight: 36)
             }
@@ -446,7 +476,7 @@ private struct LearningExercise: View {
             .accessibilityIdentifier("library.next")
             if index > 0 {
                 Button(text("Quay lại", "Back"), action: previous)
-                    .frame(minHeight: 44).disabled(!idle)
+                    .buttonStyle(SpeaklyLinkButtonStyle()).disabled(!idle)
                     .accessibilityIdentifier("library.previous")
             }
         }

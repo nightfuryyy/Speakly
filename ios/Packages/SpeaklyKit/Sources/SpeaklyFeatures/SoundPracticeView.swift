@@ -144,7 +144,7 @@ struct SoundPracticeView: View {
             Text(marked(row, answered: answered)).font(.title3)
                 .accessibilityLabel(row.phrase)
                 .accessibilityIdentifier("sounds.sentence")
-            if let meaning = info.meaning { Text(meaning).foregroundStyle(.secondary) }
+            if let meaning = info.meaning { Text(meaning).foregroundStyle(SpeaklyWeb.muted) }
             if mode == .rhythm {
                 Text(english ? "Decide from the context. The sample may use a different rhythm."
                              : "Chọn theo tình huống. Câu mẫu có thể có nhịp khác.")
@@ -213,7 +213,7 @@ struct SoundPracticeView: View {
             }
             if let annotation = row.revealedAnnotation(english: english) {
                 Text(verbatim: annotation)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SpeaklyWeb.muted)
                     .accessibilityIdentifier("sounds.annotation")
             }
             if let ipa = row.ipa { Text("/\(ipa)/") }

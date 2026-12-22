@@ -38,7 +38,7 @@ struct StudioExerciseScreen: View {
                 Text(exercise.mode.title(english: english) + " · " + exercise.level.rawValue)
                 if media == nil {
                     Text(copy("Chưa có trình phát âm thanh thiết bị.", "Device audio is not available."))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SpeaklyWeb.muted)
                 }
             }
             exerciseRows
@@ -122,7 +122,7 @@ struct StudioExerciseScreen: View {
                 if exercise.mode == .pronunciation {
                     Text(copy("Giọng thiết bị để nghe mẫu, bài này không chấm phát âm.",
                               "Device speech provides a sample; this drill does not score pronunciation."))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SpeaklyWeb.muted)
                 }
             }
         case .reading(let passage, let questions):
@@ -154,6 +154,7 @@ struct StudioExerciseScreen: View {
                     TextField(copy("Chép câu \(index + 1)", "Transcribe sentence \(index + 1)"),
                               text: answer(index), axis: .vertical)
                         .lineLimit(2...5)
+                        .autocorrectionDisabled().textInputAutocapitalization(.never)
                         .accessibilityIdentifier("studio.dictation.answer.\(index)")
                     check(pair.english, index: index, name: name)
                     DisclosureGroup(copy("Hiện câu mẫu \(index + 1)", "Reveal sentence \(index + 1)")) {
@@ -167,7 +168,7 @@ struct StudioExerciseScreen: View {
                      clip: Clip(id: "song.backing", name: copy("nhạc đệm", "instrumental backing")))
                 Text(copy("Nhạc đệm không có giọng hát; có thể nghe lời bằng giọng đọc thiết bị.",
                           "The backing track has no vocals; lyrics can be read aloud by the device."))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SpeaklyWeb.muted)
             }
             ForEach(Array(song.lines.enumerated()), id: \.offset) { index, pair in
                 Section {
@@ -179,6 +180,7 @@ struct StudioExerciseScreen: View {
                     if let blank = song.blankWord(in: index) {
                         TextField(copy("Từ còn thiếu ở dòng \(index + 1)", "Missing word on line \(index + 1)"),
                                   text: answer(index))
+                            .autocorrectionDisabled().textInputAutocapitalization(.never)
                             .accessibilityIdentifier("studio.song.answer.\(index)")
                         check(blank, index: index, name: copy("dòng \(index + 1)", "line \(index + 1)"))
                     }
@@ -217,14 +219,14 @@ struct StudioExerciseScreen: View {
                 }
                 HStack {
                     Button(copy("Mục trước", "Previous item")) { selectTopic(index - 1, count: terms.count) }
-                        .frame(minHeight: 44).disabled(index == 0)
+                        .disabled(index == 0)
                         .accessibilityIdentifier("studio.topic.previous")
                     Spacer()
                     Button(copy("Mục tiếp", "Next item")) { selectTopic(index + 1, count: terms.count) }
-                        .frame(minHeight: 44).disabled(number == terms.count)
+                        .disabled(number == terms.count)
                         .accessibilityIdentifier("studio.topic.next")
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(SpeaklySecondaryButtonStyle())
             }
             if !listenFirst || topicRevealed {
                 Section {
@@ -318,7 +320,11 @@ struct StudioExerciseScreen: View {
                     }
                     .accessibilityLabel(copy("Thử lại câu \(index + 1)", "Retry question \(index + 1)"))
                 } else {
-                    Button(copy("Kiểm tra", "Check")) { _ = checked.insert(index) }
+                    Button(copy("Kiểm tra", "Check")) {
+                        checked.insert(index)
+                        announceResult((answers[index] == question.correct ? copy("Đúng. ", "Correct. ") : copy("Chưa đúng. Đáp án: ", "Not quite. Answer: "))
+                                       + question.choices[question.correct])
+                    }
                         .disabled(answers[index] == nil)
                         .accessibilityLabel(copy("Kiểm tra câu \(index + 1)", "Check question \(index + 1)"))
                         .accessibilityIdentifier("studio.quiz.check.\(index)")
@@ -331,7 +337,7 @@ struct StudioExerciseScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: pair.english)
             DisclosureGroup {
-                Text(verbatim: pair.vietnamese).foregroundStyle(.secondary)
+                Text(verbatim: pair.vietnamese).foregroundStyle(SpeaklyWeb.muted)
             } label: {
                 Text(copy("Bản dịch tiếng Việt", "Vietnamese translation"))
                     .accessibilityLabel(copy("Bản dịch tiếng Việt của \(name)", "Vietnamese translation of \(name)"))
@@ -366,7 +372,9 @@ struct StudioExerciseScreen: View {
     @ViewBuilder private func check(_ text: String, index: Int, name: String) -> some View {
         Button(copy("Kiểm tra", "Check")) {
             do {
-                corrections[index] = try MediaDictation.check([text], answer: written[index] ?? "")
+                let graded = try MediaDictation.check([text], answer: written[index] ?? "")
+                corrections[index] = graded
+                announceResult(copy("Đúng \(graded.score)%", "\(graded.score)% correct"))
                 inputErrors.remove(index)
             } catch {
                 corrections.removeValue(forKey: index)
@@ -379,14 +387,11 @@ struct StudioExerciseScreen: View {
         if inputErrors.contains(index) {
             Text(copy("Chưa kiểm tra được. Rút ngắn câu trả lời rồi thử lại.",
                       "Could not check this. Shorten your answer and try again."))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SpeaklyWeb.muted)
         }
         if let result = corrections[index] {
             Text(copy("Đúng \(result.score)%", "\(result.score)% correct")).font(.headline)
-            ForEach(Array(result.corrections.enumerated()), id: \.offset) { _, edit in
-                Text(verbatim: (edit.actual ?? "∅") + " → " + (edit.expected ?? "∅"))
-                    .foregroundStyle(.secondary)
-            }
+            DictationCorrections(result, english: english, identifier: "studio.text.corrections.\(index)")
         }
     }
 

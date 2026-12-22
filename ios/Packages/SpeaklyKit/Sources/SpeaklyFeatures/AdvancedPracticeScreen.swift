@@ -155,6 +155,7 @@ private struct AdvancedExercise: View {
     @State private var index = 0
     @State private var attempt = 0
     @State private var timing = false
+    @State private var opened = false
     @Environment(\.scenePhase) private var phase
 
     private var count: Int {
@@ -231,12 +232,18 @@ private struct AdvancedExercise: View {
         .onChange(of: phase) { _, next in
             if next == .background {
                 timing = false
-                player.interrupt()
+                player.suspend()
             }
         }
+        .onAppear {
+            guard !opened else { return }
+            opened = true
+            player.cancel(clear: true)
+        }
+        // Also runs on a tab switch: keep the take until the learner changes or leaves the exercise.
         .onDisappear {
             timing = false
-            player.cancel(clear: true)
+            player.suspend()
             onBusy(false)
         }
     }
@@ -254,7 +261,7 @@ struct AdvancedCapture: View {
         if player.busy {
             if player.state == .recording {
                 Button(english ? "Stop recording" : "Dừng ghi", systemImage: "stop.circle.fill") { player.finish() }
-                    .tint(.red)
+                    .tint(SpeaklyWeb.danger)
             } else {
                 ProgressView(english ? "Preparing recording" : "Đang chuẩn bị bản ghi")
             }
@@ -288,7 +295,7 @@ struct AdvancedCapture: View {
         Text(english
             ? "Up to \(seconds) s. Only the latest take is kept, until you change steps or leave."
             : "Tối đa \(seconds) giây. Chỉ giữ bản ghi gần nhất đến khi đổi bước hoặc rời bài.")
-            .font(.footnote).foregroundStyle(.secondary)
+            .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
     }
 }
 #endif

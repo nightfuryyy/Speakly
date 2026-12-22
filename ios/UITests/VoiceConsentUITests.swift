@@ -134,6 +134,13 @@ final class VoiceConsentUITests: XCTestCase {
             FixtureUI.reach(app.buttons["ai.managedImport"].firstMatch, in: app)
             XCTAssertFalse(app.switches["ai.managedGroq"].exists)
             FixtureUI.tap(hasPersonalKey ? personal : forget, in: app, towardEnd: false)
+            if !hasPersonalKey {
+                // Forgetting access can need a new invitation, so it asks first.
+                let alert = app.alerts.firstMatch
+                XCTAssertTrue(alert.waitForExistence(timeout: 5))
+                XCTAssertTrue(unavailable.exists, "Nothing changes before the learner confirms")
+                alert.buttons.matching(NSPredicate(format: "identifier == 'ai.confirmDelete' OR label == 'Remove'")).firstMatch.tap()
+            }
 
             FixtureUI.wait(unavailable, until: NSPredicate(format: "exists == false"))
             FixtureUI.reach(app.buttons["ai.managedImport"].firstMatch, in: app)

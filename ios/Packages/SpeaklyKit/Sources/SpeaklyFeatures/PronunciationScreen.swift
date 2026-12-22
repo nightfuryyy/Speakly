@@ -47,6 +47,15 @@ final class PronunciationPlayback {
         fail(.interrupted)
     }
 
+    /// Leaving the screen or the app. Keep what was already said instead of dropping the take.
+    func suspend() {
+        switch state {
+        case .recording: finish()
+        case .playback, .requesting: cancel()
+        case .saving, .idle: break  // A take that is being finished is about to be kept.
+        }
+    }
+
     func source(for sample: PronunciationSample) -> PronunciationSampleSource { audio.source(for: sample) }
 
     private func fail(_ issue: PracticeError) {
@@ -157,6 +166,12 @@ final class PronunciationPlayback {
                 work = nil
             }
         }
+        // The screen may already be going away. Stay alive until the microphone is released.
+        let finishing = work
+        Task { @MainActor in
+            await finishing?.value
+            withExtendedLifetime(self) {}
+        }
     }
 }
 
@@ -217,7 +232,7 @@ public struct PronunciationScreen: View {
             }
             catch { if !Task.isCancelled { failed = true } }
         }
-        .onChange(of: phase) { _, next in if next == .background { player.interrupt() } }
+        .onChange(of: phase) { _, next in if next == .background { player.suspend() } }
     }
 
     private var sectionTitle: String {
@@ -306,15 +321,23 @@ public struct PronunciationScreen: View {
     }
 }
 
+/// Exercises share one player. Each clears it when first opened, not when it disappears:
+/// switching tabs also makes a screen disappear, and must not cost the learner a take.
 struct PracticeLifecycle: ViewModifier {
     let player: PronunciationPlayback
+    @State private var opened = false
     @Environment(\.scenePhase) private var phase
 
     func body(content: Content) -> some View {
         content
-            .onDisappear { player.cancel(clear: true) }
+            .onAppear {
+                guard !opened else { return }
+                opened = true
+                player.cancel(clear: true)
+            }
+            .onDisappear { player.suspend() }
             .onChange(of: phase) { _, state in
-                if state == .background { player.interrupt() }
+                if state == .background { player.suspend() }
             }
     }
 }
@@ -328,8 +351,11 @@ struct VoiceNotice: View {
     var body: some View {
         if let error = player.error {
             Text(Self.message(error, english: english))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SpeaklyWeb.danger)
                 .accessibilityIdentifier("pronunciation.error")
+            if error == .microphoneDenied {
+                OpenAppSettingsButton(english: english, identifier: "pronunciation.error.settings")
+            }
         }
         if player.state == .playback {
             Button(english ? "Stop" : "Dừng", systemImage: "stop.fill") { player.cancel() }
@@ -363,54 +389,41 @@ struct SelfComparison: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             PronunciationSourceNote(source: player.source(for: sample), english: english)
-            switch player.state {
-            case .requesting, .recording, .saving:
-                if player.state == .requesting {
-                    Text(english ? "Waiting for microphone permission…" : "Đang chờ quyền micrô…")
-                } else if player.state == .recording {
-                    Button(english ? "Stop recording" : "Dừng ghi", systemImage: "stop.circle.fill") { player.finish() }
-                        .buttonStyle(PronunciationActionStyle(primary: true))
-                        .accessibilityIdentifier("pronunciation.finish")
-                } else {
-                    ProgressView(english ? "Preparing playback" : "Đang xử lý bản ghi")
+            // Every state keeps the same rows. The button that starts a recording is the one that
+            // stops it, so a second tap in the same place can never discard the take.
+            PronunciationPairLayout {
+                Button(english ? "Play sample" : "Nghe mẫu", systemImage: "speaker.wave.2.fill") {
+                    player.play(sample, pace: pace, at: .comparison)
                 }
-                Button(english ? "Cancel" : "Hủy") { player.cancel() }
+                .buttonStyle(PronunciationActionStyle())
+                .accessibilityIdentifier("pronunciation.sample")
+                if pace != .half {
+                    let slow: SamplePace = pace == .relaxed ? .half : .relaxed
+                    Button((english ? "Play slowly · " : "Nghe chậm · ") + slow.label, systemImage: "tortoise") {
+                        player.play(sample, pace: slow, at: .comparison)
+                    }
                     .buttonStyle(PronunciationActionStyle())
-            default:
+                    .accessibilityIdentifier("pronunciation.slow")
+                }
+            }
+            .disabled(player.busy)
+            recordButton
+            if player.busy {
+                Button(english ? "Cancel recording" : "Hủy bản ghi", systemImage: "xmark") { player.cancel() }
+                    .buttonStyle(PronunciationActionStyle())
+                    .accessibilityIdentifier("pronunciation.cancel")
+            } else if player.hasTake {
                 PronunciationPairLayout {
-                    Button(english ? "Play sample" : "Nghe mẫu", systemImage: "speaker.wave.2.fill") {
-                        player.play(sample, pace: pace, at: .comparison)
+                    Button(english ? "My recording" : "Bản thu của tôi", systemImage: "waveform") {
+                        player.replay(at: .comparison)
+                    }
+                    .buttonStyle(PronunciationActionStyle(primary: true))
+                    .accessibilityIdentifier("pronunciation.replay")
+                    Button(english ? "Sample then me" : "Mẫu rồi bản thu", systemImage: "headphones") {
+                        player.play(sample, pace: pace, thenTake: true, at: .comparison)
                     }
                     .buttonStyle(PronunciationActionStyle())
-                    .accessibilityIdentifier("pronunciation.sample")
-                    if pace != .half {
-                        let slow: SamplePace = pace == .relaxed ? .half : .relaxed
-                        Button((english ? "Play slowly · " : "Nghe chậm · ") + slow.label, systemImage: "tortoise") {
-                            player.play(sample, pace: slow, at: .comparison)
-                        }
-                        .buttonStyle(PronunciationActionStyle())
-                        .accessibilityIdentifier("pronunciation.slow")
-                    }
-                }
-                Button(english ? (player.hasTake ? "Record again" : "Record") : (player.hasTake ? "Ghi lại" : "Ghi âm"),
-                       systemImage: "mic.fill") {
-                    player.record(seconds: seconds, at: .comparison)
-                }
-                .buttonStyle(PronunciationActionStyle(primary: !player.hasTake))
-                .accessibilityIdentifier("pronunciation.record")
-                if player.hasTake {
-                    PronunciationPairLayout {
-                        Button(english ? "My recording" : "Bản thu của tôi", systemImage: "waveform") {
-                            player.replay(at: .comparison)
-                        }
-                        .buttonStyle(PronunciationActionStyle(primary: true))
-                        .accessibilityIdentifier("pronunciation.replay")
-                        Button(english ? "Sample then me" : "Mẫu rồi bản thu", systemImage: "headphones") {
-                            player.play(sample, pace: pace, thenTake: true, at: .comparison)
-                        }
-                        .buttonStyle(PronunciationActionStyle())
-                        .accessibilityIdentifier("pronunciation.compare")
-                    }
+                    .accessibilityIdentifier("pronunciation.compare")
                 }
             }
             PronunciationStatus(english: english, player: player, location: .comparison)
@@ -419,6 +432,37 @@ struct SelfComparison: View {
                  : "Tối đa \(seconds) giây · tự so sánh, không chấm điểm.")
                 .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
         }
+    }
+
+    @ViewBuilder private var recordButton: some View {
+        switch player.state {
+        case .requesting:
+            waiting(english ? "Preparing microphone…" : "Đang mở micrô…")
+        case .recording:
+            Button(english ? "Stop recording" : "Dừng ghi", systemImage: "stop.circle.fill") { player.finish() }
+                .buttonStyle(PronunciationActionStyle(primary: true))
+                .accessibilityIdentifier("pronunciation.finish")
+        case .saving:
+            waiting(english ? "Preparing playback…" : "Đang xử lý bản ghi…")
+        default:
+            Button(english ? (player.hasTake ? "Record again" : "Record") : (player.hasTake ? "Ghi lại" : "Ghi âm"),
+                   systemImage: "mic.fill") {
+                player.record(seconds: seconds, at: .comparison)
+            }
+            .buttonStyle(PronunciationActionStyle(primary: !player.hasTake))
+            .accessibilityIdentifier("pronunciation.record")
+        }
+    }
+
+    /// Status, not a dimmed button. Same height as the button it replaces, so nothing jumps.
+    private func waiting(_ message: String) -> some View {
+        HStack(spacing: 8) {
+            ProgressView().accessibilityHidden(true)
+            Text(message).font(.subheadline.weight(.semibold)).foregroundStyle(SpeaklyWeb.muted)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 #endif

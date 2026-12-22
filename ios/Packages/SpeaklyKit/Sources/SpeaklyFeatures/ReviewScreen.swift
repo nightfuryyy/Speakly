@@ -162,7 +162,7 @@ public struct ReviewScreen: View {
             }
         }
         .onChange(of: phase) { _, state in
-            if state != .active { revealedID = nil }
+            if state == .background { revealedID = nil }
         }
         .onDisappear { revealedID = nil }
     }
@@ -452,7 +452,7 @@ public struct ReviewScreen: View {
             .accessibilityIdentifier("review.mediaSource." + card.id)
         } else {
             Text(t("Thẻ tự tạo không có câu gốc trong kho.", "No bundled source is linked to this custom card."))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(SpeaklyWeb.muted)
         }
     }
 
@@ -465,7 +465,7 @@ public struct ReviewScreen: View {
                 Text(card.front).font(.title3)
                     .accessibilityIdentifier("review.solution")
                 if let example = card.example, !example.isEmpty {
-                    Text(example).foregroundStyle(.secondary)
+                    Text(example).foregroundStyle(SpeaklyWeb.muted)
                 }
                 SavedSentenceSample(text: card.front, english: english, saving: model.saving, makeAudio: makeAudio)
                 Text(t("Bạn nhớ câu này đến đâu?", "How well did you remember it?"))
@@ -482,7 +482,7 @@ public struct ReviewScreen: View {
                          "You can still reveal the English to listen and practise.")
                      : t("Thử nói câu này bằng tiếng Anh trước khi xem đáp án.",
                          "Try saying the sentence in English before you reveal the answer."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(SpeaklyWeb.muted)
                 Button(t("Xem đáp án", "Reveal answer")) { revealedID = card.id }
                     .accessibilityIdentifier("review.reveal")
                     .buttonStyle(SpeaklyPrimaryButtonStyle())

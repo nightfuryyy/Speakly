@@ -223,6 +223,7 @@ struct MediaDictationScreen: View {
             privateLoadVersion = UUID()
         }
         .onDisappear { session.stop(); session.repeatSample = false }
+        .guardsExit(when: turn.result == nil && !turn.answer.isEmpty)
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
         .sheet(item: $cardDraft) { draft in
             if let review { ReviewEditor(model: review, card: draft, english: english) }
@@ -313,7 +314,7 @@ struct MediaDictationScreen: View {
                 .font(.callout).accessibilityIdentifier("media.dictation.history")
         } else if !session.historyFailed && !session.historySaving {
             Text(english ? "Check an answer to start tracking results." : "Chấm bài đầu tiên để theo dõi kết quả.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(SpeaklyWeb.muted)
         }
     }
 
@@ -363,7 +364,7 @@ struct MediaDictationScreen: View {
             .accessibilityIdentifier("media.dictation.repeat")
             if let result = turn.result {
                 Text(verbatim: turn.answer).lineLimit(3)
-                    .foregroundStyle(.secondary).privacySensitive()
+                    .foregroundStyle(SpeaklyWeb.muted).privacySensitive()
                 Text((english ? "Text match: " : "Độ khớp văn bản: ") + "\(result.score)%")
                     .font(.headline).accessibilityIdentifier("media.dictation.score")
                 if mastered {
@@ -384,7 +385,7 @@ struct MediaDictationScreen: View {
                     DisclosureGroup(english ? "Show corrections" : "Xem chi tiết lỗi", isExpanded: $correctionDetails) {
                         let corrections = result.corrections
                         ForEach(corrections.indices, id: \.self) { index in
-                            Text(feedback(corrections[index])).privacySensitive()
+                            Text(verbatim: DictationCorrections.text(corrections[index], english: english)).privacySensitive()
                         }
                     }
                     .accessibilityIdentifier("media.dictation.corrections")
@@ -420,6 +421,7 @@ struct MediaDictationScreen: View {
         hintOpen = false
         session.stop()
         gradedBeforeReveal = !revealed
+        announceResult((english ? "Text match: " : "Độ khớp văn bản: ") + "\(result.score)%")
         if gradedBeforeReveal {
             session.mark(item.id, result: result)
             mastered = reviewFocus != nil && result.corrections.isEmpty
@@ -473,15 +475,6 @@ struct MediaDictationScreen: View {
         var seen = Set<String>()
         return result.corrections.compactMap(\.expected).filter { word in
             word.utf16.count <= 400 && seen.insert(ReviewCard.comparable(word)).inserted
-        }
-    }
-
-    private func feedback(_ edit: MediaDictation.Edit) -> String {
-        switch edit.kind {
-        case .correct: return ""
-        case .extra: return (english ? "Extra: " : "Thừa: ") + (edit.actual ?? "")
-        case .missing: return (english ? "Missing: " : "Thiếu: ") + (edit.expected ?? "")
-        case .wrong: return (edit.actual ?? "") + " → " + (edit.expected ?? "")
         }
     }
 }

@@ -32,7 +32,7 @@ struct PracticePageHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: widePhone ? 5 : 3) {
-            SpeaklyDisplay(t("Luyện phát âm", "Pronunciation practice"), style: compact ? .headline : .largeTitle)
+            SpeaklyDisplay(t("Luyện nói hôm nay", "Today’s speaking"), style: compact ? .headline : .largeTitle)
                 .accessibilityIdentifier("today.heading")
             if newcomer || onShortcut == nil { lessonIntro }
             if let onShortcut {
@@ -57,7 +57,7 @@ struct PracticePageHeader: View {
         Button { open(.topics) } label: {
             Label(t("Chọn chủ đề", "Choose topic"), systemImage: "list.bullet")
         }
-        .frame(minHeight: 44)
+        .buttonStyle(SpeaklyLinkButtonStyle())
         .accessibilityIdentifier("today.shortcuts.topics")
     }
 
@@ -65,7 +65,7 @@ struct PracticePageHeader: View {
         Button { open(.fiveMinute) } label: {
             Label(t("Luyện 5 phút", "5-minute practice"), systemImage: "timer")
         }
-        .frame(minHeight: 44)
+        .buttonStyle(SpeaklyLinkButtonStyle())
         .accessibilityIdentifier("today.shortcuts.fiveMinute")
     }
 
@@ -73,7 +73,7 @@ struct PracticePageHeader: View {
         Button { toolsExpanded.toggle() } label: {
             Label(t("Công cụ", "Tools"), systemImage: toolsExpanded ? "chevron.up" : "chevron.down")
         }
-        .frame(minHeight: 44)
+        .buttonStyle(SpeaklyLinkButtonStyle())
         .accessibilityValue(toolsExpanded ? t("Đã mở", "Expanded") : t("Đã thu", "Collapsed"))
         .accessibilityIdentifier("today.shortcuts.disclosure")
     }

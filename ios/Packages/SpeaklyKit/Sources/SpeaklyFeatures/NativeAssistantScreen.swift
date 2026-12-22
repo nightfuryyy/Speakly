@@ -15,8 +15,11 @@ public struct NativeAssistantScreen: View {
     private let onClose: (@MainActor () -> Void)?
     private let onLocateSample: (@MainActor () -> Void)?
     private let dictation: (any SpeechDictation)?
+    /// True while closing would lose a typed question, a reply or a request in progress.
+    private let onContent: (@MainActor (Bool) -> Void)?
     @State private var listening = false
     @State private var dictationIssue: String?
+    @State private var dictationDenied = false
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.speaklyAISettingsEpoch) private var aiEpoch
@@ -49,8 +52,10 @@ public struct NativeAssistantScreen: View {
                 openSettings: @escaping @MainActor () -> Void,
                 onClose: (@MainActor () -> Void)? = nil,
                 onLocateSample: (@MainActor () -> Void)? = nil,
-                dictation: (any SpeechDictation)? = nil) {
+                dictation: (any SpeechDictation)? = nil,
+                onContent: (@MainActor (Bool) -> Void)? = nil) {
         self.dictation = dictation
+        self.onContent = onContent
         self.english = english
         self.client = client
         self.context = context
@@ -61,6 +66,10 @@ public struct NativeAssistantScreen: View {
     }
 
     private func copy(_ vi: String, _ en: String) -> String { english ? en : vi }
+    private var hasContent: Bool {
+        pending != nil || listening || lastReply != nil
+            || !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     public var body: some View {
         Group {
@@ -90,6 +99,7 @@ public struct NativeAssistantScreen: View {
         .onChange(of: question) { _, _ in
             if lastReply != nil { previousReply = true }
         }
+        .onChange(of: hasContent, initial: true) { _, value in onContent?(value) }
         .onDisappear {
             if pending != nil { cancel(announce: false) }
             if listening { dictation?.stop() }
@@ -214,7 +224,7 @@ public struct NativeAssistantScreen: View {
 
     private var modeStrip: some View {
         let studying = context?.page == .today || context?.page == .speaking
-        let page = studying ? copy("Luyện nói", "Speaking") : (context?.page.label(english: english) ?? "Speakly")
+        let page = context?.page.label(english: english) ?? "Speakly"
         let phase = studying && context?.step != .ready
             ? copy("Đang luyện", "Practising") : copy("Sẵn sàng", "Ready")
         return (Text(page + " ").bold() + Text("· " + phase))
@@ -278,8 +288,8 @@ public struct NativeAssistantScreen: View {
         case .today, .speaking:
             return (
                 QuickTip(key: "locate", title: copy("Nghe mẫu", "Listen to sample"), icon: "location.viewfinder",
-                         reply: copy("Trong Luyện nói, chọn một câu rồi bấm Nghe mẫu ngay dưới câu tiếng Anh.",
-                                     "In Speaking, select a sentence, then choose Listen to example below it.")),
+                         reply: copy("Ở Hôm nay, chọn một câu rồi bấm Nghe mẫu ngay dưới câu tiếng Anh.",
+                                     "In Today, select a sentence, then choose Listen to example below it.")),
                 QuickTip(key: "words", title: copy("Luyện từng từ thế nào?", "How do I practise words?"), icon: "questionmark.circle",
                          reply: copy("Nghe câu mẫu một lượt. Thử nói chậm từ khó, sau đó ghép từ đó vào cả câu và nghe lại bản thu.",
                                      "Listen to the full sentence once. Say the difficult word slowly, then use it in the full sentence and play back your take."))
@@ -287,7 +297,7 @@ public struct NativeAssistantScreen: View {
         case .library:
             return (
                 QuickTip(key: "library.find", title: copy("Tìm và lọc bài", "Find and filter lessons"), icon: "magnifyingglass",
-                         reply: copy("Dùng ô Tìm trong thư viện để tìm theo câu tiếng Anh, nghĩa tiếng Việt, chủ đề hoặc tên bài.",
+                         reply: copy("Dùng ô Tìm trong Kho bài để tìm theo câu tiếng Anh, nghĩa tiếng Việt, chủ đề hoặc tên bài.",
                                      "Use Search the library to find a lesson by English text, Vietnamese meaning, topic, or title.")),
                 QuickTip(key: "library.contents", title: copy("Kho bài có gì?", "What’s in the Library?"), icon: "questionmark.circle",
                          reply: copy("Kho bài có bài luyện nói, hội thoại, bài đọc, phim, bài hát và nghe chép. Hãy chọn một nhóm rồi mở một bài.",
@@ -437,13 +447,16 @@ public struct NativeAssistantScreen: View {
                     .accessibilityIdentifier("assistant.destination")
             }
             if listening {
-                Label(copy("Đang nghe… Chữ hiện trong ô câu hỏi, chạm lại để dừng.",
-                           "Listening… Text appears in the field; tap again to stop."), systemImage: "waveform")
+                Label(copy("Đang nghe tiếng Anh… Chữ hiện trong ô câu hỏi, chạm lại để dừng.",
+                           "Listening for English… Text appears in the field; tap again to stop."), systemImage: "waveform")
                     .font(.footnote).foregroundStyle(SpeaklyWeb.accentDark)
                     .accessibilityIdentifier("assistant.dictating")
             } else if let dictationIssue {
                 Text(dictationIssue).font(.footnote).foregroundStyle(SpeaklyWeb.danger)
                     .accessibilityIdentifier("assistant.dictate.issue")
+                if dictationDenied {
+                    OpenAppSettingsButton(english: english, identifier: "assistant.dictate.settings")
+                }
             }
             if question.utf16.count > 500 {
                 Text(copy("Câu hỏi tối đa 500 ký tự.", "Questions can be up to 500 characters."))
@@ -476,13 +489,17 @@ public struct NativeAssistantScreen: View {
                     .accessibilityIdentifier("assistant.question")
                 if let dictation, pending == nil {
                     Button { toggleDictation(dictation) } label: {
-                        Image(systemName: listening ? "stop.circle.fill" : "mic")
-                            .font(.headline).frame(minWidth: 44, minHeight: 44)
+                        // The recognizer hears English only; say so before a Vietnamese speaker tries.
+                        VStack(spacing: 0) {
+                            Image(systemName: listening ? "stop.circle.fill" : "mic").font(.headline)
+                            if !listening { Text(verbatim: "EN").font(.caption2.weight(.semibold)) }
+                        }
+                            .frame(minWidth: 44, minHeight: 44)
                             .foregroundStyle(listening ? SpeaklyWeb.danger : SpeaklyWeb.accentDark)
                             .background(SpeaklyWeb.accentSoft, in: RoundedRectangle(cornerRadius: 4))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(listening ? copy("Dừng nói", "Stop dictation") : copy("Nói câu hỏi", "Speak your question"))
+                    .accessibilityLabel(listening ? copy("Dừng nói", "Stop dictation") : copy("Nói câu hỏi bằng tiếng Anh", "Speak your question in English"))
                     .accessibilityIdentifier("assistant.dictate")
                 }
                 if pending != nil {
@@ -525,6 +542,7 @@ public struct NativeAssistantScreen: View {
             return
         }
         dictationIssue = nil
+        dictationDenied = false
         editing = false
         let base = question.trimmingCharacters(in: .whitespacesAndNewlines)
         listening = true
@@ -537,7 +555,8 @@ public struct NativeAssistantScreen: View {
                 listening = false  // Stopped while iOS was still asking for permission.
             } catch {
                 listening = false
-                dictationIssue = (error as? SpeechDictationError) == .permission
+                dictationDenied = (error as? SpeechDictationError) == .permission
+                dictationIssue = dictationDenied
                     ? copy("Hãy cho phép micrô và nhận dạng giọng nói trong Cài đặt iOS.",
                            "Allow the microphone and speech recognition in iOS Settings.")
                     : copy("iPhone chưa nhận dạng được tiếng Anh ngoại tuyến. Bạn vẫn có thể gõ.",

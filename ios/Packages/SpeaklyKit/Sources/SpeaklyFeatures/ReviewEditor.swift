@@ -97,6 +97,10 @@ public struct ReviewEditor: View {
         _example = State(initialValue: card.example ?? "")
     }
 
+    private var edited: Bool {
+        front != card.front || back != card.back || example != (card.example ?? "")
+    }
+
     private var invalid: Bool {
         [front, back].contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || $0.utf16.count > 400 }
             || example.utf16.count > 600
@@ -144,7 +148,7 @@ public struct ReviewEditor: View {
                 }
             }
         }
-        .interactiveDismissDisabled(model.saving)
+        .interactiveDismissDisabled(model.saving || edited)
         .task {
             if model.issue == .duplicateCard { model.clearIssue() }
             if model.page == nil, !model.saving { model.refresh() }

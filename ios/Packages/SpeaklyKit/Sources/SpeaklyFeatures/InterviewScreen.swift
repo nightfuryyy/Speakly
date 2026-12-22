@@ -20,6 +20,8 @@ public struct InterviewScreen: View {
     @State private var configuredReviewer: (any InterviewReviewer)?
     private let makeAudio: @MainActor (LearningCard) -> any PracticeAudio
     @State private var profile = InterviewProfile()
+    /// What the setup form started from, to tell typed context from restored context.
+    @State private var baseline = InterviewProfile()
     @State private var restored: InterviewSavedProfile?
     @State private var loaded = false
     @State private var saving = false
@@ -74,6 +76,8 @@ public struct InterviewScreen: View {
         .navigationTitle(t("Phỏng vấn", "Interview"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(active != nil)
+        // Back already asks before discarding answers; swipe-down and the sheet's Done must too.
+        .guardsExit(when: active != nil || typed(profile) != typed(baseline))
         .task(id: ReviewerVersion(scene: scenePhase, settings: aiEpoch)) {
             guard let client, reviewer == nil, scenePhase == .active else { return }
             let state = await client.snapshot()
@@ -86,7 +90,7 @@ public struct InterviewScreen: View {
             do {
                 let snapshot = try await profiles?.read()
                 restored = snapshot
-                if let saved = snapshot?.profile, saved.remember { profile = saved }
+                if let saved = snapshot?.profile, saved.remember { profile = saved; baseline = saved }
             } catch { problem = true }
             if quickEntry && active == nil {
                 // Existing optional profile stays available in setup; entry never needs a key.
@@ -94,6 +98,10 @@ public struct InterviewScreen: View {
                 fromQuickEntry = active != nil
             }
         }
+    }
+
+    private func typed(_ value: InterviewProfile) -> [String] {
+        [value.currentJob, value.title, value.preferences, value.job]
     }
 
     private var setup: some View {
@@ -191,6 +199,7 @@ public struct InterviewScreen: View {
                 let replacement = try await profiles.replace(value, expected: restored.revision)
                 self.restored = replacement
                 profile = replacement.profile ?? InterviewProfile()
+                baseline = profile
                 problem = false
                 onProfileChange()
             } catch {
@@ -210,6 +219,7 @@ private struct InterviewRound: View {
     let reset: () -> Void
     let exit: (() -> Void)?
     @State private var leavingScreen = false
+    @State private var leave = InterviewLeave()
     @State private var current: InterviewRun?
     @State private var confirmReset = false
     @State private var invalid = false
@@ -231,7 +241,7 @@ private struct InterviewRound: View {
                     ProgressView(value: Double(run.index + 1), total: Double(run.questions.count))
                         .accessibilityHidden(true)
                     InterviewTurn(run: run, prompt: question, english: english, autoRead: autoRead,
-                                  reviewer: reviewer, makeAudio: makeAudio, advance: move)
+                                  reviewer: reviewer, makeAudio: makeAudio, advance: move, leave: leave)
                         .id(run.questionID)
                 } else {
                     summary
@@ -263,6 +273,7 @@ private struct InterviewRound: View {
         .alert(t("Rời buổi phỏng vấn và bỏ các câu trả lời?",
                  "Leave this interview and discard your answers?"), isPresented: $confirmReset) {
             Button(t("Rời buổi phỏng vấn", "Leave interview"), role: .destructive) {
+                leave.discarding = true
                 if leavingScreen, let exit { exit() } else { reset() }
             }
                 .accessibilityIdentifier("interview.discard")

@@ -43,6 +43,23 @@ final class LearningLibraryTests: XCTestCase {
         return item.label
     }
 
+    func testTypedReplySurvivesATabSwitch() {
+        let app = open("Hỏi đáp theo chủ đề", "Quick replies", args: ["-speakly.locale", "en"])
+        tap("library.deck.reply:topic:topic-0", app)
+        let reply = element("library.input", app)
+        FixtureUI.tap(reply, in: app)
+        reply.typeText("Yes please.")
+        let done = app.buttons["library.input.done"].firstMatch
+        FixtureUI.wait(done, until: NSPredicate(format: "exists == true AND hittable == true"))
+        done.tap()
+        FixtureUI.wait(app.keyboards.firstMatch, until: NSPredicate(format: "exists == false"))
+        FixtureUI.tap(app.tabBars.buttons.element(boundBy: 2), in: app)
+        XCTAssertTrue(element("review.home.title", app).waitForExistence(timeout: 8))
+        FixtureUI.tap(app.tabBars.buttons.element(boundBy: 1), in: app)
+        FixtureUI.reach(reply, in: app)
+        XCTAssertEqual(reply.value as? String, "Yes please.")
+    }
+
     func testQuickReplyRehydratesAnEditableTranscriptWithoutScoringTheQuestion() {
         let app = open("Hỏi đáp theo chủ đề", "Quick replies", args: ["-exerciseRoutineAudio", "-localSpeechFixture", "-speakly.locale", "en"])
         tap("library.deck.reply:topic:topic-0", app)

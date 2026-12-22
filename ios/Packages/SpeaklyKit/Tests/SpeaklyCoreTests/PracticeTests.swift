@@ -204,6 +204,45 @@ private func settle(_ model: PracticeModel, _ expected: PracticeModel.Mode) asyn
     #expect(model.practice?.step == .speak)
 }
 @MainActor
+@Test func leavingTheScreenKeepsTheTakeAndPressingStopIsNotAnError() async throws {
+    let audio = FakeAudio()
+    let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio)
+    await model.load()
+    model.play(own: false)
+    model.stopPlayback()
+    #expect(model.mode == .idle)
+    #expect(model.problem == nil, "The learner asked for silence")
+    #expect(model.practice?.step == .listen, "A stopped sample was not heard to the end")
+
+    model.record()
+    try await settle(model, .recording)
+    model.stopPlayback()
+    #expect(model.mode == .recording, "Stop playback never ends a recording")
+    model.suspend()
+    try await settle(model, .idle)
+    #expect(model.hasTake && model.shareableTakeID != nil)
+    #expect(model.problem == nil && model.recordedCount == 1)
+
+    model.play(own: true)
+    model.suspend()
+    #expect(model.mode == .idle && model.problem == nil && model.hasTake)
+
+    model.record()
+    model.suspend()
+    #expect(model.mode == .idle && model.problem == nil, "Leaving during the permission prompt starts nothing")
+
+    let closing = FakeAudio()
+    var sheet: PracticeModel? = PracticeModel(store: MemoryLesson(try lesson()), audio: closing)
+    await sheet?.load()
+    sheet?.record()
+    try await settle(try #require(sheet), .recording)
+    sheet?.suspend()
+    sheet = nil
+    for _ in 0..<200 where !closing.hasTake { try await Task.sleep(for: .milliseconds(5)) }
+    #expect(closing.hasTake, "A closed screen still finishes the take and releases the microphone")
+}
+
+@MainActor
 @Test func fullBufferEndsTheAttemptAndDoesNotRestart() async throws {
     let audio = FakeAudio()
     audio.reachedLimit = true
