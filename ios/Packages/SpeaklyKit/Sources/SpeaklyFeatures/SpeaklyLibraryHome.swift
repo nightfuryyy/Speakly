@@ -476,16 +476,20 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
         let hits = (source == .all || source == .savedMedia) && savedQuery == query ? savedHits : []
         if !needle.isEmpty {
             let matches = index.filter { (source == .all || $0.source == source) && $0.terms.contains(needle) }
-            let count = matches.count + min(hits.count, pageSize)
+            let kinds = source == .all ? practiceKinds.filter {
+                HomeMatch.fold([$0.title, $0.detail, $0.keywords].joined(separator: " ")).contains(needle)
+            } : []
+            let count = kinds.count + matches.count + min(hits.count, pageSize)
             let displayCount = String(count) + (hits.count > pageSize ? "+" : "")
             heading(displayCount + t(" kết quả", " results"))
                 .id("library.search.results")
                 .accessibilityIdentifier("library.home.searchResults")
                 .accessibilityValue(t("Từ khóa: ", "Search query: ") + query)
                 .privacySensitive()
+            practiceRows(kinds)
             savedRows(hits)
             ForEach(matches.prefix(pageSize)) { match in matchLink(match) }
-            if matches.isEmpty && hits.isEmpty {
+            if kinds.isEmpty && matches.isEmpty && hits.isEmpty {
                 Text(t("Thử từ ngắn hơn hoặc chọn tất cả nguồn.", "Try a shorter phrase or choose all sources."))
                     .font(.subheadline).foregroundStyle(SpeaklyWeb.muted)
                     .accessibilityIdentifier("library.home.empty")
@@ -604,26 +608,46 @@ public struct SpeaklyLibraryHome<Route: Hashable>: View {
             .accessibilityIdentifier("library.documents")
     }
 
+    private struct PracticeKind {
+        let route: Route
+        let title, detail, icon, id: String
+        /// Names learners search for that the row itself does not show.
+        var keywords = ""
+    }
+
+    private var practiceKinds: [PracticeKind] {
+        [
+            PracticeKind(route: studio, title: t("Tạo bài luyện với AI", "Create an AI exercise"),
+                         detail: t("Chọn dạng bài, chủ đề và số lượng.", "Choose a format, topic and size."),
+                         icon: "sparkles", id: "library.studio", keywords: "studio"),
+            PracticeKind(route: lessons, title: t("Luyện nói và nghe", "Speaking and listening"),
+                         detail: t("Chủ đề, hội thoại, luyện đọc và Buổi 5 phút.", "Topics, roleplay, reading and five-minute practice."),
+                         icon: "text.bubble", id: "library.lessons", keywords: "nhập vai conversation roleplay từ vựng vocabulary"),
+            PracticeKind(route: interview, title: t("Phỏng vấn", "Interview"),
+                         detail: t("Luyện trả lời theo từng nhóm câu hỏi.", "Practise a set of interview questions."),
+                         icon: "person.2", id: "library.interview", keywords: "star việc job"),
+            PracticeKind(route: sounds, title: t("Phát âm", "Pronunciation"),
+                         detail: t("IPA, từ dễ nhầm, nhịp câu, trọng âm và nối âm.", "IPA, tricky words, rhythm, stress and linking."),
+                         icon: "waveform", id: "library.pronunciation", keywords: "âm cuối final sounds"),
+            PracticeKind(route: advanced, title: t("Nâng cao", "Advanced"),
+                         detail: t("Nhại giọng, kể lại 4–3–2, nghe chi tiết và hỏi thông tin.",
+                                   "Shadowing, 4–3–2 retelling, listening for detail and finding information."),
+                         icon: "trophy", id: "library.advanced",
+                         keywords: "shadowing echo retell 432 kể chuyện phân biệt âm sound contrasts information gap"),
+            PracticeKind(route: media, title: t("Nghe chép, phim và bài hát", "Dictation, films and songs"),
+                         detail: t("Bài nghe và các nguồn xem thêm.", "Listening practice and more places to watch."),
+                         icon: "headphones", id: "library.media", keywords: "điền từ chính tả music"),
+        ]
+    }
+
+    private func practiceRows(_ kinds: [PracticeKind]) -> some View {
+        ForEach(kinds, id: \.id) { routeRow($0.route, $0.title, $0.detail, $0.icon, $0.id) }
+    }
+
     private var quickRoutes: some View {
         VStack(alignment: .leading, spacing: 7) {
             heading(t("Chọn cách luyện", "Choose a practice"))
-            routeRow(studio, t("Tạo bài luyện với AI", "Create an AI exercise"),
-                     t("Chọn dạng bài, chủ đề và số lượng.", "Choose a format, topic and size."), "sparkles", "library.studio")
-            routeRow(lessons, t("Luyện nói và nghe", "Speaking and listening"),
-                     t("Chủ đề, hội thoại, luyện đọc và Buổi 5 phút.", "Topics, roleplay, reading and five-minute practice."),
-                     "text.bubble", "library.lessons")
-            routeRow(interview, t("Phỏng vấn", "Interview"),
-                     t("Luyện trả lời theo từng nhóm câu hỏi.", "Practise a set of interview questions."), "person.2", "library.interview")
-            routeRow(sounds, t("Phát âm", "Pronunciation"),
-                     t("IPA, từ dễ nhầm, nhịp câu, trọng âm và nối âm.", "IPA, tricky words, rhythm, stress and linking."),
-                     "waveform", "library.pronunciation")
-            routeRow(advanced, t("Nâng cao", "Advanced"),
-                     t("Nhại giọng, kể lại 4–3–2, nghe chi tiết và hỏi thông tin.",
-                       "Shadowing, 4–3–2 retelling, listening for detail and finding information."),
-                     "trophy", "library.advanced")
-            routeRow(media, t("Nghe chép, phim và bài hát", "Dictation, films and songs"),
-                     t("Bài nghe và các nguồn xem thêm.", "Listening practice and more places to watch."),
-                     "headphones", "library.media")
+            practiceRows(practiceKinds)
         }
     }
 

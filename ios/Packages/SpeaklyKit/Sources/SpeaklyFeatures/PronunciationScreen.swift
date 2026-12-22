@@ -47,6 +47,13 @@ final class PronunciationPlayback {
         fail(.interrupted)
     }
 
+    /// A call or an unplugged headset closed the microphone. Keep what was already said.
+    private func recorderInterrupted() {
+        guard state == .recording else { return interrupt() }
+        finish()
+        fail(.interrupted)
+    }
+
     /// Leaving the screen or the app. Keep what was already said instead of dropping the take.
     func suspend() {
         switch state {
@@ -86,7 +93,7 @@ final class PronunciationPlayback {
         cancel()
         self.location = location
         let key = generation
-        audio.recorder.onInterruption = { [weak self] in self?.interrupt() }
+        audio.recorder.onInterruption = { [weak self] in self?.recorderInterrupted() }
         state = mode
         work = Task { @MainActor [weak self] in
             guard let self, !Task.isCancelled, key == generation else { return }

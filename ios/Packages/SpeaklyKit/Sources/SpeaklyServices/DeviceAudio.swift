@@ -81,6 +81,14 @@ public final class DeviceAudio: PracticeAudio {
 
     private func interrupt() {
         guard activated || capture != nil || player != nil else { return }
+        if capture != nil, let onInterruption {
+            // The microphone is closed, but what was already said is still in memory. The owner
+            // decides: `finish()` keeps it, `cancel()` drops it.
+            stopInput()
+            deactivate()
+            onInterruption()
+            return
+        }
         cancel()
         onInterruption?()
     }

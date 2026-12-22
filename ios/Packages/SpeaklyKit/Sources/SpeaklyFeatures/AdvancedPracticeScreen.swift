@@ -227,6 +227,7 @@ private struct AdvancedExercise: View {
         }
         .navigationTitle(mode.label(english))
         .navigationBarTitleDisplayMode(.inline)
+        .keepScreenAwake(timing || player.state == .recording)
         .onChange(of: timing || player.state != .idle) { _, busy in onBusy(busy) }
         .onChange(of: phase) { _, next in
             if next == .background {

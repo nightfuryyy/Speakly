@@ -148,7 +148,7 @@ final class SecondaryWebHierarchyUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons.element(boundBy: 1).isSelected)
         XCTAssertFalse(app.buttons["practice.shortcut.close"].exists)
         tab(2, in: app)
-        FixtureUI.tap(app.buttons["review.openPractice"].firstMatch, in: app, towardEnd: false)
+        tab(0, in: app)
         FixtureUI.wait(prompt, until: NSPredicate(format: "exists == true AND label == %@", first))
     }
 

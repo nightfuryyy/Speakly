@@ -144,7 +144,7 @@ public struct ReviewScreen: View {
             }
         }
         .foregroundStyle(SpeaklyWeb.ink).speaklyPage()
-        .navigationTitle("").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(t("Ôn tập", "Review")).navigationBarTitleDisplayMode(.inline)
         .onChange(of: query) { _, text in
             if text.count > 240 { query = String(text.prefix(240)) }
             offset = 0
@@ -330,7 +330,8 @@ public struct ReviewScreen: View {
                 }
             }
             .padding(14).frame(maxWidth: .infinity, alignment: .leading).speaklyPanel()
-            .task(id: activeCard?.id) {
+            // Also after a reset that happens to leave the same card on top.
+            .task(id: [activeCard?.id, session.activeCardID]) {
                 session.pin(activeCard?.id)
             }
         }
@@ -537,7 +538,7 @@ public struct ReviewScreen: View {
             .frame(maxWidth: .infinity)
         }
         .accessibilityLabel(title)
-        .accessibilityHint(t("Ôn lại sau \(wait)", "Comes back in \(wait)"))
+        .accessibilityValue(t("ôn lại sau \(wait)", "comes back in \(wait)"))
         .accessibilityIdentifier("review.grade." + label)
         .disabled(!model.canEdit)
     }

@@ -117,6 +117,7 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
     private var clip: AVAudioPlayer?
     private var clipEnd: DevicePlaybackEnd?
     private var generation: UInt64 = 0
+    private var fetching = false
     private let synth = AVSpeechSynthesizer()
     private let session = AVAudioSession.sharedInstance()
     private var speaking: AVSpeechUtterance?
@@ -164,7 +165,7 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
     }
 
     private func interruptedSpeech() {
-        guard speaking != nil || clip != nil else { return }
+        guard speaking != nil || clip != nil || fetching else { return }
         cancel()
         onInterruption?()
     }
@@ -178,7 +179,10 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
         generation &+= 1
         let ticket = generation
         // No key, no network, or a used-up quota: read with the installed voice instead.
-        if let online, let bytes = try? await online.sampleAudio(card.text) {
+        fetching = online != nil
+        let bytes = try? await online?.sampleAudio(card.text)
+        if ticket == generation { fetching = false }
+        if let bytes {
             try Task.checkCancellation()
             guard ticket == generation else { throw CancellationError() }
             if let audio = try? AVAudioPlayer(data: bytes) { return try await play(audio, pace: pace, ticket: ticket) }
@@ -260,6 +264,7 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
 
     public func cancel() {
         generation &+= 1
+        fetching = false
         stopClip()
         if let current = speaking { finishSpeech(ObjectIdentifier(current), error: CancellationError()) }
         device.cancel()

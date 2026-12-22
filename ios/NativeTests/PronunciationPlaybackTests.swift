@@ -231,10 +231,13 @@ private func awaitPronunciation(_ player: PronunciationPlayback, _ target: Pronu
     audio.onInterruption?()
     #expect(shadow.playing == nil)
     #expect(player.error == .interrupted)
+    // A call or an unplugged headset ends the take but keeps what was already said.
+    try await awaitPronunciation(player, .idle)
+    #expect(player.hasTake && player.error == .interrupted)
 
     shadow.available = false
     player.record(seconds: 6, shadow: (shadow, model))
     try await awaitPronunciation(player, .idle)
     #expect(player.missingShadowVoice)
-    #expect(audio.events == ["begin", "end", "begin", "begin"])
+    #expect(audio.events == ["begin", "end", "begin", "end", "begin"])
 }

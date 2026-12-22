@@ -22,6 +22,7 @@ import SwiftUI
 /// Preserve the website's centered, short line breaks without reducing 44pt word hit targets.
 struct PracticeWordFlow: Layout {
     let lineWidth: CGFloat?
+    var leading = false
     private var gap: CGFloat { 3 }
 
     private func rows(_ width: CGFloat, _ subviews: Subviews) -> [[(Int, CGSize)]] {
@@ -59,7 +60,7 @@ struct PracticeWordFlow: Layout {
         for row in rows(width(bounds.width), subviews) {
             let width = row.reduce(0) { $0 + $1.1.width } + gap * CGFloat(max(0, row.count - 1))
             let height = row.map { $0.1.height }.max() ?? 0
-            var x = bounds.midX - width / 2
+            var x = leading ? bounds.minX : bounds.midX - width / 2
             for (index, size) in row {
                 subviews[index].place(at: CGPoint(x: x, y: y + (height - size.height) / 2), anchor: .topLeading,
                                       proposal: .init(size))

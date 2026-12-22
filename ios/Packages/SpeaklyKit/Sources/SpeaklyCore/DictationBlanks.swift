@@ -4,6 +4,7 @@ import Foundation
 /// It never touches full-dictation scores or the list of mistakes to review.
 public struct DictationBlanks: Equatable, Sendable {
     public enum Piece: Equatable, Sendable {
+        /// A word with its punctuation, or punctuation beside a gap.
         case word(String)
         /// An index into `answers`.
         case blank(Int)
@@ -30,12 +31,13 @@ public struct DictationBlanks: Equatable, Sendable {
         }
         var position = 0
         var taken: [String] = []
-        lines = words.map { line in
-            line.map { word in
+        lines = reference.map { line in
+            MediaDictation.display(line).flatMap { item -> [Piece] in
                 defer { position += 1 }
-                guard chosen.contains(position) else { return .word(word) }
-                taken.append(word)
-                return .blank(taken.count - 1)
+                guard chosen.contains(position) else { return [.word(item.before + item.word + item.after)] }
+                taken.append(item.word)
+                return [item.before.isEmpty ? nil : .word(item.before), .blank(taken.count - 1),
+                        item.after.isEmpty ? nil : .word(item.after)].compactMap { $0 }
             }
         }
         answers = taken

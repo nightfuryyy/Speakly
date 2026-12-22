@@ -170,6 +170,9 @@ private func sampleAI(_ transport: SampleTransport, vendors: [AIVendor]) async t
     await transport.set(groq: 503, google: 200)
     #expect(try await ai.sampleAudio("Here is my passport.") == voiceFixture)
     #expect(await transport.asked == [.groq, .groq, .gemini])
+    // Groq is back, but this sentence was already heard: ask nobody again.
+    #expect(try await ai.sampleAudio("Here is my passport.") == voiceFixture)
+    #expect(await transport.asked.count == 3)
 
     // Longer than Orpheus accepts: ask Gemini directly instead of failing first.
     _ = try await ai.sampleAudio(String(repeating: "a", count: 201))

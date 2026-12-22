@@ -30,28 +30,10 @@ extension ReviewScreen {
         .accessibilityIdentifier(id)
     }
 
-    private var reviewTitle: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            SpeaklyEyebrow(t("Ôn tập", "Review"))
-            SpeaklyDisplay(t("Ôn tập", "Review"), style: .title)
-                .accessibilityIdentifier("review.home.title")
-        }
-    }
-
     var header: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 8))
-        return layout {
-            reviewTitle.frame(maxWidth: .infinity, alignment: .leading)
-            if let onOpenPractice {
-                Button(action: onOpenPractice) {
-                    Label(t("Về Hôm nay", "Back to Today"), systemImage: "arrow.left")
-                }
-                .buttonStyle(SpeaklySecondaryButtonStyle())
-                .accessibilityIdentifier("review.openPractice")
-                .disabled(model.saving)
-            }
-        }
+        SpeaklyDisplay(t("Ôn tập", "Review"), style: .title)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("review.home.title")
     }
 }
 

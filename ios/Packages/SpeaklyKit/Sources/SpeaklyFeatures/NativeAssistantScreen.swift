@@ -59,8 +59,9 @@ public struct NativeAssistantScreen: View {
         self.english = english
         self.client = client
         self.context = context
-        self.openDraft = openDraft
-        self.openSettings = openSettings
+        // The shared microphone must not stay open under a sheet presented from here.
+        self.openDraft = { draft in dictation?.stop(); openDraft(draft) }
+        self.openSettings = { dictation?.stop(); openSettings() }
         self.onClose = onClose
         self.onLocateSample = onLocateSample
     }
@@ -80,8 +81,8 @@ public struct NativeAssistantScreen: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityAction(.escape) { close(onClose) }
                     .task { headerFocused = true }
-                    .presentationDetents([Self.partial, .large], selection: $detent)
-                    .presentationDragIndicator(.hidden)
+                    .presentationDetents(needsRoom ? [.large] : [Self.partial, .large], selection: $detent)
+                    .presentationDragIndicator(needsRoom ? .hidden : .visible)
                     .presentationBackground(SpeaklyWeb.canvas)
                     // A stray swipe must not throw away a question or a reply; the close button still works.
                     .interactiveDismissDisabled(hasContent)
@@ -197,7 +198,7 @@ public struct NativeAssistantScreen: View {
         .font(.subheadline)
         .foregroundStyle(SpeaklyWeb.nightMuted)
         .padding(.leading, 14).padding(.trailing, 9)
-        .padding(.vertical, 5)
+        .padding(.top, 12).padding(.bottom, 5)
         .background(SpeaklyWeb.night)
     }
 

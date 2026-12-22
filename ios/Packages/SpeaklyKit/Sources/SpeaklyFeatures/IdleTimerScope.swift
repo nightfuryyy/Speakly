@@ -33,7 +33,7 @@ private struct IdleTimerModifier: ViewModifier {
     }
 }
 
-extension View {
+public extension View {
     func keepScreenAwake(_ active: Bool) -> some View {
         modifier(IdleTimerModifier(active: active))
     }

@@ -24,7 +24,7 @@ struct PhoneScoreLauncher: View {
                     PhoneScoreView(player: player, text: text, english: english)
                 }
             } else {
-                let seconds = Int((player.takeDurationSeconds ?? 31).rounded())
+                let seconds = Int((player.takeDurationSeconds ?? 31).rounded(.up))
                 Text(english
                      ? "This recording is \(seconds) s. On-device sound scoring supports up to 30 seconds — replay this take or record one shorter sentence."
                      : "Bản thu dài \(seconds) giây. Chấm từng âm trên máy hỗ trợ tối đa 30 giây — hãy nghe lại hoặc thu ngắn hơn cho từng câu.")

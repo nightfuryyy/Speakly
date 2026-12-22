@@ -60,6 +60,8 @@ struct RecallCardView<Grades: View>: View {
         }
         .buttonStyle(.borderless)
         .keepScreenAwake(listening)
+        // Editing by hand wins over words the recognizer is still finishing.
+        .onChange(of: focused) { _, typing in if typing { stopListening() } }
         .onChange(of: reverse) { reset() }
         .onChange(of: recall) { reset() }
         .onChange(of: card) { reset() }
@@ -76,35 +78,39 @@ struct RecallCardView<Grades: View>: View {
     private var entry: some View {
         // Keep the check action beside the text field when the keyboard
         // shrinks the list. At accessibility sizes use two unconstrained rows.
-        let layout = typeSize.isAccessibilitySize
+        // With a microphone button the field would be too narrow, so Check gets its own row.
+        let speaking = reverse && dictation != nil
+        let layout = typeSize.isAccessibilitySize || speaking
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
         return VStack(alignment: .leading, spacing: 8) {
             layout {
-                TextField(reverse ? t("Gõ tiếng Anh", "Enter English") : t("Gõ tiếng Việt", "Enter Vietnamese"),
-                          text: $answer, axis: .vertical)
-                    .lineLimit(1...6)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .speaklyInput()
-                    .focused($focused)
-                    .accessibilityIdentifier("review.typed")
-                    .onChange(of: answer) { _, new in
-                        if new.count > 800 { answer = String(new.prefix(800)) }
+                HStack(alignment: .center, spacing: 8) {
+                    TextField(reverse ? t("Gõ tiếng Anh", "Enter English") : t("Gõ tiếng Việt", "Enter Vietnamese"),
+                              text: $answer, axis: .vertical)
+                        .lineLimit(1...6)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .speaklyInput()
+                        .focused($focused)
+                        .accessibilityIdentifier("review.typed")
+                        .onChange(of: answer) { _, new in
+                            if new.count > 800 { answer = String(new.prefix(800)) }
+                        }
+                    if reverse, let dictation {
+                        Button { toggleVoiceRecall(dictation) } label: {
+                            Image(systemName: listening ? "stop.circle.fill" : "mic")
+                                .font(.headline)
+                                .foregroundStyle(listening ? SpeaklyWeb.danger : SpeaklyWeb.accentDark)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .background(SpeaklyWeb.accentSoft,
+                                            in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(listening ? t("Dừng nói đáp án", "Stop voice recall")
+                                                      : t("Nói đáp án", "Speak answer"))
+                        .accessibilityIdentifier("review.voiceRecall")
                     }
-                if reverse, let dictation {
-                    Button { toggleVoiceRecall(dictation) } label: {
-                        Image(systemName: listening ? "stop.circle.fill" : "mic")
-                            .font(.headline)
-                            .foregroundStyle(listening ? SpeaklyWeb.danger : SpeaklyWeb.accentDark)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .background(SpeaklyWeb.accentSoft,
-                                        in: RoundedRectangle(cornerRadius: SpeaklyWeb.controlRadius, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(listening ? t("Dừng nói đáp án", "Stop voice recall")
-                                                  : t("Nói đáp án", "Speak answer"))
-                    .accessibilityIdentifier("review.voiceRecall")
                 }
                 Button(t("Kiểm tra", "Check")) {
                     stopListening()
@@ -182,14 +188,20 @@ struct RecallCardView<Grades: View>: View {
         dictationHint = nil
         focused = false
         listening = true
+        // Speaking continues what is already typed; it never replaces it.
+        let base = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        func fill(_ spoken: String) { answer = String((base.isEmpty ? spoken : base + " " + spoken).prefix(800)) }
         Task { @MainActor in
             do {
                 try await dictation.start(onEvent: { event in
                     switch event {
                     case .partial(let text):
-                        answer = String(text.prefix(800))
+                        fill(text)
                     case .final(let text):
-                        if !text.isEmpty { answer = String(text.prefix(800)) }
+                        if text.isEmpty {
+                            dictationHint = t("Chưa nghe rõ. Thử nói gần micrô hơn, hoặc gõ đáp án.",
+                                              "Didn’t catch that. Speak closer to the microphone, or type.")
+                        } else { fill(text) }
                         listening = false
                     case .interrupted:
                         listening = false
@@ -197,10 +209,6 @@ struct RecallCardView<Grades: View>: View {
                                           "Stopped by an audio interruption. You can edit or speak again.")
                     case .cancelled:
                         listening = false
-                    case .unavailable:
-                        listening = false
-                        dictationHint = t("Chưa nhận dạng được tiếng Anh trên máy. Bạn có thể gõ đáp án.",
-                                          "On-device English speech isn’t available right now. You can type instead.")
                     }
                 })
             } catch is CancellationError {

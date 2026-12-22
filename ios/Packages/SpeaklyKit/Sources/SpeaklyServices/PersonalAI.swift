@@ -470,10 +470,14 @@ public actor PersonalAI: ManagedInviteClient, SampleVoiceClient {
         let voices = state.sampleVoices.filter { $0.accepts(text) }
         guard !voices.isEmpty else { throw AIFailure(.disabled) }
         guard !keys.values.joined().contains(where: { text.contains($0.secret.raw) }) else { throw AIFailure(.key) }
+        // Any voice already heard beats another request, even if a preferred one failed last time.
+        let heard = voices.lazy.compactMap { voice in
+            self.samples.first { $0.key == voice.rawValue + "\n" + text }
+        }.first
+        if let heard { return heard.clip }
         var failure = AIFailure(.unavailable)
         for voice in voices {
             let key = voice.rawValue + "\n" + text
-            if let heard = samples.first(where: { $0.key == key }) { return heard.clip }
             do {
                 let output = try await send(nil, vendor: voice.vendor, action: .speech(voice, text),
                                             deadline: clock.now().addingTimeInterval(10))

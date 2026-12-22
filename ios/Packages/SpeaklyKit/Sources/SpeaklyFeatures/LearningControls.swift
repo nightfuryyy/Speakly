@@ -57,6 +57,7 @@ struct LearningControls: View {
             }
         }
         .sampleVoices(from: voiceSession, into: $voices)
+        .keepScreenAwake(model.mode == .recording)
     }
 
     @ViewBuilder private var recordingControls: some View {

@@ -357,11 +357,6 @@ public struct LearningLibraryScreen: View {
                     Text(text("Tất cả", "All")).tag("")
                     ForEach(categories, id: \.self) { Text($0).tag($0) }
                 }
-                Picker(text("Nguồn nghe", "Audio source"), selection: preference(\.type, "")) {
-                    Text(text("Tất cả", "All")).tag("")
-                    Text(text("Bản thu gốc", "Original recording")).tag("audio")
-                    Text(text("Văn bản", "Text")).tag("text")
-                }
                 Toggle(text("Chưa hoàn thành", "Unfinished only"), isOn: preference(\.unfinished, false))
                     .accessibilityIdentifier("library.speaking.unfinished")
             }

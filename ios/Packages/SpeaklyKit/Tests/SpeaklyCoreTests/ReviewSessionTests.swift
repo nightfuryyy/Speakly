@@ -43,3 +43,14 @@ private func queue(_ cards: [ReviewCard], due: [String: TimeInterval]) throws ->
     session.reset()
     #expect(session == ReviewSession())
 }
+
+@Test func reviewSessionLetsGoOfACardThatNoLongerNeedsAnAnswer() throws {
+    // A restored backup can schedule the card on screen for next week.
+    let first = ReviewCard(id: "a", front: "One", back: "Một")
+    let second = ReviewCard(id: "b", front: "Two", back: "Hai")
+    var session = ReviewSession()
+    session.pin("a")
+    let restored = try queue([first, second], due: ["a": 604_800.0])
+    #expect(!restored.isWaiting("a", now: start) && restored.isWaiting("b", now: start))
+    #expect(session.currentCard(in: restored, available: [first, second], now: start).card?.id == "b")
+}

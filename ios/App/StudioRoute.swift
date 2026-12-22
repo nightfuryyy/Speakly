@@ -13,6 +13,7 @@ struct StudioRoute: View {
     let context: StudioGuide.Context?
     let mediaRoot: URL
     var initialDraft: StudioDraft? = nil
+    var onSettingsChanged: @MainActor () -> Void = {}
 
     @Environment(\.speaklyAISettingsEpoch) private var aiEpoch
     @State private var localAIEpoch: UInt64 = 0
@@ -46,7 +47,7 @@ struct StudioRoute: View {
         }
         .environment(\.speaklyAISettingsEpoch, aiEpoch &+ localAIEpoch)
         .onChange(of: settings) { _, open in
-            if !open { localAIEpoch &+= 1 }
+            if !open { localAIEpoch &+= 1; onSettingsChanged() }
         }
     }
 

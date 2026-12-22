@@ -88,14 +88,15 @@ public final class DeviceSpeechDictation: SpeechDictation {
                 if isFinal {
                     self.terminate(with: .final(self.latestText))
                 } else if failed {
-                    self.terminate(with: self.latestText.isEmpty ? .unavailable : .final(self.latestText))
+                    // The recognizer also reports plain silence as an error.
+                    self.terminate(with: .final(self.latestText))
                 }
             }
         }
         limit = Task { @MainActor [weak self] in
             do { try await Task.sleep(for: .seconds(60)) } catch { return }
             guard let self, self.ticket == id else { return }
-            self.terminate(with: self.latestText.isEmpty ? .cancelled : .final(self.latestText))
+            self.terminate(with: .final(self.latestText))
         }
     }
 
@@ -137,7 +138,8 @@ public final class DeviceSpeechDictation: SpeechDictation {
     }
 
     public func finish() {
-        guard engine != nil, running != nil else { return stop() }
+        guard running != nil else { return stop() }
+        guard engine != nil else { return }  // Already finishing; keep the words on their way.
         let id = ticket
         closeMic()
         // The recognizer sends a final result shortly after endAudio; stop() runs on it or after 2 s.
@@ -145,7 +147,7 @@ public final class DeviceSpeechDictation: SpeechDictation {
         limit = Task { @MainActor [weak self] in
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
             guard let self, self.ticket == id else { return }
-            self.terminate(with: self.latestText.isEmpty ? .cancelled : .final(self.latestText))
+            self.terminate(with: .final(self.latestText))
         }
     }
 

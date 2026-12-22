@@ -7,8 +7,10 @@ import SwiftUI
 struct DictationBlanksView: View {
     let exercise: DictationBlanks
     let english: Bool
-    /// Blank index to choice index.
-    @State private var filled: [Int: Int] = [:]
+    /// Blank index to choice index. Owned by the screen, so switching to typing keeps it.
+    @Binding var filled: [Int: Int]
+    /// Every gap is right: the whole line is now on screen.
+    let onSolved: @MainActor () -> Void
     @State private var target: Int?
     @State private var wrong: Set<Int>?
 
@@ -20,7 +22,7 @@ struct DictationBlanksView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(exercise.lines.indices, id: \.self) { row in
-                    PracticeWordFlow(lineWidth: nil) {
+                    PracticeWordFlow(lineWidth: nil, leading: true) {
                         ForEach(exercise.lines[row].indices, id: \.self) { column in
                             piece(exercise.lines[row][column])
                         }
@@ -30,7 +32,7 @@ struct DictationBlanksView: View {
             Text(complete ? t("Chạm vào một ô để đổi từ.", "Tap a gap to change its word.")
                           : t("Nghe rồi chạm từ để điền vào ô đang chọn.", "Listen, then tap a word to fill the selected gap."))
                 .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
-            PracticeWordFlow(lineWidth: nil) {
+            PracticeWordFlow(lineWidth: nil, leading: true) {
                 ForEach(exercise.choices, id: \.self) { choice(at: $0) }
             }
             HStack(spacing: 10) {
@@ -39,11 +41,13 @@ struct DictationBlanksView: View {
                     .disabled(!complete || wrong != nil)
                     .accessibilityIdentifier("dictation.blanks.check")
                 if !filled.isEmpty {
-                    Button(t("Làm lại", "Start again")) { filled = [:]; target = nil; wrong = nil }
+                    Button(t("Xóa các ô", "Clear gaps")) { filled = [:]; target = nil; wrong = nil }
                         .buttonStyle(SpeaklySecondaryButtonStyle())
                         .accessibilityIdentifier("dictation.blanks.reset")
                 }
             }
+            Text(t("Luyện nhanh, không tính điểm và không xóa lỗi cần ôn.", "Quick practice: no score, and mistakes stay in your review list."))
+                .font(.caption).foregroundStyle(SpeaklyWeb.muted)
             if let wrong {
                 Text(result(wrong)).font(.headline)
                     .foregroundStyle(wrong.isEmpty ? SpeaklyWeb.emerald : SpeaklyWeb.accentDark)
@@ -63,7 +67,7 @@ struct DictationBlanksView: View {
     }
 
     private func gap(_ index: Int) -> some View {
-        let word = filled[index].map { exercise.answers[$0] }
+        let word = filled[index].flatMap { exercise.answers.indices.contains($0) ? exercise.answers[$0] : nil }
         let missed = wrong?.contains(index) == true
         let right = wrong != nil && !missed
         let color = missed ? SpeaklyWeb.danger : right ? SpeaklyWeb.emerald : SpeaklyWeb.accentDark
@@ -112,6 +116,7 @@ struct DictationBlanksView: View {
         let mistakes = exercise.mistakes(filled)
         wrong = mistakes
         announceResult(result(mistakes))
+        if mistakes.isEmpty { onSolved() }
     }
 
     private func result(_ wrong: Set<Int>) -> String {

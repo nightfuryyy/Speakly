@@ -84,6 +84,11 @@ struct AdvancedRetellView: View {
                         Button(english ? "Record the time left" : "Ghi âm thời gian còn lại") {
                             player.record(seconds: max(1, run.seconds - elapsed), window: run.recordingWindow)
                         }.accessibilityIdentifier("advanced.retell.remaining")
+                        if player.hasTake {
+                            Text(english ? "A new recording replaces the one already made in this round."
+                                         : "Thu tiếp sẽ thay bản thu đã có của lượt này.")
+                                .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+                        }
                     } else if player.state == .recording {
                         Button(english ? "Stop recording, keep the timer" : "Dừng ghi, vẫn bấm giờ") { player.finish() }
                             .accessibilityIdentifier("advanced.retell.stop")
@@ -95,7 +100,7 @@ struct AdvancedRetellView: View {
                 } else if paused && elapsed > 0 {
                     Text(english ? "Paused during an interruption. Your outline notes are still here."
                                  : "Đã tạm dừng khi bị gián đoạn. Ghi chú dàn ý của bạn vẫn được giữ.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(SpeaklyWeb.muted)
                     Button(english ? "Resume timer" : "Tiếp tục bấm giờ", systemImage: "play.fill") { start(resuming: true) }
                         .disabled(player.state != .idle)
                         .accessibilityIdentifier("advanced.retell.resume")
@@ -138,11 +143,15 @@ struct AdvancedRetellView: View {
             Text(english ? "For replay only; nothing is sent." : "Chỉ để nghe lại, không gửi đi.")
                 .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
         }
-        .keepScreenAwake(timing || player.state == .recording)
         .onChange(of: timing) { _, active in
+            // The exercise turns timing off when the app or tab is left. Never tie this to a
+            // row disappearing: that also happens on scrolling.
             if !active && !run.finished && clockTask != nil { pauseClock() }
         }
-        .onDisappear { stopClock(resetElapsed: true) }
+        // Unplugged headset or a call while recording: hold the clock too.
+        .onChange(of: player.errorStamp) { _, _ in
+            if timing && player.error == .interrupted { timing = false }
+        }
         if !run.results.isEmpty {
             Section(english ? "Compare rounds" : "So sánh các lượt") {
                 ForEach(run.results.indices, id: \.self) { i in

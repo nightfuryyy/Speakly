@@ -321,7 +321,7 @@ struct PracticeStepStrip: View {
     private var strip: some View {
         let labels = english ? ["Listen", "Speak", "Listen back"] : ["Nghe mẫu", "Nói theo", "Nghe lại"]
         let active = step == .listen ? 0 : (step == .speak ? 1 : 2)
-        let layout = type.isAccessibilitySize && !collapsed
+        let layout = type >= .xxLarge && !collapsed
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(spacing: 10))
         return layout {
@@ -358,7 +358,9 @@ struct PracticeWave: View {
     var body: some View {
         let recording = model.mode == .recording
         // At rest the bars are low and still. Speech raises them; silence visibly flattens them.
-        let scale = !recording ? 0.45 : reduceMotion ? 0.8 : 0.12 + 0.88 * MicLevel.display(model.inputLevel)
+        let level = MicLevel.display(model.inputLevel)
+        // Reduce Motion: three calm steps that still show whether the microphone hears anything.
+        let scale = !recording ? 0.45 : 0.12 + 0.88 * (reduceMotion ? (level * 2).rounded() / 2 : level)
         HStack(spacing: compact ? 1.5 : 2.3) {
             ForEach(heights.indices, id: \.self) { i in
                 Capsule().fill(recording ? SpeaklyWeb.accent : SpeaklyWeb.muted)

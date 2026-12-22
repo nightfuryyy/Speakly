@@ -47,6 +47,12 @@ public struct ReviewQueue: Sendable {
         return Summary(first: due.first?.card ?? new.first, newCount: new.count, dueCount: due.count)
     }
 
+    /// New or due right now. False once the card is graded, or a restore schedules it later.
+    func isWaiting(_ id: String, now: Date) -> Bool {
+        fresh.contains { $0.id == id }
+            || ordered.prefix(summary(now: now).dueCount).contains { $0.card.id == id }
+    }
+
     func ready(now: Date) -> [ReviewCard] {
         ordered.prefix(summary(now: now).dueCount).map { $0.card } + fresh
     }

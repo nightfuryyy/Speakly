@@ -101,6 +101,7 @@ struct StudyNavigation: View {
     @State private var reviewEditing = false
     @Environment(\.timeZone) private var timeZone
     @Environment(\.scenePhase) private var shortcutPhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let shortcuts = StudyShortcutInbox.shared
 
     private func root(_ name: String) -> URL { Bundle.main.bundleURL.appendingPathComponent(name) }
@@ -192,9 +193,11 @@ struct StudyNavigation: View {
     private var brand: some View {
         HStack(spacing: 8) {
             SpeaklyBrandMark().frame(width: 28, height: 28)
-            Text(verbatim: "Speakly")
-                .font(SpeaklyWeb.wordmarkFont).tracking(-0.65)
-                .foregroundStyle(SpeaklyWeb.ink)
+            if !typeSize.isAccessibilitySize {
+                Text(verbatim: "Speakly")
+                    .font(SpeaklyWeb.wordmarkFont).tracking(-0.65)
+                    .foregroundStyle(SpeaklyWeb.ink)
+            }
         }
         .fixedSize()
         .accessibilityElement(children: .ignore)
@@ -204,9 +207,12 @@ struct StudyNavigation: View {
     @ToolbarContentBuilder private var utilityItems: some ToolbarContent {
         assistantItem
         ToolbarItem(placement: .topBarTrailing) {
-            Button { settings = true } label: {
+            Button {
+                dictation.stop()
+                settings = true
+            } label: {
                 Image(systemName: "gearshape").foregroundStyle(SpeaklyWeb.ink)
-                    .frame(minWidth: 32, minHeight: 44).contentShape(Rectangle())
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .accessibilityLabel(t("Cài đặt", "Settings"))
             .accessibilityIdentifier("settings.open")
@@ -411,7 +417,7 @@ struct StudyNavigation: View {
     private func openScheduledReview() {
         // An idle backup screen may still be on the tab's navigation stack.
         // The gate below protects an active Files dialog, preview or edit.
-        reviewPath = []
+        guard leaveReviewDetail() else { return }
         if reminders.preference.dueOnly, let due = nextReviewDate, due <= Date() {
             if due == routineDue {
                 openRoutine(preferDue: true)
@@ -469,29 +475,16 @@ struct StudyNavigation: View {
                 practiceChips
                 if let page { resume(page) }
             }
-            VStack(alignment: .leading, spacing: 0) {
-                practiceMenu
-                if let page { resume(page) }
+            // Largest text sizes: one scrolling row, so the bar never covers a landscape screen.
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    if let page { resume(page) }
+                    practiceChips
+                }
             }
+            .scrollIndicators(.visible)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var practiceMenu: some View {
-        Menu {
-            Button(t("Hội thoại", "Conversation")) { openPractice(.lesson(.conversation)) }
-            Button(t("Phỏng vấn", "Interview")) { openPractice(.lesson(.interview)) }
-        } label: {
-            HStack(spacing: 4) {
-                Text(t("Luyện thêm", "More practice"))
-                Image(systemName: "chevron.down").imageScale(.small)
-            }
-            .studyChip()
-        }
-        .menuIndicator(.hidden)
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("shell.today.sections")
-        .disabled(!controlsAvailable)
     }
 
     private var practiceChips: some View {
@@ -516,6 +509,7 @@ struct StudyNavigation: View {
     private func openAssistant() {
         guard controlsAvailable, !settings, practiceSheet == nil, assistantHandoff == nil else { return }
         dismissKeyboard()
+        dictation.stop()  // A spoken flashcard answer must not keep listening behind the sheet.
         locateAfterAssistant = false
         assistant = true
     }
@@ -529,7 +523,7 @@ struct StudyNavigation: View {
         switch handoff {
         case .draft(let draft):
             StudioRoute(english: english, client: ai, shelf: studio, context: nil,
-                        mediaRoot: root("Media"), initialDraft: draft)
+                        mediaRoot: root("Media"), initialDraft: draft) { aiEpoch &+= 1 }
         case .settings:
             ManagedAISettingsScreen(english: english, ai: ai)
         }
@@ -549,8 +543,20 @@ struct StudyNavigation: View {
         case .fiveMinute:
             openRoutine()
         case .review:
-            reviewPath = []
+            if leaveReviewDetail() { selected = .review }
+        }
+    }
+
+    /// Back to the review queue, unless a lesson opened from a card is still there with an
+    /// answer or a recording. Then only show that tab and let the learner finish.
+    private func leaveReviewDetail() -> Bool {
+        switch reviewPath.last {
+        case .origin?, .mediaOrigin?:
             selected = .review
+            return false
+        default:
+            reviewPath = []
+            return true
         }
     }
 
@@ -764,7 +770,7 @@ struct StudyNavigation: View {
         let (words, sentences) = page.reviewCounts(now: now)
         if words + sentences > 0 {
             items.append(Waiting(id: "review", title: t("Ôn tập", "Review") + " · \(words + sentences)", count: words + sentences) {
-                reviewPath = []
+                guard leaveReviewDetail() else { return }
                 review.openScheduled(sentences: sentences > 0)
                 selected = .review
             })
@@ -893,7 +899,7 @@ struct StudyNavigation: View {
                 .onDisappear { viewingAdvanced = false }
         case .studio:
             StudioRoute(english: english, client: ai, shelf: studio, context: nil,
-                        mediaRoot: root("Media"))
+                        mediaRoot: root("Media")) { aiEpoch &+= 1 }
         }
     }
 

@@ -34,6 +34,23 @@ public struct MediaDictation: Equatable, Sendable {
         }
     }
 
+    /// Words with the punctuation around them, for showing a line rather than scoring it.
+    static func display(_ raw: String) -> [(before: String, word: String, after: String)] {
+        let text = raw.precomposedStringWithCompatibilityMapping
+        guard let expression = wordExpression else { return [] }
+        let ranges = expression.matches(in: text, range: NSRange(text.startIndex..., in: text))
+            .compactMap { Range($0.range, in: text) }
+        return ranges.indices.map { i in
+            // Only marks that touch the word: "word," goes with the word before, and an opening
+            // quote after a space with the word that follows it. A lone dash belongs to neither.
+            let before = text[(i == 0 ? text.startIndex : ranges[i - 1].upperBound)..<ranges[i].lowerBound]
+            let after = text[ranges[i].upperBound..<(i + 1 < ranges.count ? ranges[i + 1].lowerBound : text.endIndex)]
+            let opens = i == 0 || before.contains(where: \.isWhitespace)
+                ? before.reversed().prefix { !$0.isWhitespace }.reversed() : []
+            return (String(opens), String(text[ranges[i]]), String(after.prefix { !$0.isWhitespace }))
+        }
+    }
+
     public static func wordCount(_ text: String) -> Int { words(text).count }
 
     /// Content only, never a copy of anything the learner typed.

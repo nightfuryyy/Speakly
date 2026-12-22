@@ -5,12 +5,18 @@ import Testing
 @Test func dictationBlanksOfferEveryAnswerOnceAndGradeEqualWordsAlike() throws {
     let exercise = try #require(DictationBlanks(["That film, that song"], focusing: [0, 2, 3]))
     #expect(exercise.answers == ["That", "that", "song"])
-    #expect(exercise.lines == [[.blank(0), .word("film"), .blank(1), .blank(2)]])
+    #expect(exercise.lines == [[.blank(0), .word("film,"), .blank(1), .blank(2)]])
     #expect(Set(exercise.choices) == [0, 1, 2])
     #expect(exercise.mistakes([:]) == [0, 1, 2])
     // The two "that" chips are interchangeable; the learner cannot tell them apart.
     #expect(exercise.mistakes([0: 1, 1: 0, 2: 2]).isEmpty)
     #expect(exercise.mistakes([0: 2, 1: 0, 2: 1]) == [0, 2])
+}
+
+@Test func dictationBlanksKeepPunctuationWithoutScoringIt() throws {
+    let exercise = try #require(DictationBlanks(["\"Well, sit down?\" - No."], focusing: [2]))
+    #expect(exercise.lines == [[.word("\"Well,"), .word("sit"), .blank(0), .word("?\""), .word("No.")]])
+    #expect(exercise.answers == ["down"])
 }
 
 @Test func dictationBlanksStayShortAndIgnorePositionsOutsideTheLine() throws {

@@ -52,6 +52,11 @@ private final class LiveTurn {
         id == version && UIApplication.shared.applicationState == .active && phase != .idle
     }
 
+    /// Live must send words only to Google, so every other text route has to be off.
+    static func canReply(_ state: AIState) -> Bool {
+        state.ready && state.primary == .gemini && !state.useManagedText && !state.textFallback
+    }
+
     func begin(_ client: any AIClient, english: Bool, player: PracticeModel) {
         guard phase == .idle else { return }
         speech.stopSpeaking(at: .immediate)
@@ -65,8 +70,7 @@ private final class LiveTurn {
         job = Task { [self] in
             do {
                 let config = await client.snapshot()
-                guard config.ready, config.primary == .gemini,
-                      !config.useManagedText, !config.textFallback else {
+                guard Self.canReply(config) else {
                     if version == id {
                         error = english
                             ? "Select personal Gemini and turn off text fallback before starting Live."
@@ -247,7 +251,8 @@ private struct LiveConversation: View {
                     Text(t("Live gửi giọng nói tới Google Gemini (tối đa 45 giây) bằng khóa của bạn. Không lưu bản thu.",
                            "Live streams your voice to Google Gemini (up to 45 s) with your key. Audio is not saved."))
                     if available == false && turn.phase == .idle {
-                        Text(t("Live cần khóa Gemini của bạn và AI đang bật.", "Live needs your own Gemini key, with AI turned on."))
+                        Text(t("Live cần khóa Gemini của bạn làm dịch vụ chính, AI đang bật, và tắt AI thử nghiệm cùng dự phòng văn bản.",
+                               "Live needs your own Gemini key as the main service, with AI on, and trial AI and text fallback off."))
                             .accessibilityIdentifier("live.unavailable")
                         NavigationLink(t("Mở Cài đặt AI", "Open AI settings")) {
                             ManagedAISettingsScreen(english: english, ai: ai)
@@ -339,11 +344,13 @@ private struct LiveConversation: View {
             // The microphone engine stopped itself (for example a sample-rate change).
             if turn.phase == .listening || turn.phase == .finishing { turn.interrupt(english: english) }
         }
+        .keepScreenAwake(turn.phase == .listening)
     }
 
     private func refreshAvailability() async {
         let state = await ai.snapshot()
         guard !Task.isCancelled else { return }
-        available = LiveInput(state: state, confirmedLiveSending: true, exercise: .sentence) != nil
+        available = LiveTurn.canReply(state)
+            && LiveInput(state: state, confirmedLiveSending: true, exercise: .sentence) != nil
     }
 }

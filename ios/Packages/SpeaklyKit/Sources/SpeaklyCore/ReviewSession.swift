@@ -10,11 +10,13 @@ public struct ReviewSession: Equatable, Sendable {
 
     public init() {}
 
-    /// The pinned card while it still exists, otherwise the first in the queue.
+    /// The pinned card while it still exists and still needs an answer, otherwise the first in the queue.
     public func currentCard(in queue: ReviewQueue, available: [ReviewCard],
                             now: Date) -> (card: ReviewCard?, summary: ReviewQueue.Summary) {
         let summary = queue.summary(now: now, skipping: skipped)
-        let pinned = activeCardID.flatMap { id in available.first { $0.id == id } }
+        let pinned = activeCardID.flatMap { id in
+            queue.isWaiting(id, now: now) ? available.first { $0.id == id } : nil
+        }
         return (pinned ?? summary.first, summary)
     }
 

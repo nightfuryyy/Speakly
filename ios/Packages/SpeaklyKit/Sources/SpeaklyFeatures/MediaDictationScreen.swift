@@ -78,6 +78,9 @@ struct MediaDictationScreen: View {
     @State private var hintOpen = false
     /// Remembered: a learner who prefers tapping should not switch on every line.
     @AppStorage("speakly.dictation.blanks") private var blanks = false
+    @State private var gapChoices: [Int: Int] = [:]
+    /// Solving the gaps shows the line, so typing it afterwards is practice, not a graded attempt.
+    @State private var solvedGaps = false
     @FocusState private var writing: Bool
     @Environment(\.scenePhase) private var phase
 
@@ -133,6 +136,8 @@ struct MediaDictationScreen: View {
         showingMissedWords = false
         correctionDetails = false
         hintOpen = false
+        gapChoices = [:]
+        solvedGaps = false
         revealed = false
         gradedBeforeReveal = false
         reviewFocus = nil
@@ -378,8 +383,8 @@ struct MediaDictationScreen: View {
             ))
             .accessibilityIdentifier("media.dictation.repeat")
             if tapping, let gaps {
-                DictationBlanksView(exercise: gaps, english: english)
-                    .id(item.id)
+                DictationBlanksView(exercise: gaps, english: english, filled: $gapChoices) { solvedGaps = true }
+                    .id(turn.entryID)
                     .padding(.vertical, 4)
             } else if let result = turn.result {
                 Text(verbatim: turn.answer).lineLimit(3)
@@ -439,7 +444,7 @@ struct MediaDictationScreen: View {
         writing = false
         hintOpen = false
         session.stop()
-        gradedBeforeReveal = !revealed
+        gradedBeforeReveal = !revealed && !solvedGaps
         announceResult((english ? "Text match: " : "Độ khớp văn bản: ") + "\(result.score)%")
         if gradedBeforeReveal {
             session.mark(item.id, result: result)
