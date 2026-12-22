@@ -49,6 +49,8 @@ final class PronunciationPlayback {
 
     /// A call or an unplugged headset closed the microphone. Keep what was already said.
     private func recorderInterrupted() {
+        // One unplugged headset can be reported twice. The take is already being kept.
+        if state == .saving { return }
         guard state == .recording else { return interrupt() }
         finish()
         fail(.interrupted)

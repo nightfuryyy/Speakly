@@ -9,8 +9,6 @@ struct DictationBlanksView: View {
     let english: Bool
     /// Blank index to choice index. Owned by the screen, so switching to typing keeps it.
     @Binding var filled: [Int: Int]
-    /// Every gap is right: the whole line is now on screen.
-    let onSolved: @MainActor () -> Void
     @State private var target: Int?
     @State private var wrong: Set<Int>?
 
@@ -62,7 +60,14 @@ struct DictationBlanksView: View {
         case .word(let word):
             Text(verbatim: word).font(SpeaklyWeb.readingFont).foregroundStyle(SpeaklyWeb.ink)
                 .padding(.horizontal, 2).frame(minHeight: 44)
-        case .blank(let index): gap(index)
+        case .blank(let index, let before, let after):
+            // One layout item, so a comma never wraps away from its gap.
+            HStack(spacing: 1) {
+                if !before.isEmpty { Text(verbatim: before) }
+                gap(index)
+                if !after.isEmpty { Text(verbatim: after) }
+            }
+            .font(SpeaklyWeb.readingFont).foregroundStyle(SpeaklyWeb.ink)
         }
     }
 
@@ -116,7 +121,6 @@ struct DictationBlanksView: View {
         let mistakes = exercise.mistakes(filled)
         wrong = mistakes
         announceResult(result(mistakes))
-        if mistakes.isEmpty { onSolved() }
     }
 
     private func result(_ wrong: Set<Int>) -> String {

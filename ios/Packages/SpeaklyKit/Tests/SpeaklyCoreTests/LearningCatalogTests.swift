@@ -245,9 +245,12 @@ private func learningFixture() throws -> LearningCatalog {
     #expect(LearningCatalog.randomSpeakingPrompt(in: [a, b], completed: state.completed)?.id == b.id)
     #expect(LearningCatalog.randomSpeakingPrompt(in: [a], completed: state.completed)?.id == a.id)
     var prefs = SpeakingLibraryFilters()
-    prefs.type = "audio" // No original audio is shipped for these text-only speaking lessons.
-    #expect(LearningCatalog.randomSpeakingPrompt(in: catalog.speakingLessons(prefs, completed: state.completed),
-                                               completed: state.completed) == nil)
+    // The web can filter by recording; iOS ships none and shows no such control, so an
+    // imported choice must not leave the library mysteriously empty.
+    let everything = catalog.speakingLessons(prefs, completed: state.completed).map(\.id)
+    prefs.type = "audio"
+    #expect(!everything.isEmpty)
+    #expect(catalog.speakingLessons(prefs, completed: state.completed).map(\.id) == everything)
     state.select(0, in: a) // Replay does not erase the web completion flag.
     #expect(state.completed.contains(a.id))
 }

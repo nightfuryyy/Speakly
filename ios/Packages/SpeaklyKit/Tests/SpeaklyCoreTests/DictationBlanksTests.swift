@@ -15,7 +15,7 @@ import Testing
 
 @Test func dictationBlanksKeepPunctuationWithoutScoringIt() throws {
     let exercise = try #require(DictationBlanks(["\"Well, sit down?\" - No."], focusing: [2]))
-    #expect(exercise.lines == [[.word("\"Well,"), .word("sit"), .blank(0), .word("?\""), .word("No.")]])
+    #expect(exercise.lines == [[.word("\"Well,"), .word("sit"), .blank(0, after: "?\""), .word("No.")]])
     #expect(exercise.answers == ["down"])
 }
 

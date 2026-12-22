@@ -78,6 +78,8 @@ public final class DeviceSpeechDictation: SpeechDictation {
             let text = result?.bestTranscription.formattedString
             let isFinal = result?.isFinal == true
             let failed = error != nil
+            // Apple reports plain silence as an error too: "No speech detected".
+            let silent = (error as NSError?).map { $0.domain == "kAFAssistantErrorDomain" && $0.code == 1_110 } ?? false
             Task { @MainActor [weak self] in
                 guard let self, self.ticket == id else { return }
                 if let text, !text.isEmpty {
@@ -88,8 +90,8 @@ public final class DeviceSpeechDictation: SpeechDictation {
                 if isFinal {
                     self.terminate(with: .final(self.latestText))
                 } else if failed {
-                    // The recognizer also reports plain silence as an error.
-                    self.terminate(with: .final(self.latestText))
+                    let heard = !self.latestText.isEmpty || silent || self.engine == nil
+                    self.terminate(with: heard ? .final(self.latestText) : .failed)
                 }
             }
         }

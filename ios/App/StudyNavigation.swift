@@ -76,6 +76,8 @@ struct StudyNavigation: View {
     #endif
     @State private var assistant = false
     @State private var locateAfterAssistant = false
+    /// A question typed before "Show me the sample" is waiting when the assistant opens again.
+    @State private var assistantDraft = ""
     @State private var assistantHandoff: AssistantHandoff?
     @State private var sampleGuideToken = 0
     private struct DictationRevision: Equatable { let bundled: UUID?; let saved: UInt64 }
@@ -248,7 +250,7 @@ struct StudyNavigation: View {
         NativeAssistantScreen(english: english, client: ai, context: assistantContext, openDraft: { draft in
             assistantHandoff = .draft(draft)
         }, openSettings: { assistantHandoff = .settings },
-           onClose: { assistant = false }, onLocateSample: assistantSampleAction, dictation: dictation)
+           onClose: { assistant = false }, onLocateSample: assistantSampleAction, draft: $assistantDraft, dictation: dictation)
         // Presented from the assistant, so closing a draft returns to the same conversation.
         .sheet(item: $assistantHandoff, onDismiss: { aiEpoch &+= 1; resetSheetExit() }) { (handoff: AssistantHandoff) in
             assistantHandoffSheet(handoff)
@@ -417,12 +419,12 @@ struct StudyNavigation: View {
     private func openScheduledReview() {
         // An idle backup screen may still be on the tab's navigation stack.
         // The gate below protects an active Files dialog, preview or edit.
+        if reminders.preference.dueOnly, let due = nextReviewDate, due <= Date(), due == routineDue {
+            openRoutine(preferDue: true)
+            return
+        }
         guard leaveReviewDetail() else { return }
         if reminders.preference.dueOnly, let due = nextReviewDate, due <= Date() {
-            if due == routineDue {
-                openRoutine(preferDue: true)
-                return
-            }
             review.openScheduled(sentences: review.page?.firstDeadline(.sentence) == due)
         }
         selected = .review
@@ -478,8 +480,8 @@ struct StudyNavigation: View {
             // Largest text sizes: one scrolling row, so the bar never covers a landscape screen.
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
-                    if let page { resume(page) }
                     practiceChips
+                    if let page { resume(page) }
                 }
             }
             .scrollIndicators(.visible)

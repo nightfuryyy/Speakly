@@ -180,7 +180,10 @@ struct MediaDictationScreen: View {
                         }
                         .accessibilityIdentifier("media.dictation.next")
                     }
-                    Button(english ? "Start over" : "Làm lại") { clear() }
+                    // In gap mode "Clear gaps" does this without touching a typed answer kept behind it.
+                    if !blanks || turn.result != nil {
+                        Button(english ? "Start over" : "Làm lại") { clear() }
+                    }
                 }
             } else {
                 Section {
@@ -230,7 +233,7 @@ struct MediaDictationScreen: View {
             privateLoadVersion = UUID()
         }
         .onDisappear { session.stop(); session.repeatSample = false }
-        .guardsExit(when: turn.result == nil && !turn.answer.isEmpty)
+        .guardsExit(when: turn.result == nil && (!turn.answer.isEmpty || (!gapChoices.isEmpty && !solvedGaps)))
         .onChange(of: phase) { _, state in if state != .active { session.stop() } }
         .sheet(item: $cardDraft) { draft in
             if let review { ReviewEditor(model: review, card: draft, english: english) }
@@ -383,8 +386,12 @@ struct MediaDictationScreen: View {
             ))
             .accessibilityIdentifier("media.dictation.repeat")
             if tapping, let gaps {
-                DictationBlanksView(exercise: gaps, english: english, filled: $gapChoices) { solvedGaps = true }
+                DictationBlanksView(exercise: gaps, english: english, filled: $gapChoices)
                     .id(turn.entryID)
+                    // The full line is readable as soon as every gap is right, checked or not.
+                    .onChange(of: gapChoices) { _, filled in
+                        if gaps.mistakes(filled).isEmpty { solvedGaps = true }
+                    }
                     .padding(.vertical, 4)
             } else if let result = turn.result {
                 Text(verbatim: turn.answer).lineLimit(3)

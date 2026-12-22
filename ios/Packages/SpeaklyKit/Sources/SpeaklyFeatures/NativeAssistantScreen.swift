@@ -23,6 +23,7 @@ public struct NativeAssistantScreen: View {
     @Environment(\.speaklyAISettingsEpoch) private var aiEpoch
     @State private var ai = AIState()
     @State private var question = ""
+    @Binding private var draft: String
     @State private var pending: Task<Void, Never>?
     @State private var status: String?
     @State private var lastReply: Reply?
@@ -54,7 +55,10 @@ public struct NativeAssistantScreen: View {
                 openSettings: @escaping @MainActor () -> Void,
                 onClose: (@MainActor () -> Void)? = nil,
                 onLocateSample: (@MainActor () -> Void)? = nil,
+                draft: Binding<String> = .constant(""),
                 dictation: (any SpeechDictation)? = nil) {
+        _draft = draft
+        _question = State(initialValue: draft.wrappedValue)
         self.dictation = dictation
         self.english = english
         self.client = client
@@ -80,7 +84,7 @@ public struct NativeAssistantScreen: View {
                     .background(SpeaklyWeb.canvas)
                     .accessibilityElement(children: .contain)
                     .accessibilityAction(.escape) { close(onClose) }
-                    .task { headerFocused = true }
+                    .task { headerFocused = true; draft = "" }
                     .presentationDetents(needsRoom ? [.large] : [Self.partial, .large], selection: $detent)
                     .presentationDragIndicator(needsRoom ? .hidden : .visible)
                     .presentationBackground(SpeaklyWeb.canvas)
@@ -411,6 +415,7 @@ public struct NativeAssistantScreen: View {
         Button {
             if tip.key == "locate", isSpeakingPage, let onLocateSample {
                 editing = false
+                draft = question
                 onLocateSample()
             } else {
                 showLocalTip(query: tip.title, tip: tip.reply)

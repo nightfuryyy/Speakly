@@ -5,6 +5,8 @@ public enum DictationEvent: Equatable, Sendable {
     /// A call, a device change or a media reset closed the microphone.
     case interrupted
     case cancelled
+    /// The recognizer failed without hearing anything usable.
+    case failed
 }
 
 /// Speech-to-text for typed fields such as the assistant's question. Implementations
@@ -28,7 +30,7 @@ public extension SpeechDictation {
             case .final(let text):
                 if !text.isEmpty { onText(text) }
                 onEnd()
-            case .interrupted, .cancelled: onEnd()
+            case .interrupted, .cancelled, .failed: onEnd()
             }
         })
     }

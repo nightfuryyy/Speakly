@@ -209,6 +209,10 @@ struct RecallCardView<Grades: View>: View {
                                           "Stopped by an audio interruption. You can edit or speak again.")
                     case .cancelled:
                         listening = false
+                    case .failed:
+                        listening = false
+                        dictationHint = t("Chưa nhận dạng được lúc này. Thử lại hoặc gõ đáp án.",
+                                          "Recognition didn’t work this time. Try again, or type.")
                     }
                 })
             } catch is CancellationError {

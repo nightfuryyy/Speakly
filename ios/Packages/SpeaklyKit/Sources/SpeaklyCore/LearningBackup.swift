@@ -35,7 +35,7 @@ public extension LearningCatalog {
         let level = lessons.contains { $0.level == filters.level } ? filters.level : nil
         return matching(.speaking, level: level ?? "", query: filters.query ?? "").filter { deck in
             return (category == nil || category == (deck.studyCategory ?? "Công việc"))
-                && filters.type != "audio"  // No recorded clip is bundled with any lesson.
+                // `type` (recorded or text) is kept for the web, but no iOS lesson has a recording to filter.
                 && (filters.unfinished != true || !completed.contains(deck.id))
         }
     }
