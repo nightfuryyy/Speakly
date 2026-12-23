@@ -483,6 +483,7 @@ public actor PersonalAI: ManagedInviteClient, SampleVoiceClient {
         // One limit for every provider together: the learner is waiting in silence.
         let deadline = clock.now().addingTimeInterval(Self.sampleWait)
         var failure = AIFailure(.unavailable)
+        var waited = false
         for voice in voices {
             let key = voice.rawValue + "\n" + text
             do {
@@ -495,9 +496,10 @@ public actor PersonalAI: ManagedInviteClient, SampleVoiceClient {
                 try check(nil)
                 SupportLog.shared.record(issue)
                 failure = issue
+                if issue.kind == .timeout { waited = true }  // The next provider may fail for another reason.
             }
         }
-        if failure.kind == .timeout { samplePause = clock.now().addingTimeInterval(180) }
+        if waited { samplePause = clock.now().addingTimeInterval(180) }
         throw failure
     }
 

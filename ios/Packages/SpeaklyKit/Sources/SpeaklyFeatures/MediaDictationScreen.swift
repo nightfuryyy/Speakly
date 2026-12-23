@@ -186,7 +186,11 @@ struct MediaDictationScreen: View {
                     }
                     // In gap mode "Clear gaps" does this without touching a typed answer kept behind it.
                     if !blanks || turn.result != nil {
-                        Button(english ? "Start over" : "Làm lại") { clear() }
+                        Button(english ? "Start over" : "Làm lại") {
+                            let typed = mustType
+                            clear()
+                            mustType = typed
+                        }
                     }
                 }
             } else {

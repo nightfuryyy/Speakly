@@ -154,6 +154,8 @@ private struct AdvancedExercise: View {
     @State private var index = 0
     @State private var attempt = 0
     @State private var timing = false
+    /// A retell round stopped by a call or by leaving the app, waiting to be resumed.
+    @State private var paused = false
     @State private var opened = false
     @Environment(\.scenePhase) private var phase
 
@@ -181,6 +183,7 @@ private struct AdvancedExercise: View {
 
     private func move(_ next: Int) {
         guard !timing, !player.busy, (0..<count).contains(next) else { return }
+        paused = false
         player.cancel(clear: true)
         index = next
         attempt += 1
@@ -207,7 +210,8 @@ private struct AdvancedExercise: View {
                 case .echo:
                     AdvancedEchoView(unit: pack.echo[index], english: english, player: player, shadow: shadow)
                 case .retell:
-                    AdvancedRetellView(stories: pack.storyPairs[index], english: english, player: player, timing: $timing)
+                    AdvancedRetellView(stories: pack.storyPairs[index], english: english, player: player, timing: $timing,
+                                       paused: $paused)
                 case .gap:
                     AdvancedGapView(scene: pack.gap[index], english: english, player: player)
                 }
@@ -229,7 +233,7 @@ private struct AdvancedExercise: View {
         .navigationBarTitleDisplayMode(.inline)
         .keepScreenAwake(timing || player.state == .recording)
         // A second tap on the current tab would pop this screen and lose the round.
-        .toolbar(timing ? .hidden : .automatic, for: .tabBar)
+        .toolbar(timing || paused ? .hidden : .automatic, for: .tabBar)
         .onChange(of: timing || player.state != .idle) { _, busy in onBusy(busy) }
         .onChange(of: phase) { _, next in
             if next == .background {

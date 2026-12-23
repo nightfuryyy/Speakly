@@ -12,7 +12,7 @@ struct AdvancedRetellView: View {
     @State private var run = AdvancedRetell()
     @State private var notes = ["", "", ""]
     @State private var elapsed = 0
-    @State private var paused = false
+    @Binding var paused: Bool
     @State private var clockTask: Task<Void, Never>?
 
     private var story: AdvancedPack.Story { stories[run.transfer ? 1 : 0] }

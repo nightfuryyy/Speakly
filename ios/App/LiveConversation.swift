@@ -194,12 +194,14 @@ private final class LiveTurn {
         try? session.setCategory(.playback, mode: .spokenAudio)
         try? session.setActive(true)
         let line = AVSpeechUtterance(string: reply)
-        line.voice = DeviceVoices.sample()
+        line.voice = DeviceVoices.sample() ?? AVSpeechSynthesisVoice(language: "en-US")
         speech.speak(line)
         reading?.cancel()
         reading = Task { [weak self] in
-            // Speech may only report itself on a later run-loop turn.
-            try? await Task.sleep(for: .milliseconds(500))
+            // A large voice can take a few seconds to load the first time; do not cut it off.
+            for _ in 0..<40 where !Task.isCancelled && self?.speech.isSpeaking == false {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
             while !Task.isCancelled, self?.speech.isSpeaking == true {
                 try? await Task.sleep(for: .milliseconds(250))
             }

@@ -122,7 +122,9 @@ public struct NativeAssistantScreen: View {
             if let client { ai = await client.snapshot() }
         }
         // Editing by hand wins over words the recognizer is still finishing.
-        .onChange(of: editing) { _, typing in if typing { stopListening() } }
+        .onChange(of: editing) { _, typing in
+            if typing { stopListening(); dictationHint = nil }
+        }
         .onChange(of: question) { _, _ in
             if lastReply != nil { previousReply = true }
         }
@@ -233,6 +235,7 @@ public struct NativeAssistantScreen: View {
     private func clearConversation() {
         if pending != nil { cancel(announce: false) }
         if listening { dictation?.stop() }
+        dictationHint = nil
         editing = false
         lastReply = nil
         question = ""
@@ -731,6 +734,7 @@ public struct NativeAssistantScreen: View {
         let value = copy(vi, en)
         return Button {
             stopListening()
+            dictationHint = nil
             question = value
             editing = false
             exampleEvent &+= 1
@@ -751,6 +755,7 @@ public struct NativeAssistantScreen: View {
 
     private func submit() {
         guard pending == nil else { return }
+        dictationHint = nil
         let query = question.trimmingCharacters(in: .whitespacesAndNewlines)
         status = nil
         previousReply = lastReply != nil

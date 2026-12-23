@@ -216,6 +216,21 @@ private func sampleAI(_ transport: SampleTransport, vendors: [AIVendor],
     try await clock.sleep(milliseconds: 181_000)
     await transport.delayGroq(clock, milliseconds: 0)
     #expect(try await ai.sampleAudio("Goodbye") == voiceFixture)
+
+    // The backup's quota is used up, so the last error is not the slow one. Still wait only once.
+    let both = SampleTransport()
+    let time = AIClockFixture()
+    let pair = try await sampleAI(both, vendors: [.gemini, .groq], clock: time)
+    await both.set(groq: 200, google: 429)
+    // Too long for Groq, so only Gemini starts cooling down.
+    await #expect(throws: AIFailure.self) { try await pair.sampleAudio(String(repeating: "a", count: 201)) }
+    #expect(await both.asked == [.gemini])
+    await both.delayGroq(time, milliseconds: 11_000)
+    await #expect(throws: AIFailure.self) { try await pair.sampleAudio("Two") }
+    let asked = await both.asked.count
+    #expect(asked == 2)
+    await #expect(throws: AIFailure(.timeout)) { try await pair.sampleAudio("Three") }
+    #expect(await both.asked.count == asked, "No second wait after a slow answer")
 }
 
 @Test func deviceVoiceNeverPicksARoboticOneByListOrder() {
