@@ -1,0 +1,8 @@
+tiny-voca-ane
+A Core ML port of tiny-voca (https://github.com/n4ze3m/tiny-voca) by Muhammed Nazeem.
+tiny-voca and its weights are licensed under the Apache License 2.0.
+
+Micro Voca weights converted from https://huggingface.co/oddadmix/micro-voca-english
+Swift adapted from https://github.com/razorback16/tiny-voca-ane for single-function models, Micro dimensions, speakers, and raw output buffers.
+Phones generated offline with https://github.com/n4ze3m/dizione
+Speakly catalog — Required Notice: Copyright (c) 2026 QuanNDbk98

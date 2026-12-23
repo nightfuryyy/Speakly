@@ -89,8 +89,16 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
         let clock = ContinuousClock()
         let started = clock.now
         var timeout: Duration = .seconds(20)
+        let audio: AVAudioPlayer?
         if let path = sample.clip, let file = audioFile(path) {
-            let next = try AVAudioPlayer(contentsOf: file)
+            audio = try AVAudioPlayer(contentsOf: file)
+        } else {
+            let data = await LocalSpeech.shared.sample(sample.text, sentence: .female)
+            try Task.checkCancellation()
+            guard ticket == generation else { throw CancellationError() }
+            audio = data.flatMap { try? AVAudioPlayer(data: $0) }
+        }
+        if let next = audio {
             player = next
             next.delegate = self
             next.enableRate = true

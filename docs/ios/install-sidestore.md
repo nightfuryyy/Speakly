@@ -91,3 +91,9 @@ Bản **A** (0.1.0) chỉ hiện số kiểm tra, thông tin bản cài và ngô
 ### Phạm vi nhánh đồng bộ 23 luồng (chưa ký nghiệm thu iPhone)
 
 Không dùng kết quả Swift/Linux hay Simulator thay chữ ký thiết bị. Từ một phiên mới, người kiểm thử cần kiểm 375×667/402×874/440×956 tương ứng trên thiết bị khả dụng, Việt/Anh, sáng/tối và chữ lớn. Dùng dữ liệu tổng hợp. Kiểm tiếp tục đúng câu khi từ chối mic, nhập/hủy tệp Files, Bluetooth vào/ra giữa lượt, nghe đủ điểm cuối của 90s và 4–3–2, thiếu quyền Speech, hai câu phụ đề trùng nội dung ở hai nguồn, sửa lỗi nghe chép 1→0, và nhắc lịch khi khóa màn hình. Ghi phiên bản iOS, build, kích thước và đạt/trượt, không ghi bản thu, bản chép hay dữ liệu riêng trong biên bản. [Chi tiết theo luồng](learning-parity-23.md).
+
+### Kiểm tra Micro Voca trên iPhone — chưa xác nhận
+
+- [ ] Bật chế độ máy bay trước lần mở đầu. Nghe ship/sheep, một câu luyện phát âm và một thẻ chủ đề.
+- [ ] Đổi tốc độ, nhấn nghe liên tiếp, dừng và chuyển sang ghi âm. Xác nhận không phát chồng.
+- [ ] Đo độ trễ lần đầu, lần phát lại và bộ nhớ trên thiết bị. Kiểm tra giọng dự phòng với câu ngoài catalog.

@@ -129,7 +129,7 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
     public var inputLevel: Float { device.inputLevel }
     public var takeDurationSeconds: Double? { device.takeDurationSeconds }
 
-    /// `online` is tried first for bundled text. A learner's own text always stays on the device.
+    /// Use online speech only for content outside the local voice catalog. A learner's own text always stays on the device.
     public init(card: LearningCard, device: any PracticeAudio, online: (any SampleVoiceClient)? = nil) {
         self.card = card
         self.online = card.isDraft ? nil : online
@@ -178,9 +178,11 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
         guard id == card.id, waiting == nil else { throw PracticeError.content }
         generation &+= 1
         let ticket = generation
-        // No key, no network, or a used-up quota: read with the installed voice instead.
-        fetching = online != nil
-        let bytes = try? await online?.sampleAudio(card.text)
+        fetching = true
+        var bytes = await LocalSpeech.shared.sample(card.text, sentence: .male)
+        if bytes == nil, ticket == generation, !Task.isCancelled {
+            bytes = try? await online?.sampleAudio(card.text)
+        }
         if ticket == generation { fetching = false }
         if let bytes {
             try Task.checkCancellation()

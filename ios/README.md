@@ -61,3 +61,23 @@ Lệnh cuối chỉ xác minh dữ liệu và quy tắc đóng gói bằng mẫu
 - `ios` dùng XcodeGen 2.49.1. PR vào `ios-main` dùng macOS 15 / Xcode 26.3 / simulator iOS 26.2; sau khi push `ios-main`, CI kiểm lõi, build và mở bài ngoại tuyến trên macOS 26 / Xcode 26.5 / simulator iOS 26.5 (ưu tiên iPhone 17e nếu có), không chạy lại toàn bộ XCTest. Chuyển PR từ nháp sang sẵn sàng không chạy lại với cùng mã. [Kịch bản CI](scripts/ci.sh) không tự tạo hoặc tải IPA lên. Hai gói A/B chưa ký chỉ được tạo bằng lệnh `ci.sh package` nếu có yêu cầu riêng trong môi trường tin cậy. Không phát IPA hoặc log thiết bị từ repo công khai. GitHub Actions chạy kiểm thử tự động, không thay thế việc cài, gia hạn và thử mic trên iPhone thật.
 - Thêm chức năng ở [SpeaklyKit](Packages/SpeaklyKit); lắp dịch vụ trong [App](App). Đối chiếu lại dữ liệu và giấy phép trước khi mở rộng kho. Không thay đổi API web để làm test iOS qua.
 - **Báo lỗi:** trong **Cài đặt → Chẩn đoán** xem các mã lỗi của phiên hiện tại. Chỉ dùng **Chia sẻ** sau khi xem trước. Ghi thêm phiên bản iOS và bước gặp lỗi. Không đính kèm bản ghi, Apple Account, tệp ghép đôi, mã đăng nhập hoặc khóa API. Nếu khôi phục có vấn đề, giữ nguyên app và dữ liệu thay vì gỡ cài đặt.
+
+### Micro Voca offline samples
+
+On an Apple Silicon Mac with Xcode, run from ios/ after exporting the catalog:
+
+```sh
+bash scripts/prepare-voca.sh
+swiftc -O -swift-version 6 Packages/SpeaklyKit/Sources/SpeaklyServices/MicroVoca/*.swift scripts/test-voca.swift -o "$TMPDIR/check-voca"
+"$TMPDIR/check-voca" "$PWD/Generated/MicroVoca"
+```
+
+The normal content and tester scripts prepare the same resources before XcodeGen.
+The fixed iOS 17 models take up to 96 tokens and 512 frames. The source packages
+are conversions of oddadmix/micro-voca-english using tiny-voca-ane with one
+function per package. See MicroVoca/NOTICE and the adjacent licenses.
+For new catalog text, generate [ids, stress] with Dizione offline in phones.json.
+Use splits.json for reviewed phrase boundaries when a sentence exceeds the frame
+limit. Unknown text uses the existing playback fallback. Single words use a000,
+pronunciation phrases use sf1 and learning sentences use am6. The CLI checks
+audio generation and decoding, not pronunciation or iPhone performance.

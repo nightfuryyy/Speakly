@@ -19,6 +19,9 @@ targets:
     platform: iOS
     sources:
       - path: App
+      - path: Generated/MicroVoca
+        type: folder
+        buildPhase: resources
       - path: Generated/Lesson
         type: folder
         buildPhase: resources

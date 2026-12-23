@@ -210,6 +210,24 @@ with ZipFile(file) as ipa:
             raise ValueError("Invalid design bundle metadata")
         allowed_app.add(design_bundle + "Info.plist")
     if sha != "fixture":
+        # Folder reference: byte-for-byte output from the local Core ML compiler.
+        voca = source.parent / "MicroVoca"
+        assets = {"phones.json", "splits.json", "NOTICE", "LICENSE", "LICENSE.cmudict", "LICENSE.homograph-data"}
+        for model in ("Encoder", "Decoder", "Vocoder"):
+            folder = voca / (model + ".mlmodelc")
+            for required in ("model.mil", "coremldata.bin", "weights/weight.bin"):
+                if not (folder / required).is_file():
+                    raise ValueError("Missing compiled Micro Voca resource")
+            for item in folder.rglob("*"):
+                if item.is_file():
+                    assets.add(item.relative_to(voca).as_posix())
+        for asset in assets:
+            original = voca / asset
+            entry = "MicroVoca/" + asset
+            if (original.is_symlink() or not original.is_file() or root + entry not in names
+                    or ipa.read(root + entry) != original.read_bytes()):
+                raise ValueError("Missing or altered Micro Voca asset")
+            allowed_app.add(entry)
         for name in ("index.html", "engine.js", "wasm.js", "bundle.js", "model.js", "notice.txt"):
             relative = "Phonemes/" + name
             original = source.parent / relative
