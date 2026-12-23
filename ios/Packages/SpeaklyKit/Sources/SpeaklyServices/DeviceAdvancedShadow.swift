@@ -16,10 +16,7 @@ public final class DeviceAdvancedShadow: AdvancedShadow {
         stop()
         guard AVAudioSession.sharedInstance().category == .playAndRecord,
               !text.isEmpty, text.count <= 600,
-              let voice = AVSpeechSynthesisVoice.speechVoices().first(where: {
-                  $0.language.lowercased() == "en-us" && !$0.voiceTraits.contains(.isPersonalVoice)
-                      && !$0.voiceTraits.contains(.isNoveltyVoice)
-              }) else { return false }
+              let voice = DeviceVoices.sample() else { return false }
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate

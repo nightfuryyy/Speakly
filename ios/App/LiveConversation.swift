@@ -47,6 +47,8 @@ private final class LiveTurn {
     private var job: Task<Void, Never>?
     private var producer: Task<Void, Never>?
     private let speech = AVSpeechSynthesizer()
+    /// Alive while a reply is read aloud and this screen holds the speaker.
+    private var reading: Task<Void, Never>?
 
     private func permits(_ id: UUID) -> Bool {
         id == version && UIApplication.shared.applicationState == .active && phase != .idle
@@ -60,6 +62,7 @@ private final class LiveTurn {
     func begin(_ client: any AIClient, english: Bool, player: PracticeModel) {
         guard phase == .idle else { return }
         speech.stopSpeaking(at: .immediate)
+        releaseSpeaker()
         let id = UUID()
         version = id
         let capture = LiveMicrophone()
@@ -154,7 +157,7 @@ private final class LiveTurn {
     func interrupt(english: Bool) {
         // A reply is read aloud after the turn itself is over.
         speech.stopSpeaking(at: .immediate)
-        guard phase != .idle else { return }
+        guard phase != .idle else { return releaseSpeaker() }
         microphoneDenied = false
         // While Gemini is answering, the transcript is still on screen and can be sent again.
         let answering = phase == .responding
@@ -180,6 +183,7 @@ private final class LiveTurn {
         interim = ""
         phase = .idle
         speech.stopSpeaking(at: .immediate)
+        releaseSpeaker()
     }
     func readReply() {
         // Never switch the session (or speak into the mic) while a turn is being captured.
@@ -190,8 +194,27 @@ private final class LiveTurn {
         try? session.setCategory(.playback, mode: .spokenAudio)
         try? session.setActive(true)
         let line = AVSpeechUtterance(string: reply)
-        line.voice = AVSpeechSynthesisVoice(language: "en-US")
+        line.voice = DeviceVoices.sample()
         speech.speak(line)
+        reading?.cancel()
+        reading = Task { [weak self] in
+            // Speech may only report itself on a later run-loop turn.
+            try? await Task.sleep(for: .milliseconds(500))
+            while !Task.isCancelled, self?.speech.isSpeaking == true {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            if !Task.isCancelled { self?.releaseSpeaker() }
+        }
+    }
+
+    /// Lets the learner's own music or podcast resume once the reply has been read.
+    private func releaseSpeaker() {
+        guard reading != nil else { return }
+        reading?.cancel()
+        reading = nil
+        // A new turn owns the session now.
+        guard phase != .listening && phase != .finishing else { return }
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
     func respond(_ client: any AIClient, english: Bool) {
         guard phase == .idle, !transcript.isEmpty else { return }

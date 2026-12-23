@@ -144,7 +144,7 @@
 ### W10 · Mẫu nghe và kiểm soát phát
 
 - PARTIAL: Kết thúc thành công, lỗi, hủy, timeout và phát lại trên mô hình giả. Cần nghe bản thu, TTS và gián đoạn thật.
-- Mã: `AudioPlaybackEnd`, `DeviceAudio`, `LearningServices`, `DevicePronunciationAudio`, `DeviceVoices`, `BetterVoiceTip`
+- Mã: `AudioPlaybackEnd`, `DeviceAudio`, `LearningServices`, `DevicePronunciationAudio`, `DeviceVoices`, `DeviceVoiceChoice`, `BetterVoiceTip`
 - U: `playbackRequiresPositiveCompletionAndTerminalEventsAreOneShot`, `playbackStartFailureAndMissingCallbacksNeverComplete`, `playbackCancellationBeforeOrDuringPlaybackCannotBecomeSuccess`, `playbackWatchdogUsesEffectiveRateAndRejectsInvalidDuration`, `paceChangesOnlyTheReferenceNotTheTake`
 - S: `testOfflineLoopAndResume`, `testDeniedMicLeavesStudyAvailable`
 
@@ -320,7 +320,7 @@
 
 - PARTIAL: Bộ đệm và PCM tổng hợp, từ chối mic, thu lại hỏng giữ bản tốt. Cần đo mic, tệp và quyền hệ thống thật.
 - Mã: `CaptureBuffer`, `DeviceAudio`, `TestAudio`, `Take`, `MicLevel`, `ReviewWaveConversion`, `RecordingRequestState`
-- U: `microphoneMeterSeparatesSilenceFromSpeech`, `microphoneLevelFollowsTheLatestBlockAndRestsAtZero`, `fullLengthSyntheticTakeUsesLeftChannelAndStopsAtNinetySeconds`, `nonFiniteInputAndShortCapturesAreNotSuccessfulTakes`, `boundedMonoInputHonorsStrideAndCapacity`, `previousTakeSurvivesInterruptionAndQuietRetry`, `fullBufferEndsTheAttemptAndDoesNotRestart`, `windowsBoundEverySupportedHardwareRate`, `selectedWindowReachesRecorderAndStopsAtCapacity`, `acceptOnlyBoundedAudibleMonoPCMBeforeNetwork`, `deviceRatesConvertBeforeSubmission`
+- U: `microphoneMeterSeparatesSilenceFromSpeech`, `microphoneLevelFollowsTheLatestBlockAndRestsAtZero`, `fullLengthSyntheticTakeUsesLeftChannelAndStopsAtNinetySeconds`, `nonFiniteInputAndShortCapturesAreNotSuccessfulTakes`, `boundedMonoInputHonorsStrideAndCapacity`, `previousTakeSurvivesInterruptionAndQuietRetry`, `firstTakeCutShortByACallIsKeptAndLeavingOnPurposeStillDiscards`, `fullBufferEndsTheAttemptAndDoesNotRestart`, `windowsBoundEverySupportedHardwareRate`, `selectedWindowReachesRecorderAndStopsAtCapacity`, `acceptOnlyBoundedAudibleMonoPCMBeforeNetwork`, `deviceRatesConvertBeforeSubmission`
 - S: `testOfflineLoopAndResume`, `testDeniedMicLeavesStudyAvailable`, `testC13C15FailedRetryKeepsOldTakeLocalAndFreshTakeNeedsConsent`
 
 ### N07 · Gián đoạn âm thanh
@@ -397,7 +397,7 @@
 
 - PARTIAL: Kiểm cho phép từng lượt, WAV hữu hạn và không tự chuyển giọng khác. Nghe mẫu ở bài có sẵn thử Groq rồi Gemini; chưa kiểm bước chuyển sang giọng máy và âm thanh thật. Cần thử dịch vụ và đường phát thật. Có ca quyền chữ, bản thu và đọc mẫu riêng, dừng giọng giả lập.
 - Mã: `AISpeechButton`, `AISpeechService`, `AIVoice`, `LabeledSwitchRow`, `SampleVoiceNote`
-- U: `onlineVoiceRequiresFreshExplicitPermissionAndUsesOnlyText`, `refusingOversizeTextAndAvoidingVoiceFallback`, `voiceModelsOnlyPlayCompleteBoundedWAV`, `lessonSamplesUseGroqThenGeminiAndNeverRepeatAPaidRequest`, `lessonSamplesStopWithAIAndDoNotPauseTextOnTheSameKey`
+- U: `onlineVoiceRequiresFreshExplicitPermissionAndUsesOnlyText`, `refusingOversizeTextAndAvoidingVoiceFallback`, `voiceModelsOnlyPlayCompleteBoundedWAV`, `lessonSamplesUseGroqThenGeminiAndNeverRepeatAPaidRequest`, `lessonSamplesStopWithAIAndDoNotPauseTextOnTheSameKey`, `slowLessonSamplesShareOneWaitThenUseTheDeviceVoiceForAWhile`, `deviceVoiceNeverPicksARoboticOneByListOrder`
 - S: `testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop`
 
 ### W29 · Trợ lý hướng dẫn

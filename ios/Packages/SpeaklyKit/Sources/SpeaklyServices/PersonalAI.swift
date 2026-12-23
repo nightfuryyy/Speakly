@@ -25,7 +25,10 @@ public actor PersonalAI: ManagedInviteClient, SampleVoiceClient {
     private var recordingPins = [AIVendor: Int]()
     /// Samples heard in this run, oldest first. Replays cost no quota and nothing reaches the disk.
     private var samples = [(key: String, clip: Data)]()
+    /// After a slow connection, use the device voice at once for a while instead of waiting again.
+    private var samplePause: Date?
     private static let sampleBytes = 12 * 1024 * 1024
+    private static let sampleWait: TimeInterval = 10
     private var activeID: UUID?
     private var cancelWork: (@Sendable () -> Void)?
 
@@ -208,6 +211,7 @@ public actor PersonalAI: ManagedInviteClient, SampleVoiceClient {
         default: guard revision == state.revision else { throw AIFailure(.cancelled) }
         }
         cancel()
+        samplePause = nil  // A changed key or service deserves a fresh try.
         var next = state
         switch change {
         case .enabled(let on):
@@ -475,12 +479,14 @@ public actor PersonalAI: ManagedInviteClient, SampleVoiceClient {
             self.samples.first { $0.key == voice.rawValue + "\n" + text }
         }.first
         if let heard { return heard.clip }
+        if let samplePause, clock.now() < samplePause { throw AIFailure(.timeout) }
+        // One limit for every provider together: the learner is waiting in silence.
+        let deadline = clock.now().addingTimeInterval(Self.sampleWait)
         var failure = AIFailure(.unavailable)
         for voice in voices {
             let key = voice.rawValue + "\n" + text
             do {
-                let output = try await send(nil, vendor: voice.vendor, action: .speech(voice, text),
-                                            deadline: clock.now().addingTimeInterval(10))
+                let output = try await send(nil, vendor: voice.vendor, action: .speech(voice, text), deadline: deadline)
                 guard case .audio(let clip) = output else { throw AIFailure(.audio) }
                 samples.append((key, clip))
                 while samples.reduce(0, { $0 + $1.clip.count }) > Self.sampleBytes { samples.removeFirst() }
@@ -491,6 +497,7 @@ public actor PersonalAI: ManagedInviteClient, SampleVoiceClient {
                 failure = issue
             }
         }
+        if failure.kind == .timeout { samplePause = clock.now().addingTimeInterval(180) }
         throw failure
     }
 

@@ -157,6 +157,28 @@ private func settle(_ model: PracticeModel, _ expected: PracticeModel.Mode) asyn
 }
 
 @MainActor
+@Test func firstTakeCutShortByACallIsKeptAndLeavingOnPurposeStillDiscards() async throws {
+    let audio = FakeAudio()
+    let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio, window: .longAnswer)
+    await model.load()
+    model.record()
+    try await settle(model, .recording)
+    audio.onInterruption?()
+    try await settle(model, .idle)
+    #expect(model.hasTake && model.keptInterruptedTake && model.recordedCount == 1)
+    model.play(own: true)
+    #expect(model.problem == nil && !model.keptInterruptedTake)
+    try await settle(model, .idle)
+
+    let other = PracticeModel(store: MemoryLesson(try lesson()), audio: FakeAudio(), window: .longAnswer)
+    await other.load()
+    other.record()
+    try await settle(other, .recording)
+    other.interrupt()
+    #expect(other.mode == .idle && !other.hasTake && other.recordedCount == 0)
+}
+
+@MainActor
 @Test func previousTakeSurvivesInterruptionAndQuietRetry() async throws {
     let audio = FakeAudio()
     let model = PracticeModel(store: MemoryLesson(try lesson()), audio: audio)
@@ -171,10 +193,19 @@ private func settle(_ model: PracticeModel, _ expected: PracticeModel.Mode) asyn
     #expect(model.shareableTakeID == nil)
     try await settle(model, .recording)
     audio.onInterruption?()
-    #expect(model.shareableTakeID == nil)
-    #expect(model.problem == .interrupted)
+    try await settle(model, .idle)
+    #expect(model.shareableTakeID != nil, "Words spoken before a call are kept")
+    #expect(model.problem == .interrupted && model.keptInterruptedTake)
     #expect(model.hasTake)
     audio.failFinish = true
+    model.record()
+    #expect(!model.keptInterruptedTake)
+    try await settle(model, .recording)
+    audio.onInterruption?()
+    audio.onInterruption?()  // iOS may report one call twice.
+    try await settle(model, .idle)
+    #expect(model.problem == .interrupted && !model.keptInterruptedTake, "Nothing was said before this call")
+    #expect(model.shareableTakeID == nil && model.hasTake)
     model.record()
     try await settle(model, .recording)
     model.stop()
@@ -187,7 +218,7 @@ private func settle(_ model: PracticeModel, _ expected: PracticeModel.Mode) asyn
     try await settle(model, .recording)
     model.stop()
     try await settle(model, .idle)
-    #expect(model.recordedCount == 2 && model.completedTurnCount == 1)
+    #expect(model.recordedCount == 3 && model.completedTurnCount == 1)
     let approvedID = try #require(model.shareableTakeID)
     model.play(own: true)
     try await settle(model, .idle)

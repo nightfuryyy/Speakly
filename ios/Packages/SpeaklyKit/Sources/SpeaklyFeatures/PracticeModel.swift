@@ -55,6 +55,8 @@ public final class PracticeModel {
     /// most recent *attempt*, if successfully completed, can be sent.
     public private(set) var shareableTakeID: UUID?
     public private(set) var problem: PracticeError?
+    /// A call or a headset ended the last recording, and what was said until then is the current take.
+    public private(set) var keptInterruptedTake = false
     public private(set) var storageWarning = false
     public private(set) var seconds = 0
     /// Live microphone level, 0...1. Read it only in the small view that draws it.
@@ -98,7 +100,7 @@ public final class PracticeModel {
         self.store = store
         self.audio = audio
         self.wordAudio = wordAudio
-        audio.onInterruption = { [weak self] in self?.interrupt() }
+        audio.onInterruption = { [weak self] in self?.deviceInterrupted() }
         wordAudio?.recorder.onInterruption = { [weak self] in
             guard self?.playingWordIndex != nil else { return }
             self?.interrupt()
@@ -147,6 +149,16 @@ public final class PracticeModel {
     /// Something outside the learner's control ended the audio: say so.
     public func interrupt() {
         if halt() { problem = .interrupted }
+    }
+
+    /// The device closed the microphone or the speaker. Words already spoken are still in the
+    /// recorder's memory, so finish that take instead of dropping it.
+    private func deviceInterrupted() {
+        switch mode {
+        case .recording: endRecording(interrupted: true)
+        case .processing: break  // The take is already being kept.
+        default: interrupt()
+        }
     }
 
     /// The learner pressed Stop. That is not an error.
@@ -211,6 +223,7 @@ public final class PracticeModel {
         shareableTakeID = nil
         stoppedAtLimit = false
         problem = nil
+        keptInterruptedTake = false
     }
 
     public func play(own: Bool, pace: SamplePace = .normal) {
@@ -287,9 +300,19 @@ public final class PracticeModel {
 
     public func stop() {
         guard mode == .recording else { return }
+        endRecording(interrupted: false)
+    }
+
+    private func endRecording(interrupted: Bool) {
         // Replace the clock task without stopping the device input twice.
         action?.cancel()
-        perform(.processing) { model in try await model.completeTake() }
+        perform(.processing) { model in
+            do { try await model.completeTake() } catch let issue {
+                // Nothing usable was said before the call: that is the interruption's fault, not the learner's.
+                throw interrupted && !(issue is CancellationError) ? PracticeError.interrupted as any Error : issue
+            }
+            if interrupted { model.keptInterruptedTake = true; model.problem = .interrupted }
+        }
         // The screen may already be going away. Stay alive until the microphone is released.
         let finishing = action
         Task {
@@ -340,6 +363,7 @@ public final class PracticeModel {
         let ticket = token
         mode = newMode
         problem = nil
+        keptInterruptedTake = false
         action = Task { [weak self] in
             guard let self, token == ticket else { return }
             do {

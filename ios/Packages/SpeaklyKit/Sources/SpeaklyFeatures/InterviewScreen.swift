@@ -76,6 +76,8 @@ public struct InterviewScreen: View {
         .navigationTitle(t("Phỏng vấn", "Interview"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(active != nil)
+        // Tapping the current tab again pops to its root and would drop the answers without asking.
+        .toolbar(active != nil ? .hidden : .automatic, for: .tabBar)
         // Back already asks before discarding answers; swipe-down and the sheet's Done must too.
         .guardsExit(when: active != nil || typed(profile) != typed(baseline))
         .task(id: ReviewerVersion(scene: scenePhase, settings: aiEpoch)) {

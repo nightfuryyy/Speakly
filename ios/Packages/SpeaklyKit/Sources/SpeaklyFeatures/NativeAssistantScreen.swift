@@ -18,6 +18,8 @@ public struct NativeAssistantScreen: View {
     @State private var listening = false
     @State private var dictationIssue: String?
     @State private var dictationDenied = false
+    /// Why listening ended without text. Not an error.
+    @State private var dictationHint: String?
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.speaklyAISettingsEpoch) private var aiEpoch
@@ -73,8 +75,22 @@ public struct NativeAssistantScreen: View {
     private func copy(_ vi: String, _ en: String) -> String { english ? en : vi }
     /// Closing would lose a typed question, a reply or a request in progress.
     private var hasContent: Bool {
-        pending != nil || listening || lastReply != nil
+        pending != nil || listening || hasReplyWorthKeeping
             || !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// A built-in tip is one tap away again; an AI answer or a draft is not.
+    private var hasReplyWorthKeeping: Bool {
+        switch lastReply {
+        case nil, .local: false
+        case .draft, .answer: true
+        }
+    }
+
+    private func stopListening() {
+        guard listening else { return }
+        listening = false
+        dictation?.stop()
     }
 
     public var body: some View {
@@ -105,6 +121,8 @@ public struct NativeAssistantScreen: View {
         .task(id: aiEpoch) {
             if let client { ai = await client.snapshot() }
         }
+        // Editing by hand wins over words the recognizer is still finishing.
+        .onChange(of: editing) { _, typing in if typing { stopListening() } }
         .onChange(of: question) { _, _ in
             if lastReply != nil { previousReply = true }
         }
@@ -466,6 +484,9 @@ public struct NativeAssistantScreen: View {
                 if dictationDenied {
                     OpenAppSettingsButton(english: english, identifier: "assistant.dictate.settings")
                 }
+            } else if let dictationHint {
+                Text(dictationHint).font(.footnote).foregroundStyle(SpeaklyWeb.muted)
+                    .accessibilityIdentifier("assistant.dictate.hint")
             }
             if question.utf16.count > 500 {
                 Text(copy("Câu hỏi tối đa 500 ký tự.", "Questions can be up to 500 characters."))
@@ -552,14 +573,37 @@ public struct NativeAssistantScreen: View {
         }
         dictationIssue = nil
         dictationDenied = false
+        dictationHint = nil
         editing = false
         let base = question.trimmingCharacters(in: .whitespacesAndNewlines)
         listening = true
         Task { @MainActor in
             do {
-                try await dictation.start(onText: { spoken in
-                    question = base.isEmpty ? spoken : base + " " + spoken
-                }, onEnd: { listening = false })
+                try await dictation.start(onEvent: { event in
+                    // Typing or choosing an example already ended this turn.
+                    guard listening else { return }
+                    switch event {
+                    case .partial(let text), .final(let text):
+                        if !text.isEmpty { question = base.isEmpty ? text : base + " " + text }
+                        if case .final = event {
+                            listening = false
+                            if text.isEmpty {
+                                dictationHint = copy("Chưa nghe rõ câu tiếng Anh nào. Nút này chỉ nghe tiếng Anh; bạn có thể gõ tiếng Việt.",
+                                                     "Didn’t catch any English. You can try again, or type your question.")
+                            }
+                        }
+                    case .interrupted:
+                        listening = false
+                        dictationHint = copy("Đã dừng nghe do âm thanh bị gián đoạn. Bạn có thể nói lại hoặc gõ.",
+                                             "Stopped by an audio interruption. Speak again, or type.")
+                    case .failed:
+                        listening = false
+                        dictationHint = copy("Chưa nhận dạng được. Nút này chỉ nghe tiếng Anh; bạn có thể gõ tiếng Việt.",
+                                             "Recognition didn’t work this time. Try again, or type your question.")
+                    case .cancelled:
+                        listening = false
+                    }
+                })
             } catch is CancellationError {
                 listening = false  // Stopped while iOS was still asking for permission.
             } catch {
@@ -686,6 +730,7 @@ public struct NativeAssistantScreen: View {
     private func example(_ vi: String, _ en: String) -> some View {
         let value = copy(vi, en)
         return Button {
+            stopListening()
             question = value
             editing = false
             exampleEvent &+= 1

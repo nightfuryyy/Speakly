@@ -38,6 +38,8 @@ final class InterviewBankTests: XCTestCase {
         let question = app.staticTexts["interview.question"].firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: 8))
         let initial = question.label
+        // Tapping the current tab again would drop the answers without asking.
+        FixtureUI.wait(app.tabBars.firstMatch, until: NSPredicate(format: "exists == false OR hittable == false"))
         #if targetEnvironment(simulator)
         assertStudyPalette()
         #endif
@@ -47,7 +49,10 @@ final class InterviewBankTests: XCTestCase {
         FixtureUI.tap(app.buttons["interview.back"].firstMatch, in: app)
         answerExitPrompt(app, keep: false)
         XCTAssertTrue(library.waitForExistence(timeout: 8))
-        XCTAssertTrue(app.tabBars.buttons.element(boundBy: 1).isSelected)
+        // The tab bar is hidden during an interview and comes back with the Library.
+        let tab = app.tabBars.buttons.element(boundBy: 1)
+        XCTAssertTrue(tab.waitForExistence(timeout: 5))
+        XCTAssertTrue(tab.isSelected)
         XCTAssertFalse(app.buttons["interview.start"].exists)
     }
 

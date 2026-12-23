@@ -111,9 +111,7 @@ public final class DeviceMediaService: MediaPracticeService, MediaDictationPersi
         switch sound {
         case .speak(let text):
             guard !text.isEmpty, text.utf8.count <= 4096,
-                  let voice = AVSpeechSynthesisVoice.speechVoices()
-                    .filter({ $0.language.lowercased() == "en-us" })
-                    .max(by: { $0.quality.rawValue < $1.quality.rawValue })
+                  let voice = DeviceVoices.sample()
             else { throw PracticeError.unavailable }
             let utterance = AVSpeechUtterance(string: text)
             utterance.voice = voice

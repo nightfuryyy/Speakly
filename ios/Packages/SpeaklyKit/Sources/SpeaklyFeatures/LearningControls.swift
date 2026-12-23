@@ -98,6 +98,9 @@ struct LearningControls: View {
         case .microphoneDenied:
             return text("Micrô đang tắt. Bật micrô cho Speakly trong Cài đặt để ghi âm.",
                         "Microphone is off. Turn it on for Speakly in Settings to record.")
+        case .interrupted where model.keptInterruptedTake:
+            return text("Bản thu dừng vì âm thanh bị gián đoạn. Phần bạn đã nói vẫn được giữ.",
+                        "Recording stopped because audio was interrupted. What you said is kept.")
         case .interrupted:
             return text("Âm thanh đã dừng. Bạn có thể thử lại.", "Audio stopped. You can try again.")
         case .silent:

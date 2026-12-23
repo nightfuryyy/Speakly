@@ -128,12 +128,16 @@ private actor SampleTransport: AIHTTPTransport {
     private(set) var asked = [AIVendor]()
     var groqStatus = 200
     var googleStatus = 200
+    /// Set to make Groq answer only after this many milliseconds.
+    private var slow: (clock: AIClockFixture, milliseconds: Int)?
     func set(groq: Int, google: Int) { groqStatus = groq; googleStatus = google }
+    func delayGroq(_ clock: AIClockFixture, milliseconds: Int) { slow = (clock, milliseconds) }
 
     func send(_ request: URLRequest) async throws -> AIHTTPReply {
         switch request.url?.absoluteString {
         case AISpeechService.groq:
             asked.append(.groq)
+            if let slow { try await slow.clock.sleep(milliseconds: slow.milliseconds) }
             return AIHTTPReply(status: groqStatus, data: groqStatus == 200 ? voiceFixture : Data(), retryAfter: "3600")
         case AISpeechService.google:
             asked.append(.gemini)
@@ -147,8 +151,9 @@ private actor SampleTransport: AIHTTPTransport {
     }
 }
 
-private func sampleAI(_ transport: SampleTransport, vendors: [AIVendor]) async throws -> PersonalAI {
-    let ai = PersonalAI(transport: transport, clock: AIClockFixture(), player: VoicePlayer())
+private func sampleAI(_ transport: SampleTransport, vendors: [AIVendor],
+                      clock: AIClockFixture = AIClockFixture()) async throws -> PersonalAI {
+    let ai = PersonalAI(transport: transport, clock: clock, player: VoicePlayer())
     for vendor in vendors {
         let key = AISecret((vendor == .groq ? "gsk_" : "AQ.") + "fakeOnly")
         let now = await ai.snapshot().revision
@@ -196,4 +201,35 @@ private func sampleAI(_ transport: SampleTransport, vendors: [AIVendor]) async t
     #expect(off.sampleVoices.isEmpty)
     await #expect(throws: AIFailure(.disabled)) { try await ai.sampleAudio("Hello") }
     #expect(await transport.asked.count == 2, "Nothing is sent while AI is off")
+}
+
+@Test func slowLessonSamplesShareOneWaitThenUseTheDeviceVoiceForAWhile() async throws {
+    let transport = SampleTransport()
+    let clock = AIClockFixture()
+    let ai = try await sampleAI(transport, vendors: [.gemini, .groq], clock: clock)
+    await transport.delayGroq(clock, milliseconds: 11_000)
+    await #expect(throws: AIFailure(.timeout)) { try await ai.sampleAudio("Hello") }
+    #expect(await transport.asked == [.groq], "A second provider must not add another wait")
+    await #expect(throws: AIFailure(.timeout)) { try await ai.sampleAudio("Goodbye") }
+    #expect(await transport.asked.count == 1, "The next tap goes straight to the device voice")
+
+    try await clock.sleep(milliseconds: 181_000)
+    await transport.delayGroq(clock, milliseconds: 0)
+    #expect(try await ai.sampleAudio("Goodbye") == voiceFixture)
+}
+
+@Test func deviceVoiceNeverPicksARoboticOneByListOrder() {
+    func voice(_ id: String, _ quality: Int = 1, usual: Bool = false) -> DeviceVoiceChoice {
+        DeviceVoiceChoice(identifier: id, quality: quality, isSystemDefault: usual)
+    }
+    let flo = voice("com.apple.eloquence.en-US.Flo")
+    let fred = voice("com.apple.speech.synthesis.voice.Fred")
+    let nicky = voice("com.apple.ttsbundle.siri_Nicky_en-US_compact")
+    let samantha = voice("com.apple.voice.compact.en-US.Samantha", usual: true)
+    let ava = voice("com.apple.voice.premium.en-US.Ava", 3)
+    #expect(DeviceVoiceChoice.best([flo, fred, nicky, samantha]) == samantha)
+    #expect(DeviceVoiceChoice.best([flo, samantha, ava]) == ava, "A downloaded voice still wins")
+    #expect(DeviceVoiceChoice.best([flo, fred, nicky]) == nicky)
+    #expect(DeviceVoiceChoice.best([flo]) == flo, "A robotic voice beats silence")
+    #expect(DeviceVoiceChoice.best([]) == nil)
 }

@@ -67,7 +67,8 @@ public struct PracticeScreen: View {
 
     /// Kept out of `body` so the type checker solves two short modifier chains.
     private static func recordingFeedback(_ old: PracticeModel.Mode, _ new: PracticeModel.Mode) -> SensoryFeedback? {
-        if new == .recording { return .start }
+        // iOS mutes vibration once the microphone is open, so confirm the tap itself.
+        if new == .requesting { return .start }
         return old == .recording ? .stop : nil
     }
 
@@ -414,6 +415,9 @@ public struct PracticeScreen: View {
         case .microphoneDenied:
             message = text("Bạn vẫn có thể nghe và đọc. Để ghi âm, bật micrô trong Cài đặt → Speakly.",
                            "You can still listen and read. Enable Microphone in Settings → Speakly to record.")
+        case .interrupted where model.keptInterruptedTake:
+            message = text("Bản thu dừng vì âm thanh bị gián đoạn. Phần bạn đã nói vẫn được giữ.",
+                           "Recording stopped because audio was interrupted. What you said is kept.")
         case .interrupted:
             message = text("Âm thanh đã dừng. Bấm lại khi bạn sẵn sàng.",
                            "Audio stopped. Try again when ready.")

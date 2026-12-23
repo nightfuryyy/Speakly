@@ -77,7 +77,10 @@ struct MediaDictationScreen: View {
     @State private var showingMissedWords = false
     @State private var hintOpen = false
     /// Remembered: a learner who prefers tapping should not switch on every line.
-    @AppStorage("speakly.dictation.blanks") private var blanks = false
+    @AppStorage("speakly.dictation.blanks") private var prefersBlanks = false
+    /// Set for one line without changing the remembered choice.
+    @State private var mustType = false
+    private var blanks: Bool { prefersBlanks && !mustType }
     @State private var gapChoices: [Int: Int] = [:]
     /// Solving the gaps shows the line, so typing it afterwards is practice, not a graded attempt.
     @State private var solvedGaps = false
@@ -141,6 +144,7 @@ struct MediaDictationScreen: View {
         revealed = false
         gradedBeforeReveal = false
         reviewFocus = nil
+        mustType = false
         mastered = false
     }
 
@@ -283,7 +287,7 @@ struct MediaDictationScreen: View {
                 filter = entry.id.hasPrefix("dictation:") ? "all" : "single"
                 show(entry.id)
                 reviewFocus = entry.wordIndexes
-                blanks = false  // Only a typed line can clear a mistake.
+                mustType = true  // Only a typed line can clear a mistake.
             } label: {
                 Label(retryLabel(entry.id), systemImage: "arrow.counterclockwise")
             }
@@ -360,7 +364,9 @@ struct MediaDictationScreen: View {
             }
             let gaps = DictationBlanks(item.lines, focusing: reviewFocus ?? [])
             if gaps != nil && turn.result == nil {
-                Picker(english ? "How to practise" : "Cách luyện", selection: $blanks) {
+                Picker(english ? "How to practise" : "Cách luyện", selection: Binding(
+                    get: { blanks }, set: { mustType = false; prefersBlanks = $0 }
+                )) {
                     Text(english ? "Type it all" : "Chép cả câu").tag(false)
                     Text(english ? "Fill the gaps" : "Điền từ").tag(true)
                 }
