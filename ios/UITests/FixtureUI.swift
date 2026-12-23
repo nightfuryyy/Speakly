@@ -71,7 +71,9 @@ enum FixtureUI {
         var present = item.exists
         if !present { present = item.waitForExistence(timeout: 2) }
         if interactive && present && item.isHittable { return }
-        let deadline = ContinuousClock.now.advanced(by: .seconds(24))
+        // The attempt count is the real limit. A busy runner needs about 4 s per drag, so a
+        // shorter clock would end the search before it ever turned back.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(60))
         var region = scrollWindow(in: app, within: container)
         func visible() -> Bool {
             guard present, let area = region else { return false }

@@ -258,7 +258,8 @@ final class LearningCoverageUITests: XCTestCase {
         tap("library.home.songs", in: app)
         tap("media.song.choose", in: app)
         FixtureUI.tap(app.buttons["Two Cups of Tea"].firstMatch, in: app)
-        tap("media.song.card.0", in: app)
+        // Useful phrases follow every lyric line.
+        FixtureUI.tap(element("media.song.card.0", in: app), in: app, towardEnd: true)
 
         let front = element("card.front", in: app)
         FixtureUI.reach(front, in: app)

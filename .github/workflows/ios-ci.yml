@@ -41,7 +41,8 @@ jobs:
   ios:
     name: iOS Simulator suite (Xcode 26)
     runs-on: ${{ github.ref == 'refs/heads/ios-main' && 'macos-26' || 'macos-15' }}
-    timeout-minutes: 150
+    # The Simulator suite alone took 124 min on a slow runner on 2026-12-23.
+    timeout-minutes: 200
     env:
       DEVELOPER_DIR: ${{ github.ref == 'refs/heads/ios-main' && '/Applications/Xcode_26.5.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
       SPEAKLY_SIM_RUNTIME: ${{ github.ref == 'refs/heads/ios-main' && '26-5' || '26-2' }}
@@ -65,6 +66,10 @@ jobs:
         run: bash ios/scripts/ci.sh compile
       - name: Smoke test the first offline launch before XCTest
         run: bash ios/scripts/ci.sh smoke
+      # Same toolchain and flags as the package job, so Release-only errors show up on every push,
+      # before the long Simulator suite.
+      - name: Compile the unsigned Release build testers install
+        run: bash ios/scripts/ci.sh release
       # ios/ci-focused.json (temporary, records the previous full run) reruns only its failed and new cases.
       - name: Exercise the simulator with synthetic data only
         run: |
@@ -77,9 +82,6 @@ jobs:
       - name: Require every mapped Swift and Simulator identity on this checkout
         if: hashFiles('ios/ci-focused.json') == ''
         run: python3 ios/scripts/check-functional-coverage.py --full
-      # Same toolchain and flags as the package job, so Release-only errors show up on every push.
-      - name: Compile the unsigned Release build testers install
-        run: bash ios/scripts/ci.sh release
 
   # Compile and launch with the newest Xcode as an early warning. Tester packages
   # use Xcode 26, the toolchain of the Simulator suite.

@@ -317,7 +317,8 @@ final class ReviewRegressionTests: XCTestCase {
         remove.tap()
         FixtureUI.wait(alert, until: NSPredicate(format: "exists == false"))
         let enabled = app.switches["ai.enabled"].firstMatch
-        FixtureUI.reach(enabled, in: app)
+        // "Forget all keys" is the last row; the switch is above it.
+        FixtureUI.reach(enabled, in: app, towardEnd: false)
         FixtureUI.wait(enabled, until: NSPredicate(format: "value == '0'"))
         FixtureUI.reach(app.secureTextFields["ai.key"].firstMatch, in: app)
         XCTAssertFalse(key.exists)
