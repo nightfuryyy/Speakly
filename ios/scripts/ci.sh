@@ -97,12 +97,13 @@ if [[ "$part" == simulator || "$part" == focused || "$part" == all ]]; then
         stream=--focus-stream
         summary=--focus-summary
     fi
+    # A slow runner took 170 s for a passing case and 234 s for the longest one (run 125, 2026-12-24).
     status=0
     began=$SECONDS
     if xcodebuild "${common[@]}" \
         -resultBundlePath "$RUNNER_TEMP/Speakly.xcresult" \
-        -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
-        -maximum-test-execution-time-allowance 240 -parallel-testing-enabled NO \
+        -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
+        -maximum-test-execution-time-allowance 360 -parallel-testing-enabled NO \
         test-without-building 2>&1 | python3 -u scripts/report-simulator.py "$stream" |
         tee "$RUNNER_TEMP/speakly-simulator.log"; then
         status=0

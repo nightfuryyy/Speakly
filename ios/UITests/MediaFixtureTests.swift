@@ -25,6 +25,15 @@ final class MediaFixtureTests: XCTestCase {
         FixtureUI.tap(element(identifier, in: app), in: app, towardEnd: towardEnd, file: file, line: line)
     }
 
+    /// The page's buttons are enabled again while the synthetic picker is still sliding away, and a
+    /// tap during that animation opens nothing. Leave only once the picker has really gone.
+    private func pick(_ option: String, in app: XCUIApplication,
+                      file: StaticString = #filePath, line: UInt = #line) {
+        tap(option, in: app, file: file, line: line)
+        FixtureUI.wait(element(option, in: app), until: NSPredicate(format: "exists == false"),
+                       timeout: 20, file: file, line: line)
+    }
+
     /// Use for a control placed in view by the learner's navigation or a real scroll anchor.
     /// Deliberately do not run a long exploratory swipe loop on the cold path.
     private func tapReady(_ control: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
@@ -46,17 +55,17 @@ final class MediaFixtureTests: XCTestCase {
         let source = "media.local"
         let picker = source + ".fixture.choose."
         tap(source + ".media", in: app)
-        tap(picker + "wave", in: app)
+        pick(picker + "wave", in: app)
         expectFilename(source + ".mediaName", prefix: "Audio: ", suffix: ".wav", in: app)
         tap(source + ".subtitles", in: app)
-        tap(picker + "cancel", in: app)
+        pick(picker + "cancel", in: app)
         let open = app.buttons[source + ".open"].firstMatch
         FixtureUI.wait(open, until: NSPredicate(format: "exists == true AND enabled == false"))
         XCTAssertFalse(element(source + ".subtitlesName", in: app).exists, "Canceled selection must not stage captions")
         expectFilename(source + ".mediaName", prefix: "Audio: ", suffix: ".wav", in: app)
 
         tap(source + ".subtitles", in: app)
-        tap(picker + "local-vtt", in: app)
+        pick(picker + "local-vtt", in: app)
         expectFilename(source + ".subtitlesName", prefix: "Subtitles: ", suffix: ".vtt", in: app)
         tapReady(open)
         tap(source + ".reveal", in: app)
@@ -76,11 +85,11 @@ final class MediaFixtureTests: XCTestCase {
         print("SPEAKLY_PARITY:media-selected")
 
         tap(source + ".media", in: app, towardEnd: true)
-        tap(picker + "wave", in: app)
+        pick(picker + "wave", in: app)
         expectFilename(source + ".mediaName", prefix: "Audio: ", suffix: ".wav", in: app)
         print("SPEAKLY_PARITY:media-audio-ready")
         tap(source + ".subtitles", in: app, towardEnd: true)
-        tap(picker + "oversized", in: app)
+        pick(picker + "oversized", in: app)
         expectFilename(source + ".subtitlesName", prefix: "Subtitles: ", suffix: ".vtt", in: app)
         print("SPEAKLY_PARITY:media-subtitles-ready")
         // This must be a replacement, not a fresh import after losing the old view state.
@@ -109,9 +118,9 @@ final class MediaFixtureTests: XCTestCase {
         let app = openLibrary()
         tap("library.localTrack", in: app)
         tap("media.local.media", in: app)
-        tap("media.local.fixture.choose.wave", in: app)
+        pick("media.local.fixture.choose.wave", in: app)
         tap("media.local.subtitles", in: app)
-        tap("media.local.fixture.choose.local-vtt", in: app)
+        pick("media.local.fixture.choose.local-vtt", in: app)
         tap("media.local.open", in: app)
         let slider = app.sliders["media.local.cueSlider"].firstMatch
         FixtureUI.reach(slider, in: app)
@@ -155,7 +164,7 @@ final class MediaFixtureTests: XCTestCase {
         address.typeText("QATest01234")
         tap("youtube.captions.open", in: app)
         tap("youtube.captions.choose", in: app)
-        tap("youtube.captions.fixture.choose.short-vtt", in: app)
+        pick("youtube.captions.fixture.choose.short-vtt", in: app)
         tap("youtube.captions.save", in: app, towardEnd: true)
         let saved = app.staticTexts["Saved on this device."].firstMatch
         FixtureUI.wait(saved, until: NSPredicate(format: "exists == true"))
@@ -346,7 +355,7 @@ final class MediaFixtureTests: XCTestCase {
         XCTAssertFalse(app.webViews.firstMatch.exists)
 
         tap(captions + ".choose", in: app)
-        tap(picker + "late-vtt", in: app)
+        pick(picker + "late-vtt", in: app)
         let selected = element(captions + ".selected", in: app)
         FixtureUI.read(selected, in: app)
         XCTAssertTrue(selected.label.contains("00:05–00:17"))
@@ -359,7 +368,7 @@ final class MediaFixtureTests: XCTestCase {
         XCTAssertFalse(app.webViews.firstMatch.exists)
 
         tap(captions + ".choose", in: app)
-        tap(picker + "short-vtt", in: app)
+        pick(picker + "short-vtt", in: app)
         let fallback = element(captions + ".noScenes", in: app)
         FixtureUI.read(fallback, in: app)
         FixtureUI.wait(selected, until: NSPredicate(format: "label CONTAINS %@", "02:03–02:05"))

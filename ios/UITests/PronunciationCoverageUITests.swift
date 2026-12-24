@@ -78,6 +78,8 @@ final class PronunciationCoverageUITests: XCTestCase {
     }
 
     func testRepeatResultRestoresExactWordAndOnlyClearsChangedTake() {
+        // Two takes and two trips through the quiz: 70 s on a fast runner, 234 s on a slow one.
+        executionTimeAllowance = 360
         let app = launch()
         tap("pronunciation.ipa", in: app)
         tap("ipa.listen", in: app)
@@ -110,7 +112,7 @@ final class PronunciationCoverageUITests: XCTestCase {
         func repeatResult() {
             FixtureUI.tap(item("ipa.mode.listen", in: app), in: app, towardEnd: false)
             FixtureUI.tap(app.buttons["Repeat this word"].firstMatch, in: app)
-            FixtureUI.wait(part, until: NSPredicate(format: "exists == true AND value == %@", expectedWord))
+            FixtureUI.wait(part, until: NSPredicate(format: "exists == true AND value == %@", expectedWord), timeout: 20)
         }
 
         recordTake()
