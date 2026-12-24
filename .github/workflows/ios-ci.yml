@@ -40,12 +40,12 @@ jobs:
   # The complete gate: every push to an iOS branch, every PR and ios-main.
   ios:
     name: iOS Simulator suite (Xcode 26)
-    runs-on: ${{ github.ref == 'refs/heads/ios-main' && 'macos-26' || 'macos-15' }}
+    runs-on: ${{ (github.ref == 'refs/heads/ios-main' || github.ref == 'refs/heads/ios/micro-voca-coreml') && 'macos-26' || 'macos-15' }}
     # The Simulator suite alone took 124 min on a slow runner on 2026-12-23.
     timeout-minutes: 200
     env:
-      DEVELOPER_DIR: ${{ github.ref == 'refs/heads/ios-main' && '/Applications/Xcode_26.5.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
-      SPEAKLY_SIM_RUNTIME: ${{ github.ref == 'refs/heads/ios-main' && '26-5' || '26-2' }}
+      DEVELOPER_DIR: ${{ (github.ref == 'refs/heads/ios-main' || github.ref == 'refs/heads/ios/micro-voca-coreml') && '/Applications/Xcode_26.5.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
+      SPEAKLY_SIM_RUNTIME: ${{ (github.ref == 'refs/heads/ios-main' || github.ref == 'refs/heads/ios/micro-voca-coreml') && '26-5' || '26-2' }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -129,10 +129,10 @@ jobs:
       startsWith(github.ref, 'refs/heads/ios/') &&
       contains(github.event.head_commit.message, '[tester-ipa]')
     # Same Xcode 26 toolchain as the Simulator suite that gated this commit.
-    runs-on: macos-15
+    runs-on: ${{ github.ref == 'refs/heads/ios/micro-voca-coreml' && 'macos-26' || 'macos-15' }}
     timeout-minutes: 45
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      DEVELOPER_DIR: ${{ github.ref == 'refs/heads/ios/micro-voca-coreml' && '/Applications/Xcode_26.5.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
