@@ -41,16 +41,17 @@ fi
 if [[ "$part" == compile || "$part" == all ]]; then
     # Overlap a cold simulator boot with the existing ~1 min compile.
     # bootstatus -b is also safe for an already booted device.
+    # A cold boot took 339 s on 2026-12-24 and once passed 360 s, so allow 15 minutes.
     began=$SECONDS
     python3 - "$device" <<'PYTHON' &
 import subprocess, sys, time
 
 start = time.monotonic()
 try:
-    subprocess.run(["xcrun", "simctl", "bootstatus", sys.argv[1], "-b"], check=True, timeout=360,
+    subprocess.run(["xcrun", "simctl", "bootstatus", sys.argv[1], "-b"], check=True, timeout=900,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 except subprocess.TimeoutExpired:
-    sys.exit("::error::Simulator boot timed out after 360s")
+    sys.exit("::error::Simulator boot timed out after 900s")
 except (OSError, subprocess.CalledProcessError):
     sys.exit("::error::Simulator failed to boot on the pinned iOS runtime")
 print(f"Simulator boot alone: {time.monotonic() - start:.1f}s")
