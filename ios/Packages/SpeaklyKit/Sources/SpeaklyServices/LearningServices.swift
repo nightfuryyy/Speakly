@@ -129,7 +129,7 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
     public var inputLevel: Float { device.inputLevel }
     public var takeDurationSeconds: Double? { device.takeDurationSeconds }
 
-    /// Use an explicitly selected AI voice before bundled and system speech. A learner's own text always stays on the device.
+    /// Use an explicitly selected AI voice first, then the bundled recording, Micro Voca and system speech. A learner's own text always stays on the device.
     public init(card: LearningCard, device: any PracticeAudio, online: (any SampleVoiceClient)? = nil) {
         self.card = card
         self.online = card.isDraft ? nil : online
@@ -192,13 +192,15 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
         }
         try Task.checkCancellation()
         guard ticket == generation else { throw CancellationError() }
-        let bytes = await LocalSpeech.shared.sample(card.text, sentence: .male, within: .seconds(1))
+        if let audio = await SampleAudio.bundled.preferredPlayer(card.text) {
+            try Task.checkCancellation()
+            guard ticket == generation else { throw CancellationError() }
+            fetching = false
+            return try await play(audio, pace: pace, ticket: ticket)
+        }
         try Task.checkCancellation()
         guard ticket == generation else { throw CancellationError() }
         fetching = false
-        if let bytes, let audio = try? AVAudioPlayer(data: bytes) {
-            return try await play(audio, pace: pace, ticket: ticket)
-        }
         guard let voice = DeviceVoices.sample() else {
             throw PracticeError.unavailable
         }

@@ -67,6 +67,7 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
     }
 
     public func source(for sample: PronunciationSample) -> PronunciationSampleSource {
+        if SampleAudio.bundled.player(sample.text) != nil { return .bundled }
         // Catalog clip IDs are present even in the device-voice-only build.
         guard let path = sample.clip, audioFile(path) != nil else { return .deviceUS }
         return .bundled
@@ -87,13 +88,13 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
         defer { if ticket == generation { stop() } }
         preparing = true
         let audio: AVAudioPlayer?
-        if let path = sample.clip, let file = audioFile(path) {
-            audio = try AVAudioPlayer(contentsOf: file)
+        if let path = sample.clip, let file = audioFile(path),
+           let reference = try? AVAudioPlayer(contentsOf: file) {
+            audio = reference
         } else {
-            let data = await LocalSpeech.shared.sample(sample.text, sentence: .female, within: .seconds(1))
+            audio = await SampleAudio.bundled.preferredPlayer(sample.text)
             try Task.checkCancellation()
             guard ticket == generation else { throw CancellationError() }
-            audio = data.flatMap { try? AVAudioPlayer(data: $0) }
         }
         preparing = false
         try session.setCategory(.playback, mode: .default)

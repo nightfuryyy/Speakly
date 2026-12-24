@@ -110,8 +110,14 @@ public final class DeviceMediaService: MediaPracticeService, MediaDictationPersi
         guard speed.isFinite, (0.5...1.25).contains(speed) else { throw PracticeError.content }
         switch sound {
         case .speak(let text):
-            guard !text.isEmpty, text.utf8.count <= 4096,
-                  let voice = DeviceVoices.sample()
+            guard !text.isEmpty, text.utf8.count <= 4096 else { throw PracticeError.unavailable }
+            let sample = await SampleAudio.bundled.preferredPlayer(text)
+            try check(ticket)
+            if let sample {
+                try await playClip(sample, speed: speed, ticket: ticket)
+                return
+            }
+            guard let voice = DeviceVoices.sample()
             else { throw PracticeError.unavailable }
             let utterance = AVSpeechUtterance(string: text)
             utterance.voice = voice
@@ -135,15 +141,20 @@ public final class DeviceMediaService: MediaPracticeService, MediaDictationPersi
             let pcm = try await worker.render(melody, line: line)
             try check(ticket)
             let audio = try AVAudioPlayer(data: pcm)
-            player = audio
-            audio.enableRate = true
-            audio.rate = Float(speed)
-            try activate()
-            guard audio.prepareToPlay(), audio.play() else { throw PracticeError.unavailable }
-            while audio.isPlaying {
-                try await Task.sleep(for: .milliseconds(50))
-                try check(ticket)
-            }
+            try await playClip(audio, speed: speed, ticket: ticket)
+        }
+        try check(ticket)
+    }
+
+    private func playClip(_ audio: AVAudioPlayer, speed: Double, ticket: UInt64) async throws {
+        player = audio
+        audio.enableRate = true
+        audio.rate = Float(speed)
+        try activate()
+        guard audio.prepareToPlay(), audio.play() else { throw PracticeError.unavailable }
+        while audio.isPlaying {
+            try await Task.sleep(for: .milliseconds(50))
+            try check(ticket)
         }
         try check(ticket)
     }

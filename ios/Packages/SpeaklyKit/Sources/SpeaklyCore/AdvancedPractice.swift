@@ -239,6 +239,7 @@ public struct AdvancedRetell: Sendable {
 
 /// Optional voice played during an already active recording. Never open a second microphone.
 @MainActor public protocol AdvancedShadow: AnyObject {
+    func prepare(_ text: String) async
     func start(_ text: String) -> Bool
     func stop()
 }

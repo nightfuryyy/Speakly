@@ -42,6 +42,8 @@ private final class PronunciationFakeAudio: PronunciationAudio, PracticeAudio {
 
 @MainActor
 private final class PronunciationFakeShadow: AdvancedShadow {
+    func prepare(_ text: String) async {}
+
     var available = true
     var playing: String?
     var attempts = 0

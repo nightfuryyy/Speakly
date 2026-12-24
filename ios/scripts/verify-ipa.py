@@ -129,14 +129,23 @@ def report_rejection(kind, value, trace):
 
 sys.excepthook = report_rejection
 file, version, number, sha = sys.argv[1:]
-if not 0 < Path(file).stat().st_size <= 100_000_000:
+sample_assets = {}
+if sha != "fixture":
+    from sample_bundle import assets as sample_files
+    folder = Path(__file__).resolve().parents[1] / "SampleAudio"
+    sample_assets = {"SampleAudio/" + name: folder / name for name in sample_files(folder)}
+# Keep the existing limits for all other resources.
+sample_bytes = sum(path.stat().st_size for path in sample_assets.values())
+if sample_bytes > 40_000_000:
+    raise ValueError("Recording budget exceeded")
+if not 0 < Path(file).stat().st_size <= 100_000_000 + sample_bytes:
     raise ValueError("Unexpected package size")
 root = "Payload/Speakly.app/"
 with ZipFile(file) as ipa:
     names = ipa.namelist()
     if any(stat.S_ISLNK(info.external_attr >> 16) for info in ipa.infolist()):
         raise ValueError("Unexpected symbolic link")
-    if sum(entry.file_size for entry in ipa.infolist()) > 140_000_000:
+    if sum(entry.file_size for entry in ipa.infolist()) > 140_000_000 + sample_bytes:
         raise ValueError("Unexpected expanded size")
     if len(names) != len(set(names)) or ipa.testzip():
         raise ValueError("Duplicate or corrupt ZIP entry")
@@ -210,6 +219,10 @@ with ZipFile(file) as ipa:
             raise ValueError("Invalid design bundle metadata")
         allowed_app.add(design_bundle + "Info.plist")
     if sha != "fixture":
+        for entry, original in sample_assets.items():
+            if root + entry not in names or ipa.read(root + entry) != original.read_bytes():
+                raise ValueError("Missing or altered sample audio")
+            allowed_app.add(entry)
         # Folder reference: byte-for-byte output from the local Core ML compiler.
         voca = source.parent / "MicroVoca"
         from voca_bundle import assets

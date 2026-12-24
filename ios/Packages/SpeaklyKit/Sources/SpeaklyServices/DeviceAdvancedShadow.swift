@@ -12,11 +12,26 @@ public final class DeviceAdvancedShadow: AdvancedShadow {
         speaker.usesApplicationAudioSession = true
     }
 
+    private var prepared: (String, AVAudioPlayer)?
+    private var player: AVAudioPlayer?
+
+    public func prepare(_ text: String) async {
+        prepared = nil
+        if let audio = await SampleAudio.bundled.preferredPlayer(text), !Task.isCancelled {
+            prepared = (text, audio)
+        }
+    }
+
     public func start(_ text: String) -> Bool {
+        let clip = prepared
         stop()
         guard AVAudioSession.sharedInstance().category == .playAndRecord,
-              !text.isEmpty, text.count <= 600,
-              let voice = DeviceVoices.sample() else { return false }
+              !text.isEmpty, text.count <= 600 else { return false }
+        if let (line, audio) = clip, line == text, audio.play() {
+            player = audio
+            return true
+        }
+        guard let voice = DeviceVoices.sample() else { return false }
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
@@ -25,6 +40,9 @@ public final class DeviceAdvancedShadow: AdvancedShadow {
     }
 
     public func stop() {
+        prepared = nil
+        player?.stop()
+        player = nil
         speaker.stopSpeaking(at: .immediate)
     }
 }

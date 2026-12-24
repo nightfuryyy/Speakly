@@ -19,6 +19,9 @@ targets:
     platform: iOS
     sources:
       - path: App
+      - path: SampleAudio
+        type: folder
+        buildPhase: resources
       - path: Generated/MicroVoca
         type: folder
         buildPhase: resources

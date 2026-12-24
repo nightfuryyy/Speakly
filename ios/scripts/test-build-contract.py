@@ -19,6 +19,14 @@ root = "Payload/Speakly.app/"
 
 
 class BuildContract(unittest.TestCase):
+    def test_bundled_samples(self):
+        from sample_bundle import assets
+        folder = scripts.parent / "SampleAudio"
+        files = assets(folder)
+        catalog = json.loads((scripts.parent / "MicroVoca/phones.json").read_bytes())
+        self.assertTrue(json.loads((folder / "index.json").read_bytes()).keys() <= catalog.keys())
+        self.assertLessEqual(sum((folder / name).stat().st_size for name in files), 40_000_000)
+
     def test_voca_rejects_unexpected_resources_and_wrong_target(self):
         from voca_bundle import assets, MODELS, RESOURCES, REQUIRED
         with TemporaryDirectory() as temp:

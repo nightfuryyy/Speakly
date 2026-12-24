@@ -136,6 +136,10 @@ final class PronunciationPlayback {
         guard !busy, seconds > 0, seconds <= window.rawValue else { return }
         start(.requesting, at: location) { [weak self] in
             guard let self else { return }
+            if let shadow {
+                await shadow.voice.prepare(shadow.track)
+                try Task.checkCancellation()
+            }
             try await audio.recorder.begin(window: window)
             try Task.checkCancellation()
             if let shadow {
