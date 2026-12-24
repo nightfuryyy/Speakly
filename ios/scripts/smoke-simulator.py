@@ -45,7 +45,7 @@ def smoke(device, product):
         sys.exit("::error::Simulator did not open the offline lesson within 240s")
     finally:
         # Even a smoke timeout must clean up, with its own bounded deadline.
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + 120
         try:
             if launched:
                 simctl("terminate", BUNDLE)

@@ -17,8 +17,5 @@ public enum DeviceVoices {
         })
         return voices.first { $0.identifier == best?.identifier }
     }
-
-    /// Only the compact voice is installed; a clearer one is a free download in iOS Settings.
-    public static func onlyCompact() async -> Bool { sample()?.quality == .default }
 }
 #endif

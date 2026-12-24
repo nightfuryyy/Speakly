@@ -718,8 +718,7 @@ struct StudyNavigation: View {
                            if let id = currentSentence, review.canEdit, model.mode == .idle {
                                review.change(.toggle(id))
                            }
-                       }, onShortcut: openShortcut, sampleGuideToken: sampleGuideToken,
-                       onlyCompactVoice: { await DeviceVoices.onlyCompact() })
+                       }, onShortcut: openShortcut, sampleGuideToken: sampleGuideToken)
             .navigationTitle("Speakly")
             #if DEBUG && targetEnvironment(simulator)
             .onChange(of: model.practice?.index, initial: true) { _, index in

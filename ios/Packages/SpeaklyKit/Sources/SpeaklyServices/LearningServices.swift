@@ -192,7 +192,7 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
         }
         try Task.checkCancellation()
         guard ticket == generation else { throw CancellationError() }
-        let bytes = await LocalSpeech.shared.sample(card.text, sentence: .male)
+        let bytes = await LocalSpeech.shared.sample(card.text, sentence: .male, within: .seconds(1))
         try Task.checkCancellation()
         guard ticket == generation else { throw CancellationError() }
         fetching = false

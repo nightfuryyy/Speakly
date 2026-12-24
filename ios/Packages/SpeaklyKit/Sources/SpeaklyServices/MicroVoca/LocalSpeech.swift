@@ -32,6 +32,25 @@ public actor LocalSpeech {
         #endif
     }
 
+    /// Core ML prepares the models on the first run after an install, which can take seconds and
+    /// holds this actor. Give up waiting so the caller can use the system voice; the unfinished
+    /// sample still completes and is ready from memory for the next tap.
+    nonisolated func sample(_ text: String, sentence: Voice, within limit: Duration) async -> Data? {
+        let (results, feed) = AsyncStream.makeStream(of: Data?.self, bufferingPolicy: .bufferingOldest(1))
+        Task {
+            feed.yield(await self.sample(text, sentence: sentence))
+            feed.finish()
+        }
+        let timer = Task {
+            try await Task.sleep(for: limit)
+            feed.yield(nil)
+            feed.finish()
+        }
+        defer { timer.cancel() }
+        for await first in results { return first }
+        return nil
+    }
+
     #if canImport(CoreML) && arch(arm64)
     private var phones: [String: [[Int]]]?
     private var splits: [String: [[[Int]]]]?

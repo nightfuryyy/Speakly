@@ -24,7 +24,7 @@ private final class LoadRecorder: @unchecked Sendable {
 
 @main
 struct CheckVoca {
-    enum Failure: Error { case audio, coverage, fallback, tensor, retry }
+    enum Failure: Error { case audio, coverage, fallback, tensor, retry, slow }
 
     static func reject(_ operation: () throws -> Void) throws {
         do { try operation() } catch VocaModel.Failure.invalid { return }
@@ -73,11 +73,27 @@ struct CheckVoca {
         else { throw Failure.fallback }
     }
 
+    /// The first load after an install must not leave a learner waiting in silence.
+    static func slowFirstLoad(_ directory: URL) async throws {
+        let engine = LocalSpeech(directory: directory) { _, _ in
+            Thread.sleep(forTimeInterval: 1.5)
+            return TestRenderer(fail: false)
+        }
+        let clock = ContinuousClock()
+        let start = clock.now
+        guard await engine.sample("ship", sentence: .male, within: .milliseconds(200)) == nil,
+              start.duration(to: clock.now) < .seconds(1) else { throw Failure.slow }
+        // Waits for the same load, which was not thrown away.
+        guard await engine.sample("ship", sentence: .male, within: .seconds(20)) != nil,
+              start.duration(to: clock.now) < .milliseconds(2900) else { throw Failure.slow }
+    }
+
     static func main() async throws {
         let directory = URL(filePath: CommandLine.arguments[1])
         try validateBuffers()
         try await recovery(directory)
         try await acceleratorRecovery(directory)
+        try await slowFirstLoad(directory)
         let data = try Data(contentsOf: directory.appending(path: "phones.json"))
         let table = try JSONDecoder().decode([String: [[Int]]].self, from: data)
         for cpuOnly in [false, true] {

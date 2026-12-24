@@ -144,7 +144,7 @@
 ### W10 · Mẫu nghe và kiểm soát phát
 
 - PARTIAL: Kết thúc thành công, lỗi, hủy, timeout và phát lại trên mô hình giả. Cần nghe bản thu, TTS và gián đoạn thật.
-- Mã: `AudioPlaybackEnd`, `DeviceAudio`, `LearningServices`, `DevicePronunciationAudio`, `DeviceVoices`, `DeviceVoiceChoice`, `BetterVoiceTip`, `LocalSpeech`, `VocaModel`, `Host`, `Arrays`
+- Mã: `AudioPlaybackEnd`, `DeviceAudio`, `LearningServices`, `DevicePronunciationAudio`, `DeviceVoices`, `DeviceVoiceChoice`, `LocalSpeech`, `VocaModel`, `Host`, `Arrays`
 - U: `playbackRequiresPositiveCompletionAndTerminalEventsAreOneShot`, `playbackStartFailureAndMissingCallbacksNeverComplete`, `playbackCancellationBeforeOrDuringPlaybackCannotBecomeSuccess`, `playbackWatchdogUsesEffectiveRateAndRejectsInvalidDuration`, `paceChangesOnlyTheReferenceNotTheTake`
 - S: `testOfflineLoopAndResume`, `testDeniedMicLeavesStudyAvailable`
 

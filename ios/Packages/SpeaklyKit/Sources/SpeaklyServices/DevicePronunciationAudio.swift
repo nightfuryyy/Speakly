@@ -90,7 +90,7 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
         if let path = sample.clip, let file = audioFile(path) {
             audio = try AVAudioPlayer(contentsOf: file)
         } else {
-            let data = await LocalSpeech.shared.sample(sample.text, sentence: .female)
+            let data = await LocalSpeech.shared.sample(sample.text, sentence: .female, within: .seconds(1))
             try Task.checkCancellation()
             guard ticket == generation else { throw CancellationError() }
             audio = data.flatMap { try? AVAudioPlayer(data: $0) }

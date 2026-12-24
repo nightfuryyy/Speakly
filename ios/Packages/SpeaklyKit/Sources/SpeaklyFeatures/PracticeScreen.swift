@@ -15,7 +15,6 @@ public struct PracticeScreen: View {
     private let onToggleBookmark: (@MainActor () -> Void)?
     private let onShortcut: (@MainActor (PracticeShortcut) -> Void)?
     private let sampleGuideToken: Int
-    private let onlyCompactVoice: (@Sendable () async -> Bool)?
     @State private var newCard: ReviewCard?
     @State private var pickingTake = false
     @Environment(\.openURL) private var openURL
@@ -36,8 +35,7 @@ public struct PracticeScreen: View {
                 isBookmarked: Bool = false, canBookmark: Bool = false,
                 onToggleBookmark: (@MainActor () -> Void)? = nil,
                 onShortcut: (@MainActor (PracticeShortcut) -> Void)? = nil,
-                sampleGuideToken: Int = 0,
-                onlyCompactVoice: (@Sendable () async -> Bool)? = nil) {
+                sampleGuideToken: Int = 0) {
         self.session = session
         self.model = model
         self.english = english
@@ -46,7 +44,6 @@ public struct PracticeScreen: View {
         self.onToggleBookmark = onToggleBookmark
         self.onShortcut = onShortcut
         self.sampleGuideToken = sampleGuideToken
-        self.onlyCompactVoice = onlyCompactVoice
     }
 
     private func text(_ vi: String, _ en: String) -> String { english ? en : vi }
@@ -165,8 +162,6 @@ public struct PracticeScreen: View {
                         .id("today.sample-group")
                     if !sampleVoices.isEmpty {
                         SampleVoiceNote(voices: sampleVoices, english: english).padding(.top, 6)
-                    } else if let onlyCompactVoice, PracticeOnboarding.done(practiced) {
-                        BetterVoiceTip(english: english, onlyCompactVoice: onlyCompactVoice)
                     }
                     recorder(compact: compact)
                         .id("today.recorder")
