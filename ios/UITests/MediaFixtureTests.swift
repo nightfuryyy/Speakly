@@ -115,7 +115,10 @@ final class MediaFixtureTests: XCTestCase {
         XCTAssertEqual(transcript.label, "Please leave it beside the green notebook.")
         print("SPEAKLY_PARITY:media-rejected")
 
-        tap(source + ".close", in: app, towardEnd: true)
+        // The rejected files are still staged, so their bar still covers the end of the lesson.
+        let close = element(source + ".close", in: app)
+        FixtureUI.uncover(close, above: staged, in: app)
+        close.tap()
         FixtureUI.wait(transcript, until: NSPredicate(format: "exists == false"))
         XCTAssertFalse(element(source + ".play", in: app).exists)
         print("SPEAKLY_PARITY:media-closed")
