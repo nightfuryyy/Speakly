@@ -395,9 +395,9 @@
 
 ### C17 · Giọng đọc trực tuyến
 
-- PARTIAL: Kiểm cho phép từng lượt, WAV hữu hạn và không tự chuyển giọng khác. Nghe mẫu ở bài có sẵn thử Groq rồi Gemini; chưa kiểm bước chuyển sang giọng máy và âm thanh thật. Cần thử dịch vụ và đường phát thật. Có ca quyền chữ, bản thu và đọc mẫu riêng, dừng giọng giả lập.
+- PARTIAL: Kiểm cho phép từng lượt, WAV hữu hạn và không tự chuyển giọng khác. Nghe mẫu chỉ dùng giọng trực tuyến được chọn trong phiên; chưa kiểm bước chuyển sang giọng máy và âm thanh thật. Cần thử dịch vụ và đường phát thật. Có ca quyền chữ, bản thu và đọc mẫu riêng, dừng giọng giả lập.
 - Mã: `AISpeechButton`, `AISpeechService`, `AIVoice`, `LabeledSwitchRow`, `SampleVoiceNote`
-- U: `onlineVoiceRequiresFreshExplicitPermissionAndUsesOnlyText`, `refusingOversizeTextAndAvoidingVoiceFallback`, `voiceModelsOnlyPlayCompleteBoundedWAV`, `lessonSamplesUseGroqThenGeminiAndNeverRepeatAPaidRequest`, `lessonSamplesStopWithAIAndDoNotPauseTextOnTheSameKey`, `slowLessonSamplesShareOneWaitThenUseTheDeviceVoiceForAWhile`, `deviceVoiceNeverPicksARoboticOneByListOrder`
+- U: `onlineVoiceRequiresFreshExplicitPermissionAndUsesOnlyText`, `refusingOversizeTextAndAvoidingVoiceFallback`, `voiceModelsOnlyPlayCompleteBoundedWAV`, `lessonSamplesRequireSelectedVoiceAndNeverRepeatAPaidRequest`, `lessonSamplesStopWithAIAndDoNotPauseTextOnTheSameKey`, `slowLessonSamplesShareOneWaitThenUseTheDeviceVoiceForAWhile`, `deviceVoiceNeverPicksARoboticOneByListOrder`
 - S: `testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop`
 
 ### W29 · Trợ lý hướng dẫn

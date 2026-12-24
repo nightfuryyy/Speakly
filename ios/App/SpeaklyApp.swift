@@ -28,6 +28,7 @@ final class ReminderAppDelegate: NSObject, UIApplicationDelegate {
         if SimulatorReviewReminder.isolated { return true }
         #endif
         taps.install()
+        Task(priority: .utility) { await LocalSpeech.prepareBundledVoice() }
         return true
     }
 }

@@ -19,6 +19,33 @@ root = "Payload/Speakly.app/"
 
 
 class BuildContract(unittest.TestCase):
+    def test_voca_rejects_unexpected_resources_and_wrong_target(self):
+        from voca_bundle import assets, MODELS, RESOURCES, REQUIRED
+        with TemporaryDirectory() as temp:
+            folder = Path(temp)
+            for resource in RESOURCES:
+                (folder / resource).write_text("fixture")
+            for name in MODELS:
+                for leaf in REQUIRED:
+                    path = folder / (name + ".mlmodelc") / leaf
+                    path.parent.mkdir(exist_ok=True, parents=True)
+                    path.write_text("func main<ios17>()" if leaf == "model.mil" else "fixture")
+            self.assertEqual(len(assets(folder)), len(RESOURCES) + len(MODELS) * len(REQUIRED))
+            encoder = folder / "Encoder.mlmodelc"
+            extra = encoder / "unexpected.bin"
+            extra.write_bytes(b"extra")
+            with self.assertRaises(ValueError):
+                assets(folder)
+            extra.unlink()
+            mil = encoder / "model.mil"
+            mil.write_text("func main<ios18>()")
+            with self.assertRaises(ValueError):
+                assets(folder)
+            mil.write_text("func main<ios17>()")
+            (encoder / "weights/weight.bin").write_bytes(bytes.fromhex("cffaedfe"))
+            with self.assertRaises(ValueError):
+                assets(folder)
+
     @staticmethod
     def png(side):
         def chunk(kind, body):

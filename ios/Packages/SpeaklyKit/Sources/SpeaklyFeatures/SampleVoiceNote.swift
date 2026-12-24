@@ -10,8 +10,8 @@ struct SampleVoiceNote: View {
 
     var body: some View {
         if let names = Self.names(voices, english: english) {
-            Text(english ? "AI voice. Listening sends this sentence to \(names)."
-                         : "Giọng AI. Khi bấm nghe, câu này được gửi tới \(names).")
+            Text(english ? "AI voice. Listening may send this sentence to \(names). If unavailable, playback stays on device."
+                         : "Giọng AI. Khi nghe, câu này có thể được gửi tới \(names). Nếu dịch vụ không khả dụng, máy sẽ đọc thay.")
                 .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("sample.voice.note")

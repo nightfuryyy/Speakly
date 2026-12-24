@@ -15,6 +15,7 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
     private var utterance: AVSpeechUtterance?
     private var completed: Bool?
     private var lastSpeechProgress: ContinuousClock.Instant?
+    private var preparing = false
     private var active = false
     private var generation: UInt64 = 0
 
@@ -44,7 +45,7 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
                   raw == AVAudioSession.InterruptionType.began.rawValue else { return }
         }
         Task { @MainActor [weak self] in
-            guard let self, active else { return }
+            guard let self, active || preparing else { return }
             stop()
             recorder.onInterruption?()
         }
@@ -52,6 +53,7 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
 
     public func stop() {
         generation &+= 1
+        preparing = false
         player?.stop()
         player = nil
         utterance = nil
@@ -83,12 +85,7 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
         stop()
         let ticket = generation
         defer { if ticket == generation { stop() } }
-        try session.setCategory(.playback, mode: .default)
-        try session.setActive(true)
-        active = true
-        let clock = ContinuousClock()
-        let started = clock.now
-        var timeout: Duration = .seconds(20)
+        preparing = true
         let audio: AVAudioPlayer?
         if let path = sample.clip, let file = audioFile(path) {
             audio = try AVAudioPlayer(contentsOf: file)
@@ -98,6 +95,13 @@ public final class DevicePronunciationAudio: NSObject, PronunciationAudio, AVSpe
             guard ticket == generation else { throw CancellationError() }
             audio = data.flatMap { try? AVAudioPlayer(data: $0) }
         }
+        preparing = false
+        try session.setCategory(.playback, mode: .default)
+        try session.setActive(true)
+        active = true
+        let clock = ContinuousClock()
+        let started = clock.now
+        var timeout: Duration = .seconds(20)
         if let next = audio {
             player = next
             next.delegate = self

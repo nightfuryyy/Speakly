@@ -164,34 +164,35 @@ private func sampleAI(_ transport: SampleTransport, vendors: [AIVendor],
     return ai
 }
 
-@Test func lessonSamplesUseGroqThenGeminiAndNeverRepeatAPaidRequest() async throws {
+@Test func lessonSamplesRequireSelectedVoiceAndNeverRepeatAPaidRequest() async throws {
     let transport = SampleTransport()
     let ai = try await sampleAI(transport, vendors: [.gemini, .groq])
-    #expect(await ai.snapshot().sampleVoices == [.hannah, .kore])
-    #expect(try await ai.sampleAudio("Where can I check in?") == voiceFixture)
-    #expect(try await ai.sampleAudio("Where can I check in?") == voiceFixture)
-    #expect(await transport.asked == [.groq], "The second listen is served from memory")
-
+    #expect(await ai.snapshot().sampleVoices.isEmpty)
+    await #expect(throws: AIFailure(.disabled)) { try await ai.sampleAudio("Hello") }
+    #expect(await transport.asked.isEmpty)
+    _ = try await ai.apply(.voice(.puck), revision: await ai.snapshot().revision)
+    #expect(await ai.snapshot().sampleVoices == [.puck])
+    #expect(try await ai.sampleAudio("Hello") == voiceFixture)
+    #expect(try await ai.sampleAudio("Hello") == voiceFixture)
+    #expect(await transport.asked == [.gemini])
+    _ = try await ai.apply(.voice(.kore), revision: await ai.snapshot().revision)
+    #expect(try await ai.sampleAudio("Hello") == voiceFixture)
+    #expect(await transport.asked == [.gemini, .gemini])
+    _ = try await ai.apply(.primary(.groq), revision: await ai.snapshot().revision)
+    _ = try await ai.apply(.voice(.troy), revision: await ai.snapshot().revision)
     await transport.set(groq: 503, google: 200)
-    #expect(try await ai.sampleAudio("Here is my passport.") == voiceFixture)
-    #expect(await transport.asked == [.groq, .groq, .gemini])
-    // Groq is back, but this sentence was already heard: ask nobody again.
-    #expect(try await ai.sampleAudio("Here is my passport.") == voiceFixture)
-    #expect(await transport.asked.count == 3)
-
-    // Longer than Orpheus accepts: ask Gemini directly instead of failing first.
-    _ = try await ai.sampleAudio(String(repeating: "a", count: 201))
-    #expect(await transport.asked.last == .gemini)
-
-    let only = SampleTransport()
-    let gemini = try await sampleAI(only, vendors: [.gemini])
-    _ = try await gemini.sampleAudio("Hello")
-    #expect(await only.asked == [.gemini])
+    await #expect(throws: AIFailure.self) { try await ai.sampleAudio("Hello") }
+    let long = String(repeating: "a", count: 201)
+    await #expect(throws: AIFailure(.disabled)) { try await ai.sampleAudio(long) }
+    #expect(await transport.asked == [.gemini, .gemini, .groq])
+    _ = try await ai.apply(.voice(nil), revision: await ai.snapshot().revision)
+    await #expect(throws: AIFailure(.disabled)) { try await ai.sampleAudio("Hello") }
 }
 
 @Test func lessonSamplesStopWithAIAndDoNotPauseTextOnTheSameKey() async throws {
     let transport = SampleTransport()
     let ai = try await sampleAI(transport, vendors: [.groq])
+    _ = try await ai.apply(.voice(.hannah), revision: await ai.snapshot().revision)
     await transport.set(groq: 429, google: 200)
     await #expect(throws: AIFailure.self) { try await ai.sampleAudio("Hello") }
     try await ai.probe(revision: await ai.snapshot().revision)
@@ -206,7 +207,8 @@ private func sampleAI(_ transport: SampleTransport, vendors: [AIVendor],
 @Test func slowLessonSamplesShareOneWaitThenUseTheDeviceVoiceForAWhile() async throws {
     let transport = SampleTransport()
     let clock = AIClockFixture()
-    let ai = try await sampleAI(transport, vendors: [.gemini, .groq], clock: clock)
+    let ai = try await sampleAI(transport, vendors: [.groq, .gemini], clock: clock)
+    _ = try await ai.apply(.voice(.hannah), revision: await ai.snapshot().revision)
     await transport.delayGroq(clock, milliseconds: 11_000)
     await #expect(throws: AIFailure(.timeout)) { try await ai.sampleAudio("Hello") }
     #expect(await transport.asked == [.groq], "A second provider must not add another wait")
@@ -217,20 +219,7 @@ private func sampleAI(_ transport: SampleTransport, vendors: [AIVendor],
     await transport.delayGroq(clock, milliseconds: 0)
     #expect(try await ai.sampleAudio("Goodbye") == voiceFixture)
 
-    // The backup's quota is used up, so the last error is not the slow one. Still wait only once.
-    let both = SampleTransport()
-    let time = AIClockFixture()
-    let pair = try await sampleAI(both, vendors: [.gemini, .groq], clock: time)
-    await both.set(groq: 200, google: 429)
-    // Too long for Groq, so only Gemini starts cooling down.
-    await #expect(throws: AIFailure.self) { try await pair.sampleAudio(String(repeating: "a", count: 201)) }
-    #expect(await both.asked == [.gemini])
-    await both.delayGroq(time, milliseconds: 11_000)
-    await #expect(throws: AIFailure.self) { try await pair.sampleAudio("Two") }
-    let asked = await both.asked.count
-    #expect(asked == 2)
-    await #expect(throws: AIFailure(.timeout)) { try await pair.sampleAudio("Three") }
-    #expect(await both.asked.count == asked, "No second wait after a slow answer")
+    #expect(await transport.asked == [.groq, .groq])
 }
 
 @Test func deviceVoiceNeverPicksARoboticOneByListOrder() {

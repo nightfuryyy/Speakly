@@ -36,7 +36,7 @@ Khi được gửi **hai tệp cài qua kênh riêng**, dùng [hướng dẫn Si
 
 **Nghe chép.** Trong **Kho bài → Nghe chép, phim và bài hát**, chọn **Nghe chép**. Tối đa 20 kết quả và 12 bài cần ôn được lưu kèm vị trí từ sai, không lưu nguyên câu bạn gõ. Khi ôn thẻ, mục đến hạn đứng trước thẻ mới; tìm theo từ khóa rồi chuyển trang nếu có hơn 40 kết quả.
 
-**Dữ liệu và quyền riêng tư.** App không kèm MP3 mẫu. Khi AI đang bật, nút nghe mẫu ở bài có sẵn gửi câu đó tới Groq bằng khóa của bạn, hoặc Gemini nếu không có Groq hay Groq lỗi. Không có khóa, mất mạng hoặc hết hạn mức thì dùng giọng tiếng Anh đã cài. Câu bạn tự nhập không được gửi đi để nghe mẫu. Không có Pronunciada trong bản này. Khi bạn chọn nhận xét bằng AI ở **Hôm nay** hoặc khi luyện nói theo chủ đề cài sẵn, hãy kiểm tra nơi nhận và xác nhận trước khi gửi bản thu. Xác nhận hiển thị số lượt, thời lượng ước tính và câu mẫu. Nếu lượt ghi mới bị lỗi, bạn có thể nghe lại bản trước nhưng không thể gửi nhầm bản đó. Chép trên máy và gửi bản ghi đến AI là hai thao tác riêng. Video YouTube và dịch vụ AI cần mạng. Ngoài AI văn bản thử nghiệm đã kích hoạt, AI trực tuyến dùng khóa cá nhân, mặc định tắt. Chỉ chọn lưu trong Keychain nếu muốn dùng tiếp; không đưa khóa vào bản sao lưu học tập. Xóa khóa trong app không thu hồi khóa tại nhà cung cấp. Khi chọn OpenRouter, câu hỏi còn được chuyển đến bên chạy model.
+**Dữ liệu và quyền riêng tư.** App không kèm MP3 mẫu. Micro Voca và dữ liệu phát âm nằm sẵn trong ứng dụng. Mặc định máy đọc ngoại tuyến. Chỉ khi chọn giọng AI trong phiên, nút nghe mẫu ở bài có sẵn mới có thể gửi câu tới nhà cung cấp đã chọn. Nếu dịch vụ không khả dụng, ứng dụng thử Micro Voca rồi giọng hệ thống. Câu bạn tự nhập không được gửi đi để nghe mẫu. Không có Pronunciada trong bản này. Khi bạn chọn nhận xét bằng AI ở **Hôm nay** hoặc khi luyện nói theo chủ đề cài sẵn, hãy kiểm tra nơi nhận và xác nhận trước khi gửi bản thu. Xác nhận hiển thị số lượt, thời lượng ước tính và câu mẫu. Nếu lượt ghi mới bị lỗi, bạn có thể nghe lại bản trước nhưng không thể gửi nhầm bản đó. Chép trên máy và gửi bản ghi đến AI là hai thao tác riêng. Video YouTube và dịch vụ AI cần mạng. Ngoài AI văn bản thử nghiệm đã kích hoạt, AI trực tuyến dùng khóa cá nhân, mặc định tắt. Chỉ chọn lưu trong Keychain nếu muốn dùng tiếp; không đưa khóa vào bản sao lưu học tập. Xóa khóa trong app không thu hồi khóa tại nhà cung cấp. Khi chọn OpenRouter, câu hỏi còn được chuyển đến bên chạy model.
 
 **Không sử dụng khóa thật nếu chưa đáp ứng [điều khoản nhà cung cấp](../docs/ios/release-readiness.md).** Chỉ thử bằng ví dụ không nhận diện cá nhân. Không gửi bản thu nhận diện được cho dịch vụ Gemini miễn phí. Khóa riêng không thay thế điều kiện về tuổi, mục đích và khu vực.
 
@@ -68,7 +68,7 @@ On an Apple Silicon Mac with Xcode, run from ios/ after exporting the catalog:
 
 ```sh
 bash scripts/prepare-voca.sh
-swiftc -O -swift-version 6 Packages/SpeaklyKit/Sources/SpeaklyServices/MicroVoca/*.swift scripts/test-voca.swift -o "$TMPDIR/check-voca"
+swiftc -O -swift-version 6 -target arm64-apple-macosx14.0 Packages/SpeaklyKit/Sources/SpeaklyServices/MicroVoca/*.swift scripts/test-voca.swift -o "$TMPDIR/check-voca"
 "$TMPDIR/check-voca" "$PWD/Generated/MicroVoca"
 ```
 
@@ -76,8 +76,11 @@ The normal content and tester scripts prepare the same resources before XcodeGen
 The fixed iOS 17 models take up to 96 tokens and 512 frames. The source packages
 are conversions of oddadmix/micro-voca-english using tiny-voca-ane with one
 function per package. See MicroVoca/NOTICE and the adjacent licenses.
-For new catalog text, generate [ids, stress] with Dizione offline in phones.json.
-Use splits.json for reviewed phrase boundaries when a sentence exceeds the frame
-limit. Unknown text uses the existing playback fallback. Single words use a000,
-pronunciation phrases use sf1 and learning sentences use am6. The CLI checks
-audio generation and decoding, not pronunciation or iPhone performance.
+For new catalog text, run `python3 scripts/voca-catalog.py --generate` with
+Dizione 0.1.0 and DIZIONE_DATA configured on the build host. Commit both JSON
+files. CI checks the exact unique text set and runs synthesis on macOS. The app
+loads compiled models from the bundle on a background actor. It never downloads
+weights. The encoder and decoder retry long input in phrase-sized parts with
+16 frames of headroom. Single words use a000, pronunciation phrases use sf1
+and learning sentences use am6. CLI tests check synthesis and WAV decoding.
+Pronunciation quality and on-device latency need separate evaluation.

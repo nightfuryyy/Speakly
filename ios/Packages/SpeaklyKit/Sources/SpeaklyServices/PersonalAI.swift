@@ -471,36 +471,27 @@ public actor PersonalAI: ManagedInviteClient, SampleVoiceClient {
     /// A sample is not an AI task: it neither cancels a running review nor waits for one.
     public func sampleAudio(_ text: String) async throws -> Data {
         loadOnce()
-        let voices = state.sampleVoices.filter { $0.accepts(text) }
-        guard !voices.isEmpty else { throw AIFailure(.disabled) }
+        guard let voice = state.sampleVoices.first, voice.accepts(text) else { throw AIFailure(.disabled) }
         guard !keys.values.joined().contains(where: { text.contains($0.secret.raw) }) else { throw AIFailure(.key) }
-        // Any voice already heard beats another request, even if a preferred one failed last time.
-        let heard = voices.lazy.compactMap { voice in
-            self.samples.first { $0.key == voice.rawValue + "\n" + text }
-        }.first
-        if let heard { return heard.clip }
+        let key = voice.rawValue + "\n" + text
+        if let heard = samples.first(where: { $0.key == key }) { return heard.clip }
         if let samplePause, clock.now() < samplePause { throw AIFailure(.timeout) }
-        // One limit for every provider together: the learner is waiting in silence.
         let deadline = clock.now().addingTimeInterval(Self.sampleWait)
-        var failure = AIFailure(.unavailable)
-        var waited = false
-        for voice in voices {
-            let key = voice.rawValue + "\n" + text
-            do {
-                let output = try await send(nil, vendor: voice.vendor, action: .speech(voice, text), deadline: deadline)
-                guard case .audio(let clip) = output else { throw AIFailure(.audio) }
-                samples.append((key, clip))
-                while samples.reduce(0, { $0 + $1.clip.count }) > Self.sampleBytes { samples.removeFirst() }
-                return clip
-            } catch let issue as AIFailure {
-                try check(nil)
-                SupportLog.shared.record(issue)
-                failure = issue
-                if issue.kind == .timeout { waited = true }  // The next provider may fail for another reason.
-            }
+        let revision = state.revision
+        do {
+            let output = try await send(nil, vendor: voice.vendor, action: .speech(voice, text), deadline: deadline)
+            guard revision == state.revision else { throw AIFailure(.cancelled) }
+            guard case .audio(let clip) = output else { throw AIFailure(.audio) }
+            samples.append((key, clip))
+            while samples.reduce(0, { $0 + $1.clip.count }) > Self.sampleBytes { samples.removeFirst() }
+            return clip
+        } catch let issue as AIFailure {
+            try check(nil)
+            guard revision == state.revision else { throw AIFailure(.cancelled) }
+            SupportLog.shared.record(issue)
+            if issue.kind == .timeout { samplePause = clock.now().addingTimeInterval(180) }
+            throw issue
         }
-        if waited { samplePause = clock.now().addingTimeInterval(180) }
-        throw failure
     }
 
     private func run<T: Sendable>(_ revision: UInt64, listing: Bool = false, mode: OperationMode = .personal,

@@ -97,7 +97,7 @@ final class TodayPracticeAudio: ReviewTakeSource, LocalTakeFiles {
     }
 }
 
-/// Single-word speech uses the existing Apple-only LearningAudio voice selector,
+/// Single-word speech uses bundled Micro Voca or the installed system voice,
 /// never an optional extension/personal voice, provider, microphone or learner take.
 @MainActor
 final class TodayDeviceWordAudio: PracticeWordAudio {

@@ -138,8 +138,8 @@ public struct AISettingsScreen: View {
         if let voices = SampleVoiceNote.names(state.sampleVoices, english: english) {
             Section(english ? "Lesson samples" : "Nghe mẫu trong bài") {
                 Text(english
-                     ? "The sample button in bundled lessons sends that sentence to \(voices) and uses quota. Turn AI off to use this iPhone's voice."
-                     : "Nút nghe mẫu ở bài có sẵn gửi câu đó tới \(voices) và dùng hạn mức. Tắt AI để dùng giọng của iPhone.")
+                     ? "The sample button in bundled lessons may send the sentence to \(voices) and use quota. Turn off AI voice to use offline playback."
+                     : "Nút nghe mẫu ở bài có sẵn có thể gửi câu đó tới \(voices) và dùng hạn mức. Tắt giọng AI để nghe ngoại tuyến.")
                     .font(.footnote).foregroundStyle(SpeaklyWeb.muted)
                     .accessibilityIdentifier("ai.samples")
             }

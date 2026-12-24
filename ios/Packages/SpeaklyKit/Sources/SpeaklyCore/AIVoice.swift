@@ -30,10 +30,10 @@ public protocol SampleVoiceClient: Sendable {
 }
 
 public extension AIState {
-    /// Groq first, then Gemini, using only the learner's own keys while AI is on.
+    /// Text AI alone never opts a lesson into online speech.
     var sampleVoices: [AIVoice] {
-        guard enabled else { return [] }
-        return [AIVoice.hannah, .kore].filter { (keyCounts[$0.vendor] ?? 0) > 0 }
+        guard enabled, let voice, voice.vendor == primary, (keyCounts[primary] ?? 0) > 0 else { return [] }
+        return [voice]
     }
 }
 

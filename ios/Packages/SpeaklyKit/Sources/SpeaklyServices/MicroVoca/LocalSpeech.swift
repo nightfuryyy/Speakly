@@ -1,17 +1,61 @@
 import Foundation
 
 /// The catalog and inferred speech never leave the device. Serialize predictions off MainActor.
-actor LocalSpeech {
+public actor LocalSpeech {
     static let shared = LocalSpeech(directory: Bundle.main.bundleURL.appending(path: "MicroVoca"))
     enum Voice: Int { case word = 0, male = 1, female = 4 }
     private let directory: URL
-    init(directory: URL) { self.directory = directory }
+    private let cpuOnly: Bool
+
+    init(directory: URL, cpuOnly: Bool = false) {
+        self.directory = directory
+        self.cpuOnly = cpuOnly
+    }
+
+    /// Only app resources. The actor serializes launch preparation and playback.
+    public static func prepareBundledVoice() async {
+        #if canImport(CoreML) && arch(arm64)
+        await shared.prepare()
+        #endif
+    }
 
     #if canImport(CoreML) && arch(arm64)
-    private lazy var phones = read("phones", as: [String: [[Int]]].self) ?? [:]
-    private lazy var splits = read("splits", as: [String: [[[Int]]]].self) ?? [:]
-    private lazy var model = try? VocaModel(directory: directory)
+    private var phones: [String: [[Int]]]?
+    private var splits: [String: [[[Int]]]]?
+    private var model: VocaModel?
+    private var usingCPU = false
     private let cache = NSCache<NSString, NSData>()
+
+    private func prepare() {
+        if phones == nil { phones = read("phones", as: [String: [[Int]]].self) }
+        if splits == nil { splits = read("splits", as: [String: [[[Int]]]].self) }
+        guard model == nil, phones != nil, !Task.isCancelled else { return }
+        cache.totalCostLimit = 4 * 1024 * 1024
+        usingCPU = cpuOnly
+        model = try? VocaModel(directory: directory, cpuOnly: cpuOnly)
+        if model == nil && !cpuOnly { loadCPU() }
+    }
+
+    private func loadCPU() {
+        usingCPU = true
+        model = try? VocaModel(directory: directory, cpuOnly: true)
+    }
+
+    private func synthesize(_ input: [[Int]], line: String, voice: Voice) throws -> [Float] {
+        guard let model else { throw VocaModel.Failure.invalid }
+        do {
+            return try model.render(input, voice: voice.rawValue)
+        } catch VocaModel.Failure.tooLong {
+            guard let parts = splits?[line], (2...16).contains(parts.count) else { throw VocaModel.Failure.tooLong }
+            var samples = [Float]()
+            for part in parts {
+                try Task.checkCancellation()
+                if !samples.isEmpty { samples.append(contentsOf: repeatElement(0, count: VocaConfig.sampleRate / 10)) }
+                samples += try model.render(part, voice: voice.rawValue)
+            }
+            return samples
+        }
+    }
 
     private func read<T: Decodable>(_ name: String, as type: T.Type) -> T? {
         guard let data = try? Data(contentsOf: directory.appending(path: name + ".json")) else { return nil }
@@ -47,21 +91,30 @@ actor LocalSpeech {
     func sample(_ text: String, sentence: Voice) -> Data? {
         #if canImport(CoreML) && arch(arm64)
         let line = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !Task.isCancelled, let input = phones[line] else { return nil }
+        guard !Task.isCancelled, !line.isEmpty, line.utf8.count <= 2048 else { return nil }
+        prepare()
+        guard let input = phones?[line], !Task.isCancelled else { return nil }
         let voice: Voice = line.contains(where: { $0.isWhitespace }) ? sentence : .word
         let key = "\(voice.rawValue):\(line)" as NSString
         if let hit = cache.object(forKey: key) { return hit as Data }
-        guard let model, !Task.isCancelled else { return nil }
-        let parts = voice == .female ? splits[line] ?? [input] : [input]
-        var samples = [Float]()
-        for part in parts {
-            guard !Task.isCancelled, let buffer = try? model.render(part, voice: voice.rawValue) else { return nil }
-            if !samples.isEmpty { samples.append(contentsOf: repeatElement(0, count: VocaConfig.sampleRate / 10)) }
-            samples += buffer
+        guard model != nil else { return nil }
+        let samples: [Float]
+        do {
+            samples = try synthesize(input, line: line, voice: voice)
+        } catch is CancellationError {
+            return nil
+        } catch VocaModel.Failure.tooLong {
+            return nil
+        } catch {
+            guard !Task.isCancelled else { return nil }
+            model = nil
+            guard !usingCPU else { return nil }
+            loadCPU()
+            guard let retry = try? synthesize(input, line: line, voice: voice) else { return nil }
+            samples = retry
         }
         guard !samples.isEmpty, !Task.isCancelled else { return nil }
         let data = wav(samples)
-        cache.totalCostLimit = 4 * 1024 * 1024
         cache.setObject(data as NSData, forKey: key, cost: data.count)
         return data
         #else

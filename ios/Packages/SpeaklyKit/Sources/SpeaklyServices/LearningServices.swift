@@ -129,7 +129,7 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
     public var inputLevel: Float { device.inputLevel }
     public var takeDurationSeconds: Double? { device.takeDurationSeconds }
 
-    /// Use online speech only for content outside the local voice catalog. A learner's own text always stays on the device.
+    /// Use an explicitly selected AI voice before bundled and system speech. A learner's own text always stays on the device.
     public init(card: LearningCard, device: any PracticeAudio, online: (any SampleVoiceClient)? = nil) {
         self.card = card
         self.online = card.isDraft ? nil : online
@@ -176,21 +176,29 @@ public final class LearningAudio: NSObject, PracticeAudio, AVSpeechSynthesizerDe
 
     public func playSample(_ id: String, pace: SamplePace) async throws {
         guard id == card.id, waiting == nil else { throw PracticeError.content }
+        try Task.checkCancellation()
         generation &+= 1
         let ticket = generation
+        stopClip()
         fetching = true
-        var bytes = await LocalSpeech.shared.sample(card.text, sentence: .male)
-        if bytes == nil, ticket == generation, !Task.isCancelled {
-            bytes = try? await online?.sampleAudio(card.text)
-        }
-        if ticket == generation { fetching = false }
-        if let bytes {
+        defer { if ticket == generation { fetching = false } }
+        if let bytes = try? await online?.sampleAudio(card.text) {
             try Task.checkCancellation()
             guard ticket == generation else { throw CancellationError() }
-            if let audio = try? AVAudioPlayer(data: bytes) { return try await play(audio, pace: pace, ticket: ticket) }
+            if let audio = try? AVAudioPlayer(data: bytes) {
+                fetching = false
+                return try await play(audio, pace: pace, ticket: ticket)
+            }
         }
         try Task.checkCancellation()
         guard ticket == generation else { throw CancellationError() }
+        let bytes = await LocalSpeech.shared.sample(card.text, sentence: .male)
+        try Task.checkCancellation()
+        guard ticket == generation else { throw CancellationError() }
+        fetching = false
+        if let bytes, let audio = try? AVAudioPlayer(data: bytes) {
+            return try await play(audio, pace: pace, ticket: ticket)
+        }
         guard let voice = DeviceVoices.sample() else {
             throw PracticeError.unavailable
         }

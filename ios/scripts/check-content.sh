@@ -10,7 +10,17 @@ node scripts/prepare-pronunciation.mjs --device-voice
 node --test scripts/test-pronunciation.mjs
 node scripts/test-learning-library.mjs
 node scripts/export-media.mjs
-if [[ "$(uname)" == Darwin ]]; then node scripts/prepare-phonemes.mjs; bash scripts/prepare-voca.sh; fi
+if [[ "$(uname)" == Darwin ]]; then
+    node scripts/prepare-phonemes.mjs
+    bash scripts/prepare-voca.sh
+    binary=$(mktemp "${TMPDIR:-/tmp}/test-voca.XXXXXXXX")
+    trap 'rm -f "$binary"' EXIT
+    xcrun swiftc -O -swift-version 6 -target arm64-apple-macosx14.0 Packages/SpeaklyKit/Sources/SpeaklyServices/MicroVoca/*.swift \
+        scripts/test-voca.swift -o "$binary"
+    "$binary" "$PWD/Generated/MicroVoca"
+else
+    python3 scripts/voca-catalog.py
+fi
 node scripts/check-advanced.mjs
 node scripts/check-studio-fixtures.mjs
 node scripts/check-ai-contract.mjs

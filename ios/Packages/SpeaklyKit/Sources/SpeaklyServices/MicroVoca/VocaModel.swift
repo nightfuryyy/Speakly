@@ -4,16 +4,16 @@ import Foundation
 import CoreML
 
 final class VocaModel {
-    enum Failure: Error { case invalid }
+    enum Failure: Error { case invalid, tooLong }
     private let encoder, decoder, vocoder: MLModel
 
-    init(directory: URL) throws {
+    init(directory: URL, cpuOnly: Bool) throws {
         func load(_ name: String, _ units: MLComputeUnits) throws -> MLModel {
             let configuration = MLModelConfiguration()
             #if targetEnvironment(simulator)
             configuration.computeUnits = .cpuOnly
             #else
-            configuration.computeUnits = units
+            configuration.computeUnits = cpuOnly ? .cpuOnly : units
             #endif
             return try MLModel(contentsOf: directory.appending(path: name + ".mlmodelc"), configuration: configuration)
         }
@@ -31,11 +31,11 @@ final class VocaModel {
         guard input.count == 2 else { throw Failure.invalid }
         let tokens = input[0], stress = input[1]
         let n = tokens.count
-        guard n > 0, stress.count == n else { throw Failure.invalid }
+        guard n > 0, stress.count == n, stress.allSatisfy({ (0...2).contains($0) }) else { throw Failure.invalid }
         guard tokens.allSatisfy({ (0..<VocaConfig.vocabSize).contains($0) }) else { throw Failure.invalid }
         guard VocaConfig.speakers.indices.contains(voice) else { throw Failure.invalid }
         let size = VocaConfig.maxTokens, length = VocaConfig.maxFrames
-        guard n <= size else { throw Failure.invalid }
+        guard n <= size else { throw Failure.tooLong }
 
         // Encoder: ids as fp16 (exact for small integers), padded at the end.
         let voiceInput = try VocaArrays.half([1]) { $0[0] = Float16(voice) }
@@ -48,23 +48,22 @@ final class VocaModel {
         let encoded = try encoder.prediction(from: MLDictionaryFeatureProvider(dictionary: encoderInputs))
 
         // VocaHost: durations, frame expansion, decoder inputs.
-        let hidden = VocaArrays.rows(try Self.output(encoded, "hidden"), length: n)       // [128][n]
-        let raw = VocaArrays.rows(try Self.output(encoded, "duration"), length: n)        // [2][n]
-        guard raw.count == 2*n, raw.allSatisfy(\.isFinite), hidden.count == VocaConfig.channels*n else { throw Failure.invalid }
+        let hidden = try VocaArrays.rows(Self.output(encoded, "hidden"), length: n)       // [128][n]
+        let raw = try VocaArrays.rows(Self.output(encoded, "duration"), length: n)        // [2][n]
+        guard raw.count == 2 * n, hidden.count == VocaConfig.channels * n,
+              hidden.allSatisfy({ abs($0) <= Float(Float16.greatestFiniteMagnitude) }) else { throw Failure.invalid }
         let durations = VocaHost.durations(raw0: Array(raw[0..<n]), raw1: Array(raw[n..<(2 * n)]), tokens: tokens, speed: 1)
         let frames = durations.reduce(0, +)
         guard frames > 0 else { throw Failure.invalid }
-        guard frames <= length else { throw Failure.invalid }
+        // Reserve headroom for duration rounding across devices.
+        guard frames <= length - 16 else { throw Failure.tooLong }
         let owner = VocaHost.owners(durations)
         let position = VocaHost.positions(durations)
         let channels = hidden.count / n
         let decoderInputs: [String: Any] = [
             "frames": try VocaArrays.half([1, channels, 1, length]) { b in
-                hidden.withUnsafeBufferPointer { h in
-                    for c in 0..<channels {
-                        let row = h.baseAddress! + c * n, target = b.baseAddress! + c * length
-                        for t in 0..<frames { target[t] = Float16(row[owner[t]]) }
-                    }
+                for c in 0..<channels {
+                    for t in 0..<frames { b[c * length + t] = Float16(hidden[c * n + owner[t]]) }
                 }
             },
             "position": try VocaArrays.half([1, 3, 1, length]) { b in
@@ -83,10 +82,10 @@ final class VocaModel {
         try Task.checkCancellation()
         let decoded = try decoder.prediction(from: MLDictionaryFeatureProvider(dictionary: decoderInputs))
 
-        let pitch = VocaArrays.rows(try Self.output(decoded, "pitch"), length: frames)
-        let harmonic = VocaArrays.rows(try Self.output(decoded, "harmonic"), length: frames)
-        let noiseParams = VocaArrays.rows(try Self.output(decoded, "noise_params"), length: frames)
-        guard pitch.count == frames, pitch.allSatisfy(\.isFinite) else { throw Failure.invalid }
+        let pitch = try VocaArrays.rows(Self.output(decoded, "pitch"), length: frames)
+        let harmonic = try VocaArrays.rows(Self.output(decoded, "harmonic"), length: frames)
+        let noiseParams = try VocaArrays.rows(Self.output(decoded, "noise_params"), length: frames)
+        guard pitch.count == frames, harmonic.count == 98 * frames, noiseParams.count == 36 * frames else { throw Failure.invalid }
         let f0 = VocaHost.f0(pitch: pitch, shift: 0)
 
         let samples = frames * VocaConfig.hop
@@ -102,7 +101,7 @@ final class VocaModel {
         ]
         try Task.checkCancellation()
         let voiced = try vocoder.prediction(from: MLDictionaryFeatureProvider(dictionary: vocoderInputs))
-        let audio = VocaArrays.rows(try Self.output(voiced, "audio"))
+        let audio = try VocaArrays.rows(Self.output(voiced, "audio"))
 
         guard audio.count == samples, audio.allSatisfy(\.isFinite),
               audio.contains(where: { abs($0) > 0.001 }) else { throw Failure.invalid }
