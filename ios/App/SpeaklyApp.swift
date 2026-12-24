@@ -28,7 +28,6 @@ final class ReminderAppDelegate: NSObject, UIApplicationDelegate {
         if SimulatorReviewReminder.isolated { return true }
         #endif
         taps.install()
-        Task(priority: .utility) { await LocalSpeech.prepareBundledVoice() }
         return true
     }
 }
@@ -426,6 +425,9 @@ struct SpeaklyApp: App {
                             store: store, directory: folder, ai: ai, studio: studio,
                             learningStore: learningStore, learningShelf: learningShelf,
                             loadBundledSearchRows: loadBundledSearchRows, english: language == "en")
+                .task(id: phase, priority: .utility) {
+                    if phase == .active { await LocalSpeech.prepareBundledVoice() }
+                }
                 .onChange(of: phase) { _, state in
                     if state == .background { Task { await ai.cancel() } }
                     // Only a run that ends while active leaves the session marker behind.

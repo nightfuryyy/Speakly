@@ -3,7 +3,11 @@
 import Foundation
 import CoreML
 
-final class VocaModel {
+protocol VocaRendering {
+    func render(_ input: [[Int]], voice: Int) throws -> [Float]
+}
+
+final class VocaModel: VocaRendering {
     enum Failure: Error { case invalid, tooLong }
     private let encoder, decoder, vocoder: MLModel
 

@@ -7,38 +7,74 @@ public actor LocalSpeech {
     private let directory: URL
     private let cpuOnly: Bool
 
-    init(directory: URL, cpuOnly: Bool = false) {
+    #if canImport(CoreML) && arch(arm64)
+    typealias Loader = @Sendable (URL, Bool) throws -> any VocaRendering
+    private let load: Loader
+
+    init(directory: URL, cpuOnly: Bool = false,
+         load: @escaping Loader = { try VocaModel(directory: $0, cpuOnly: $1) }) {
         self.directory = directory
         self.cpuOnly = cpuOnly
+        self.load = load
+        cache.totalCostLimit = 4 * 1024 * 1024
     }
+    #else
+    init(directory: URL) {
+        self.directory = directory
+        self.cpuOnly = false
+    }
+    #endif
 
     /// Only app resources. The actor serializes launch preparation and playback.
     public static func prepareBundledVoice() async {
         #if canImport(CoreML) && arch(arm64)
-        await shared.prepare()
+        await shared.prepareForForeground()
         #endif
     }
 
     #if canImport(CoreML) && arch(arm64)
     private var phones: [String: [[Int]]]?
     private var splits: [String: [[[Int]]]]?
-    private var model: VocaModel?
+    private var model: (any VocaRendering)?
+    private var retryAfter: ContinuousClock.Instant?
     private var usingCPU = false
     private let cache = NSCache<NSString, NSData>()
 
-    private func prepare() {
+    private func loadCatalog() {
         if phones == nil { phones = read("phones", as: [String: [[Int]]].self) }
         if splits == nil { splits = read("splits", as: [String: [[[Int]]]].self) }
+    }
+
+    func prepareForForeground() {
+        guard !Task.isCancelled else { return }
+        loadCatalog()
+        // Keep the working CPU model until a replacement has actually loaded.
+        if usingCPU && !cpuOnly && model != nil {
+            if let accelerated = try? load(directory, false) {
+                model = accelerated
+                usingCPU = false
+            }
+        } else {
+            prepareModel()
+        }
+    }
+
+    private func prepareModel() {
         guard model == nil, phones != nil, !Task.isCancelled else { return }
-        cache.totalCostLimit = 4 * 1024 * 1024
-        usingCPU = cpuOnly
-        model = try? VocaModel(directory: directory, cpuOnly: cpuOnly)
-        if model == nil && !cpuOnly { loadCPU() }
+        if let retryAfter, ContinuousClock.now < retryAfter { return }
+        retryAfter = nil
+        if !cpuOnly, let accelerated = try? load(directory, false) {
+            model = accelerated
+            usingCPU = false
+        } else {
+            loadCPU()
+        }
     }
 
     private func loadCPU() {
         usingCPU = true
-        model = try? VocaModel(directory: directory, cpuOnly: true)
+        model = try? load(directory, true)
+        if model == nil { retryAfter = ContinuousClock.now.advanced(by: .seconds(1)) }
     }
 
     private func synthesize(_ input: [[Int]], line: String, voice: Voice) throws -> [Float] {
@@ -92,23 +128,27 @@ public actor LocalSpeech {
         #if canImport(CoreML) && arch(arm64)
         let line = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !Task.isCancelled, !line.isEmpty, line.utf8.count <= 2048 else { return nil }
-        prepare()
+        loadCatalog()
         guard let input = phones?[line], !Task.isCancelled else { return nil }
         let voice: Voice = line.contains(where: { $0.isWhitespace }) ? sentence : .word
         let key = "\(voice.rawValue):\(line)" as NSString
         if let hit = cache.object(forKey: key) { return hit as Data }
-        guard model != nil else { return nil }
+        prepareModel()
+        guard model != nil, !Task.isCancelled else { return nil }
         let samples: [Float]
         do {
             samples = try synthesize(input, line: line, voice: voice)
         } catch is CancellationError {
             return nil
-        } catch VocaModel.Failure.tooLong {
+        } catch is VocaModel.Failure {
             return nil
         } catch {
             guard !Task.isCancelled else { return nil }
-            model = nil
-            guard !usingCPU else { return nil }
+            if usingCPU {
+                model = nil
+                retryAfter = ContinuousClock.now.advanced(by: .seconds(1))
+                return nil
+            }
             loadCPU()
             guard let retry = try? synthesize(input, line: line, voice: voice) else { return nil }
             samples = retry

@@ -17,6 +17,7 @@ def texts():
     catalog = load(ROOT / "Generated/Pronunciation/catalog.json")
     learning = load(ROOT / "Generated/Learning/library.json")
     lines = {card["text"] for deck in learning["decks"] for card in deck["cards"]}
+    lines.update(row["english"] for row in load(ROOT / "Generated/Lesson/lesson.json")["lines"])
     for pair in catalog["pairs"]:
         for trial in pair["rounds"]:
             lines.update(trial["words"])
