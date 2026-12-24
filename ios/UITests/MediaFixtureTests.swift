@@ -88,7 +88,14 @@ final class MediaFixtureTests: XCTestCase {
         pick(picker + "wave", in: app)
         expectFilename(source + ".mediaName", prefix: "Audio: ", suffix: ".wav", in: app)
         print("SPEAKLY_PARITY:media-audio-ready")
-        tap(source + ".subtitles", in: app, towardEnd: true)
+        // The staged-file bar has just appeared over the bottom of the open lesson.
+        let subtitles = element(source + ".subtitles", in: app)
+        let staged = app.staticTexts[source + ".mediaName"].firstMatch
+        FixtureUI.uncover(subtitles, above: staged, in: app)
+        subtitles.tap()
+        XCTAssertTrue(element(picker + "oversized", in: app).waitForExistence(timeout: 10),
+                      "Picker did not open: row \(subtitles.frame), bar \(staged.frame), "
+                      + "enabled \(subtitles.isEnabled), sheets \(app.sheets.count)")
         pick(picker + "oversized", in: app)
         expectFilename(source + ".subtitlesName", prefix: "Subtitles: ", suffix: ".vtt", in: app)
         print("SPEAKLY_PARITY:media-subtitles-ready")

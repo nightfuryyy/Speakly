@@ -1,6 +1,6 @@
 {
- "commit": "230d206b88fc2858dcae9604f9eb4f2c7759e25c",
- "run": 125,
+ "commit": "e5e951b8c7648619f44c131974ca315ec7591bd6",
+ "run": 126,
  "passed": [
   "AdvancedNavigationTests/testAllAdvancedModesOpenWithoutPermission",
   "AdvancedNavigationTests/testInformationGapRetriesThenReversesRoles",
@@ -47,9 +47,13 @@
   "LearningLibraryTests/testTopicMovesBetweenCardsAndBackWithoutAudio",
   "LearningLibraryTests/testTypedReplySurvivesATabSwitch",
   "LearningLibraryTests/testVocabularyDoesNotLeakAnswerUntilReveal",
+  "MediaFixtureTests/testC24CaptionsRenderContiguousScenesBeyondTwoMinutesAndGatedSeek",
+  "MediaFixtureTests/testLibrarySameCaptionInTwoVideosRestoresOnlyTheChosenSourceWithoutAPlayer",
+  "MediaFixtureTests/testSavedLocalLineCanBeFoundInLibraryAfterRelaunch",
   "MediaFixtureTests/testSavedVideoMistakeReopensInReviewAndClearsWithoutLoadingYouTube",
   "ProductionLaunchUITests/testProductionAppColdLaunchAndRelaunchShowBundledToday",
   "PronunciationCoverageUITests/testEverySoundModeRevealsTheExactTargetAndClearsItOnAdvance",
+  "PronunciationCoverageUITests/testRepeatResultRestoresExactWordAndOnlyClearsChangedTake",
   "PronunciationCoverageUITests/testSoundPairFailedListenKeepsQuizLockedThenNewPairResetsIt",
   "PronunciationCoverageUITests/testWordSearchUsesVietnameseCuesAndClearsTheTakeOnReset",
   "PublicCurriculumTests/testDownloadedPublicTopicAppearsInMainLibraryAndBundleSwitchClearsIt",
@@ -106,7 +110,6 @@
   "VoiceConsentUITests/testTextRecordingAndVoiceConsentAreDistinctAndVoiceCanStop"
  ],
  "failed": [
-  "MediaFixtureTests/testW31LocalImportValidThenBadReplacementKeepsLessonAndCanClose",
-  "PronunciationCoverageUITests/testRepeatResultRestoresExactWordAndOnlyClearsChangedTake"
+  "MediaFixtureTests/testW31LocalImportValidThenBadReplacementKeepsLessonAndCanClose"
  ]
 }

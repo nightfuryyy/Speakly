@@ -102,6 +102,19 @@ enum FixtureUI {
         XCTFail(present ? reason : "Target missing", file: file, line: line)
     }
 
+    /// iOS 26.5 reports a row hittable even when a bar pinned over the list covers it, and the tap
+    /// then lands on the bar. Scroll on until the whole row is above that bar.
+    static func uncover(_ item: XCUIElement, above bar: XCUIElement, in app: XCUIApplication,
+                        file: StaticString = #filePath, line: UInt = #line) {
+        reach(item, in: app, towardEnd: true, file: file, line: line)
+        for _ in 0..<4 where item.frame.maxY > bar.frame.minY - 8 {
+            guard let area = scrollWindow(in: app, within: nil) else { break }
+            scroll(area, towardEnd: true, in: app)
+        }
+        XCTAssertLessThanOrEqual(item.frame.maxY, bar.frame.minY - 8, "Target covered", file: file, line: line)
+        reach(item, in: app, file: file, line: line)
+    }
+
     static func tap(_ item: XCUIElement, in app: XCUIApplication, towardEnd: Bool? = nil,
                     within container: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
         reach(item, in: app, towardEnd: towardEnd, within: container, file: file, line: line)
