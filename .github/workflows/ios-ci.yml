@@ -38,8 +38,12 @@ jobs:
           fi
 
   # The complete gate: every push to an iOS branch, every PR and ios-main.
+  # Only a tester push to ios/** marked [ipa-only] skips it, never a PR or ios-main.
   ios:
     name: iOS Simulator suite (Xcode 26)
+    if: >-
+      !(github.event_name == 'push' && startsWith(github.ref, 'refs/heads/ios/') &&
+      contains(github.event.head_commit.message, '[ipa-only]'))
     runs-on: ${{ (github.ref == 'refs/heads/ios-main' || github.ref == 'refs/heads/ios/micro-voca-coreml') && 'macos-26' || 'macos-15' }}
     # The Simulator suite alone took 124 min on a slow runner on 2026-12-23.
     timeout-minutes: 200
@@ -121,10 +125,14 @@ jobs:
 
   # Opt-in per push with [tester-ipa] in the head commit message. Runs only
   # after core and the Xcode 26 Simulator job passed on this exact commit; never for PRs or forks.
+  # Adding [ipa-only] packages right after core, without any Simulator evidence.
   package:
     name: Package encrypted tester IPA
     needs: [core, ios]
     if: >-
+      !cancelled() && needs.core.result == 'success' &&
+      (needs.ios.result == 'success' ||
+      (needs.ios.result == 'skipped' && contains(github.event.head_commit.message, '[ipa-only]'))) &&
       github.event_name == 'push' && github.repository == 'nightfuryyy/Speakly' &&
       startsWith(github.ref, 'refs/heads/ios/') &&
       contains(github.event.head_commit.message, '[tester-ipa]')
